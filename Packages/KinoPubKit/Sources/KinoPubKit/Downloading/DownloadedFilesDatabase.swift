@@ -33,7 +33,7 @@ public class DownloadedFilesDatabase<Meta: Codable & Equatable>: DownloadedFiles
     var currentData = readData() ?? []
     currentData.append(fileInfo)
     writeData(currentData)
-    Logger.kit.debug("[DOWNLOAD] save file info for: \(fileInfo.originalURL)")
+    Logger.kit.info("[DOWNLOAD] saved file info: \(fileInfo.localFilename), entries now: \(currentData.count)")
   }
 
   public func readData() -> [DownloadedFileInfo<Meta>]? {
@@ -50,11 +50,12 @@ public class DownloadedFilesDatabase<Meta: Codable & Equatable>: DownloadedFiles
     }
   }
   
+  /// Removes the entry and its data: the whole download directory (HLS) or the legacy mp4 file.
   public func remove(fileInfo: DownloadedFileInfo<Meta>) {
     var currentData = readData() ?? []
-    currentData.removeAll(where: { $0.originalURL == fileInfo.originalURL })
+    currentData.removeAll(where: { $0.localFilename == fileInfo.localFilename })
     writeData(currentData)
-    try? fileSaver.removeFile(at: fileInfo.originalURL)
-    Logger.kit.debug("[DOWNLOAD] file data removed: \(fileInfo.originalURL)")
+    try? fileSaver.removeFile(at: fileSaver.getDocumentsDirectoryURL(forFilename: fileInfo.storagePath))
+    Logger.kit.info("[DOWNLOAD] file data removed: \(fileInfo.localFilename)")
   }
 }

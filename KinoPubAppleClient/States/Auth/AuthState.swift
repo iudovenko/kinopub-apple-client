@@ -50,20 +50,44 @@ final class AuthState: ObservableObject {
   
   private func refreshToken() async {
     Logger.app.debug("Refreshing token...")
-    do {
-      try await authService.refreshToken()
-      userState = .authorized
-      shouldShowAuthentication = false
-      Logger.app.debug("Auth state: authorized")
-    } catch {
-      await MainActor.run {
-        userState = .unauthorized
-        shouldShowAuthentication = true
-        Logger.app.debug("Failed to refresh token, auth state: unauthorized")
+    var attempt = 0
+    while true {
+      attempt += 1
+      do {
+        try await authService.refreshToken()
+        userState = .authorized
+        shouldShowAuthentication = false
+        Logger.app.debug("Auth state: authorized")
+        return
+      } catch {
+        if isDefinitiveRejection(error) {
+          await MainActor.run {
+            userState = .unauthorized
+            shouldShowAuthentication = true
+            Logger.app.debug("Failed to refresh token, auth state: unauthorized")
+          }
+          return
+        }
+        // Transient failure (timeout, 5xx HTML page, offline): keep the stored session instead of forcing re-activation.
+        Logger.app.debug("Token refresh failed transiently (attempt \(attempt)): \(error)")
+        if attempt >= 3 {
+          userState = .authorized
+          shouldShowAuthentication = false
+          return
+        }
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
       }
     }
   }
-  
+
+  /// `true` only when the backend itself answered with an error (e.g. invalid refresh token).
+  private func isDefinitiveRejection(_ error: Error) -> Bool {
+    if let apiError = error as? APIClientError, case .networkError(let underlying) = apiError {
+      return underlying is BackendError
+    }
+    return error is BackendError
+  }
+
   /// Logs out the user.
   func logout() {
     authService.logout()

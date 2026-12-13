@@ -7,7 +7,6 @@
 
 import Foundation
 import SwiftUI
-import FirebaseCore
 
 #if os(iOS)
 class AppDelegate: NSObject, UIApplicationDelegate {
@@ -17,11 +16,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-    FirebaseApp.configure()
     UIDevice.current.beginGeneratingDeviceOrientationNotifications()
     return true
   }
   
+  /// The system relaunched the app to hand over background downloads that finished while it was not running.
+  func application(_ application: UIApplication,
+                   handleEventsForBackgroundURLSession identifier: String,
+                   completionHandler: @escaping () -> Void) {
+    AppContext.shared.downloadManager.backgroundCompletionHandler = completionHandler
+  }
+
   func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
     return AppDelegate.orientationLock
   }
@@ -34,7 +39,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   var window: NSWindow?
   
   func applicationDidFinishLaunching(_ notification: Notification) {
-    FirebaseApp.configure()
   }
 }
 #endif

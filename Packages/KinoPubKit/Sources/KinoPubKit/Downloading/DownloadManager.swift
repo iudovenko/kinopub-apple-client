@@ -9,90 +9,469 @@ import Foundation
 import OSLog
 import KinoPubLogging
 
-public protocol DownloadManaging {
-  associatedtype Meta: Codable & Equatable
-  
-  var session: URLSession { get }
-  func startDownload(url: URL, withMetadata metadata: Meta) -> Download<Meta>
-  func removeDownload(for url: URL)
-  func completeDownload(_ url: URL)
-}
+/// Downloads HLS streams for offline playback with our own segment downloader (AVAssetDownloadURLSession does
+/// not work in the simulator). The direct mp4 links can not be used: the CDN hangs on any range past 256 MiB.
+///
+/// Flow: `inspect` (what the stream offers) -> `startDownload` (fetch playlists, make a plan, write the local
+/// playlists) -> one background download task per file -> validate -> database entry.
+///
+/// Layout of Documents/Downloads/<id>/:
+///   master.m3u8          local master (only the chosen audio / subtitles), played with AVPlayer(url:)
+///   manifest.json        plan + finished files, deleted when the download is complete
+///   video/index.m3u8     + 00000.ts ...
+///   audio_N/index.m3u8   + segments, sub_N/index.m3u8 + segments
+///
+/// Public API and all bookkeeping are main-thread only; URLSession delegate calls only move files and hop to main.
+public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDownloadDelegate {
 
-public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDownloadDelegate, DownloadManaging {
-  @Published public var activeDownloads: [URL: Download<Meta>] = [:]
-  private var fileSaver: FileSaving
-  private var database: DownloadedFilesDatabase<Meta>
+  public static var sessionIdentifier: String { "com.kinopub.backgroundDownloadSession" }
 
-  public init(fileSaver: FileSaving, database: DownloadedFilesDatabase<Meta>) {
+  @Published public private(set) var activeDownloads: [String: Download<Meta>] = [:]
+
+  /// Set by the app delegate when the system relaunches the app to deliver finished background transfers.
+  public var backgroundCompletionHandler: (() -> Void)?
+
+  /// Attempts per file before the whole download is reported as failed.
+  var maxAttempts = 5
+  /// Base of the exponential retry delay, in seconds.
+  var retryBaseDelay: TimeInterval = 2
+
+  private let fileSaver: FileSaving
+  private let database: DownloadedFilesDatabase<Meta>
+  private let configuration: URLSessionConfiguration
+  private let loader: HLSPlanLoader
+  /// Serial queue of the delegate calls; `moveResults` is only touched there.
+  private let delegateQueue: OperationQueue = {
+    let queue = OperationQueue()
+    queue.maxConcurrentOperationCount = 1
+    return queue
+  }()
+  private var moveResults: [Int: TaskOutcome] = [:]
+
+  /// Documents/Downloads.
+  let rootDirectory: URL
+
+  private enum TaskOutcome {
+    case saved(Int64)
+    case failed(status: Int?)
+    case cancelled
+  }
+
+  lazy var session = URLSession(configuration: configuration, delegate: self, delegateQueue: delegateQueue)
+
+  // MARK: - Init
+
+  public convenience init(fileSaver: FileSaving, database: DownloadedFilesDatabase<Meta>) {
+    self.init(fileSaver: fileSaver, database: database,
+              configuration: Self.backgroundConfiguration(),
+              playlistSession: URLSession(configuration: .ephemeral))
+    // Downloaded streams are played through the loopback server; start it early so playback never waits.
+    LocalHLSServer.shared.start()
+  }
+
+  /// `configuration` / `playlistSession` are injectable for tests (a background configuration ignores
+  /// `URLProtocol` stubs).
+  public init(fileSaver: FileSaving, database: DownloadedFilesDatabase<Meta>,
+              configuration: URLSessionConfiguration, playlistSession: URLSession) {
     self.fileSaver = fileSaver
     self.database = database
+    self.configuration = configuration
+    self.loader = HLSPlanLoader(session: playlistSession)
+    self.rootDirectory = fileSaver.getDocumentsDirectoryURL(forFilename: "Downloads")
+    super.init()
+    restore()
   }
 
-  lazy public var session: URLSession = {
-    let identifier = "com.kinopub.backgroundDownloadSession"
-    let config = URLSessionConfiguration.background(withIdentifier: identifier)
-    return URLSession(configuration: config, delegate: self, delegateQueue: nil)
-  }()
+  public static func backgroundConfiguration() -> URLSessionConfiguration {
+    let config = URLSessionConfiguration.background(withIdentifier: sessionIdentifier)
+    config.waitsForConnectivity = true
+    config.sessionSendsLaunchEvents = true
+    config.isDiscretionary = false
+    // A segment that receives nothing for this long fails and is retried (covers stalled connections).
+    config.timeoutIntervalForRequest = 60
+    config.httpMaximumConnectionsPerHost = 4
+    return config
+  }
 
-  public func startDownload(url: URL, withMetadata metadata: Meta) -> Download<Meta> {
-    let download = Download(url: url, metadata: metadata, manager: self)
-    download.resume()
-    activeDownloads[url] = download
+  // MARK: - Public API
+
+  /// Fetches the master playlist and lists what can be downloaded.
+  public func inspect(masterURL: URL) async throws -> HLSStreamInfo {
+    try await loader.inspect(masterURL: masterURL)
+  }
+
+  /// Starts downloading the stream at `masterURL`. `id` must be stable for the item (it names the directory and
+  /// prevents duplicates). Returns `nil` when this item is already downloaded.
+  @discardableResult
+  public func startDownload(id rawID: String, masterURL: URL, selection: HLSDownloadSelection,
+                            metadata: Meta) -> Download<Meta>? {
+    let id = Self.sanitize(rawID)
+    if let existing = activeDownloads[id] {
+      if existing.state == .paused || existing.state == .failed { resume(existing) }
+      return existing
+    }
+    let localPath = "Downloads/\(id)/\(HLSLocalPlan.masterFilename)"
+    if database.readData()?.contains(where: { $0.localFilename == localPath }) == true { return nil }
+
+    let directory = rootDirectory.appendingPathComponent(id, isDirectory: true)
+    try? FileManager.default.removeItem(at: directory)   // leftovers of an earlier, cancelled attempt
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let manifest = HLSDownloadManifest(id: id, masterURL: masterURL, selection: selection, metadata: metadata,
+                                       createdAt: Date(), isPaused: false)
+    try? manifest.save(to: directory)
+    let download = Download(manifest: manifest, directory: directory, manager: self)
+    activeDownloads[id] = download
+    Logger.kit.info("[DOWNLOAD] start \(id)")
+    prepare(download)
     return download
   }
-  
-  public func removeDownload(for url: URL) {
-    guard let download = activeDownloads[url] else {
-      return
+
+  /// Cancels the download and deletes its directory.
+  public func removeDownload(id: String) {
+    guard let download = activeDownloads[id] else { return }
+    cancelTransfers(of: download)
+    activeDownloads[id] = nil
+    try? FileManager.default.removeItem(at: download.directory)
+    Logger.kit.info("[DOWNLOAD] removed \(id)")
+  }
+
+  func pause(_ download: Download<Meta>) {
+    guard download.state == .inProgress || download.state == .queued else { return }
+    download.state = .paused
+    download.manifest.isPaused = true
+    cancelTransfers(of: download)
+    saveManifest(download)
+  }
+
+  func resume(_ download: Download<Meta>) {
+    guard download.state == .paused || download.state == .failed else { return }
+    let wasFailed = download.state == .failed
+    download.manifest.isPaused = false
+    download.attempts = [:]
+    download.validationRounds = 0
+    download.state = .queued
+    saveManifest(download)
+    // After a failure the signed segment URLs may have expired: fetch fresh playlists first.
+    if download.manifest.files == nil || wasFailed {
+      prepare(download)
+    } else {
+      enqueueMissing(download)
     }
-    
-    download.pause()
-    activeDownloads[url] = nil
   }
 
-  public func completeDownload(_ url: URL) {
-    activeDownloads[url] = nil
-  }
+  // MARK: - Planning
 
-  // MARK: URLSessionDownloadDelegate methods
-
-  public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-    guard let sourceURL = downloadTask.originalRequest?.url, let download = activeDownloads[sourceURL] else { return }
-    Logger.kit.debug("[DOWNLOAD] Download finished: \(location)")
-
-    let destinationURL = fileSaver.getDocumentsDirectoryURL(forFilename: sourceURL.lastPathComponent)
-
-    do {
-      try fileSaver.saveFile(from: location, to: destinationURL)
-      Logger.kit.info("[DOWNLOAD] File: \(location) moved to documents folder")
-
-      let fileInfo = DownloadedFileInfo(originalURL: sourceURL, localFilename: sourceURL.lastPathComponent, downloadDate: Date(), metadata: download.metadata)
-      database.save(fileInfo: fileInfo)
-    } catch {
-      Logger.kit.error("[DOWNLOAD] Error during moving file: \(error)")
-    }
-
-    completeDownload(sourceURL)
-  }
-
-  public func urlSession(_ session: URLSession,
-                         downloadTask: URLSessionDownloadTask,
-                         didWriteData bytesWritten: Int64,
-                         totalBytesWritten: Int64,
-                         totalBytesExpectedToWrite: Int64) {
-    if totalBytesExpectedToWrite > 0, let download = activeDownloads[downloadTask.originalRequest?.url ?? URL(fileURLWithPath: "")] {
-      let progress = Float(totalBytesWritten) / Float(totalBytesExpectedToWrite)
-      Logger.kit.debug("[DOWNLOAD] progress for download: \(download.url), value: \(progress)")
-      DispatchQueue.main.async {
-        download.updateProgress(progress)
+  /// Fetches the playlists, makes (or refreshes) the plan and starts the transfers.
+  private func prepare(_ download: Download<Meta>) {
+    guard !download.isPreparing else { return }
+    download.isPreparing = true
+    download.lastPlanRefresh = Date()
+    let masterURL = download.masterURL
+    let selection = download.selection
+    let loader = loader
+    Task { @MainActor in
+      let result: Result<HLSLocalPlan, Error>
+      do {
+        result = .success(try await loader.makePlan(masterURL: masterURL, selection: selection))
+      } catch {
+        result = .failure(error)
+      }
+      download.isPreparing = false
+      guard self.activeDownloads[download.id] === download else { return }   // cancelled meanwhile
+      switch result {
+      case .success(let plan):
+        self.apply(plan, to: download)
+      case .failure(let error):
+        Logger.kit.error("[DOWNLOAD] could not prepare \(download.id): \(error)")
+        if download.state != .paused { download.state = .failed }
       }
     }
   }
 
+  /// Writes the local playlists, stores the plan and continues with the missing files.
+  private func apply(_ plan: HLSLocalPlan, to download: Download<Meta>) {
+    let fm = FileManager.default
+    if let old = download.manifest.files, old.map(\.id) != plan.files.map(\.id) {
+      // The stream changed (other segment count): files with the same names may hold other content.
+      Logger.kit.info("[DOWNLOAD] plan of \(download.id) changed, starting over")
+      cancelTransfers(of: download)
+      for item in (try? fm.contentsOfDirectory(at: download.directory, includingPropertiesForKeys: nil)) ?? []
+      where item.lastPathComponent != HLSDownloadManifest<Meta>.filename {
+        try? fm.removeItem(at: item)
+      }
+    }
+    do {
+      for (path, text) in plan.playlists {
+        let url = download.directory.appendingPathComponent(path)
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url, options: .atomic)
+      }
+    } catch {
+      Logger.kit.error("[DOWNLOAD] could not write playlists for \(download.id): \(error)")
+      download.state = .failed
+      return
+    }
+    download.manifest.files = plan.files
+    download.manifest.estimatedBytes = plan.estimatedBytes
+    download.manifest.reconcile(withDiskAt: download.directory)
+    download.updateProgress()
+    saveManifest(download)
+    if download.state != .paused { enqueueMissing(download) }
+  }
+
+  // MARK: - Transfers
+
+  private func enqueueMissing(_ download: Download<Meta>) {
+    guard let files = download.manifest.files, download.state != .paused, !download.isFinalizing else { return }
+    download.state = .inProgress
+    for file in files where download.manifest.completedSizes[file.id] == nil && download.inFlight[file.id] == nil {
+      startTask(for: file, of: download)
+    }
+    finalizeIfComplete(download)
+  }
+
+  private func startTask(for file: HLSRemoteFile, of download: Download<Meta>, delay: TimeInterval = 0) {
+    let task = session.downloadTask(with: URLRequest(url: file.url))
+    task.taskDescription = "\(download.id)/\(file.id)"
+    // Honoured by background sessions even while the app is suspended (unlike a timer).
+    if delay > 0 { task.earliestBeginDate = Date().addingTimeInterval(delay) }
+    download.inFlight[file.id] = task
+    task.resume()
+  }
+
+  private func cancelTransfers(of download: Download<Meta>) {
+    download.inFlight.values.forEach { $0.cancel() }
+    download.inFlight = [:]
+  }
+
+  /// A file finished, failed or was cancelled (main thread).
+  private func handle(_ outcome: TaskOutcome, downloadID: String, fileID: String, task: URLSessionTask) {
+    guard let download = activeDownloads[downloadID] else { return }
+    let isCurrent = download.inFlight[fileID] === task
+    if isCurrent { download.inFlight[fileID] = nil }
+
+    switch outcome {
+    case .saved(let size):
+      download.manifest.completedSizes[fileID] = size
+      download.attempts[fileID] = nil
+      download.updateProgress()
+      scheduleManifestSave(download)
+      finalizeIfComplete(download)
+
+    case .cancelled where !isCurrent:
+      break   // cancelled by us (pause / cancel / replaced)
+
+    case .cancelled, .failed:
+      guard isCurrent, download.state == .inProgress,
+            let file = download.manifest.files?.first(where: { $0.id == fileID }) else { return }
+      var status: Int?
+      if case .failed(let code) = outcome { status = code }
+      // Signed URLs expire: fetch fresh playlists, at most once a minute.
+      if let status, [401, 403, 410].contains(status),
+         Date().timeIntervalSince(download.lastPlanRefresh ?? .distantPast) > 60 {
+        Logger.kit.info("[DOWNLOAD] \(status) for \(download.id), refreshing playlists")
+        cancelTransfers(of: download)
+        prepare(download)
+        return
+      }
+      let attempt = (download.attempts[fileID] ?? 0) + 1
+      download.attempts[fileID] = attempt
+      guard attempt < maxAttempts else {
+        Logger.kit.error("[DOWNLOAD] giving up on \(download.id) after \(attempt) attempts for \(fileID)")
+        download.state = .failed
+        cancelTransfers(of: download)
+        saveManifest(download)
+        return
+      }
+      let delay = min(retryBaseDelay * pow(2, Double(attempt - 1)), 60)
+      Logger.kit.info("[DOWNLOAD] retry \(attempt) of \(fileID) in \(delay)s (status \(String(describing: status)))")
+      startTask(for: file, of: download, delay: delay)
+    }
+  }
+
+  // MARK: - Completion
+
+  /// When every file is there: validate on a background queue, record the entry, forget the download.
+  private func finalizeIfComplete(_ download: Download<Meta>) {
+    guard let files = download.manifest.files, !download.isFinalizing, download.inFlight.isEmpty,
+          download.manifest.completedSizes.count >= files.count else { return }
+    download.isFinalizing = true
+    let directory = download.directory
+    DispatchQueue.global(qos: .utility).async {
+      let missing = HLSDownloadManifest<Meta>.missingFiles(files, in: directory)
+      let size = missing.isEmpty ? HLSDownloadManifest<Meta>.directorySize(directory) : 0
+      DispatchQueue.main.async {
+        download.isFinalizing = false
+        guard self.activeDownloads[download.id] === download else { return }
+        if missing.isEmpty {
+          self.complete(download, size: size)
+        } else {
+          // Something vanished from disk: fetch it again (a few rounds at most).
+          download.validationRounds += 1
+          missing.forEach { download.manifest.completedSizes[$0] = nil }
+          download.updateProgress()
+          if download.validationRounds < 3 {
+            self.enqueueMissing(download)
+          } else {
+            download.state = .failed
+          }
+        }
+      }
+    }
+  }
+
+  private func complete(_ download: Download<Meta>, size: Int64) {
+    let info = DownloadedFileInfo(originalURL: download.masterURL,
+                                  localFilename: "Downloads/\(download.id)/\(HLSLocalPlan.masterFilename)",
+                                  downloadDate: Date(), metadata: download.metadata, sizeOnDisk: size)
+    database.save(fileInfo: info)
+    // Only after the entry exists: a crash in between must not leave an invisible, undeletable directory.
+    try? FileManager.default.removeItem(at: download.directory.appendingPathComponent(HLSDownloadManifest<Meta>.filename))
+    activeDownloads[download.id] = nil
+    Logger.kit.info("[DOWNLOAD] finished \(download.id), \(size) bytes")
+  }
+
+  // MARK: - Persistence
+
+  private func saveManifest(_ download: Download<Meta>) {
+    guard activeDownloads[download.id] === download else { return }
+    do { try download.manifest.save(to: download.directory) } catch {
+      Logger.kit.error("[DOWNLOAD] could not save manifest of \(download.id): \(error)")
+    }
+  }
+
+  /// Progress saves are batched: losing the last ones is harmless (the disk is reconciled on launch).
+  private func scheduleManifestSave(_ download: Download<Meta>) {
+    guard !download.saveScheduled else { return }
+    download.saveScheduled = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self, weak download] in
+      guard let self, let download else { return }
+      download.saveScheduled = false
+      self.saveManifest(download)
+    }
+  }
+
+  /// Loads the unfinished downloads and re-attaches to transfers that survived the app's termination.
+  private func restore() {
+    cleanUpLegacyChunkDownloads()
+    let fm = FileManager.default
+    let directories = (try? fm.contentsOfDirectory(at: rootDirectory, includingPropertiesForKeys: nil)) ?? []
+    let finished = Set(database.readData()?.map(\.localFilename) ?? [])
+    for directory in directories {
+      guard var manifest = HLSDownloadManifest<Meta>.load(from: directory) else { continue }
+      if finished.contains("Downloads/\(manifest.id)/\(HLSLocalPlan.masterFilename)") {
+        // Completed, but the app stopped before the manifest was removed.
+        try? fm.removeItem(at: directory.appendingPathComponent(HLSDownloadManifest<Meta>.filename))
+        continue
+      }
+      manifest.reconcile(withDiskAt: directory)
+      activeDownloads[manifest.id] = Download(manifest: manifest, directory: directory, manager: self)
+    }
+    session.getAllTasks { [weak self] tasks in
+      DispatchQueue.main.async { self?.reattach(tasks) }
+    }
+  }
+
+  private func reattach(_ tasks: [URLSessionTask]) {
+    for task in tasks {
+      guard let (downloadID, fileID) = Self.parse(task.taskDescription),
+            let download = activeDownloads[downloadID],
+            download.state != .paused, download.manifest.files != nil,
+            download.manifest.completedSizes[fileID] == nil, download.inFlight[fileID] == nil else {
+        task.cancel()   // belongs to a paused / cancelled / finished download
+        continue
+      }
+      download.inFlight[fileID] = task
+    }
+    for download in activeDownloads.values where download.state != .paused {
+      if download.manifest.files == nil { prepare(download) } else { enqueueMissing(download) }
+    }
+  }
+
+  /// The former mp4 chunk downloader left `.part` files (up to ~250 MB each), its own list of active downloads and
+  /// UserDefaults keys behind. Its background tasks have no `taskDescription` and are cancelled by `reattach`.
+  private func cleanUpLegacyChunkDownloads() {
+    let defaults = UserDefaults.standard
+    let doneKey = "download.legacyChunkCleanupDone"
+    guard !defaults.bool(forKey: doneKey) else { return }
+    defaults.set(true, forKey: doneKey)
+    for key in defaults.dictionaryRepresentation().keys
+    where key.hasPrefix("download.total.") || key.hasPrefix("download.paused.") {
+      defaults.removeObject(forKey: key)
+    }
+    let documents = rootDirectory.deletingLastPathComponent()
+    DispatchQueue.global(qos: .utility).async {
+      let fm = FileManager.default
+      for file in (try? fm.contentsOfDirectory(at: documents, includingPropertiesForKeys: nil)) ?? []
+      where file.pathExtension == "part" || file.lastPathComponent == "activeDownloads.plist" {
+        try? fm.removeItem(at: file)
+      }
+    }
+  }
+
+  // MARK: - Helpers
+
+  static func sanitize(_ id: String) -> String {
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+    let cleaned = String(id.unicodeScalars.map { allowed.contains($0) && $0.isASCII ? Character($0) : "_" })
+    return cleaned.isEmpty ? "download" : cleaned
+  }
+
+  /// "<downloadID>/<fileID>" -> parts (the download id never contains "/").
+  static func parse(_ description: String?) -> (String, String)? {
+    guard let description, let slash = description.firstIndex(of: "/") else { return nil }
+    return (String(description[..<slash]), String(description[description.index(after: slash)...]))
+  }
+
+  // MARK: - URLSessionDownloadDelegate (delegate queue)
+
+  public func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                         didFinishDownloadingTo location: URL) {
+    guard let (downloadID, fileID) = Self.parse(downloadTask.taskDescription) else { return }
+    let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+    let size = HLSDownloadManifest<Meta>.fileSize(location)
+    // Never store an error page: only a non-empty 2xx body counts.
+    guard (200..<300).contains(status), size > 0 else {
+      moveResults[downloadTask.taskIdentifier] = .failed(status: status)
+      return
+    }
+    // The temp file disappears when this method returns, so the move must happen right here.
+    let destination = rootDirectory.appendingPathComponent(downloadID).appendingPathComponent(fileID)
+    let fm = FileManager.default
+    do {
+      // No intermediate directories are created: a missing folder means the download was cancelled.
+      guard fm.fileExists(atPath: destination.deletingLastPathComponent().path) else {
+        moveResults[downloadTask.taskIdentifier] = .cancelled
+        return
+      }
+      if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
+      try fm.moveItem(at: location, to: destination)
+      moveResults[downloadTask.taskIdentifier] = .saved(size)
+    } catch {
+      Logger.kit.error("[DOWNLOAD] could not store \(fileID): \(error)")
+      moveResults[downloadTask.taskIdentifier] = .failed(status: nil)
+    }
+  }
+
   public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-    if let error = error, let url = task.originalRequest?.url {
-      Logger.kit.debug("[DOWNLOAD] Download error for \(url): \(error)")
-      completeDownload(url)
+    guard let (downloadID, fileID) = Self.parse(task.taskDescription) else { return }
+    let stored = moveResults.removeValue(forKey: task.taskIdentifier)
+    let outcome: TaskOutcome
+    if let error {
+      outcome = (error as? URLError)?.code == .cancelled ? .cancelled : .failed(status: nil)
+      if case .failed = outcome { Logger.kit.error("[DOWNLOAD] \(fileID) failed: \(error.localizedDescription)") }
+    } else {
+      outcome = stored ?? .failed(status: nil)
+    }
+    DispatchQueue.main.async {
+      self.handle(outcome, downloadID: downloadID, fileID: fileID, task: task)
+    }
+  }
+
+  public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+    DispatchQueue.main.async {
+      self.backgroundCompletionHandler?()
+      self.backgroundCompletionHandler = nil
     }
   }
 }

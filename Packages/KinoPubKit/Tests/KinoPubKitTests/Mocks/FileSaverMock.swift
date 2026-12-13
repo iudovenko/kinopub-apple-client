@@ -25,6 +25,8 @@ class FileSaverMock: FileSaving {
     }
   }
 
+  func removeFile(at sourceURL: URL) throws {}
+
   func getDocumentsDirectoryURL(forFilename filename: String) -> URL {
     // Provide a mock URL for testing purposes
     return URL(string: "file:///path/to/documents/")!.appendingPathComponent(filename)

@@ -7,7 +7,6 @@
 import SwiftUI
 import KinoPubBackend
 import KinoPubKit
-import SkeletonUI
 
 struct ProfileView: View {
   
@@ -15,8 +14,6 @@ struct ProfileView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
   @StateObject private var model: ProfileModel
-  @AppStorage("selectedLanguage") private var selectedLanguage: String = (Locale.current.language.languageCode?.identifier ?? "en")
-
   @State private var showLogoutAlert: Bool = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
@@ -25,71 +22,84 @@ struct ProfileView: View {
   
   var body: some View {
     NavigationStack {
-      ZStack {
-        Color.KinoPub.background.edgesIgnoringSafeArea(.all)
-        VStack(alignment: .leading) {
-          Form {
-            Section {
-              LabeledContent("User Name", value: model.userData.username)
-                .skeleton(enabled: model.userData.skeleton ?? false)
-              LabeledContent("User Subscription", value: "\(model.userData.subscription.days) \("days".localized)")
-                .skeleton(enabled: model.userData.skeleton ?? false)
-              LabeledContent("Registration Date", value: "\(model.userData.registrationDateFormatted)")
-                .skeleton(enabled: model.userData.skeleton ?? false)
-              LabeledContent("App version", value: Bundle.main.appVersionLong)
+      Form {
+        if model.loadFailed {
+          Section {
+            ContentUnavailableView {
+              Label("Error_Server", systemImage: "wifi.exclamationmark")
+            } actions: {
+              Button("Error_Retry") { model.fetch() }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.KinoPub.accent)
             }
-              
-            languageSection
-              
-            Section {
-              Button(action: {
-                showLogoutAlert = true
-              }, label: {
-                Text("Logout").foregroundStyle(Color.red)
-              })
-              .skeleton(enabled: model.userData.skeleton ?? false)
-#if os(macOS)
-              .buttonStyle(PlainButtonStyle())
-#endif
-            }
+            .listRowBackground(Color.clear)
           }
-          .scrollContentBackground(.hidden)
-          .background(Color.KinoPub.background)
+        }
+        Section {
+          HStack(spacing: 16) {
+            Image(systemName: "person.crop.circle.fill")
+              .font(.largeTitle)
+              .imageScale(.large)
+              .foregroundStyle(Color.KinoPub.accent)
+              .accessibilityHidden(true)
+            Text(model.userData.username)
+              .font(.title3.weight(.semibold))
+          }
+          .padding(.vertical, 4)
+          .skeleton(enabled: model.userData.skeleton ?? false)
+
+          LabeledContent("Profile_Subscription", value: "\(model.userData.subscription.days) \("days".localized)")
+            .skeleton(enabled: model.userData.skeleton ?? false)
+          LabeledContent("Registration Date", value: "\(model.userData.registrationDateFormatted)")
+            .skeleton(enabled: model.userData.skeleton ?? false)
+        }
+
+        Section {
+          NavigationLink {
+            HistoryView()
+          } label: {
+            Label("History_Title", systemImage: "clock.arrow.circlepath")
+          }
+        }
+
+        languageSection
+
+        Section {
+          Button("Logout", role: .destructive) {
+            showLogoutAlert = true
+          }
+          .skeleton(enabled: model.userData.skeleton ?? false)
+          .confirmationDialog("Are you sure?", isPresented: $showLogoutAlert, titleVisibility: .visible) {
+            Button("Logout", role: .destructive) { model.logout() }
+            Button("Cancel", role: .cancel) { }
+          }
+#if os(macOS)
+          .buttonStyle(PlainButtonStyle())
+#endif
+        } footer: {
+          Text("\(String(localized: "App version")) \(Bundle.main.appVersionLong)")
         }
       }
+      .scrollContentBackground(.hidden)
+      .background(Color.KinoPub.background)
       .navigationTitle("Profile")
-      .onAppear(perform: {
-        model.fetch()
-      })
-      .alert("Are you sure?", isPresented: $showLogoutAlert) {
-        Button("Logout", role: .destructive) { model.logout() }
-        Button("Cancel", role: .cancel) { }
-      }
-      .alert(isPresented: $model.shouldShowExitAlert) {
-        Alert(
-          title: Text("Restarting the app"),
-          message: Text("The app will restart to apply the language change."),
-          primaryButton: .default(Text("OK")) {
-            exit(0)
-          },
-          secondaryButton: .cancel()
-        )
-      }
+      .task { await model.loadIfNeeded() }
+      .refreshable { await model.reload() }
     }
   }
-    private var languageSection: some View {
-        Section(header: Text("Language")) {
-            Picker("Select Language", selection: $selectedLanguage) {
-                ForEach(model.availableLanguages.keys.sorted(), id: \.self) { key in
-                    Text(model.availableLanguages[key] ?? key).tag(key)
-                }
-            }
-            .pickerStyle(MenuPickerStyle())
-            .onChange(of: selectedLanguage) { newLanguage in
-                model.changeLanguage(to: newLanguage)
-            }
-        }
+
+  /// The app language is a per-app system setting since iOS 16, so send the user there instead of restarting the app.
+  private var languageSection: some View {
+    Section {
+#if os(iOS)
+      Button {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+      } label: {
+        Label("Language", systemImage: "globe")
+      }
+#endif
     }
+  }
 }
 
 struct ProfileView_Previews: PreviewProvider {

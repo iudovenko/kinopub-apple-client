@@ -13,6 +13,7 @@ struct PlayerView: View {
   
   @StateObject private var playerManager: PlayerManager
   @State private var hideNavigationBar = false
+  @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @Environment(\.dismiss) private var dismiss
   @EnvironmentObject var navigationState: NavigationState
   
@@ -21,17 +22,20 @@ struct PlayerView: View {
   }
   
   var body: some View {
-    GeometryReader { _ in
-      ZStack(alignment: .top) {
-        videoPlayer
-        backButton
-        if let continueTime = playerManager.continueTime {
-          continueWatching(to: continueTime)
-        }
+    ZStack(alignment: .top) {
+      // Only the video bleeds under the system bars; controls respect the safe area (notch, home indicator, rounded corners).
+      videoPlayer
+        .ignoresSafeArea()
+      backButton
+      topTrailingControls
+      statusOverlay
+      if let continueTime = playerManager.continueTime {
+        continueWatching(to: continueTime)
       }
-      .ignoresSafeArea(.all)
     }
-    .ignoresSafeArea(.all)
+    .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
+      if playerManager.playbackFailed { playerManager.retryPlayback() }
+    }
 #if os(macOS)
     .toolbar(.hidden, for: .windowToolbar)
     .onAppear(perform: {
@@ -41,13 +45,13 @@ struct PlayerView: View {
 #if os(iOS)
     .navigationBarHidden(true)
     .toolbar(.hidden, for: .tabBar)
-    .onChange(of: playerManager.isPlaying) { isPlaying in
+    .onChange(of: playerManager.isPlaying) { _, isPlaying in
       hideNavigationBar = isPlaying
     }
     .onAppear(perform: {
       UIApplication.shared.isIdleTimerDisabled = true
-      UIDevice.current.setValue(UIInterfaceOrientation.landscapeLeft.rawValue, forKey: "orientation")
       AppDelegate.orientationLock = .landscape
+      requestOrientation(.landscape)
       toggleSidebar()
       Task {
         await playerManager.fetchWatchMark()
@@ -56,12 +60,20 @@ struct PlayerView: View {
     .onDisappear(perform: {
       UIApplication.shared.isIdleTimerDisabled = false
       AppDelegate.orientationLock = .all
-      UIDevice.current.setValue(UIDevice.current.orientation.rawValue, forKey: "orientation")
-      UIViewController.attemptRotationToDeviceOrientation()
+      requestOrientation(.all)
     })
 #endif
   }
   
+#if os(iOS)
+  /// Asks the window scene to rotate to (or release) the given orientations.
+  private func requestOrientation(_ mask: UIInterfaceOrientationMask) {
+    guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return }
+    scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+    scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+  }
+#endif
+
   var videoPlayer: some View {
     VideoPlayer(player: playerManager.player)
       .onAppear(perform: {
@@ -69,26 +81,113 @@ struct PlayerView: View {
       })
   }
   
+  /// Spinner while buffering and a retry prompt if recovery failed.
+  @ViewBuilder
+  var statusOverlay: some View {
+    if playerManager.playbackFailed {
+      VStack(spacing: 14) {
+        Image(systemName: "wifi.exclamationmark").font(.largeTitle)
+        Text("Player_Error").font(.headline)
+        Button("Player_Retry") { playerManager.retryPlayback() }
+          .buttonStyle(.borderedProminent)
+          .tint(Color.KinoPub.accent)
+      }
+      .padding(28)
+      .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if playerManager.isBuffering {
+      ProgressView()
+        .controlSize(.large)
+        .tint(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .allowsHitTesting(false)
+    }
+  }
+
   var backButton: some View {
     HStack(alignment: .top) {
       Button(action: { dismiss() }, label: {
+        // Fade only the glyph: a view with opacity 0 stops receiving taps, which made "back" unusable while playing.
         Image(systemName: "chevron.backward")
-          .font(.system(size: 24))
-          .tint(Color.KinoPub.accent)
+          .font(.title2)
+          .opacity(hideNavigationBar ? 0.0 : 1.0)
       })
+      .accessibilityLabel("Player_Back")
 #if os(macOS)
       .buttonStyle(PlainButtonStyle())
 #endif
-      .frame(width: 70, height: 70)
-      .padding(.leading, 32)
-      .padding(.top, 16)
+      .frame(minWidth: 60, minHeight: 60)
+      .padding(.leading, 8)
       .contentShape(Rectangle())
       Spacer()
     }
     .fixedSize(horizontal: false, vertical: true)
-    .opacity(hideNavigationBar ? 0.0 : 1.0)
   }
   
+  /// Quality menu and autoplay switch. Audio / subtitle menus stay native.
+  var topTrailingControls: some View {
+    GlassEffectContainer(spacing: 12) {
+      HStack(spacing: 12) {
+        qualityMenu
+        autoplayButton
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .trailing)
+    .padding(.trailing, 16)
+    .padding(.top, 12)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  @ViewBuilder
+  var qualityMenu: some View {
+    if !playerManager.qualities.isEmpty {
+      Menu {
+        Button { playerManager.selectQuality(nil) } label: {
+          qualityRow(Text("Quality_Auto"), selected: playerManager.selectedQuality == nil)
+        }
+        ForEach(playerManager.qualities, id: \.self) { quality in
+          Button { playerManager.selectQuality(quality) } label: {
+            qualityRow(Text(quality), selected: playerManager.selectedQuality == quality)
+          }
+        }
+      } label: {
+        Label(playerManager.selectedQuality ?? String(localized: "Quality_Auto"), systemImage: "slider.horizontal.3")
+          .font(.subheadline.weight(.semibold))
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .glassEffect(.regular.interactive(), in: .capsule)
+          .opacity(hideNavigationBar ? 0.0 : 1.0)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func qualityRow(_ title: Text, selected: Bool) -> some View {
+    if selected {
+      Label { title } icon: { Image(systemName: "checkmark") }
+    } else {
+      title
+    }
+  }
+
+  @ViewBuilder
+  var autoplayButton: some View {
+    if playerManager.hasNextEpisode {
+      Group {
+        Button { autoplayNext.toggle() } label: {
+          Label(autoplayNext ? "Autoplay_On" : "Autoplay_Off",
+                systemImage: autoplayNext ? "forward.end.circle.fill" : "forward.end.circle")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .opacity(hideNavigationBar ? 0.0 : 1.0)
+        }
+        .tint(autoplayNext ? Color.KinoPub.accent : .white)
+      }
+    }
+  }
+
   func continueWatching(to continueTime: TimeInterval) -> some View {
     VStack(alignment: .center) {
       Spacer()
@@ -97,8 +196,9 @@ struct PlayerView: View {
       }, onCancelContinueWatching: {
         playerManager.cancelContinueWatching()
       })
-      .frame(width: 180, height: 50)
-      .padding(.bottom, 50)
+      .frame(minWidth: 180)
+      .fixedSize()
+      .padding(.bottom, 24)
     }
     
   }

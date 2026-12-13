@@ -2,61 +2,78 @@
 //  ContentItemRatingView.swift
 //
 //
-//  Created by Kirill Kunst on 24.07.2023.
+//  Created by Kirill Kunst on 22.07.2023.
 //
 
 import Foundation
 import SwiftUI
-import SkeletonUI
+
+/// Compact rating badge shown over a poster. Scores that are missing or zero are hidden.
 public struct ContentItemRatingView: View {
 
   var imdbScore: Double?
   var kinopoiskScore: Double?
 
+  public init(imdbScore: Double?, kinopoiskScore: Double?) {
+    self.imdbScore = imdbScore
+    self.kinopoiskScore = kinopoiskScore
+  }
+
   public var body: some View {
-    HStack {
-      imdbImage
-      imdbRating
-      kpImage
-      kpRating
+    // Both scores when there is room (iPad), otherwise just the first available one.
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 4) {
+        if let kinopoiskBadge { kinopoiskBadge }
+        if let imdbBadge { imdbBadge }
+      }
+      HStack(spacing: 4) {
+        if let kinopoiskBadge { kinopoiskBadge } else if let imdbBadge { imdbBadge }
+      }
     }
-    .padding(.horizontal, 15)
-    .padding(.vertical, 4)
-    .background(Color.KinoPub.selectionBackground)
-    .cornerRadius(8)
-    .opacity(isEmpty ? 0 : 1)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: accessibilityText))
   }
 
-  var isEmpty: Bool {
-    imdbScore == nil && kinopoiskScore == nil
+  private var kinopoiskBadge: ScoreBadge? {
+    guard let kinopoiskScore, kinopoiskScore > 0 else { return nil }
+    return ScoreBadge(label: "КП", labelColor: .orange, score: kinopoiskScore.scoreFormatted)
   }
 
-  var imdbImage: some View {
-    Image("imdb", bundle: .module)
-      .resizable()
-      .tint(.white)
-      .colorInvert()
-      .frame(width: 24, height: 24)
+  private var imdbBadge: ScoreBadge? {
+    guard let imdbScore, imdbScore > 0 else { return nil }
+    return ScoreBadge(label: "IMDb", labelColor: .yellow, score: imdbScore.scoreFormatted)
   }
 
-  var kpImage: some View {
-    Image("kinopoisk", bundle: .module)
-      .resizable()
-      .frame(width: 20, height: 20)
-  }
-
-  var imdbRating: some View {
-    Text("\(imdbScore?.scoreFormatted ?? "0.0")")
-      .foregroundColor(.white)
-  }
-
-  var kpRating: some View {
-    Text("\(kinopoiskScore?.scoreFormatted ?? "0.0")")
-      .foregroundColor(.white)
+  var accessibilityText: String {
+    [imdbScore.flatMap { $0 > 0 ? "IMDb \($0.scoreFormatted)" : nil },
+     kinopoiskScore.flatMap { $0 > 0 ? "Kinopoisk \($0.scoreFormatted)" : nil }]
+      .compactMap { $0 }
+      .joined(separator: ", ")
   }
 
 }
 
+private struct ScoreBadge: View {
+  let label: String
+  let labelColor: Color
+  let score: String
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Text(label)
+        .font(.system(size: 9, weight: .heavy))
+        .foregroundStyle(labelColor)
+      Text(score)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.primary)
+    }
+    .padding(.horizontal, 7)
+    .padding(.vertical, 4)
+    .background(.ultraThinMaterial, in: Capsule())
+  }
+}
+
 #Preview {
-  ContentItemRatingView(imdbScore: 5.0, kinopoiskScore: 5.0)
+  ContentItemRatingView(imdbScore: 5.0, kinopoiskScore: 7.5)
+    .padding()
 }

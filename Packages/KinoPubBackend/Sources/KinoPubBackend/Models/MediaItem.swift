@@ -119,11 +119,11 @@ public extension MediaItem {
 public extension MediaItem {
 
   var downloadableURL: URL {
-    URL(string: videos?.last?.files.first?.url.http ?? "")!
+    URL(string: videos?.last?.files.first?.url.http ?? "") ?? URL(string: "about:blank")!
   }
   
   var watchableURL: URL {
-    URL(string: videos?.first?.files.first?.url.hls4 ?? "")!
+    URL(string: videos?.first?.files.first?.url.hls4 ?? "") ?? URL(string: "about:blank")!
   }
   
 }

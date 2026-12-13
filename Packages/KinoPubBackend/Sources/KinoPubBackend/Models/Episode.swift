@@ -23,6 +23,12 @@ public class Episode: Codable, Hashable, Identifiable {
   public let files: [FileInfo]
   public var seasonNumber: Int?
   public var mediaId: Int?
+  /// The episode that follows this one (possibly in the next season). Set by the app after loading the item; not decoded.
+  public var nextEpisode: Episode?
+
+  private enum CodingKeys: String, CodingKey {
+    case id, title, thumbnail, duration, tracks, number, ac3, audios, watched, watching, subtitles, files, seasonNumber, mediaId
+  }
   
   public var fixedTitle: String {
     if title.isEmpty {

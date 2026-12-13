@@ -6,78 +6,80 @@
 //
 
 import Foundation
-import KinoPubLogging
-import OSLog
 
-/// `Download` represents a downloadable resource. It provides methods for controlling the download,
-/// such as pausing and resuming, and notifies about the progress through a progress handler.
-public class Download<Meta: Codable & Equatable>: ObservableObject {
-  /// The state of the download, such as not started, queued, in progress, or paused.
+/// One HLS download (an episode or a movie) as seen by the UI. All transfer logic lives in `DownloadManager`;
+/// this object holds the per-download bookkeeping and publishes progress. Main thread only.
+public final class Download<Meta: Codable & Equatable>: ObservableObject, Identifiable {
   public enum State: String {
-    case notStarted
+    /// Waiting for the playlists / the first segments.
     case queued
     case inProgress
+    /// Paused by the user (persisted across launches).
     case paused
+    /// Retries are exhausted; `resume()` continues with the missing segments.
+    case failed
   }
-  
-  /// URL for the download
-  public let url: URL
-  
-  /// The current state of the download.
-  public private(set) var state: State = .notStarted
-  
-  /// Progress value
-  @Published public private(set) var progress: Float = 0.0
-  
-  /// Public metadata
-  public let metadata: Meta
-  
-  // - Internal
-  internal var task: URLSessionDownloadTask?
-  
-  private var resumeData: Data?
-  
-  private let manager: any DownloadManaging
-  
-  /// Initializes a `Download` object.
-  /// - Parameters:
-  ///   - url: The URL of the resource to be downloaded.
-  ///   - metadata: Metadata associated with the download.
-  ///   - manager: An object that conforms to `DownloadManaging` to manage the download session.
-  public init(url: URL, metadata: Meta, manager: any DownloadManaging) {
-    self.url = url
-    self.metadata = metadata
-    self.manager = manager
-    self.state = .queued
-    Logger.kit.debug("[DOWNLOAD] Download for url: \(url) is queued")
-  }
-  
-  /// Pauses the download. If the download is already paused or not in progress, this method has no effect.
-  public func pause() {
-    task?.cancel(byProducingResumeData: { [weak self] data in
-      self?.resumeData = data
-      self?.state = .paused
-      Logger.kit.debug("[DOWNLOAD] Download for url: \(self?.url.absoluteString ?? "") is paused")
-    })
-    task = nil
-  }
-  
-  /// Resumes the download. If the download is already in progress, this method has no effect.
-  public func resume() {
-    if let resumeData = self.resumeData {
-      task = manager.session.downloadTask(withResumeData: resumeData)
-    } else {
-      task = manager.session.downloadTask(with: URLRequest(url: url))
-    }
-    state = .inProgress
-    Logger.kit.debug("[DOWNLOAD] Download for url: \(self.url) is in progress")
-    task?.resume()
-  }
-  
-  internal func updateProgress(_ progress: Float) {
-    self.progress = progress
-  }
-  
-}
 
-extension Download: Identifiable {}
+  /// Stable id, also the directory name in Documents/Downloads.
+  public let id: String
+
+  @Published public internal(set) var state: State
+  /// Finished files / all files (0...1).
+  @Published public internal(set) var progress: Float = 0
+  /// Bytes of the finished files.
+  @Published public internal(set) var writtenBytes: Int64 = 0
+  /// Estimated total size: extrapolated from the finished files, or BANDWIDTH * duration before that.
+  @Published public internal(set) var totalBytes: Int64 = 0
+
+  public var metadata: Meta { manifest.metadata }
+  public var masterURL: URL { manifest.masterURL }
+  public var selection: HLSDownloadSelection { manifest.selection }
+
+  // MARK: Bookkeeping (used by the manager)
+
+  var manifest: HLSDownloadManifest<Meta>
+  let directory: URL
+  /// File id -> its running transfer.
+  var inFlight: [String: URLSessionTask] = [:]
+  /// File id -> failed attempts so far.
+  var attempts: [String: Int] = [:]
+  var isPreparing = false
+  var isFinalizing = false
+  var lastPlanRefresh: Date?
+  var validationRounds = 0
+  var saveScheduled = false
+  weak var manager: DownloadManager<Meta>?
+
+  init(manifest: HLSDownloadManifest<Meta>, directory: URL, manager: DownloadManager<Meta>) {
+    self.manifest = manifest
+    self.directory = directory
+    self.manager = manager
+    self.id = manifest.id
+    self.state = manifest.isPaused ? .paused : .queued
+    updateProgress()
+  }
+
+  // MARK: Control
+
+  /// Stops the running transfers; finished segments stay on disk.
+  public func pause() { manager?.pause(self) }
+
+  /// Continues with the missing segments (also the "retry" of a failed download).
+  public func resume() { manager?.resume(self) }
+
+  /// Stops the download and deletes everything downloaded so far.
+  public func cancel() { manager?.removeDownload(id: id) }
+
+  func updateProgress() {
+    let total = manifest.files?.count ?? 0
+    let done = manifest.completedSizes.count
+    let bytes = manifest.completedSizes.values.reduce(0, +)
+    writtenBytes = bytes
+    progress = total > 0 ? Float(done) / Float(total) : 0
+    if done > 0, total > 0 {
+      totalBytes = Int64(Double(bytes) * Double(total) / Double(done))
+    } else {
+      totalBytes = manifest.estimatedBytes
+    }
+  }
+}

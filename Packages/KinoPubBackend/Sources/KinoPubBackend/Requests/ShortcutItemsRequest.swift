@@ -10,10 +10,10 @@ import Foundation
 public struct ShortcutItemsRequest: Endpoint {
 
   private var shortcut: MediaShortcut
-  private var contentType: MediaType
+  private var contentType: MediaType?
   private var page: Int?
 
-  public init(shortcut: MediaShortcut, contentType: MediaType, page: Int? = nil) {
+  public init(shortcut: MediaShortcut, contentType: MediaType?, page: Int? = nil) {
     self.shortcut = shortcut
     self.contentType = contentType
     self.page = page
@@ -28,9 +28,8 @@ public struct ShortcutItemsRequest: Endpoint {
   }
 
   public var parameters: [String: Any]? {
-    var params = [
-      "type": contentType.rawValue
-    ]
+    var params = [String: String]()
+    if let contentType { params["type"] = contentType.rawValue }
 
     if let page = page {
       params["page"] = "\(page)"

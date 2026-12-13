@@ -20,6 +20,8 @@ class BookmarksCatalog: ObservableObject {
   private var bag = Set<AnyCancellable>()
 
   @Published public var items: [Bookmark] = Bookmark.skeletonMock()
+  @Published public var loadFailed: Bool = false
+  @Published public var isLoaded: Bool = false
 
   init(itemsService: VideoContentService, authState: AuthState, errorHandler: ErrorHandler) {
     self.contentService = itemsService
@@ -35,9 +37,16 @@ class BookmarksCatalog: ObservableObject {
 
     do {
       items = try await contentService.fetchBookmarks().items
+      loadFailed = false
+      isLoaded = true
     } catch {
       Logger.app.debug("fetch bookmarks error: \(error)")
-      errorHandler.setError(error)
+      if items.contains(where: { $0.skeleton ?? false }) {
+        items = []
+        loadFailed = true
+      } else {
+        errorHandler.setError(error)
+      }
     }
   }
 
@@ -46,6 +55,7 @@ class BookmarksCatalog: ObservableObject {
   @Sendable @MainActor
   func refresh() async {
     items = Bookmark.skeletonMock()
+    loadFailed = false
     Logger.app.debug("refetch bookmarks")
     await fetchItems()
   }

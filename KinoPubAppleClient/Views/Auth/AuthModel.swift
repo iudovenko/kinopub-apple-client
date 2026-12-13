@@ -41,7 +41,17 @@ class AuthModel: ObservableObject {
         scheduleCheck(for: response)
       } catch {
         handleError(error)
+        retryFetchDeviceCode()
       }
+    }
+  }
+
+  /// The backend is sometimes slow or returns 5xx; retry instead of leaving the code field empty.
+  private func retryFetchDeviceCode() {
+    Task {
+      try? await Task.sleep(nanoseconds: 5 * 1_000_000_000)
+      guard deviceCode.isEmpty else { return }
+      fetchDeviceCode()
     }
   }
 
@@ -74,24 +84,48 @@ class AuthModel: ObservableObject {
 
     Logger.app.debug("schedule next token scheck...")
     Task {
-      try await Task.sleep(nanoseconds: timeout * 1_000_000_000)
-      try await requestToken(by: response)
+      do {
+        try await Task.sleep(nanoseconds: timeout * 1_000_000_000)
+        try await requestToken(by: response)
+      } catch is CancellationError {
+        // The screen went away; nothing to poll anymore.
+      } catch {
+        handleError(error, response: response)
+      }
     }
   }
 
   private func handleError(_ error: Error, response: VerificationResponse? = nil) {
     Logger.app.debug("got error: \(error)")
 
-    guard let error = error as? APIClientError else {
+    guard let apiError = error as? APIClientError else {
+      // Transport errors (timeouts, offline): keep polling if we already have a code, and tell the user.
+      if let response {
+        scheduleCheck(for: response)
+        return
+      }
+      errorHandler.setError(error)
       return
     }
 
-    if let response, error.isAuthorizationPending {
-      scheduleCheck(for: response)
-      return
+    if let response {
+      switch apiError {
+      case .networkError(let underlying) where underlying is BackendError:
+        // A definitive answer from the backend: keep polling only while authorization is pending.
+        if apiError.isAuthorizationPending {
+          scheduleCheck(for: response)
+          return
+        }
+      case .networkError, .decodingError:
+        // Transient failure (timeout, 502 HTML page instead of JSON): keep polling, don't lose the activation.
+        scheduleCheck(for: response)
+        return
+      default:
+        break
+      }
     }
 
-    errorHandler.setError(error)
+    errorHandler.setError(apiError)
   }
 
 }

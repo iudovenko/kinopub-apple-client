@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CC9A00012B0000000000C001 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000C002 /* NetworkMonitor.swift */; };
+		CC9A00012B0000000000B001 /* EpisodesDownloadSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000B002 /* EpisodesDownloadSheet.swift */; };
+		CC9A00012B0000000000D011 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000D012 /* HistoryView.swift */; };
+		CC9A00012B0000000000A001 /* ContinueWatchingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000A002 /* ContinueWatchingView.swift */; };
 		CC01461B2A783DF900F858AF /* NavigationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01461A2A783DF900F858AF /* NavigationState.swift */; };
 		CC01461D2A783EEF00F858AF /* NavigationTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01461C2A783EEF00F858AF /* NavigationTabs.swift */; };
 		CC01461F2A783F8400F858AF /* Routes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01461E2A783F8400F858AF /* Routes.swift */; };
@@ -38,12 +42,6 @@
 		CC71E7062A6DD119004AFB3F /* KinoPubKit in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7052A6DD119004AFB3F /* KinoPubKit */; };
 		CC71E7082A6DD119004AFB3F /* KinoPubLogging in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7072A6DD119004AFB3F /* KinoPubLogging */; };
 		CC71E70A2A6DD119004AFB3F /* KinoPubUI in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7092A6DD119004AFB3F /* KinoPubUI */; };
-		CC71E70D2A6DD56A004AFB3F /* SkeletonUI in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E70C2A6DD56A004AFB3F /* SkeletonUI */; };
-		CC71E70F2A6DD5B1004AFB3F /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = CC71E70E2A6DD5B1004AFB3F /* GoogleService-Info.plist */; };
-		CC71E7122A6DD62E004AFB3F /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7112A6DD62E004AFB3F /* FirebaseAnalytics */; };
-		CC71E7142A6DD62E004AFB3F /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7132A6DD62E004AFB3F /* FirebaseCrashlytics */; };
-		CC71E71E2A6DD62E004AFB3F /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E71D2A6DD62E004AFB3F /* FirebaseRemoteConfig */; };
-		CC71E7202A6DD62E004AFB3F /* FirebaseRemoteConfigSwift in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E71F2A6DD62E004AFB3F /* FirebaseRemoteConfigSwift */; };
 		CC71E7262A6DD643004AFB3F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC71E7252A6DD643004AFB3F /* AppDelegate.swift */; };
 		CC748DEE2A83CCA200D87C0C /* UserServiceImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC748DED2A83CCA200D87C0C /* UserServiceImpl.swift */; };
 		CC7734482A86BBBC00FE56CF /* TabsNavigationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7734472A86BBBC00FE56CF /* TabsNavigationView.swift */; };
@@ -51,9 +49,7 @@
 		CC78FC4A2A82D5D100C5BDFD /* DownloadedItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC78FC492A82D5D100C5BDFD /* DownloadedItemView.swift */; };
 		CC7FCE872A72ACB700DFC0A9 /* AuthModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7FCE862A72ACB700DFC0A9 /* AuthModel.swift */; };
 		CC7FCE8C2A72D23600DFC0A9 /* APIClientError+Description.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7FCE8B2A72D23600DFC0A9 /* APIClientError+Description.swift */; };
-		CC7FCE942A730DA400DFC0A9 /* PopupView in Frameworks */ = {isa = PBXBuildFile; productRef = CC7FCE932A730DA400DFC0A9 /* PopupView */; };
 		CC8202FD2A8656E70041079A /* BestVideoQualityFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8202FC2A8656E70041079A /* BestVideoQualityFinder.swift */; };
-		CC8203002A8657BA0041079A /* Reachability in Frameworks */ = {isa = PBXBuildFile; productRef = CC8202FF2A8657BA0041079A /* Reachability */; };
 		CC8203022A86BB0F0041079A /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8203012A86BB0F0041079A /* SidebarView.swift */; };
 		CC844A9B2A7D0DF100E2495A /* FilterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC844A9A2A7D0DF100E2495A /* FilterView.swift */; };
 		CC844A9D2A7D0E1700E2495A /* FilterModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC844A9C2A7D0E1700E2495A /* FilterModel.swift */; };
@@ -94,9 +90,24 @@
 		CCF388432A71CB3F00242581 /* AccessTokenPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388422A71CB3F00242581 /* AccessTokenPlugin.swift */; };
 		CCFBE1582A86BD91001CBEC1 /* Sidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCFBE1572A86BD91001CBEC1 /* Sidebar.swift */; };
 		CCFDF43E2A828B6B0035D8E0 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCFDF43D2A828B6B0035D8E0 /* Providers.swift */; };
+		CC9A00012B0000000000E010 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E011 /* SearchView.swift */; };
+		CC9A00012B0000000000E012 /* SearchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E013 /* SearchModel.swift */; };
+		CC9A00012B0000000000E014 /* SearchResultRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E015 /* SearchResultRow.swift */; };
+		CC9A00012B0000000000E016 /* RecentSearches.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E017 /* RecentSearches.swift */; };
+		CC9A00012B0000000000E018 /* ShelfLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E019 /* ShelfLoader.swift */; };
+		CC9A00012B0000000000E01A /* DiscoverShelves.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E01B /* DiscoverShelves.swift */; };
+		CC9A00012B0000000000E01C /* PagedItemsGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E01D /* PagedItemsGridView.swift */; };
+		CC9A00012B0000000000E01E /* CollectionsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E01F /* CollectionsModel.swift */; };
+		CC9A00012B0000000000E020 /* CollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E021 /* CollectionsView.swift */; };
+		CC9A00012B0000000000E022 /* CollectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E023 /* CollectionDetailView.swift */; };
+		CC9A00012B0000000000E024 /* CollectionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9A00012B0000000000E025 /* CollectionCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		CC9A00012B0000000000C002 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000B002 /* EpisodesDownloadSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodesDownloadSheet.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000D012 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000A002 /* ContinueWatchingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinueWatchingView.swift; sourceTree = "<group>"; };
 		CC01461A2A783DF900F858AF /* NavigationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationState.swift; sourceTree = "<group>"; };
 		CC01461C2A783EEF00F858AF /* NavigationTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTabs.swift; sourceTree = "<group>"; };
 		CC01461E2A783F8400F858AF /* Routes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Routes.swift; sourceTree = "<group>"; };
@@ -126,7 +137,6 @@
 		CC71E6FB2A6C0678004AFB3F /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		CC71E6FE2A6C069D004AFB3F /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
 		CC71E7002A6DD043004AFB3F /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
-		CC71E70E2A6DD5B1004AFB3F /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		CC71E7252A6DD643004AFB3F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		CC748DED2A83CCA200D87C0C /* UserServiceImpl.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UserServiceImpl.swift; sourceTree = "<group>"; };
 		CC7734472A86BBBC00FE56CF /* TabsNavigationView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TabsNavigationView.swift; sourceTree = "<group>"; };
@@ -179,6 +189,17 @@
 		CCF388422A71CB3F00242581 /* AccessTokenPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessTokenPlugin.swift; sourceTree = "<group>"; };
 		CCFBE1572A86BD91001CBEC1 /* Sidebar.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Sidebar.swift; sourceTree = "<group>"; };
 		CCFDF43D2A828B6B0035D8E0 /* Providers.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E011 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E013 /* SearchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchModel.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E015 /* SearchResultRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchResultRow.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E017 /* RecentSearches.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentSearches.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E019 /* ShelfLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfLoader.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E01B /* DiscoverShelves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverShelves.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E01D /* PagedItemsGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagedItemsGridView.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E01F /* CollectionsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionsModel.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E021 /* CollectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionsView.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E023 /* CollectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionDetailView.swift; sourceTree = "<group>"; };
+		CC9A00012B0000000000E025 /* CollectionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -186,18 +207,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CC71E70D2A6DD56A004AFB3F /* SkeletonUI in Frameworks */,
 				CC71E7082A6DD119004AFB3F /* KinoPubLogging in Frameworks */,
-				CC71E71E2A6DD62E004AFB3F /* FirebaseRemoteConfig in Frameworks */,
-				CC71E7122A6DD62E004AFB3F /* FirebaseAnalytics in Frameworks */,
-				CC71E7142A6DD62E004AFB3F /* FirebaseCrashlytics in Frameworks */,
 				CC71E7062A6DD119004AFB3F /* KinoPubKit in Frameworks */,
 				CC71E7042A6DD119004AFB3F /* KinoPubBackend in Frameworks */,
-				CC7FCE942A730DA400DFC0A9 /* PopupView in Frameworks */,
-				CC8203002A8657BA0041079A /* Reachability in Frameworks */,
 				CCF388352A71C83500242581 /* KeychainAccess in Frameworks */,
 				CC71E70A2A6DD119004AFB3F /* KinoPubUI in Frameworks */,
-				CC71E7202A6DD62E004AFB3F /* FirebaseRemoteConfigSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -275,6 +289,7 @@
 				CC71E6FD2A6C0691004AFB3F /* Downloads */,
 				CCA5023B2AF24FB400B18283 /* macOS */,
 				CC71E6F32A6C05B4004AFB3F /* Main */,
+				CC9A00012B0000000000E026 /* Search */,
 				CCF388152A71816B00242581 /* MediaItem */,
 				CCF388162A71817300242581 /* Player */,
 				CC71E6F62A6C0600004AFB3F /* Profile */,
@@ -295,6 +310,7 @@
 		CC71E6F32A6C05B4004AFB3F /* Main */ = {
 			isa = PBXGroup;
 			children = (
+				CC9A00012B0000000000A003 /* Continue */,
 				CC844A992A7D0DE400E2495A /* Filter */,
 				CCE9C6DD2A73EA11007923C0 /* Shortcut */,
 				CCF388312A71C13900242581 /* MediaCatalog.swift */,
@@ -326,6 +342,7 @@
 			children = (
 				CCE221B22A83CE9E007AF382 /* ProfileModel.swift */,
 				CC71E6F72A6C0626004AFB3F /* ProfileView.swift */,
+				CC9A00012B0000000000D012 /* HistoryView.swift */,
 			);
 			path = Profile;
 			sourceTree = "<group>";
@@ -358,8 +375,25 @@
 				CC2115202A7AA6F8001996BD /* String+Localization.swift */,
 				CCF2ABB32AED39E0000448A8 /* WindowSettings.swift */,
 				CC87E6362B020F730096BDC3 /* PlayerTimeObserver.swift */,
+				CC9A00012B0000000000C002 /* NetworkMonitor.swift */,
 			);
 			path = Custom;
+			sourceTree = "<group>";
+		};
+		CC9A00012B0000000000A003 /* Continue */ = {
+			isa = PBXGroup;
+			children = (
+				CC9A00012B0000000000A002 /* ContinueWatchingView.swift */,
+			);
+			path = Continue;
+			sourceTree = "<group>";
+		};
+		CC9A00012B0000000000B003 /* Download */ = {
+			isa = PBXGroup;
+			children = (
+				CC9A00012B0000000000B002 /* EpisodesDownloadSheet.swift */,
+			);
+			path = Download;
 			sourceTree = "<group>";
 		};
 		CC844A992A7D0DE400E2495A /* Filter */ = {
@@ -407,7 +441,6 @@
 		CC88E1F32A6587BB00E9387F /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				CC71E70E2A6DD5B1004AFB3F /* GoogleService-Info.plist */,
 				CC88E1EA2A6586E700E9387F /* KinoPubAppleClient.entitlements */,
 				CC88E1E82A6586E700E9387F /* Assets.xcassets */,
 				CC71E6ED2A6BF92D004AFB3F /* Launch Screen.storyboard */,
@@ -541,6 +574,7 @@
 			children = (
 				CC21CEAE2AF6B61900EFCA8E /* Season */,
 				CC21CEA92AF6B45500EFCA8E /* Seasons */,
+				CC9A00012B0000000000B003 /* Download */,
 				CC0146182A7835A200F858AF /* Subviews */,
 				CCE9C6D92A73DB73007923C0 /* MediaItemView.swift */,
 				CC21151C2A7A8FA7001996BD /* MediaItemModel.swift */,
@@ -628,6 +662,32 @@
 			path = AccessToken;
 			sourceTree = "<group>";
 		};
+		CC9A00012B0000000000E027 /* Collections */ = {
+			isa = PBXGroup;
+			children = (
+				CC9A00012B0000000000E01F /* CollectionsModel.swift */,
+				CC9A00012B0000000000E021 /* CollectionsView.swift */,
+				CC9A00012B0000000000E023 /* CollectionDetailView.swift */,
+				CC9A00012B0000000000E025 /* CollectionCard.swift */,
+			);
+			path = Collections;
+			sourceTree = "<group>";
+		};
+		CC9A00012B0000000000E026 /* Search */ = {
+			isa = PBXGroup;
+			children = (
+				CC9A00012B0000000000E027 /* Collections */,
+				CC9A00012B0000000000E011 /* SearchView.swift */,
+				CC9A00012B0000000000E013 /* SearchModel.swift */,
+				CC9A00012B0000000000E015 /* SearchResultRow.swift */,
+				CC9A00012B0000000000E017 /* RecentSearches.swift */,
+				CC9A00012B0000000000E019 /* ShelfLoader.swift */,
+				CC9A00012B0000000000E01B /* DiscoverShelves.swift */,
+				CC9A00012B0000000000E01D /* PagedItemsGridView.swift */,
+			);
+			path = Search;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -649,14 +709,7 @@
 				CC71E7052A6DD119004AFB3F /* KinoPubKit */,
 				CC71E7072A6DD119004AFB3F /* KinoPubLogging */,
 				CC71E7092A6DD119004AFB3F /* KinoPubUI */,
-				CC71E70C2A6DD56A004AFB3F /* SkeletonUI */,
-				CC71E7112A6DD62E004AFB3F /* FirebaseAnalytics */,
-				CC71E7132A6DD62E004AFB3F /* FirebaseCrashlytics */,
-				CC71E71D2A6DD62E004AFB3F /* FirebaseRemoteConfig */,
-				CC71E71F2A6DD62E004AFB3F /* FirebaseRemoteConfigSwift */,
 				CCF388342A71C83500242581 /* KeychainAccess */,
-				CC7FCE932A730DA400DFC0A9 /* PopupView */,
-				CC8202FF2A8657BA0041079A /* Reachability */,
 			);
 			productName = KinoPubAppleClient;
 			productReference = CC88E1E12A6586E600E9387F /* KinoPub.app */;
@@ -687,11 +740,7 @@
 			);
 			mainGroup = CC88E1D82A6586E600E9387F;
 			packageReferences = (
-				CC71E70B2A6DD56A004AFB3F /* XCRemoteSwiftPackageReference "SkeletonUI" */,
-				CC71E7102A6DD62E004AFB3F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */,
-				CC7FCE922A730DA400DFC0A9 /* XCRemoteSwiftPackageReference "PopupView" */,
-				CC8202FE2A8657BA0041079A /* XCRemoteSwiftPackageReference "Reachability" */,
 			);
 			productRefGroup = CC88E1E22A6586E600E9387F /* Products */;
 			projectDirPath = "";
@@ -708,7 +757,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				CC71E6EE2A6BF92D004AFB3F /* Launch Screen.storyboard in Resources */,
-				CC71E70F2A6DD5B1004AFB3F /* GoogleService-Info.plist in Resources */,
 				CC71E6F02A6C048C004AFB3F /* Localizable.xcstrings in Resources */,
 				CC88E1E92A6586E700E9387F /* Assets.xcassets in Resources */,
 			);
@@ -741,6 +789,18 @@
 				CCB4879F2A77DAC200FA4483 /* WidthThresholdReader.swift in Sources */,
 				CC21151D2A7A8FA7001996BD /* MediaItemModel.swift in Sources */,
 				CC71E6F82A6C0626004AFB3F /* ProfileView.swift in Sources */,
+				CC9A00012B0000000000D011 /* HistoryView.swift in Sources */,
+				CC9A00012B0000000000E010 /* SearchView.swift in Sources */,
+				CC9A00012B0000000000E012 /* SearchModel.swift in Sources */,
+				CC9A00012B0000000000E014 /* SearchResultRow.swift in Sources */,
+				CC9A00012B0000000000E016 /* RecentSearches.swift in Sources */,
+				CC9A00012B0000000000E018 /* ShelfLoader.swift in Sources */,
+				CC9A00012B0000000000E01A /* DiscoverShelves.swift in Sources */,
+				CC9A00012B0000000000E01C /* PagedItemsGridView.swift in Sources */,
+				CC9A00012B0000000000E01E /* CollectionsModel.swift in Sources */,
+				CC9A00012B0000000000E020 /* CollectionsView.swift in Sources */,
+				CC9A00012B0000000000E022 /* CollectionDetailView.swift in Sources */,
+				CC9A00012B0000000000E024 /* CollectionCard.swift in Sources */,
 				CC88E1E72A6586E600E9387F /* RootView.swift in Sources */,
 				CCF3882F2A718EAA00242581 /* BundleConfiguration.swift in Sources */,
 				CC78FC482A82CDF600C5BDFD /* DownloadsCatalog.swift in Sources */,
@@ -755,6 +815,9 @@
 				CCFBE1582A86BD91001CBEC1 /* Sidebar.swift in Sources */,
 				CC01461F2A783F8400F858AF /* Routes.swift in Sources */,
 				CC7FCE8C2A72D23600DFC0A9 /* APIClientError+Description.swift in Sources */,
+				CC9A00012B0000000000A001 /* ContinueWatchingView.swift in Sources */,
+				CC9A00012B0000000000C001 /* NetworkMonitor.swift in Sources */,
+				CC9A00012B0000000000B001 /* EpisodesDownloadSheet.swift in Sources */,
 				CC844A9B2A7D0DF100E2495A /* FilterView.swift in Sources */,
 				CC1E212B2A966DCD00070F7C /* FilteDataServiceImpl.swift in Sources */,
 				CCC70B8C2A7FC16A00274E5F /* BookmarkModel.swift in Sources */,
@@ -851,7 +914,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -908,7 +971,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -947,7 +1010,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
@@ -992,7 +1055,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
@@ -1031,38 +1094,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		CC71E70B2A6DD56A004AFB3F /* XCRemoteSwiftPackageReference "SkeletonUI" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/CSolanaM/SkeletonUI.git";
-			requirement = {
-				branch = master;
-				kind = branch;
-			};
-		};
-		CC71E7102A6DD62E004AFB3F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 10.12.0;
-			};
-		};
-		CC7FCE922A730DA400DFC0A9 /* XCRemoteSwiftPackageReference "PopupView" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/exyte/PopupView.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.6.0;
-			};
-		};
-		CC8202FE2A8657BA0041079A /* XCRemoteSwiftPackageReference "Reachability" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/ashleymills/Reachability.swift";
-			requirement = {
-				kind = upToNextMinorVersion;
-				minimumVersion = 5.1.0;
-			};
-		};
 		CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/kishikawakatsumi/KeychainAccess.git";
@@ -1089,41 +1120,6 @@
 		CC71E7092A6DD119004AFB3F /* KinoPubUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KinoPubUI;
-		};
-		CC71E70C2A6DD56A004AFB3F /* SkeletonUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC71E70B2A6DD56A004AFB3F /* XCRemoteSwiftPackageReference "SkeletonUI" */;
-			productName = SkeletonUI;
-		};
-		CC71E7112A6DD62E004AFB3F /* FirebaseAnalytics */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC71E7102A6DD62E004AFB3F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalytics;
-		};
-		CC71E7132A6DD62E004AFB3F /* FirebaseCrashlytics */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC71E7102A6DD62E004AFB3F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseCrashlytics;
-		};
-		CC71E71D2A6DD62E004AFB3F /* FirebaseRemoteConfig */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC71E7102A6DD62E004AFB3F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseRemoteConfig;
-		};
-		CC71E71F2A6DD62E004AFB3F /* FirebaseRemoteConfigSwift */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC71E7102A6DD62E004AFB3F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseRemoteConfigSwift;
-		};
-		CC7FCE932A730DA400DFC0A9 /* PopupView */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC7FCE922A730DA400DFC0A9 /* XCRemoteSwiftPackageReference "PopupView" */;
-			productName = PopupView;
-		};
-		CC8202FF2A8657BA0041079A /* Reachability */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CC8202FE2A8657BA0041079A /* XCRemoteSwiftPackageReference "Reachability" */;
-			productName = Reachability;
 		};
 		CCF388342A71C83500242581 /* KeychainAccess */ = {
 			isa = XCSwiftPackageProductDependency;

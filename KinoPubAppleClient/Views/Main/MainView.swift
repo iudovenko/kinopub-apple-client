@@ -11,10 +11,12 @@ import KinoPubBackend
 struct MainView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   
   @StateObject private var catalog: MediaCatalog
-  @State private var showShortCutPicker: Bool = false
+  /// Bumped on pull-to-refresh so the "Continue watching" row reloads too.
+  @State private var continueReloadToken = 0
   @State private var showFilterPicker: Bool = false
   
   init(catalog: @autoclosure @escaping () -> MediaCatalog) {
@@ -32,20 +34,32 @@ struct MainView: View {
   var body: some View {
     NavigationStack(path: $navigationState.mainRoutes) {
       VStack {
-        if catalog.items.isEmpty && !catalog.query.isEmpty {
-          emptyView
+        if catalog.loadFailed {
+          failedView
+        } else if catalog.filter.isActive && catalog.filteredItems.isEmpty && !catalog.items.contains(where: { $0.skeleton ?? false }) {
+          noMatchesView
         } else {
           catalogView
         }
       }
-      .searchable(text: $catalog.query, placement: .automatic)
       .navigationTitle(catalog.title.localized)
       .toolbar {
         ToolbarItem(placement: toolbarItemPlacement) {
-          Button {
-            showShortCutPicker = true
+          Menu {
+            Picker("Menu_ContentType", selection: $catalog.contentType) {
+              ForEach(MediaType.allCases) { type in
+                Text(type.title.localized).tag(type)
+              }
+            }
+            .pickerStyle(.inline)
+            Picker("Menu_Sort", selection: $catalog.shortcut) {
+              ForEach(MediaShortcut.allCases) { shortcut in
+                Text(shortcut.title.localized).tag(shortcut)
+              }
+            }
+            .pickerStyle(.inline)
           } label: {
-            Image(systemName: "arrow.up.arrow.down")
+            Label("A11y_SortAndType", systemImage: "arrow.up.arrow.down")
           }
         }
         
@@ -53,17 +67,16 @@ struct MainView: View {
           Button {
             showFilterPicker = true
           } label: {
-            Image(systemName: "line.3.horizontal.decrease.circle")
+            Label("A11y_Filter", systemImage: catalog.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
           }
         }
       }
       .background(Color.KinoPub.background)
-      .sheet(isPresented: $showShortCutPicker, content: {
-        ShortcutSelectionView(shortcut: $catalog.shortcut,
-                              mediaType: $catalog.contentType)
-      })
       .sheet(isPresented: $showFilterPicker, content: {
-        FilterView(model: FilterModel())
+        FilterView(filter: $catalog.filter,
+                   genres: catalog.availableGenres,
+                   resultCount: catalog.filteredItems.count)
+          .presentationDetents([.medium, .large])
       })
       .navigationDestination(for: MainRoutes.self) { route in
         switch route {
@@ -72,7 +85,15 @@ struct MainView: View {
                                               itemsService: appContext.contentService,
                                               downloadManager: appContext.downloadManager,
                                               linkProvider: MainRoutesLinkProvider(),
-                                              errorHandler: errorHandler))
+                                              errorHandler: errorHandler,
+                                              downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+        case .detailsById(let id):
+          MediaItemView(model: MediaItemModel(mediaItemId: id,
+                                              itemsService: appContext.contentService,
+                                              downloadManager: appContext.downloadManager,
+                                              linkProvider: MainRoutesLinkProvider(),
+                                              errorHandler: errorHandler,
+                                              downloadedFilesDatabase: appContext.downloadedFilesDatabase))
         case .player(let item):
           PlayerView(manager: PlayerManager(playItem: item,
                                             watchMode: .media,
@@ -97,21 +118,44 @@ struct MainView: View {
   }
   
   var catalogView: some View {
-    GeometryReader { geometryProxy in
-      ContentItemsListView(width: geometryProxy.size.width, items: $catalog.items, onLoadMoreContent: { item in
-        catalog.loadMoreContent(after: item)
-      }, onRefresh: {
-        await catalog.refresh()
-      }, navigationLinkProvider: { item in
-        MainRoutesLinkProvider().link(for: item)
-      })
+    VStack(spacing: 0) {
+      if !catalog.filter.isActive {
+        ContinueWatchingView(content: appContext.contentService,
+                             actions: appContext.actionsService,
+                             reloadToken: continueReloadToken) { item in
+          // The details screen loads the title by id itself, so no pre-fetch (and no silent wait) is needed.
+          navigationState.mainRoutes.append(.detailsById(item.id))
+        }
+      }
+      catalogGrid
     }
   }
+
+  var catalogGrid: some View {
+    ContentItemsListView(items: Binding(get: { catalog.filteredItems }, set: { _ in }),
+                         onLoadMoreContent: { item in
+      catalog.loadMoreContent(after: item)
+    }, onRefresh: {
+      continueReloadToken += 1
+      await catalog.refresh()
+    }, navigationLinkProvider: { item in
+      MainRoutesLinkProvider().link(for: item)
+    })
+  }
   
-  var emptyView: some View {
-    Text("No resuts")
-      .foregroundStyle(Color.KinoPub.text)
-      .font(Font.KinoPub.subheader)
+  var failedView: some View {
+    ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { catalog.refresh() }
+      .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in catalog.refresh() }
+  }
+
+  var noMatchesView: some View {
+    ContentUnavailableView {
+      Label("Filter_NoMatches", systemImage: "line.3.horizontal.decrease.circle")
+    } actions: {
+      Button("Filter_Reset") { catalog.filter = MediaFilter() }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
   }
 }
 

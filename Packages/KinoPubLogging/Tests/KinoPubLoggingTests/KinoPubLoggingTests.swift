@@ -2,11 +2,9 @@ import XCTest
 @testable import KinoPubLogging
 
 final class KinoPubLoggingTests: XCTestCase {
-    func testExample() throws {
-        // XCTest Documentation
-        // https://developer.apple.com/documentation/xctest
 
-        // Defining Test Cases and Test Methods
-        // https://developer.apple.com/documentation/xctest/defining_test_cases_and_test_methods
-    }
+  func testCategoriesAreUnique() {
+    let names = [LoggingCategory.viewCycle, .analytics, .backend, .app, .kit].map(\.rawValue)
+    XCTAssertEqual(Set(names).count, names.count)
+  }
 }

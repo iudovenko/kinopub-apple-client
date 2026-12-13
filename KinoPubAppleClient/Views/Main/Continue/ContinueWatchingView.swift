@@ -1,0 +1,211 @@
+//
+//  ContinueWatchingView.swift
+//  KinoPubAppleClient
+//
+
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+import KinoPubLogging
+import OSLog
+
+/// A history entry plus what to offer the user: resume it or jump to the next episode.
+struct ContinueItem: Identifiable, Hashable {
+  let entry: HistoryEntry
+  /// e.g. "S2 · E5" for series; nil for movies.
+  var episodeLabel: String?
+  var isNext: Bool = false
+  /// 0...1 for movies / the current episode, when known.
+  var progress: Double?
+
+  var id: Int { entry.item.id }
+}
+
+@MainActor
+final class ContinueWatchingModel: ObservableObject {
+
+  @Published private(set) var items: [ContinueItem] = []
+  private var loaded = false
+  /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
+  private var gaveUp = false
+
+  func load(content: VideoContentService, actions: UserActionsService, force: Bool = false) async {
+    guard force || (!loaded && !gaveUp) else { return }
+    gaveUp = false
+    // The backend is flaky: retry a few times before giving up quietly (this row is optional).
+    var fetched: [HistoryEntry]?
+    for attempt in 1...4 {
+      do {
+        fetched = try await content.fetchHistory()
+        break
+      } catch {
+        Logger.app.error("History attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
+        if Task.isCancelled { return }
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+      }
+    }
+    guard let history = fetched else {
+      gaveUp = true
+      return
+    }
+    Logger.app.info("History loaded: \(history.count, privacy: .public) entries")
+    loaded = true
+
+    // Newest entry per title only.
+    var seen = Set<Int>()
+    let unique = history.filter { seen.insert($0.item.id).inserted }.prefix(12)
+    items = unique.map { ContinueItem(entry: $0, episodeLabel: Self.label(for: $0), progress: Self.progress(for: $0)) }
+
+    // Series: if the last episode is finished, offer the next one.
+    for entry in unique where entry.isSeries {
+      guard let watch = try? await actions.fetchWatchMark(id: entry.item.id, video: nil, season: nil),
+            let resolved = Self.resolve(entry: entry, watch: watch),
+            let index = items.firstIndex(where: { $0.id == entry.item.id }) else { continue }
+      items[index] = resolved
+    }
+  }
+
+  private static func episodeText(season: Int, number: Int) -> String {
+    String(format: String(localized: "Episode_Label"), season, number)
+  }
+
+  private static func label(for entry: HistoryEntry) -> String? {
+    guard let media = entry.media, let number = media.number else { return nil }
+    if let season = media.snumber, season > 0 { return episodeText(season: season, number: number) }
+    return nil
+  }
+
+  private static func progress(for entry: HistoryEntry) -> Double? {
+    guard let time = entry.time, let duration = entry.media?.duration, duration > 0 else { return nil }
+    return min(max(time / duration, 0), 1)
+  }
+
+  private static func resolve(entry: HistoryEntry, watch: WatchData) -> ContinueItem? {
+    guard let season = entry.media?.snumber, let number = entry.media?.number else { return nil }
+    let flat: [(season: Int, episode: WatchData.WatchDataVideoItem)] = (watch.item.seasons ?? [])
+      .sorted { $0.number < $1.number }
+      .flatMap { s in s.episodes.sorted { $0.number < $1.number }.map { (s.number, $0) } }
+    guard let current = flat.firstIndex(where: { $0.season == season && $0.episode.number == number }) else { return nil }
+
+    var result = ContinueItem(entry: entry, episodeLabel: episodeText(season: season, number: number), progress: progress(for: entry))
+    if flat[current].episode.status == 1 {
+      // Finished: point at the next one, if there is one.
+      guard current + 1 < flat.count else { return nil }
+      let next = flat[current + 1]
+      result.episodeLabel = episodeText(season: next.season, number: next.episode.number)
+      result.isNext = true
+      result.progress = nil
+    }
+    return result
+  }
+}
+
+struct ContinueWatchingView: View {
+
+  @StateObject private var model = ContinueWatchingModel()
+  @Environment(\.horizontalSizeClass) private var sizeClass
+  let content: VideoContentService
+  let actions: UserActionsService
+  /// Changes when the parent screen is pulled to refresh.
+  var reloadToken: Int = 0
+  let onOpen: (ContinueItem) -> Void
+
+  var body: some View {
+    VStack(spacing: 0) {
+      // Always-present anchor: `.task` never fires on a view that renders nothing.
+      Color.clear.frame(height: 0)
+        .task(id: reloadToken) {
+          await model.load(content: content, actions: actions, force: reloadToken != 0)
+        }
+      if !model.items.isEmpty {
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Continue_Title")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(Color.KinoPub.text)
+            .padding(.horizontal, 16)
+          ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 14) {
+              ForEach(model.items) { item in
+                card(item)
+                  .containerRelativeFrame(.horizontal) { length, _ in
+                    // About 1.6 cards on a phone, 3.5 on an iPad, never tiny or huge.
+                    min(max(length / (sizeClass == .compact ? 1.6 : 3.5), 240), 380)
+                  }
+              }
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, 16)
+          }
+          .scrollTargetBehavior(.viewAligned)
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
+      guard model.items.isEmpty else { return }
+      Task { await model.load(content: content, actions: actions, force: true) }
+    }
+  }
+
+  private func card(_ item: ContinueItem) -> some View {
+    Button { onOpen(item) } label: {
+      VStack(alignment: .leading, spacing: 6) {
+        Color(uiColor: .secondarySystemFill)
+          .aspectRatio(16.0 / 9.0, contentMode: .fit)
+          .overlay {
+            AsyncImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
+              if case .success(let image) = phase {
+                image.resizable().scaledToFill()
+              } else {
+                Image(systemName: "play.rectangle").font(.title).foregroundStyle(.secondary)
+              }
+            }
+          }
+          .overlay {
+            Image(systemName: "play.fill")
+              .font(.title3)
+              .padding(14)
+              .background(.ultraThinMaterial, in: Circle())
+          }
+          .overlay(alignment: .bottom) {
+            if let progress = item.progress, progress > 0 {
+              // Scrim keeps the bar readable over bright thumbnails.
+              ZStack(alignment: .bottom) {
+                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                  .frame(height: 44)
+                ProgressView(value: progress)
+                  .tint(Color.KinoPub.accent)
+                  .padding(8)
+              }
+            }
+          }
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
+
+        Text(title(item))
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(1)
+        Text(subtitle(item))
+          .font(.caption)
+          .foregroundStyle(item.isNext ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+          .lineLimit(1)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: "\(title(item)), \(subtitle(item))"))
+    .accessibilityValue(item.progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
+  }
+
+  private func title(_ item: ContinueItem) -> String {
+    (item.entry.item.title ?? "").components(separatedBy: " / ")[0]
+  }
+
+  private func subtitle(_ item: ContinueItem) -> String {
+    guard let label = item.episodeLabel else { return String(localized: "Continue_Resume") }
+    return item.isNext ? String(localized: "Continue_Next") + ": " + label : label
+  }
+}

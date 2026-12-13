@@ -82,11 +82,25 @@ struct AppContext: AppContextProtocol {
   // MARK: - API Client building
   
   private static func makeApiClient(with baseURL: String, accessTokenService: AccessTokenService) -> APIClient {
-    APIClient(baseUrl: baseURL,
-              plugins: [
-                CURLLoggingPlugin(),
-                ResponseLoggingPlugin(),
-                AccessTokenPlugin(accessTokenService: accessTokenService)
-              ])
+    let plugins: [APIClientPlugin] = [
+      CURLLoggingPlugin(),
+      ResponseLoggingPlugin(),
+      AccessTokenPlugin(accessTokenService: accessTokenService)
+    ]
+    #if DEBUG
+    if NetworkMonitor.isOfflineSimulated {
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: OfflineURLSession())
+    }
+    #endif
+    return APIClient(baseUrl: baseURL, plugins: plugins)
   }
 }
+
+#if DEBUG
+/// Debug helper behind `-simulateOffline YES`: every request fails like it does without internet.
+struct OfflineURLSession: URLSessionProtocol {
+  func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    throw URLError(.notConnectedToInternet)
+  }
+}
+#endif

@@ -11,7 +11,6 @@ import KinoPubBackend
 
 public struct ContentItemsListView: View {
 
-  var width: CGFloat
   @Binding public var items: [MediaItem]
   public var onLoadMoreContent: (MediaItem) -> Void
   public var onRefresh: @Sendable () async -> Void
@@ -28,38 +27,22 @@ public struct ContentItemsListView: View {
       return true
     }
 #endif
-    if dynamicTypeSize >= .xxxLarge {
-      return true
-    }
-
-#if os(iOS)
-    if width <= 390 {
-      return true
-    }
-#elseif os(macOS)
-    if width <= 520 {
-      return true
-    }
-#endif
-
-    return false
+    return dynamicTypeSize >= .xxxLarge
   }
 
   var cellSize: Double {
-    useReducedThumbnailSize ? 140 : 180
+    useReducedThumbnailSize ? 130 : 170
   }
 
   var gridLayout: [GridItem] {
-    [GridItem(.adaptive(minimum: cellSize), spacing: 25, alignment: .top)]
+    [GridItem(.adaptive(minimum: cellSize), spacing: 16, alignment: .top)]
   }
 
-  public init(width: CGFloat,
-              items: Binding<[MediaItem]>,
+  public init(items: Binding<[MediaItem]>,
               onLoadMoreContent: @escaping (MediaItem) -> Void,
               onRefresh: @escaping @Sendable () async -> Void,
               navigationLinkProvider: @escaping (MediaItem) -> any Hashable) {
     self._items = items
-    self.width = width
     self.onRefresh = onRefresh
     self.onLoadMoreContent = onLoadMoreContent
     self.navigationLinkProvider = navigationLinkProvider
@@ -67,23 +50,21 @@ public struct ContentItemsListView: View {
 
   public var body: some View {
     ScrollView {
-      LazyVGrid(columns: gridLayout, content: {
+      LazyVGrid(columns: gridLayout, spacing: 22, content: {
         ForEach(items, id: \.id) { item in
           NavigationLink(value: navigationLinkProvider(item)) {
             ContentItemView(mediaItem: item)
-              .padding(.vertical, 20)
               .onAppear {
                 onLoadMoreContent(item)
               }
           }
-          #if os(macOS)
-          .buttonStyle(PlainButtonStyle())
-          #endif
+          .buttonStyle(.plain)
         }
       })
       .padding(.horizontal, 16)
+      .padding(.vertical, 12)
     }
-    .refreshable(action: onRefresh)
+    .refreshable { await onRefresh() }
   }
 
 }
@@ -94,15 +75,13 @@ struct ContentItemsListView_Previews: PreviewProvider {
     @State var items: [MediaItem] = MediaItem.skeletonMock()
 
     var body: some View {
-      GeometryReader { geometryProxy in
-        ContentItemsListView(width: geometryProxy.size.width, items: $items, onLoadMoreContent: { _ in
+      ContentItemsListView(items: $items, onLoadMoreContent: { _ in
 
-        }, onRefresh: {
+      }, onRefresh: {
 
-        }, navigationLinkProvider: { _ in
-          return ""
-        })
-      }
+      }, navigationLinkProvider: { _ in
+        return ""
+      })
     }
   }
 

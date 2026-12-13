@@ -8,7 +8,7 @@
 import Foundation
 import KinoPubBackend
 
-extension APIClientError: CustomStringConvertible {
+extension APIClientError: @retroactive CustomStringConvertible {
   public var description: String {
     switch self {
     case .urlError:
@@ -37,4 +37,20 @@ extension APIClientError: CustomStringConvertible {
     return false
   }
 
+}
+
+extension APIClientError: @retroactive LocalizedError {
+  public var errorDescription: String? {
+    switch self {
+    case .networkError(let error):
+      if let error = error as? BackendError {
+        return error.errorDescription ?? String(localized: "Error_Server")
+      }
+      return String(localized: "Error_Network")
+    case .decodingError:
+      return String(localized: "Error_Server")
+    case .urlError, .invalidUrlParams:
+      return String(localized: "Error_Generic")
+    }
+  }
 }

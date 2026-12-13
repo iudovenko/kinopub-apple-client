@@ -19,40 +19,37 @@ public struct SeasonItemView: View {
   }
   
   public var body: some View {
-    VStack(alignment: .center) {
-      ZStack {
-        image
-        VStack {
-          Spacer()
-          title
-            .padding(.horizontal, 4)
-            .padding(.bottom, 4)
-        }
+    image
+      .overlay(alignment: .bottom) {
+        title
+          .padding(.horizontal, 4)
+          .padding(.bottom, 4)
       }
-    }
-    .background(Color.clear)
   }
   
+  /// 16:9 thumbnail that fills whatever width the grid cell offers.
   var image: some View {
-    AsyncImage(url: URL(string: episode.thumbnail)) { image in
-      image.resizable()
-        .renderingMode(.original)
-        .posterStyle(size: .regular, orientation: .horizontal)
-    } placeholder: {
-      Color.KinoPub.skeleton
-        .frame(width: PosterStyle.Size.regular.height,
-               height: PosterStyle.Size.regular.width)
-    }
-    .cornerRadius(8)
+    Color.KinoPub.skeleton
+      .aspectRatio(16.0 / 9.0, contentMode: .fit)
+      .overlay {
+        AsyncImage(url: URL(string: episode.thumbnail)) { phase in
+          if case .success(let image) = phase {
+            image.resizable().scaledToFill()
+          }
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
   }
   
   var title: some View {
     Text(episode.fixedTitle)
       .padding(.vertical, 3)
       .padding(.horizontal, 6)
-      .font(.system(size: 14.0, weight: .medium))
-      .foregroundStyle(Color.KinoPub.text)
-      .background(Color.black.opacity(0.7))
+      .font(.caption.weight(.medium))
+      .lineLimit(2)
+      // Text on a dark scrim over the thumbnail: white regardless of the appearance.
+      .foregroundStyle(.white)
+      .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
 
   }
   

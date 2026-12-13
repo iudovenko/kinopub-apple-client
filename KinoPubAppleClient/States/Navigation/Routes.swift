@@ -10,6 +10,8 @@ import KinoPubBackend
 
 enum MainRoutes: Hashable {
   case details(MediaItem)
+  /// Details opened by id only (e.g. from "Continue watching"): the screen loads the item itself.
+  case detailsById(Int)
   case seasons([Season])
   case season(Season)
   case player(any PlayableItem)
@@ -19,6 +21,8 @@ enum MainRoutes: Hashable {
     switch self {
     case .details(let item):
       hasher.combine(item)
+    case .detailsById(let id):
+      hasher.combine(id)
     case .season(let season):
       hasher.combine(season)
     case .seasons(let seasons):
@@ -79,6 +83,47 @@ enum DownloadsRoutes: Hashable {
   }
   
   static func == (lhs: DownloadsRoutes, rhs: DownloadsRoutes) -> Bool {
+    rhs.hashValue == lhs.hashValue
+  }
+}
+
+/// Routes of the Search / Discover tab.
+enum SearchRoutes: Hashable {
+  case details(MediaItem)
+  case seasons([Season])
+  case season(Season)
+  case player(any PlayableItem)
+  case trailerPlayer(any PlayableItem)
+  case collections
+  case collection(MediaCollection)
+  /// Items of a genre; the same title can carry several ids (one per content type).
+  case genre(title: String, ids: [Int])
+
+  func hash(into hasher: inout Hasher) {
+    switch self {
+    case .details(let item):
+      hasher.combine(item)
+    case .season(let season):
+      hasher.combine(season)
+    case .seasons(let seasons):
+      hasher.combine(seasons)
+    case .player(let item):
+      hasher.combine("player")
+      hasher.combine(item.id)
+    case .trailerPlayer(let item):
+      hasher.combine("trailer")
+      hasher.combine(item.id)
+    case .collections:
+      hasher.combine("collections")
+    case .collection(let collection):
+      hasher.combine(collection)
+    case .genre(let title, let ids):
+      hasher.combine(title)
+      hasher.combine(ids)
+    }
+  }
+
+  static func == (lhs: SearchRoutes, rhs: SearchRoutes) -> Bool {
     rhs.hashValue == lhs.hashValue
   }
 }

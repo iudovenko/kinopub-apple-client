@@ -18,6 +18,8 @@ class BookmarkModel: ObservableObject {
 
   public var bookmark: Bookmark
   @Published public var items: [MediaItem] = MediaItem.skeletonMock()
+  @Published public var loadFailed: Bool = false
+  @Published public var isLoaded: Bool = false
 
   init(bookmark: Bookmark, itemsService: VideoContentService, errorHandler: ErrorHandler) {
     self.contentService = itemsService
@@ -28,15 +30,23 @@ class BookmarkModel: ObservableObject {
   func fetchItems() async {
     do {
       items = try await contentService.fetchBookmarkItems(id: "\(bookmark.id)").items
+      loadFailed = false
+      isLoaded = true
     } catch {
       Logger.app.debug("fetch bookmark items error: \(error)")
-      errorHandler.setError(error)
+      if items.contains(where: { $0.skeleton ?? false }) {
+        items = []
+        loadFailed = true
+      } else {
+        errorHandler.setError(error)
+      }
     }
   }
 
   @MainActor
   func refresh() {
     items = MediaItem.skeletonMock()
+    loadFailed = false
     Task {
       Logger.app.debug("refetch bookmark items")
       await fetchItems()

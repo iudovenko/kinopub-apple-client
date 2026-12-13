@@ -6,6 +6,8 @@
 //
 
 import Foundation
+import OSLog
+import KinoPubLogging
 import KeychainAccess
 
 final class KeychainStorageImpl: KeychainStorage {
@@ -19,7 +21,7 @@ final class KeychainStorageImpl: KeychainStorage {
       guard let data = try keychain.getData(key.rawValue) else { return nil }
       return try JSONDecoder().decode(Value.self, from: data)
     } catch {
-      print(error)
+      Logger.app.error("[KEYCHAIN] \(error)")
       return nil
     }
   }
@@ -29,7 +31,7 @@ final class KeychainStorageImpl: KeychainStorage {
       let data = try JSONEncoder().encode(object)
       try keychain.set(data, key: key.rawValue)
     } catch {
-      print(error)
+      Logger.app.error("[KEYCHAIN] \(error)")
     }
   }
   
@@ -37,7 +39,7 @@ final class KeychainStorageImpl: KeychainStorage {
     do {
       try keychain.removeAll()
     } catch {
-      print(error)
+      Logger.app.error("[KEYCHAIN] \(error)")
     }
   }
 }

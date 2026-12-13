@@ -16,23 +16,32 @@ struct TabsNavigationView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
-  
-  var placement: ToolbarPlacement {
-#if os(iOS)
-    .tabBar
-#elseif os(macOS)
-    .windowToolbar
-#endif
-  }
+  @EnvironmentObject var network: NetworkMonitor
   
   var body: some View {
-    TabView {
+    TabView(selection: $navigationState.selectedTab) {
       mainTab
-      bookmarksTab
-      downloadsTab
+      TabSection("Library") {
+        bookmarksTab
+        downloadsTab
+      }
       profileTab
+      searchTab
     }
-    .accentColor(Color.KinoPub.accent)
+    .tabViewStyle(.sidebarAdaptable)
+    .tint(Color.KinoPub.accent)
+    .tabBarMinimizeBehavior(.onScrollDown)
+    .safeAreaInset(edge: .top, spacing: 0) {
+      if !network.isOnline {
+        offlineBanner
+          .transition(.move(edge: .top).combined(with: .opacity))
+      }
+    }
+    .onChange(of: network.isOnline) { _, isOnline in
+      // VoiceOver users cannot see the banner appear: announce connectivity changes.
+      AccessibilityNotification.Announcement(String(localized: isOnline ? "Online_Restored" : "Offline_Banner")).post()
+    }
+    .animation(.easeInOut(duration: 0.25), value: network.isOnline)
     .sheet(isPresented: $authState.shouldShowAuthentication, content: {
       AuthView(model: AuthModel(authService: appContext.authService,
                                 authState: authState,
@@ -41,52 +50,60 @@ struct TabsNavigationView: View {
     .environmentObject(navigationState)
     .environmentObject(errorHandler)
     .task {
-      Task {
-        await authState.check()
-      }
+      await authState.check()
     }
   }
+
+  private var offlineBanner: some View {
+    Label("Offline_Banner", systemImage: "wifi.slash")
+      .font(.footnote.weight(.semibold))
+      .foregroundStyle(Color.KinoPub.text)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 8)
+      .frame(maxWidth: .infinity)
+      .background(.bar)
+      .accessibilityElement(children: .combine)
+  }
   
-  var mainTab: some View {
-    MainView(catalog: MediaCatalog(itemsService: appContext.contentService,
-                                   authState: authState,
-                                   errorHandler: errorHandler))
-    .tag(NavigationTabs.main)
-    .tabItem {
-      Label("Main", systemImage: "house")
+  @TabContentBuilder<NavigationTabs>
+  var mainTab: some TabContent<NavigationTabs> {
+    Tab("Main", systemImage: "house", value: NavigationTabs.main) {
+      MainView(catalog: MediaCatalog(itemsService: appContext.contentService,
+                                     authState: authState,
+                                     errorHandler: errorHandler))
     }
-    .toolbarBackground(Color.KinoPub.background, for: placement)
   }
-  
-  var bookmarksTab: some View {
-    BookmarksView(catalog: BookmarksCatalog(itemsService: appContext.contentService,
-                                            authState: authState,
-                                            errorHandler: errorHandler))
-    .tag(NavigationTabs.bookmarks)
-    .tabItem {
-      Label("Bookmarks", systemImage: "bookmark")
+
+  @TabContentBuilder<NavigationTabs>
+  var bookmarksTab: some TabContent<NavigationTabs> {
+    Tab("Bookmarks", systemImage: "bookmark", value: NavigationTabs.bookmarks) {
+      BookmarksView(catalog: BookmarksCatalog(itemsService: appContext.contentService,
+                                              authState: authState,
+                                              errorHandler: errorHandler))
     }
-    .toolbarBackground(Color.KinoPub.background, for: placement)
   }
-  
-  var downloadsTab: some View {
-    DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase, downloadManager: appContext.downloadManager))
-      .tag(NavigationTabs.downloads)
-      .tabItem {
-        Label("Downloads", systemImage: "arrow.down.circle")
-      }
-      .toolbarBackground(Color.KinoPub.background, for: placement)
+
+  @TabContentBuilder<NavigationTabs>
+  var downloadsTab: some TabContent<NavigationTabs> {
+    Tab("Downloads", systemImage: "arrow.down.circle", value: NavigationTabs.downloads) {
+      DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase, downloadManager: appContext.downloadManager))
+    }
   }
-  
-  var profileTab: some View {
-    ProfileView(model: ProfileModel(userService: appContext.userService,
-                                    errorHandler: errorHandler,
-                                    authState: authState))
-      .tag(NavigationTabs.profile)
-      .tabItem {
-        Label("Profile", systemImage: "person.crop.circle")
-      }
-      .toolbarBackground(Color.KinoPub.background, for: placement)
+
+  @TabContentBuilder<NavigationTabs>
+  var profileTab: some TabContent<NavigationTabs> {
+    Tab("Profile", systemImage: "person.crop.circle", value: NavigationTabs.profile) {
+      ProfileView(model: ProfileModel(userService: appContext.userService,
+                                      errorHandler: errorHandler,
+                                      authState: authState))
+    }
+  }
+
+  @TabContentBuilder<NavigationTabs>
+  var searchTab: some TabContent<NavigationTabs> {
+    Tab("Tab_Search", systemImage: "magnifyingglass", value: NavigationTabs.search, role: .search) {
+      SearchView(model: SearchModel(content: appContext.contentService))
+    }
   }
 }
 

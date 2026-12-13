@@ -7,27 +7,27 @@
 
 import Foundation
 import SwiftUI
-import PopupView
 import KinoPubUI
 
 /// Extension for the View protocol to handle error states.
 extension View {
   
-  /// Displays a popup with an error message when the error state is true.
+  /// Shows the error message as a toast at the bottom; it hides itself after 5 seconds or on tap.
   /// - Parameter state: A binding to the error state.
-  /// - Returns: A modified view with error handling.
   func handleError(state: Binding<ErrorHandler.State>) -> some View {
-    self.popup(isPresented: state.showError) {
-      ToastContentView(text: state.error.wrappedValue ?? "")
-        .padding()
-    } customize: {
-      $0
-        .type(.floater())
-        .position(.bottom)
-        .animation(.spring())
-        .closeOnTapOutside(true)
-        .autohideIn(5.0)
+    overlay(alignment: .bottom) {
+      if state.showError.wrappedValue {
+        ToastContentView(text: state.error.wrappedValue ?? "")
+          .padding()
+          .transition(.move(edge: .bottom).combined(with: .opacity))
+          .onTapGesture { state.showError.wrappedValue = false }
+          .task(id: state.error.wrappedValue) {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { state.showError.wrappedValue = false }
+          }
+      }
     }
+    .animation(.spring(), value: state.showError.wrappedValue)
   }
-  
+
 }

@@ -14,6 +14,18 @@ protocol VideoContentService {
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem>
   func fetchBookmarks() async throws -> ArrayData<Bookmark>
   func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem>
+  func fetchHistory() async throws -> [HistoryEntry]
+
+  // MARK: Search / Discover
+  func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage
+  /// Fresh / popular / hot shelf; `type == nil` means all types (unverified that the API accepts a missing type).
+  func fetchShelf(shortcut: MediaShortcut, type: MediaType?) async throws -> ItemsPage
+  func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
+                     sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage
+  func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage
+  func fetchCollection(id: Int, page: Int?) async throws -> CollectionView
+  func fetchSimilar(to id: Int) async throws -> [MediaItem]
+  func fetchGenres() async throws -> [DiscoverGenre]
 }
 
 protocol VideoContentServiceProvider {
@@ -21,6 +33,38 @@ protocol VideoContentServiceProvider {
 }
 
 struct VideoContentServiceMock: VideoContentService {
+
+  func fetchHistory() async throws -> [HistoryEntry] { [] }
+
+
+  func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage {
+    ItemsPage(items: [], pagination: nil)
+  }
+
+  func fetchShelf(shortcut: MediaShortcut, type: MediaType?) async throws -> ItemsPage {
+    ItemsPage(items: [], pagination: nil)
+  }
+
+  func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
+                     sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage {
+    ItemsPage(items: [], pagination: nil)
+  }
+
+  func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage {
+    try decodeEmpty()
+  }
+
+  func fetchCollection(id: Int, page: Int?) async throws -> CollectionView {
+    try decodeEmpty()
+  }
+
+  func fetchSimilar(to id: Int) async throws -> [MediaItem] { [] }
+
+  func fetchGenres() async throws -> [DiscoverGenre] { [] }
+
+  private func decodeEmpty<T: Decodable>() throws -> T {
+    try JSONDecoder().decode(T.self, from: Data("{}".utf8))
+  }
 
   func fetch(shortcut: MediaShortcut, contentType: MediaType, page: Int?) async throws -> PaginatedData<MediaItem> {
     return PaginatedData.mock(data: [])

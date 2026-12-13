@@ -13,6 +13,7 @@ import KinoPubBackend
 struct BookmarkView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject var network: NetworkMonitor
   
   @StateObject private var model: BookmarkModel
   @Environment(\.appContext) var appContext
@@ -22,8 +23,15 @@ struct BookmarkView: View {
   }
 
   var body: some View {
-    VStack {
-      listView
+    Group {
+      if model.loadFailed {
+        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { model.refresh() }
+          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.refresh() }
+      } else if model.isLoaded && model.items.isEmpty {
+        emptyView
+      } else {
+        listView
+      }
     }
     .navigationTitle(model.bookmark.title)
     .background(Color.KinoPub.background)
@@ -33,25 +41,16 @@ struct BookmarkView: View {
     .handleError(state: $errorHandler.state)
   }
 
+  var emptyView: some View {
+    ContentUnavailableView("This folder is empty", systemImage: "folder")
+  }
+
   var listView: some View {
-    GeometryReader { geometryProxy in
-      ContentItemsListView(width: geometryProxy.size.width, items: $model.items, onLoadMoreContent: { item in
-        
-      }, onRefresh: {
-        await model.refresh()
-      }, navigationLinkProvider: { item in
-        BookmarksRoutesLinkProvider().link(for: item)
-      })
-    }
+    ContentItemsListView(items: $model.items, onLoadMoreContent: { _ in
+    }, onRefresh: {
+      await model.refresh()
+    }, navigationLinkProvider: { item in
+      BookmarksRoutesLinkProvider().link(for: item)
+    })
   }
 }
-//
-//struct BookmarkView_Previews: PreviewProvider {
-//  @StateObject static var navState = NavigationState()
-//
-//  static var previews: some View {
-//    MainView(catalog: MediaCatalog(itemsService: VideoContentServiceMock(), authState: AuthState(authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock())))
-//      .environmentObject(navState)
-//  }
-//}
-//

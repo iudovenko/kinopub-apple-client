@@ -7,12 +7,13 @@
 
 import SwiftUI
 import KinoPubUI
-import SkeletonUI
+import KinoPubBackend
 
 struct BookmarksView: View {
   @EnvironmentObject var navigationState: NavigationState
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @StateObject private var catalog: BookmarksCatalog
   
@@ -22,8 +23,15 @@ struct BookmarksView: View {
   
   var body: some View {
     NavigationStack(path: $navigationState.bookmarksRoutes) {
-      VStack {
-        bookmarksList
+      Group {
+        if catalog.loadFailed {
+          ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { Task { await catalog.refresh() } }
+            .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in Task { await catalog.refresh() } }
+        } else if catalog.isLoaded && catalog.items.isEmpty {
+          emptyView
+        } else {
+          bookmarksList
+        }
       }
       .navigationTitle("Bookmarks")
       .background(Color.KinoPub.background)
@@ -38,7 +46,8 @@ struct BookmarksView: View {
                                               itemsService: appContext.contentService,
                                               downloadManager: appContext.downloadManager,
                                               linkProvider: BookmarksRoutesLinkProvider(),
-                                              errorHandler: errorHandler))
+                                              errorHandler: errorHandler,
+                                              downloadedFilesDatabase: appContext.downloadedFilesDatabase))
         case .bookmark(let bookmark):
           BookmarkView(model: BookmarkModel(bookmark: bookmark,
                                             itemsService: appContext.contentService,
@@ -64,13 +73,77 @@ struct BookmarksView: View {
     
   }
   
-  var bookmarksList: some View {
-    List(catalog.items) { bookmark in
-      NavigationLink(value: BookmarksRoutes.bookmark(bookmark)) {
-        Text(bookmark.title)
-      }
+  var emptyView: some View {
+    ContentUnavailableView {
+      Label("No bookmarks yet", systemImage: "bookmark")
+    } description: {
+      Text("Bookmarks_Empty_Hint")
     }
-    .scrollContentBackground(.hidden)
+  }
+
+  var bookmarksList: some View {
+    ScrollView {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
+        ForEach(catalog.items) { bookmark in
+          NavigationLink(value: BookmarksRoutes.bookmark(bookmark)) {
+            BookmarkFolderCard(bookmark: bookmark)
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .padding(16)
+    }
+  }
+}
+
+/// A bookmark folder as a card: icon, localized name and the number of titles inside.
+private struct BookmarkFolderCard: View {
+  let bookmark: Bookmark
+
+  private var icon: String {
+    switch bookmark.title.lowercased() {
+    case "movies": return "film"
+    case "series": return "tv"
+    default: return "folder"
+    }
+  }
+
+  /// Server folder names ("Movies", "Series") come in English; known ones are localized, custom ones stay as typed.
+  private var title: String {
+    let key = "Bookmark_Folder_\(bookmark.title)"
+    let localized = NSLocalizedString(key, comment: "")
+    return localized == key ? bookmark.title : localized
+  }
+
+  /// "12 titles" with proper plural forms; falls back to the raw server string if it is not a number.
+  private var countText: Text {
+    if let count = Int(bookmark.count) { return Text("Bookmark_ItemsCount \(count)") }
+    return Text(bookmark.count)
+  }
+
+  var body: some View {
+    HStack(spacing: 14) {
+      Image(systemName: icon)
+        .font(.title2)
+        .foregroundStyle(Color.KinoPub.accent)
+        .frame(width: 48, height: 48)
+        .accessibilityHidden(true)
+        .background(Color.KinoPub.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+          .font(.headline)
+          .foregroundStyle(Color.KinoPub.text)
+        countText
+          .font(.subheadline)
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+      Spacer(minLength: 0)
+      Image(systemName: "chevron.right")
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(.tertiary)
+    }
+    .padding(14)
+    .background(Color.KinoPub.selectionBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 }
 

@@ -2,7 +2,7 @@
 //  ContentItemView.swift
 //
 //
-//  Created by Kirill Kunst on 24.07.2023.
+//  Created by Kirill Kunst on 22.07.2023.
 //
 
 import Foundation
@@ -13,70 +13,78 @@ public struct ContentItemView: View {
 
   private var mediaItem: MediaItem
 
-  init(mediaItem: MediaItem) {
+  public init(mediaItem: MediaItem) {
     self.mediaItem = mediaItem
   }
 
+  private var isSkeleton: Bool { mediaItem.skeleton ?? false }
+
   public var body: some View {
-    VStack(alignment: .center) {
-      ZStack {
-        image
-        if !(mediaItem.skeleton ?? false) {
-          ratingsBlock
-        }
-      }
-      VStack(alignment: .center) {
+    VStack(alignment: .leading, spacing: 8) {
+      poster
+      VStack(alignment: .leading, spacing: 2) {
         title
         subtitle
-      }.padding(.horizontal, 8)
+      }
     }
-    .background(Color.clear)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
   }
 
-  var image: some View {
-    AsyncImage(url: URL(string: mediaItem.posters.medium)) { image in
-      image.resizable()
-        .renderingMode(.original)
-        .posterStyle(size: .medium, orientation: .vertical)
-    } placeholder: {
-      Color.KinoPub.skeleton
-        .frame(width: PosterStyle.Size.medium.width,
-               height: PosterStyle.Size.medium.height)
-    }
-    .cornerRadius(8)
-    .skeleton(enabled: mediaItem.skeleton ?? false,
-              size: CGSize(width: PosterStyle.Size.medium.width,
-                           height: PosterStyle.Size.medium.height))
-  }
-  
-  var ratingsBlock: some View {
-    VStack {
-      Spacer()
-      ContentItemRatingView(imdbScore: mediaItem.imdbRating,
-                            kinopoiskScore: mediaItem.kinopoiskRating)
-      .skeleton(enabled: mediaItem.skeleton ?? false)
-      .padding(.bottom, 8)
-    }
+  /// Poster fills the grid cell width and keeps the 2:3 cover ratio on every device.
+  var poster: some View {
+    Color.KinoPub.skeleton
+      .aspectRatio(2.0 / 3.0, contentMode: .fit)
+      .overlay {
+        AsyncImage(url: URL(string: mediaItem.posters.medium), transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
+          switch phase {
+          case .success(let image):
+            image.resizable().scaledToFill()
+          case .failure:
+            Image(systemName: "film")
+              .font(.largeTitle)
+              .foregroundStyle(.secondary)
+          default:
+            Color.clear
+          }
+        }
+      }
+      .overlay(alignment: .bottomLeading) {
+        if !isSkeleton {
+          ContentItemRatingView(imdbScore: mediaItem.imdbRating,
+                                kinopoiskScore: mediaItem.kinopoiskRating)
+            .padding(8)
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+      )
+      .skeleton(enabled: isSkeleton,
+                size: CGSize(width: PosterStyle.Size.medium.width, height: PosterStyle.Size.medium.height))
   }
 
   var title: some View {
     Text(mediaItem.localizedTitle)
       .lineLimit(1)
-      .font(.system(size: 16.0, weight: .medium))
+      .font(.subheadline.weight(.semibold))
       .foregroundStyle(Color.KinoPub.text)
-      .skeleton(enabled: mediaItem.skeleton ?? false)
+      .skeleton(enabled: isSkeleton)
   }
 
   var subtitle: some View {
     Text(mediaItem.originalTitle)
       .lineLimit(1)
-      .font(.system(size: 14.0, weight: .medium))
+      .font(.caption)
       .foregroundStyle(Color.KinoPub.subtitle)
-      .skeleton(enabled: mediaItem.skeleton ?? false)
+      .skeleton(enabled: isSkeleton)
   }
 
 }
 
 #Preview {
   ContentItemView(mediaItem: MediaItem.mock(skeleton: true))
+    .frame(width: 160)
+    .padding()
 }

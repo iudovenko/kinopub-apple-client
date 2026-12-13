@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import FirebaseCore
 
 enum WindowSize {
   static let macos = CGSize(width: 1280, height: 720)
@@ -17,6 +16,7 @@ struct KinoPubAppleClientApp: App {
   
   @StateObject var navigationState = NavigationState()
   @StateObject var errorHandler = ErrorHandler()
+  @StateObject var networkMonitor = NetworkMonitor.shared
   @StateObject var authState = AuthState(authService: AppContext.shared.authService,
                                          accessTokenService: AppContext.shared.accessTokenService)
   
@@ -39,6 +39,7 @@ struct KinoPubAppleClientApp: App {
         .environmentObject(navigationState)
         .environmentObject(authState)
         .environmentObject(errorHandler)
+        .environmentObject(networkMonitor)
 #if os(macOS)
         .frame(minWidth: WindowSize.macos.width, minHeight: WindowSize.macos.height)
 #endif

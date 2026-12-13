@@ -28,7 +28,22 @@ struct SeasonsView: View {
   var listView: some View {
     List(model.seasons) { season in
       NavigationLink(value: model.linkProvider.season(for: season)) {
-        Text(season.fixedTitle)
+        HStack {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(season.fixedTitle)
+              .font(.headline)
+            Text("Seasons_Episodes \(season.episodes.count)")
+              .font(.subheadline)
+              .foregroundStyle(Color.KinoPub.subtitle)
+            let watched = season.episodes.filter { $0.watching.status == 1 }.count
+            if watched > 0 {
+              Text("Seasons_WatchedOf \(watched) \(season.episodes.count)")
+                .font(.caption)
+                .foregroundStyle(Color.KinoPub.subtitle)
+            }
+          }
+        }
+        .padding(.vertical, 4)
       }
     }
     .scrollContentBackground(.hidden)

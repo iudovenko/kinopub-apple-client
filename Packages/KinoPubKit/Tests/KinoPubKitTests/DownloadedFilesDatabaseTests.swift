@@ -1,121 +1,93 @@
 //
-//  File.swift
-//
-//
-//  Created by Kirill Kunst on 22.07.2023.
+//  DownloadedFilesDatabaseTests.swift
 //
 
 import Foundation
 import XCTest
 @testable import KinoPubKit
 
-class DownloadedFilesDatabaseTests: XCTestCase {
+final class DownloadedFilesDatabaseTests: XCTestCase {
 
-  // MARK: - Test Variables
-
-  var downloadedFilesDatabase: DownloadedFilesDatabase!
-  var fileSaverMock: FileSaverMock1!
-
-  // MARK: - Test Setup
+  private var saver: TempFileSaver!
+  private var database: DownloadedFilesDatabase<String>!
 
   override func setUp() {
     super.setUp()
-
-    // Use FileSaverMock instead of the actual FileSaver
-    fileSaverMock = FileSaverMock1()
-    downloadedFilesDatabase = DownloadedFilesDatabase(fileSaver: fileSaverMock)
+    saver = TempFileSaver()
+    database = DownloadedFilesDatabase<String>(fileSaver: saver)
   }
 
-  override func tearDown() {
-    downloadedFilesDatabase = nil
-    fileSaverMock = nil
-    super.tearDown()
+  private func info(_ name: String, date: Date = Date()) -> DownloadedFileInfo<String> {
+    DownloadedFileInfo(originalURL: URL(string: "https://example.com/\(name)")!, localFilename: name,
+                       downloadDate: date, metadata: name)
   }
 
-  // MARK: - Test Methods
-
-  func testSaveFile_Success() {
-    // Arrange
-    let originalURL = URL(string: "http://example.com/testfile.txt")!
-    let localFilename = "testfile.txt"
-    let downloadDate = Date()
-    let fileInfo = DownloadedFileInfo(originalURL: originalURL, localFilename: localFilename, downloadDate: downloadDate)
-
-    // Act
-    downloadedFilesDatabase.save(fileInfo: fileInfo)
-
-    // Assert
-    XCTAssertTrue(fileSaverMock.didMoveItem)
+  func testSavedEntriesAreReadBackNewestFirst() {
+    database.save(fileInfo: info("old.mp4", date: Date(timeIntervalSince1970: 100)))
+    database.save(fileInfo: info("new.mp4", date: Date(timeIntervalSince1970: 200)))
+    XCTAssertEqual(database.readData()?.map(\.localFilename), ["new.mp4", "old.mp4"])
   }
 
-  func testSaveFile_ThrowsError() {
-    // Arrange
-    fileSaverMock.shouldThrowError = true
-    let originalURL = URL(string: "http://example.com/testfile.txt")!
-    let localFilename = "testfile.txt"
-    let downloadDate = Date()
-    let fileInfo = DownloadedFileInfo(originalURL: originalURL, localFilename: localFilename, downloadDate: downloadDate)
-
-    // Act & Assert
-    XCTAssertThrowsError(try downloadedFilesDatabase.save(fileInfo: fileInfo))
-    XCTAssertTrue(fileSaverMock.didRemoveItem)
-    XCTAssertFalse(fileSaverMock.didMoveItem)
+  func testReadingWithoutDataGivesNil() {
+    XCTAssertNil(database.readData())
   }
 
-  func testReadData_Success() {
-    // Arrange
-    let originalURL1 = URL(string: "http://example.com/testfile1.txt")!
-    let localFilename1 = "testfile1.txt"
-    let downloadDate1 = Date()
-
-    let originalURL2 = URL(string: "http://example.com/testfile2.txt")!
-    let localFilename2 = "testfile2.txt"
-    let downloadDate2 = Date()
-
-    let fileInfo1 = DownloadedFileInfo(originalURL: originalURL1, localFilename: localFilename1, downloadDate: downloadDate1)
-    let fileInfo2 = DownloadedFileInfo(originalURL: originalURL2, localFilename: localFilename2, downloadDate: downloadDate2)
-
-    let testData = [fileInfo1, fileInfo2]
-    let encodedData = try? PropertyListEncoder().encode(testData)
-    fileSaverMock.dataToRead = encodedData
-
-    // Act
-    let retrievedData = downloadedFilesDatabase.readData()
-
-    // Assert
-    XCTAssertNotNil(retrievedData)
-    XCTAssertEqual(retrievedData, testData)
+  func testCorruptedDataGivesNil() throws {
+    try Data("not a plist".utf8).write(to: saver.getDocumentsDirectoryURL(forFilename: "downloadedFiles.plist"))
+    XCTAssertNil(database.readData())
   }
 
-  func testReadData_DecodingError() {
-    // Arrange
-    fileSaverMock.dataToRead = "InvalidData".data(using: .utf8) // Invalid encoded data
+  func testRemoveDeletesTheEntryAndTheFileOnDisk() throws {
+    let entry = info("clip.mp4")
+    let file = saver.getDocumentsDirectoryURL(forFilename: "clip.mp4")
+    try Data("video".utf8).write(to: file)
+    database.save(fileInfo: entry)
 
-    // Act
-    let retrievedData = downloadedFilesDatabase.readData()
+    database.remove(fileInfo: entry)
 
-    // Assert
-    XCTAssertNil(retrievedData)
-  }
-}
-
-class FileSaverMock1: FileSaving {
-  var shouldThrowError = false
-  var didRemoveItem = false
-  var didMoveItem = false
-  var dataToRead: Data?
-
-  func saveFile(from sourceURL: URL, to destinationURL: URL) throws {
-    didRemoveItem = true
-    didMoveItem = true
-
-    if shouldThrowError {
-      throw NSError(domain: "FileSaverMockErrorDomain", code: 123, userInfo: nil)
-    }
+    XCTAssertEqual(database.readData()?.count, 0)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
   }
 
-  func getDocumentsDirectoryURL(forFilename filename: String) -> URL {
-    // Provide a mock URL for testing purposes
-    return URL(string: "file:///path/to/documents/")!.appendingPathComponent(filename)
+  func testRemovingAnHLSEntryDeletesTheWholeDirectory() throws {
+    let directory = saver.getDocumentsDirectoryURL(forFilename: "Downloads/12_s1_e2")
+    try FileManager.default.createDirectory(at: directory.appendingPathComponent("video"), withIntermediateDirectories: true)
+    try Data("#EXTM3U".utf8).write(to: directory.appendingPathComponent("master.m3u8"))
+    try Data("ts".utf8).write(to: directory.appendingPathComponent("video/00000.ts"))
+    let entry = DownloadedFileInfo(originalURL: URL(string: "https://example.com/master.m3u8")!,
+                                   localFilename: "Downloads/12_s1_e2/master.m3u8", downloadDate: Date(), metadata: "m",
+                                   sizeOnDisk: 9)
+    database.save(fileInfo: entry)
+    XCTAssertTrue(entry.isPackage)
+    XCTAssertEqual(entry.storagePath, "Downloads/12_s1_e2")
+
+    database.remove(fileInfo: entry)
+
+    XCTAssertEqual(database.readData()?.count, 0)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: saver.getDocumentsDirectoryURL(forFilename: "Downloads").path))
+  }
+
+  func testPathsAreResolvedAgainstTheCurrentDocuments() {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+    let hls = info("Downloads/7_s0_e0/master.m3u8")
+    XCTAssertEqual(hls.localFileURL.path, documents.appending(path: "Downloads/7_s0_e0/master.m3u8").path)
+
+    let legacyName = info("movie.mp4")
+    XCTAssertFalse(legacyName.isPackage)
+    XCTAssertEqual(legacyName.localFileURL.path, documents.appending(path: "movie.mp4").path)
+
+    let legacyAbsolute = info("/var/mobile/Containers/Data/Application/OLD-UUID/Documents/movie.mp4")
+    XCTAssertEqual(legacyAbsolute.relativePath, "movie.mp4")
+    XCTAssertEqual(legacyAbsolute.localFileURL.path, documents.appending(path: "movie.mp4").path)
+  }
+
+  func testOldEntriesWithoutSizeStillDecode() throws {
+    struct OldEntry: Codable { let originalURL: URL; let localFilename: String; let downloadDate: Date; let metadata: String }
+    let data = try PropertyListEncoder().encode([OldEntry(originalURL: URL(string: "https://e.com/a.mp4")!,
+                                                          localFilename: "a.mp4", downloadDate: Date(), metadata: "m")])
+    try data.write(to: saver.getDocumentsDirectoryURL(forFilename: "downloadedFiles.plist"))
+    XCTAssertEqual(database.readData()?.first?.localFilename, "a.mp4")
+    XCTAssertNil(database.readData()?.first?.sizeOnDisk)
   }
 }

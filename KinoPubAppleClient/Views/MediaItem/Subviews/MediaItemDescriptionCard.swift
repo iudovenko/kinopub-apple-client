@@ -8,120 +8,133 @@
 import Foundation
 import SwiftUI
 import KinoPubBackend
-import SkeletonUI
+import KinoPubKit
 
 struct MediaItemDescriptionCard: View {
   
   var mediaItem: MediaItem
   var isSkeleton: Bool
-  var onDownload: (DownloadableMediaItem,FileInfo) -> Void
+  /// Chosen episodes (or the movie) + quality / audio / subtitles.
+  var onDownload: ([DownloadableMediaItem], HLSDownloadSelection) -> Void
+  /// Reads the stream's options for the download sheet.
+  var inspectDownload: (DownloadableMediaItem) async throws -> HLSStreamInfo = { _ in throw DownloadError.invalidPlaylist }
+  var isDownloaded: (DownloadableMediaItem) -> Bool = { _ in false }
+  var isWatched: Bool = false
   var onWatchedToggle: () -> Void
-  var onBookmarkHandle: () -> Void
-  @State private var selectedDownloadableItem: DownloadableMediaItem?
-  @State private var showDownloadPicker: Bool = false
-  @State private var showDownloadableItemPicker: Bool = false
+  @State private var showDownloadSheet: Bool = false
 
   var body: some View {
-    VStack(alignment: .leading) {
-      Label(mediaItem.localizedTitle, systemImage: "movieclapper")
+    VStack(alignment: .leading, spacing: 12) {
+      Text(mediaItem.localizedTitle)
+        .font(.largeTitle.weight(.bold))
         .foregroundStyle(Color.KinoPub.text)
-        .font(Font.KinoPub.header)
+        .fixedSize(horizontal: false, vertical: true)
         .skeleton(enabled: isSkeleton)
+      if !mediaItem.originalTitle.isEmpty, mediaItem.originalTitle != mediaItem.localizedTitle {
+        Text(mediaItem.originalTitle)
+          .font(.title3)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .skeleton(enabled: isSkeleton)
+      }
+      metaLine
       plot
-      metaIcons
+      HStack(spacing: 10) {
+        ForEach(qualities, id: \.self) { metaIcon(text: $0) }
+        Spacer(minLength: 0)
+      }
+      .padding(.top, 4)
+      actionIcons
         .padding(.top, 8)
     }
   }
-  
-  var metaIcons: some View {
-    HStack(content: {
-      metaIcon(text: "1080p")
-      metaIcon(text: "AC3")
-      metaIcon(text: "CC")
-      Spacer()
-      actionIcons
-    })
+
+  /// Year, duration and genres in one secondary line, e.g. "2026 · 1:24:00 · Comedy".
+  var metaLine: some View {
+    Text(metaText)
+      .font(.subheadline)
+      .foregroundStyle(Color.KinoPub.subtitle)
+      .skeleton(enabled: isSkeleton)
   }
-  
+
+  var metaText: String {
+    [mediaItem.year > 0 ? "\(mediaItem.year)" : nil,
+     mediaItem.duration.totalFormatted,
+     mediaItem.genres.compactMap { $0.title }.prefix(3).joined(separator: ", ")]
+      .compactMap { $0 }
+      .filter { !$0.isEmpty }
+      .joined(separator: " · ")
+  }
+
+  /// Real qualities of the item instead of hard-coded badges.
+  var qualities: [String] {
+    var seen = Set<String>()
+    return mediaItem.files.map(\.quality).filter { seen.insert($0).inserted }
+  }
+
   var plot: some View {
     Text(mediaItem.plot)
-      .font(Font.KinoPub.small)
+      .font(.body)
       .foregroundStyle(Color.KinoPub.text)
-      .padding(.top, 8)
-      .skeleton(with: isSkeleton, animated: nil)
-      .multilineSkeleton(enabled: isSkeleton)
+      .fixedSize(horizontal: false, vertical: true)
+      .skeleton(enabled: isSkeleton)
   }
-  
+
   func metaIcon(text: String) -> some View {
     Text(text)
-      .overlay(
-        RoundedRectangle(cornerRadius: 5)
-          .stroke(Color.KinoPub.text, lineWidth: 1)
-          .padding(.all, -3)
-      )
-      .foregroundStyle(Color.KinoPub.text)
-      .font(.system(size: 12))
-      .padding(.horizontal, 5)
+      .font(.caption.weight(.semibold))
+      .foregroundStyle(Color.KinoPub.subtitle)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 3)
+      .background(Color.KinoPub.selectionBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
       .skeleton(enabled: isSkeleton, size: CGSize(width: 60, height: 20))
-    
   }
-  
+
   var actionIcons: some View {
     HStack {
+      if !mediaItem.isSeries {
+        Button(action: onWatchedToggle) {
+          Label(isWatched ? "Mark_Unwatched" : "Mark_Watched",
+                systemImage: isWatched ? "eye.slash" : "eye")
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .tint(Color.KinoPub.accent)
+        .disabled(isSkeleton)
+      }
       Button(action: {
-        if mediaItem.seasons?.count ?? 0 > 0 {
-          showDownloadableItemPicker = true
-        } else {
-          self.selectedDownloadableItem = DownloadableMediaItem(name: mediaItem.title, 
-                                                                files: mediaItem.files,
-                                                                mediaItem: mediaItem,
-                                                                watchingMetadata: WatchingMetadata(id: mediaItem.id, video: nil, season: nil))
-          showDownloadPicker = true
-        }
+        showDownloadSheet = true
       }, label: {
-        image(imageName: "arrow.down.circle")
+        Label("Download", systemImage: "arrow.down.circle")
       })
-      // Picker to select quality of the item to download
-      .confirmationDialog("", isPresented: $showDownloadPicker, titleVisibility: .hidden) {
-        ForEach(selectedDownloadableItem?.files ?? []) { file in
-          Button(file.quality) {
-            guard let selectedDownloadableItem else {
-              return
-            }
-            onDownload(selectedDownloadableItem, file)
-          }
-        }
-      }
-      // Picker to select episode or entire media to download
-      .confirmationDialog("", isPresented: $showDownloadableItemPicker, titleVisibility: .hidden) {
-        ForEach(mediaItem.downloadableItems) { item in
-          Button(item.name) {
-            selectedDownloadableItem = item
-            showDownloadPicker = true
-          }
-        }
+      .buttonStyle(.bordered)
+      .controlSize(.large)
+      .tint(Color.KinoPub.accent)
+      .disabled(isSkeleton)
+      // One sheet for series (pick episodes) and movies: quality, audio tracks, subtitles.
+      .sheet(isPresented: $showDownloadSheet) {
+        EpisodesDownloadSheet(mediaItem: mediaItem,
+                              items: downloadableItems,
+                              isDownloaded: isDownloaded,
+                              inspect: inspectDownload,
+                              onConfirm: onDownload)
       }
 #if os(macOS)
       .buttonStyle(PlainButtonStyle())
 #endif
       
-      Button(action: { onWatchedToggle() }, label: {
-        image(imageName: "eye")
-      })
-#if os(macOS)
-      .buttonStyle(PlainButtonStyle())
-#endif
-      
-      Button(action: { onBookmarkHandle() }, label: {
-        image(imageName: "folder")
-      })
-#if os(macOS)
-      .buttonStyle(PlainButtonStyle())
-#endif
     }
     
   }
   
+  /// Episodes of a series, or the movie itself as a single item.
+  private var downloadableItems: [DownloadableMediaItem] {
+    if mediaItem.seasons?.isEmpty == false { return mediaItem.downloadableItems }
+    return [DownloadableMediaItem(name: mediaItem.title,
+                                  files: mediaItem.files,
+                                  mediaItem: mediaItem,
+                                  watchingMetadata: WatchingMetadata(id: mediaItem.id, video: nil, season: nil))]
+  }
+
   func image(imageName: String) -> some View {
     Image(systemName: imageName)
       .foregroundStyle(Color.KinoPub.accent)
@@ -133,7 +146,7 @@ struct MediaItemDescriptionCard: View {
 struct MediaItemDescriptionCard_Previews: PreviewProvider {
   struct Preview: View {
     var body: some View {
-      MediaItemDescriptionCard(mediaItem: MediaItem.mock(), isSkeleton: true, onDownload: { _,_  in }, onWatchedToggle: {}, onBookmarkHandle: {})
+      MediaItemDescriptionCard(mediaItem: MediaItem.mock(), isSkeleton: true, onDownload: { _,_  in }, onWatchedToggle: {})
     }
   }
   

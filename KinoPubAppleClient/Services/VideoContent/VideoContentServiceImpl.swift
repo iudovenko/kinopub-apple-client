@@ -37,6 +37,11 @@ final class VideoContentServiceImpl: VideoContentService {
     return response
   }
   
+  func fetchHistory() async throws -> [HistoryEntry] {
+    let response = try await apiClient.performRequest(with: HistoryRequest(), decodingType: HistoryResponse.self)
+    return response.history
+  }
+
   func fetchBookmarks() async throws -> ArrayData<Bookmark> {
     let request = BookmarksRequest()
     let response = try await apiClient.performRequest(with: request,
@@ -49,6 +54,73 @@ final class VideoContentServiceImpl: VideoContentService {
     let response = try await apiClient.performRequest(with: request,
                                                       decodingType: ArrayData<MediaItem>.self)
     return response
+  }
+
+  // MARK: - Search / Discover
+
+  func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage {
+    let request = SearchItemsRequest(contentType: type, page: page, query: query)
+    return try await apiClient.performRequest(with: request, decodingType: ItemsPage.self)
+  }
+
+  func fetchShelf(shortcut: MediaShortcut, type: MediaType?) async throws -> ItemsPage {
+    let request = ShortcutItemsRequest(shortcut: shortcut, contentType: type)
+    return try await apiClient.performRequest(with: request, decodingType: ItemsPage.self)
+  }
+
+  func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
+                     sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage {
+    try await withSortFallback(sort: sort?.rawValue, descending: descending) { sortValue in
+      let request = DiscoverItemsRequest(type: type, genreIds: genreIds, countryIds: countryIds, year: year,
+                                         sort: sortValue, page: page)
+      return try await self.apiClient.performRequest(with: request, decodingType: ItemsPage.self)
+    } isEmpty: { $0.items.isEmpty && (page ?? 1) == 1 }
+  }
+
+  func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage {
+    try await withSortFallback(sort: sort.rawValue, descending: descending) { sortValue in
+      let request = CollectionsRequest(title: title, sort: sortValue, page: page)
+      return try await self.apiClient.performRequest(with: request, decodingType: CollectionsPage.self)
+    } isEmpty: { $0.items.isEmpty && (page ?? 1) == 1 }
+  }
+
+  func fetchCollection(id: Int, page: Int?) async throws -> CollectionView {
+    try await apiClient.performRequest(with: CollectionViewRequest(id: id, page: page), decodingType: CollectionView.self)
+  }
+
+  func fetchSimilar(to id: Int) async throws -> [MediaItem] {
+    try await apiClient.performRequest(with: SimilarItemsRequest(id: id), decodingType: ItemsPage.self).items
+  }
+
+  func fetchGenres() async throws -> [DiscoverGenre] {
+    // The catalog also lists music genres (Chillout, Hip-Hop...), which have no place next to movies and series.
+    try await apiClient.performRequest(with: GenresRequest(), decodingType: GenresResponse.self).items
+      .filter { $0.type != "music" }
+  }
+
+  /// The descending-sort syntax is unverified (`-field` vs `field-`). Try the default style first; when the server
+  /// rejects it (a backend or decoding error, not a flaky connection) or returns nothing, retry once with the other.
+  private func withSortFallback<T>(sort: String?, descending: Bool,
+                                   _ call: (String?) async throws -> T,
+                                   isEmpty: (T) -> Bool) async throws -> T {
+    guard let sort, descending else { return try await call(sort) }
+    let style = SortStyle.defaultStyle
+    do {
+      let result = try await call(SortParameter.encode(sort, descending: true, style: style))
+      if !isEmpty(result) { return result }
+      if let retry = try? await call(SortParameter.encode(sort, descending: true, style: style.alternative)), !isEmpty(retry) {
+        return retry
+      }
+      return result
+    } catch {
+      var rejected = false
+      if case APIClientError.decodingError = error { rejected = true }
+      if case APIClientError.networkError(let inner) = error, !(inner is URLError) { rejected = true }
+      if rejected, let retry = try? await call(SortParameter.encode(sort, descending: true, style: style.alternative)) {
+        return retry
+      }
+      throw error
+    }
   }
 
 }

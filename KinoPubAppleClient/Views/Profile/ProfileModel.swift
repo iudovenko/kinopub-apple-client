@@ -18,10 +18,9 @@ class ProfileModel: ObservableObject {
     private var authState: AuthState
     
     @Published public var userData: UserData = UserData.mock()
+    @Published public var loadFailed: Bool = false
     @Published var selectedLanguage: String
-    @Published var shouldShowExitAlert: Bool = false
     
-    let availableLanguages = ["en": "English", "lt": "Lietuvių", "ru": "Русский"]
     
     init(userService: UserService,
          errorHandler: ErrorHandler,
@@ -32,10 +31,24 @@ class ProfileModel: ObservableObject {
         self.selectedLanguage = UserDefaults.standard.string(forKey: "selectedLanguage") ?? (Locale.current.language.languageCode?.identifier ?? "en")
     }
     func fetch() {
-        Task {
-            do {
-                self.userData = try await userService.fetchUserData()
-            } catch {
+        Task { await reload() }
+    }
+
+    /// Loads the profile once; later appearances of the screen keep what is already on screen.
+    func loadIfNeeded() async {
+        guard userData.skeleton ?? false else { return }
+        await reload()
+    }
+
+    func reload() async {
+        loadFailed = false
+        do {
+            self.userData = try await userService.fetchUserData()
+        } catch {
+            // Keep already loaded data on screen, only the first load gets a retry state.
+            if self.userData.skeleton ?? false {
+                loadFailed = true
+            } else {
                 errorHandler.setError(error)
             }
         }
@@ -43,11 +56,5 @@ class ProfileModel: ObservableObject {
     
     func logout() {
         authState.logout()
-    }
-    
-    func changeLanguage(to language: String) {
-        UserDefaults.standard.setValue([language], forKey: "AppleLanguages")
-        UserDefaults.standard.synchronize()
-        shouldShowExitAlert = true
     }
 }

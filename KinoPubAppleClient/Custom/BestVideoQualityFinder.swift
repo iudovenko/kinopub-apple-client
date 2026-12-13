@@ -10,25 +10,21 @@ import Foundation
 #if os(iOS)
 import UIKit
 #endif
-import SystemConfiguration
-import Reachability
 import KinoPubBackend
 
 struct BestVideoQualityFinder {
   
   #if os(iOS)
+  /// The longer side of the screen in points; the video height is compared against it.
   private static var deviceCapabilitySize: CGFloat {
-    UIApplication.shared.statusBarOrientation.isLandscape ? UIScreen.main.bounds.width : UIScreen.main.bounds.height
+    let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen
+    let bounds = screen?.bounds ?? CGRect(x: 0, y: 0, width: 1920, height: 1080)
+    return max(bounds.width, bounds.height)
   }
   #endif
   
-  private static func currentNetworkStatus() -> Reachability.Connection {
-    guard let reachability = try? Reachability() else { return .unavailable }
-    return reachability.connection
-  }
-  
   private static func isConnectionGood() -> Bool {
-    currentNetworkStatus() == .wifi
+    NetworkMonitor.isOnUnmeteredNetwork
   }
   
   static func findBestURL(for files: [FileInfo]) -> String {

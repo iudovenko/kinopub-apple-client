@@ -27,7 +27,8 @@ final class UserActionsServiceImpl: UserActionsService {
   }
   
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
-    
+    let request = ToggleWatchingRequest(id: id, video: video, season: season)
+    _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
   
 }

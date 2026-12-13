@@ -15,6 +15,8 @@ struct DownloadsView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
   @StateObject private var catalog: DownloadsCatalog
+  /// Finished download waiting for the delete confirmation.
+  @State private var pendingDelete: DownloadedFileInfo<DownloadMeta>?
   
   init(catalog: @autoclosure @escaping () -> DownloadsCatalog) {
     _catalog = StateObject(wrappedValue: catalog())
@@ -45,9 +47,15 @@ struct DownloadsView: View {
                                             actionsService: appContext.actionsService))
         }
       }
-      .onAppear(perform: {
-        catalog.refresh()
-      })
+      .sensoryFeedback(.success, trigger: catalog.completedCount)
+      .confirmationDialog("Downloads_DeleteTitle",
+                          isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                          titleVisibility: .visible,
+                          presenting: pendingDelete) { item in
+        Button("Downloads_Delete", role: .destructive) { catalog.delete(item) }
+      } message: { item in
+        Text(item.metadata.localizedTitle)
+      }
     }
     
   }
@@ -63,38 +71,52 @@ struct DownloadsView: View {
   }
   
   var activeDownloadsList: some View {
-    ForEach(catalog.activeDownloads, id: \.url) { download in
-      NavigationLink(value: DownloadsRoutes.player(download.metadata)) {
-        DownloadedItemView(mediaItem: download.metadata, progress: download.progress) { paused in
-          catalog.toggle(download: download)
-        }
+    Section {
+      ForEach(catalog.activeDownloads) { download in
+        // No NavigationLink: an unfinished download cannot be played, and a link swallowed taps on the row buttons.
+        ActiveDownloadRow(download: download,
+                          onToggle: { catalog.toggle(download: download) },
+                          onCancel: { catalog.cancel(download: download) })
       }
+      .onDelete(perform: { indexSet in
+        catalog.deleteActiveDownload(at: indexSet)
+      })
+    } header: {
+      if !catalog.activeDownloads.isEmpty { Text("Downloads_Active") }
     }
-    .onDelete(perform: { indexSet in
-      catalog.deleteActiveDownload(at: indexSet)
-    })
-    .listRowBackground(Color.KinoPub.background)
   }
-  
+
   var downloadedFilesList: some View {
-    ForEach(catalog.downloadedItems, id: \.originalURL) { fileInfo in
-      NavigationLink(value: DownloadsRoutes.player(fileInfo.metadata)) {
-        DownloadedItemView(mediaItem: fileInfo.metadata, progress: nil) { paused in
-          
+    Section {
+      ForEach(catalog.downloadedItems, id: \.localFilename) { fileInfo in
+        NavigationLink(value: DownloadsRoutes.player(fileInfo.metadata)) {
+          DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
+        }
+        .swipeActions(edge: .trailing) {
+          Button(role: .destructive) { pendingDelete = fileInfo } label: {
+            Label("Downloads_Delete", systemImage: "trash")
+          }
+        }
+        .contextMenu {
+          Button(role: .destructive) { pendingDelete = fileInfo } label: {
+            Label("Downloads_Delete", systemImage: "trash")
+          }
         }
       }
+    } header: {
+      if !catalog.downloadedItems.isEmpty { Text("Downloads_Done") }
+    } footer: {
+      if catalog.usedBytes > 0 {
+        Text("Downloads_Used \(ByteCountFormatter.string(fromByteCount: catalog.usedBytes, countStyle: .file))")
+      }
     }
-    .onDelete(perform: { indexSet in
-      catalog.deleteDownloadedItem(at: indexSet)
-    })
-    .listRowBackground(Color.KinoPub.background)
   }
-  
+
   var emptyView: some View {
-    VStack {
-      Text("You don't have any downloads yet")
-        .font(Font.KinoPub.subheader)
-        .foregroundStyle(Color.KinoPub.text)
+    ContentUnavailableView {
+      Label("You don't have any downloads yet", systemImage: "arrow.down.circle")
+    } description: {
+      Text("Downloads_EmptyHint")
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.KinoPub.background)

@@ -10,11 +10,12 @@ import SwiftUI
 import KinoPubUI
 import KinoPubBackend
 import KinoPubKit
-import SkeletonUI
 
 struct MediaItemView: View {
   
   @EnvironmentObject var errorHandler: ErrorHandler
+  @EnvironmentObject var network: NetworkMonitor
+  @Environment(\.appContext) private var appContext
   @StateObject private var itemModel: MediaItemModel
   
   init(model: @autoclosure @escaping () -> MediaItemModel) {
@@ -34,36 +35,73 @@ struct MediaItemView: View {
   }
   
   var body: some View {
-    WidthThresholdReader(widthThreshold: 520) { _ in
-      ScrollView(.vertical) {
-        VStack(spacing: 16) {
-          headerView
-          Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-            MediaItemDescriptionCard(mediaItem: itemModel.mediaItem, 
-                                     isSkeleton: !itemModel.itemLoaded,
-                                     onDownload: { itemModel.startDownload(item: $0, file: $1) },
-                                     onWatchedToggle: {},
-                                     onBookmarkHandle: {})
-            MediaItemFieldsCard(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
-          }
-          .containerShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-          .fixedSize(horizontal: false, vertical: true)
-          .padding([.horizontal, .bottom], 16)
-          .frame(maxWidth: 1200, minHeight: 400)
-        }
+    Group {
+      if itemModel.loadFailed {
+        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { itemModel.fetchData() }
+          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in itemModel.fetchData() }
+      } else {
+        content
       }
     }
     .background(Color.KinoPub.background)
-    .background()
     #if os(iOS)
-    .toolbar(.hidden, for: .tabBar)
+    // Keep the tab bar / sidebar toggle on iPad (regular width); hide it only where it would eat the phone screen.
+    .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
     #endif
+    .toolbar {
+      if itemModel.itemLoaded, let url = URL(string: "https://kino.pub/item/view/\(itemModel.mediaItemId)") {
+        ToolbarItem(placement: toolbarItemPlacement) {
+          ShareLink(item: url)
+        }
+      }
+    }
     .task {
       itemModel.fetchData()
     }
     .handleError(state: $errorHandler.state)
   }
-  
+
+  var content: some View {
+    ScrollView(.vertical) {
+      #if os(iOS)
+      let isRegular = sizeClass == .regular
+      #else
+      let isRegular = true
+      #endif
+      Group {
+        if isRegular {
+          // iPad / large windows: poster + actions on the left, details on the right.
+          HStack(alignment: .top, spacing: 40) {
+            headerView
+            detailsColumn
+          }
+        } else {
+          VStack(spacing: 24) {
+            headerView
+            detailsColumn
+          }
+        }
+      }
+      .padding(24)
+      .frame(maxWidth: 1200)
+      .frame(maxWidth: .infinity)
+    }
+  }
+
+  var detailsColumn: some View {
+    VStack(alignment: .leading, spacing: 28) {
+      MediaItemDescriptionCard(mediaItem: itemModel.mediaItem,
+                               isSkeleton: !itemModel.itemLoaded,
+                               onDownload: { itemModel.startDownloads($0, selection: $1) },
+                               inspectDownload: { try await itemModel.inspectDownload($0) },
+                               isDownloaded: { itemModel.isDownloaded($0) },
+                               isWatched: itemModel.isWatched,
+                               onWatchedToggle: { itemModel.toggleWatched(using: appContext.actionsService) })
+      MediaItemFieldsCard(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   var headerView: some View {
     MediaItemHeaderView(size: .standard,
                         mediaItem: itemModel.mediaItem,

@@ -19,6 +19,11 @@ public struct DownloadMeta: PlayableItem, Codable, Equatable {
 }
 
 extension DownloadMeta {
+  /// Stable download id (the directory name in Documents/Downloads): item + video + season/episode.
+  var downloadID: String {
+    "\(id)_\(metadata.id)_s\(metadata.season ?? 0)_e\(metadata.video ?? 0)"
+  }
+
   static func make(from item: DownloadableMediaItem) -> DownloadMeta {
     let originalTitle = item.mediaItem.isSeries ? "\(item.mediaItem.originalTitle) \(item.name)" : item.mediaItem.originalTitle
     let localizedTitle = item.mediaItem.isSeries ? "\(item.mediaItem.localizedTitle) \(item.name)" : item.mediaItem.localizedTitle

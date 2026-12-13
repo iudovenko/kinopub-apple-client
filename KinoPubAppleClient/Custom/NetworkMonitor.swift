@@ -1,0 +1,56 @@
+//
+//  NetworkMonitor.swift
+//  KinoPubAppleClient
+//
+
+import Foundation
+import Network
+import Combine
+
+extension Notification.Name {
+  /// Posted when the connection comes back, so screens that failed to load can retry by themselves.
+  static let networkRestored = Notification.Name("KinoPubNetworkRestored")
+}
+
+/// Tracks whether the device is online.
+/// Debug builds can be launched with `-simulateOffline YES` to fake "no internet" (every API call fails).
+@MainActor
+final class NetworkMonitor: ObservableObject {
+
+  static let shared = NetworkMonitor()
+
+  @Published private(set) var isOnline: Bool = true
+
+  nonisolated static var isOfflineSimulated: Bool {
+    #if DEBUG
+    return UserDefaults.standard.bool(forKey: "simulateOffline")
+    #else
+    return false
+    #endif
+  }
+
+  /// Wi-Fi or Ethernet (not cellular / hotspot); read from any thread, e.g. when picking a stream quality.
+  nonisolated(unsafe) static var isOnUnmeteredNetwork = true
+
+  private let monitor = NWPathMonitor()
+  private let queue = DispatchQueue(label: "kinopub.network-monitor")
+
+  private init() {
+    if Self.isOfflineSimulated {
+      isOnline = false
+      return
+    }
+    monitor.pathUpdateHandler = { [weak self] path in
+      let online = path.status == .satisfied
+      NetworkMonitor.isOnUnmeteredNetwork = online && !path.isExpensive
+      Task { @MainActor in self?.update(online: online) }
+    }
+    monitor.start(queue: queue)
+  }
+
+  private func update(online: Bool) {
+    guard online != isOnline else { return }
+    isOnline = online
+    if online { NotificationCenter.default.post(name: .networkRestored, object: nil) }
+  }
+}

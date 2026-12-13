@@ -24,12 +24,14 @@ struct PlayerContinueWatchingView: View {
       HStack {
         KinoPubButton(title: "Yes".localized, color: .blue) {
           onContinueWatching()
-        }.frame(width: 60, height: 30)
+        }.frame(minWidth: 60, minHeight: 30)
         KinoPubButton(title: "\("No".localized)", color: .green) {
           onCancelContinueWatching()
-        }.frame(width: 60, height: 30)
+        }.frame(minWidth: 60, minHeight: 30)
       }
     }
+    .padding(12)
+    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
   
   func formatTimeInterval(_ interval: TimeInterval) -> String {

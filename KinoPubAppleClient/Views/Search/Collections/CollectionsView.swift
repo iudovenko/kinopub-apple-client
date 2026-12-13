@@ -1,0 +1,109 @@
+//
+//  CollectionsView.swift
+//  KinoPubAppleClient
+//
+
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+
+/// "All collections": searchable, sortable, paginated grid.
+struct CollectionsView: View {
+
+  @EnvironmentObject var network: NetworkMonitor
+  @StateObject private var model: CollectionsModel
+
+  private let columns = [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)]
+
+  init(model: @autoclosure @escaping () -> CollectionsModel) {
+    _model = StateObject(wrappedValue: model())
+  }
+
+  var body: some View {
+    Group {
+      switch model.phase {
+      case .failed:
+        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { model.retry() }
+          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.retry() }
+      case .loading:
+        grid(skeleton: true)
+      case .loaded:
+        if model.visibleItems.isEmpty {
+          ContentUnavailableView("Collections_Empty", systemImage: "rectangle.stack")
+        } else {
+          grid(skeleton: false)
+        }
+      }
+    }
+    .background(Color.KinoPub.background)
+    .navigationTitle("Collections_Title")
+    .navigationBarTitleDisplayMode(.inline)
+    .searchable(text: $model.query, prompt: Text("Collections_SearchPrompt"))
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) { sortMenu }
+    }
+    .task { model.start() }
+  }
+
+  private func grid(skeleton: Bool) -> some View {
+    ScrollView {
+      LazyVGrid(columns: columns, spacing: 16) {
+        if skeleton {
+          ForEach(0..<8, id: \.self) { index in
+            CollectionCard(collection: MediaCollection(id: -index, title: "Placeholder title"), isSkeleton: true)
+          }
+        } else {
+          ForEach(model.visibleItems) { collection in
+            NavigationLink(value: SearchRoutes.collection(collection)) {
+              CollectionCard(collection: collection)
+                .onAppear { model.loadMore(after: collection) }
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
+      .padding(16)
+    }
+    .refreshable { model.retry() }
+    .scrollDismissesKeyboard(.interactively)
+  }
+
+  private var sortMenu: some View {
+    Menu {
+      Picker("Sort_Title", selection: $model.sort) {
+        ForEach(CollectionSort.allCases) { sort in
+          Text(sort.label).tag(sort)
+        }
+      }
+      Toggle("Sort_Descending", isOn: $model.descending)
+    } label: {
+      Image(systemName: "arrow.up.arrow.down")
+    }
+  }
+}
+
+extension CollectionSort {
+  var label: LocalizedStringKey {
+    switch self {
+    case .updated: return "Sort_Updated"
+    case .watchers: return "Sort_Watchers"
+    case .views: return "Sort_Views"
+    case .created: return "Sort_Created"
+    case .title: return "Sort_ByTitle"
+    }
+  }
+}
+
+extension ItemsSort {
+  var label: LocalizedStringKey {
+    switch self {
+    case .updated: return "Sort_Updated"
+    case .created: return "Sort_Created"
+    case .year: return "Sort_Year"
+    case .rating: return "Sort_Rating"
+    case .views: return "Sort_Views"
+    case .watchers: return "Sort_Watchers"
+    case .title: return "Sort_ByTitle"
+    }
+  }
+}
