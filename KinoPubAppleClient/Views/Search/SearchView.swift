@@ -306,26 +306,12 @@ struct SearchView: View {
   private func destination(for route: SearchRoutes) -> some View {
     switch route {
     case .details(let item):
-      MediaItemView(model: MediaItemModel(mediaItemId: item.id,
-                                          itemsService: appContext.contentService,
-                                          downloadManager: appContext.downloadManager,
-                                          linkProvider: SearchRoutesLinkProvider(),
-                                          errorHandler: errorHandler,
-                                          downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+      RouteDestinations.mediaItem(id: item.id, linkProvider: SearchRoutesLinkProvider(),
+                                  appContext: appContext, errorHandler: errorHandler)
     case .player(let item):
-      PlayerView(manager: PlayerManager(playItem: item,
-                                        watchMode: .media,
-                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                        actionsService: appContext.actionsService))
+      RouteDestinations.player(item, watchMode: .media, appContext: appContext)
     case .trailerPlayer(let item):
-      PlayerView(manager: PlayerManager(playItem: item,
-                                        watchMode: .trailer,
-                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                        actionsService: appContext.actionsService))
-    case .seasons(let seasons):
-      SeasonsView(model: SeasonsModel(seasons: seasons, linkProvider: SearchRoutesLinkProvider()))
-    case .season(let season):
-      SeasonView(model: SeasonModel(season: season, linkProvider: SearchRoutesLinkProvider()))
+      RouteDestinations.player(item, watchMode: .trailer, appContext: appContext)
     case .collections:
       CollectionsView(model: CollectionsModel(content: appContext.contentService))
     case .collection(let collection):

@@ -42,30 +42,16 @@ struct BookmarksView: View {
       .navigationDestination(for: BookmarksRoutes.self) { route in
         switch route {
         case .details(let item):
-          MediaItemView(model: MediaItemModel(mediaItemId: item.id,
-                                              itemsService: appContext.contentService,
-                                              downloadManager: appContext.downloadManager,
-                                              linkProvider: BookmarksRoutesLinkProvider(),
-                                              errorHandler: errorHandler,
-                                              downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+          RouteDestinations.mediaItem(id: item.id, linkProvider: BookmarksRoutesLinkProvider(),
+                                      appContext: appContext, errorHandler: errorHandler)
         case .bookmark(let bookmark):
           BookmarkView(model: BookmarkModel(bookmark: bookmark,
                                             itemsService: appContext.contentService,
                                             errorHandler: errorHandler))
         case .player(let item):
-          PlayerView(manager: PlayerManager(playItem: item,
-                                            watchMode: .media,
-                                            downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                            actionsService: appContext.actionsService))
+          RouteDestinations.player(item, watchMode: .media, appContext: appContext)
         case .trailerPlayer(let item):
-          PlayerView(manager: PlayerManager(playItem: item,
-                                            watchMode: .trailer,
-                                            downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                            actionsService: appContext.actionsService))
-        case .seasons(let seasons):
-          SeasonsView(model: SeasonsModel(seasons: seasons, linkProvider: BookmarksRoutesLinkProvider()))
-        case .season(let season):
-          SeasonView(model: SeasonModel(season: season, linkProvider: BookmarksRoutesLinkProvider()))
+          RouteDestinations.player(item, watchMode: .trailer, appContext: appContext)
         }
       }
       .handleError(state: $errorHandler.state)

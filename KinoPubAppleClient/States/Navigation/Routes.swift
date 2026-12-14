@@ -12,8 +12,6 @@ enum MainRoutes: Hashable {
   case details(MediaItem)
   /// Details opened by id only (e.g. from "Continue watching"): the screen loads the item itself.
   case detailsById(Int)
-  case seasons([Season])
-  case season(Season)
   case player(any PlayableItem)
   case trailerPlayer(any PlayableItem)
   
@@ -23,10 +21,6 @@ enum MainRoutes: Hashable {
       hasher.combine(item)
     case .detailsById(let id):
       hasher.combine(id)
-    case .season(let season):
-      hasher.combine(season)
-    case .seasons(let seasons):
-      hasher.combine(seasons)
     case .player(let item):
       hasher.combine(item.id)
     case .trailerPlayer(let item):
@@ -42,8 +36,6 @@ enum MainRoutes: Hashable {
 enum BookmarksRoutes: Hashable {
   case bookmark(Bookmark)
   case details(MediaItem)
-  case seasons([Season])
-  case season(Season)
   case player(any PlayableItem)
   case trailerPlayer(any PlayableItem)
   
@@ -53,10 +45,6 @@ enum BookmarksRoutes: Hashable {
       hasher.combine(bookmark)
     case .details(let item):
       hasher.combine(item)
-    case .season(let season):
-      hasher.combine(season)
-    case .seasons(let seasons):
-      hasher.combine(seasons)
     case .player(let item):
       hasher.combine(item.id)
     case .trailerPlayer(let item):
@@ -90,8 +78,6 @@ enum DownloadsRoutes: Hashable {
 /// Routes of the Search / Discover tab.
 enum SearchRoutes: Hashable {
   case details(MediaItem)
-  case seasons([Season])
-  case season(Season)
   case player(any PlayableItem)
   case trailerPlayer(any PlayableItem)
   case collections
@@ -103,10 +89,6 @@ enum SearchRoutes: Hashable {
     switch self {
     case .details(let item):
       hasher.combine(item)
-    case .season(let season):
-      hasher.combine(season)
-    case .seasons(let seasons):
-      hasher.combine(seasons)
     case .player(let item):
       hasher.combine("player")
       hasher.combine(item.id)

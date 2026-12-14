@@ -81,33 +81,15 @@ struct MainView: View {
       .navigationDestination(for: MainRoutes.self) { route in
         switch route {
         case .details(let item):
-          MediaItemView(model: MediaItemModel(mediaItemId: item.id,
-                                              itemsService: appContext.contentService,
-                                              downloadManager: appContext.downloadManager,
-                                              linkProvider: MainRoutesLinkProvider(),
-                                              errorHandler: errorHandler,
-                                              downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+          RouteDestinations.mediaItem(id: item.id, linkProvider: MainRoutesLinkProvider(),
+                                      appContext: appContext, errorHandler: errorHandler)
         case .detailsById(let id):
-          MediaItemView(model: MediaItemModel(mediaItemId: id,
-                                              itemsService: appContext.contentService,
-                                              downloadManager: appContext.downloadManager,
-                                              linkProvider: MainRoutesLinkProvider(),
-                                              errorHandler: errorHandler,
-                                              downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+          RouteDestinations.mediaItem(id: id, linkProvider: MainRoutesLinkProvider(),
+                                      appContext: appContext, errorHandler: errorHandler)
         case .player(let item):
-          PlayerView(manager: PlayerManager(playItem: item,
-                                            watchMode: .media,
-                                            downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                            actionsService: appContext.actionsService))
+          RouteDestinations.player(item, watchMode: .media, appContext: appContext)
         case .trailerPlayer(let item):
-          PlayerView(manager: PlayerManager(playItem: item,
-                                            watchMode: .trailer,
-                                            downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                            actionsService: appContext.actionsService))
-        case .seasons(let seasons):
-          SeasonsView(model: SeasonsModel(seasons: seasons, linkProvider: MainRoutesLinkProvider()))
-        case .season(let season):
-          SeasonView(model: SeasonModel(season: season, linkProvider: MainRoutesLinkProvider()))
+          RouteDestinations.player(item, watchMode: .trailer, appContext: appContext)
         }
       }
       .handleError(state: $errorHandler.state)

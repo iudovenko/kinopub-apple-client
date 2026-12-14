@@ -17,17 +17,3 @@ protocol UserActionsService {
 protocol UserActionsServiceProvider {
   var actionsService: UserActionsService { get set }
 }
-
-struct UserActionsServiceMock: UserActionsService {
-  func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws {
-    
-  }
-  
-  func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
-    
-  }
-  
-  func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData {
-    WatchData.mock
-  }
-}

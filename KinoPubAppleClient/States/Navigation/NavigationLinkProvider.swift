@@ -12,8 +12,6 @@ protocol NavigationLinkProvider {
   func link(for item: MediaItem) -> any Hashable
   func player(for item: any PlayableItem) -> any Hashable
   func trailerPlayer(for item: any PlayableItem) -> any Hashable
-  func seasons(for seasons: [Season]) -> any Hashable
-  func season(for season: Season) -> any Hashable
 }
 
 struct MainRoutesLinkProvider: NavigationLinkProvider {
@@ -27,14 +25,6 @@ struct MainRoutesLinkProvider: NavigationLinkProvider {
   
   func trailerPlayer(for item: any PlayableItem) -> any Hashable {
     MainRoutes.trailerPlayer(item)
-  }
-  
-  func seasons(for seasons: [Season]) -> any Hashable {
-    MainRoutes.seasons(seasons)
-  }
-  
-  func season(for season: Season) -> any Hashable {
-    MainRoutes.season(season)
   }
 }
 
@@ -50,14 +40,6 @@ struct SearchRoutesLinkProvider: NavigationLinkProvider {
   func trailerPlayer(for item: any PlayableItem) -> any Hashable {
     SearchRoutes.trailerPlayer(item)
   }
-
-  func seasons(for seasons: [Season]) -> any Hashable {
-    SearchRoutes.seasons(seasons)
-  }
-
-  func season(for season: Season) -> any Hashable {
-    SearchRoutes.season(season)
-  }
 }
 
 struct BookmarksRoutesLinkProvider: NavigationLinkProvider {
@@ -71,35 +53,5 @@ struct BookmarksRoutesLinkProvider: NavigationLinkProvider {
   
   func trailerPlayer(for item: any PlayableItem) -> any Hashable {
     BookmarksRoutes.trailerPlayer(item)
-  }
-  
-  func seasons(for seasons: [Season]) -> any Hashable {
-    BookmarksRoutes.seasons(seasons)
-  }
-  
-  func season(for season: Season) -> any Hashable {
-    BookmarksRoutes.season(season)
-  }
-}
-
-struct DownloadsRoutesLinkProvider: NavigationLinkProvider {
-  func link(for item: MediaItem) -> any Hashable {
-    BookmarksRoutes.details(item)
-  }
-  
-  func player(for item: any PlayableItem) -> any Hashable {
-    DownloadsRoutes.player(item)
-  }
-  
-  func trailerPlayer(for item: any PlayableItem) -> any Hashable {
-    DownloadsRoutes.trailerPlayer(item)
-  }
-  
-  func seasons(for seasons: [Season]) -> any Hashable {
-    ""
-  }
-  
-  func season(for season: Season) -> any Hashable {
-    ""
   }
 }

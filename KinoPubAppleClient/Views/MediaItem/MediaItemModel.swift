@@ -88,9 +88,6 @@ class MediaItemModel: ObservableObject {
   /// Folders whose toggle request is still running: further taps on them are ignored so a rollback cannot invert state.
   private var bookmarkTogglesInFlight = Set<Int>()
 
-  /// `true` when the item is in at least one bookmark folder.
-  var isBookmarked: Bool { bookmarkFolders.contains { $0.isMember } }
-
   /// Watched state of a single-video item (movie).
   var isWatched: Bool { movieState.isWatched }
 
