@@ -15,11 +15,11 @@ import AppKit
 
 extension Color {
   /// App palette. Surfaces and text follow the system semantic colors (light/dark, increased contrast),
-  /// only the accent colors are brand-specific.
+  /// only the accent colors are brand-specific (defined in code: no dependency on the package's asset bundle).
   public struct KinoPub {
-    public static let accent = Color("accent_color", bundle: .module)
-    public static let accentRed = Color("accent_red_color", bundle: .module)
-    public static let accentBlue = Color("accent_blue_color", bundle: .module)
+    public static let accent = Color(red: 0x6B / 255, green: 0xC7 / 255, blue: 0x88 / 255)
+    public static let accentRed = Color(red: 0xD9 / 255, green: 0x53 / 255, blue: 0x4F / 255)
+    public static let accentBlue = Color(red: 0x04 / 255, green: 0x73 / 255, blue: 0xD8 / 255)
     public static let text = Color.primary
     public static let subtitle = Color.secondary
 

@@ -65,10 +65,12 @@ private struct ScoreBadge: View {
         .foregroundStyle(labelColor)
       Text(score)
         .font(.caption.weight(.semibold))
-        .foregroundStyle(.primary)
+        .foregroundStyle(.white)
     }
     .padding(.horizontal, 7)
     .padding(.vertical, 4)
+    // Sits on top of a poster, not on a themed surface: always dark with light text so it stays readable on white artwork.
+    .background(.black.opacity(0.6), in: Capsule())
     .background(.ultraThinMaterial, in: Capsule())
   }
 }

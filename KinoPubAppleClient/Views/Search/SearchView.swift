@@ -50,6 +50,10 @@ struct SearchView: View {
       }
       .background(Color.KinoPub.background)
       .navigationTitle("Search_Title")
+      // A large title would slide under the pinned filter bar (blurred, unreachable) next to the search field.
+      #if os(iOS)
+      .navigationBarTitleDisplayMode(.inline)
+      #endif
       .searchable(text: $model.query, isPresented: $searchPresented, prompt: Text("Search_Prompt"))
       .searchSuggestions { suggestions }
       .onSubmit(of: .search) { model.commitQuery() }

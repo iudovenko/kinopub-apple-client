@@ -74,6 +74,8 @@ class MediaItemModel: ObservableObject {
   @Published public var episodeStates: [EpisodeKey: WatchState] = [:]
   /// Ids (`DownloadableMediaItem.id`) of the episodes / movie that are on the device or being downloaded.
   @Published public var downloadedIDs: Set<String> = []
+  /// Downloads of this title that are still running / paused / failed (finished ones are in `downloadedIDs`).
+  @Published var activeDownloads: [Download<DownloadMeta>] = []
   /// Season number shown in the episodes shelf.
   @Published public var selectedSeason: Int = 1
   /// Seasons and their episodes in playback order.
@@ -404,6 +406,10 @@ class MediaItemModel: ObservableObject {
 
   /// Recomputes the downloaded badges (reads the downloads database once for all items).
   func refreshDownloaded() {
+    let running = downloadManager.activeDownloads.values
+      .filter { $0.metadata.id == mediaItemId }
+      .sorted { ($0.metadata.metadata.season ?? 0, $0.metadata.metadata.video ?? 0) < ($1.metadata.metadata.season ?? 0, $1.metadata.metadata.video ?? 0) }
+    if running.map(\.id) != activeDownloads.map(\.id) { activeDownloads = running }
     guard !downloadables.isEmpty else {
       if !downloadedIDs.isEmpty { downloadedIDs = [] }
       return

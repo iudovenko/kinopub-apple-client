@@ -3041,6 +3041,59 @@
         }
       }
     },
+    "MediaItem_EpisodesDownloaded %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+                "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld episode downloaded"
+                  }
+                },
+                "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld episodes downloaded"
+                  }
+                }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+                "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "Скачана %lld серия"
+                  }
+                },
+                "few" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "Скачано %lld серии"
+                  }
+                },
+                "many" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "Скачано %lld серий"
+                  }
+                },
+                "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "Скачано %lld серии"
+                  }
+                }
+            }
+          }
+        }
+      }
+    },
     "MediaItem_Downloaded" : {
       "extractionState" : "manual",
       "localizations" : {

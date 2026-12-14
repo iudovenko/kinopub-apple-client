@@ -50,6 +50,7 @@ struct MediaItemDescriptionCard: View {
       primaryAction
         .padding(.top, 4)
       actionsRow
+      downloadStatus
       plot
         .padding(.top, 4)
       if !qualities.isEmpty {
@@ -251,6 +252,28 @@ struct MediaItemDescriptionCard: View {
       .frame(width: actionSide, height: actionSide)
   }
 
+  /// Progress of this title's running downloads, and for shows how many episodes are already on the device.
+  @ViewBuilder
+  private var downloadStatus: some View {
+    let downloaded = model.downloadedIDs.count - model.activeDownloads.count
+    if !model.activeDownloads.isEmpty || (model.hasSeasons && downloaded > 0) {
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(model.activeDownloads) { download in
+          DownloadProgressRow(download: download, showsEpisode: model.hasSeasons)
+        }
+        if model.hasSeasons && downloaded > 0 {
+          Label("MediaItem_EpisodesDownloaded \(downloaded)", systemImage: "arrow.down.circle.fill")
+            .font(.caption)
+            .foregroundStyle(Color.KinoPub.subtitle)
+        }
+      }
+      .padding(12)
+      .frame(maxWidth: 420, alignment: .leading)
+      .background(Color.KinoPub.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .accessibilityIdentifier("mediaItem.downloadStatus")
+    }
+  }
+
   private var hasTrailer: Bool {
     mediaItem.trailer?.url?.isEmpty == false
   }
@@ -379,6 +402,60 @@ struct MediaItemDescriptionCard_Previews: PreviewProvider {
                                onPlayFromStart: { _ in })
       .environmentObject(NetworkMonitor.shared)
       .padding()
+    }
+  }
+}
+
+
+/// One running download: episode, progress bar, state and pause / resume.
+private struct DownloadProgressRow: View {
+  @ObservedObject var download: Download<DownloadMeta>
+  let showsEpisode: Bool
+
+  var body: some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 4) {
+        HStack {
+          Text(title).font(.subheadline.weight(.semibold))
+          Spacer(minLength: 8)
+          Text(statusText)
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(download.state == .failed ? Color.KinoPub.accentRed : Color.KinoPub.subtitle)
+        }
+        ProgressView(value: Double(min(max(download.progress, 0), 1)))
+          .tint(download.state == .paused ? Color.secondary : Color.KinoPub.accent)
+      }
+      Button {
+        switch download.state {
+        case .inProgress, .queued: download.pause()
+        case .paused, .failed: download.resume()
+        }
+      } label: {
+        Image(systemName: download.state == .inProgress || download.state == .queued ? "pause.circle.fill" : (download.state == .failed ? "arrow.clockwise.circle.fill" : "play.circle.fill"))
+          .font(.title2)
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(Color.KinoPub.accent)
+      .accessibilityLabel(Text(download.state == .inProgress || download.state == .queued ? "Download_Pause" : "Download_Resume"))
+    }
+  }
+
+  private var title: String {
+    let meta = download.metadata.metadata
+    if showsEpisode, let season = meta.season, let episode = meta.video {
+      return EpisodeLabel.short(season: season, episode: episode)
+    }
+    return String(localized: "Downloads_Active")
+  }
+
+  private var statusText: String {
+    let percent = "\(Int((download.progress * 100).rounded()))%"
+    switch download.state {
+    case .failed: return String(localized: "Download_Failed")
+    case .paused: return "\(String(localized: "Download_Paused")) · \(percent)"
+    case .queued, .inProgress:
+      return download.writtenBytes == 0 ? String(localized: "Download_Waiting") : percent
     }
   }
 }
