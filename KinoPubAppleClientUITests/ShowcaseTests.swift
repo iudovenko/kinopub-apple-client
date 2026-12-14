@@ -28,10 +28,8 @@ final class ShowcaseTests: KinoPubUITestCase {
       return true
     }
     switch tab {
-    case "Поиск":
-      if tap(app.buttons, "Поиск") || tap(bar.buttons, "Поиск") || tap(app.buttons, "magnifyingglass") { return }
-      let icons = bar.buttons.allElementsBoundByIndex
-      if let last = icons.last { last.tap(); return }
+    case "Обзор":
+      if tap(app.buttons, "Обзор") || tap(bar.buttons, "Обзор") { return }
     case "Закладки", "Загрузки":
       // The sidebar toggle (first button of the capsule) lists every tab.
       let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'панел' OR label CONTAINS[c] 'sidebar' OR identifier CONTAINS[c] 'sidebar'")).firstMatch
@@ -64,7 +62,7 @@ final class ShowcaseTests: KinoPubUITestCase {
   }
 
   private func openSeries(_ app: XCUIApplication, query: String) throws {
-    goTo("Поиск", app)
+    goTo("Обзор", app)
     let field = app.searchFields.firstMatch
     if !field.waitForExistence(timeout: 3) {
       // Portrait: the field hides behind a magnifier button at the top right.
@@ -142,7 +140,7 @@ final class ShowcaseTests: KinoPubUITestCase {
   }
 
   func test07_TV() throws {
-    let app = launchPortrait()
+    let app = launchPortrait(["-showTVTab", "YES"])
     goTo("ТВ", app)
     let channels = app.buttons.matching(identifier: "tv.channel")
     guard channels.firstMatch.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("нет каналов") }
@@ -190,7 +188,7 @@ final class ShowcaseTests: KinoPubUITestCase {
 
   func test09_FiltersAndDark() throws {
     let app = launchPortrait(["-serverGenre", "1"])
-    goTo("Поиск", app)
+    goTo("Обзор", app)
     _ = app.buttons.matching(identifier: "search.result").firstMatch.waitForExistence(timeout: networkTimeout)
     shot("16-search-filters", app)
     XCUIDevice.shared.appearance = .dark

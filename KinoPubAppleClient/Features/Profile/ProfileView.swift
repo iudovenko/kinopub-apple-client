@@ -21,6 +21,7 @@ struct ProfileView: View {
   @State private var hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
+  @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
   @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
@@ -149,6 +150,11 @@ struct ProfileView: View {
         Label("Profile_AutoplayNext", systemImage: "forward.end")
       }
       .tint(Color.KinoPub.accent)
+      Toggle(isOn: $showTVTab) {
+        Label("Profile_ShowTV", systemImage: "tv")
+      }
+      .tint(Color.KinoPub.accent)
+      .accessibilityIdentifier("profile.showTV")
 #if os(iOS)
       // The app language is a per-app system setting since iOS 16: open Settings instead of restarting the app.
       Button {

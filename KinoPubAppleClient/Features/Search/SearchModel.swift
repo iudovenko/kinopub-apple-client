@@ -144,6 +144,13 @@ final class SearchModel {
     query = ""
   }
 
+  /// «Types» tile: browse that kind of content, the most popular first.
+  func apply(type: MediaType) {
+    filter.type = type
+    filter.sort = .popular
+    query = ""
+  }
+
   func apply(country: Country) {
     filter.countryIds.insert(country.id)
     query = ""

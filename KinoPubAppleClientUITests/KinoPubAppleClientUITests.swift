@@ -20,10 +20,53 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let titledBar = app.navigationBars.matching(NSPredicate(format: "identifier != ''")).firstMatch
     XCTAssertTrue(titledBar.waitForExistence(timeout: uiTimeout), "Главная: нет заголовка")
 
-    for title in ["ТВ", "Поиск", "Профиль", "Закладки", "Загрузки"] {
+    for title in ["Обзор", "Профиль", "Закладки", "Загрузки"] {
       openTab(title, in: app)
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(title): нет заголовка")
     }
+  }
+
+  /// TV is hidden by default (Profile has a switch); Discover is a regular tab with the search field in it.
+  func testTVTabHiddenAndDiscoverTabPresent() throws {
+    let app = launchApp()
+    openTab("Обзор", in: app)
+    // Landscape shows the field; portrait folds it into a magnifier button at the top right.
+    let search = app.searchFields.firstMatch
+    let loupe = app.buttons.matching(NSPredicate(format: "label == 'Поиск' OR label == 'Search'")).firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: uiTimeout) || loupe.waitForExistence(timeout: 3), "В «Обзоре» нет поиска")
+    XCTAssertFalse(app.buttons["ТВ"].exists || app.cells["ТВ"].exists, "Вкладка «ТВ» видна по умолчанию")
+  }
+
+  /// The top of Discover offers the card of the season and a tile per kind of content; a tile opens that catalog.
+  func testDiscoverHeroAndTypeTiles() throws {
+    let app = launchApp()
+    openTab("Обзор", in: app)
+    let hero = element("discover.hero", in: app)
+    guard hero.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Подборки не загрузились (бэкенд или вход)") }
+    let tiles = element("discover.types", in: app)
+    XCTAssertTrue(tiles.waitForExistence(timeout: uiTimeout) || scrollMainUntil(tiles, in: app), "Нет плиток типов")
+    let series = element("discover.type.serial", in: app)
+    XCTAssertTrue(series.waitForExistence(timeout: uiTimeout), "Нет плитки «Сериалы»")
+    series.tap()
+    XCTAssertTrue(waitUntil(timeout: 10) { !tiles.exists }, "Плитка типа не открыла каталог")
+  }
+
+  /// The Discover shelves are saved: after one online run the collections are there again within seconds on the
+  /// next launch, before the slow server could have answered.
+  func testDiscoverCollectionsShownFromSnapshotOnRelaunch() throws {
+    var app = launchApp(["-clearSnapshots", "YES"])
+    openTab("Обзор", in: app)
+    var shelf = element("discover.collections", in: app)
+    guard shelf.waitForExistence(timeout: networkTimeout) || scrollMainUntil(shelf, in: app) else {
+      throw XCTSkip("Подборки не загрузились (бэкенд недоступен)")
+    }
+    Thread.sleep(forTimeInterval: 3)
+
+    app.terminate()
+    app = launchApp()
+    openTab("Обзор", in: app)
+    shelf = element("discover.collections", in: app)
+    XCTAssertTrue(shelf.waitForExistence(timeout: 4), "Подборки не показались из снимка в первые секунды")
   }
 
   // MARK: - 2. Search with real typing
@@ -31,7 +74,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   func testSearchTypingOpensTitlePage() throws {
     // `-searchSort relevance`: a default filter that is not persisted, so a remembered filter cannot narrow the results.
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Поиск", in: app)
+    openTab("Обзор", in: app)
 
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Нет поля поиска")
@@ -62,7 +105,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     // `-searchSort relevance` keeps the default filter but turns off its persistence,
     // so the genre picked here is not remembered for the owner or for the next test.
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Поиск", in: app)
+    openTab("Обзор", in: app)
 
     let chip = app.buttons["filter.genre"].firstMatch
     XCTAssertTrue(chip.waitForExistence(timeout: uiTimeout), "Нет чипа «Жанр»")
@@ -489,7 +532,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// A cast / director pill on the title page opens that person's titles.
   func testPersonPillOpensFilmography() throws {
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Поиск", in: app)
+    openTab("Обзор", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Нет поля поиска")
     field.tap()
@@ -680,7 +723,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   func testServerFiltersFromLaunchArguments() throws {
     let app = launchApp(["-searchGenre", "Комедия", "-searchYear", "2020-2029", "-searchCountry", "США"])
-    openTab("Поиск", in: app)
+    openTab("Обзор", in: app)
 
     // Genre and country are given by title: they apply only after the facets load, then the catalog reloads.
     let summary = element("search.summary", in: app)

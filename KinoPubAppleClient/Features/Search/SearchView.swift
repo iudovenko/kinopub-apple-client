@@ -153,14 +153,19 @@ struct SearchView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 8) {
         RecentSearchesView(model: model)
-        // Personalised first; computed once per session (see `RecommendationsStore`).
+        // What can be browsed comes first (the card of the season, collections, genres, kinds of content): the
+        // personalised shelves are slow to compute and used to push all of it out of sight.
+        CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+        GenresShelfView(content: appContext.contentService)
+        TypeTilesView { model.apply(type: $0) }
+        // Personalised; computed once per session (see `RecommendationsStore`).
         RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
+        ItemsShelfView(title: "Shelf_Hot", shortcut: .hot, content: appContext.contentService,
+                       reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
                        reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
                        reloadToken: feedReloadToken)
-        CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
-        GenresShelfView(content: appContext.contentService)
       }
       .padding(.vertical, 8)
     }

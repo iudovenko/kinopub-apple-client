@@ -6,9 +6,9 @@
 import Foundation
 
 /// A curated collection ("подборка") from `/v1/collections`. Everything but `id` is optional.
-public struct MediaCollection: Decodable, Hashable, Identifiable {
+public struct MediaCollection: Codable, Hashable, Identifiable {
 
-  public struct CollectionPosters: Decodable, Hashable {
+  public struct CollectionPosters: Codable, Hashable {
     public let small: String?
     public let medium: String?
     public let big: String?
@@ -38,6 +38,17 @@ public struct MediaCollection: Decodable, Hashable, Identifiable {
     created = Lossy.int(c, .created)
     updated = Lossy.int(c, .updated)
     posters = try? c.decodeIfPresent(CollectionPosters.self, forKey: .posters)
+  }
+
+  public func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encode(title, forKey: .title)
+    try c.encodeIfPresent(watchers, forKey: .watchers)
+    try c.encodeIfPresent(views, forKey: .views)
+    try c.encodeIfPresent(created, forKey: .created)
+    try c.encodeIfPresent(updated, forKey: .updated)
+    try c.encodeIfPresent(posters, forKey: .posters)
   }
 
   public init(id: Int, title: String) {

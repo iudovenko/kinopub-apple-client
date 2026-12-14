@@ -13,7 +13,7 @@ import OSLog
 struct CollectionsShelfView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
 
-  @State private var loader = ShelfLoader<[MediaCollection]>()
+  @State private var loader = ShelfLoader<[MediaCollection]>(snapshot: .init(name: "discover.collections", maxAge: 7 * 24 * 3600), freshFor: 3600)
   let content: VideoContentService
   /// Changes on pull-to-refresh.
   var reloadToken = 0
@@ -23,10 +23,14 @@ struct CollectionsShelfView: View {
       Color.clear.frame(height: 0)
         .task(id: reloadToken) {
           await loader.load(label: "collections", token: reloadToken) {
-            try await content.fetchCollections(title: nil, sort: .watchers, descending: true, page: nil).items
+            try await content.fetchCollections(title: nil, sort: .views, descending: true, page: nil).items
           }
         }
       if let collections = loader.value, !collections.isEmpty {
+        if let hero = DiscoverFeed.hero(from: collections) {
+          SeasonalHeroView(collection: hero.collection, theme: hero.theme)
+            .padding(.bottom, 14)
+        }
         VStack(alignment: .leading, spacing: 10) {
           NavigationLink(value: AppRoute.collections) {
             HStack(spacing: 6) {
@@ -56,6 +60,7 @@ struct CollectionsShelfView: View {
           .scrollClipDisabled()
         }
         .padding(.bottom, 12)
+        .accessibilityIdentifier("discover.collections")
       }
     }
   }

@@ -18,21 +18,26 @@ struct TabsNavigationView: View {
   @Environment(AuthState.self) var authState: AuthState
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.horizontalSizeClass) private var sizeClass
+  /// The TV tab is hidden until it works reliably; Profile has the switch.
+  @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
 
   var body: some View {
     @Bindable var authState = authState
     @Bindable var navigationState = navigationState
     TabView(selection: $navigationState.selectedTab) {
       mainTab
-      tvTab
+      searchTab
+      if showTVTab { tvTab }
       TabSection("Library") {
         bookmarksTab
         downloadsTab
       }
       profileTab
-      searchTab
     }
     .tabViewStyle(.sidebarAdaptable)
+    .onChange(of: showTVTab) { _, shown in
+      if !shown, navigationState.selectedTab == .tv { navigationState.selectedTab = .main }
+    }
     .tint(Color.KinoPub.accent)
     .tabBarMinimizeBehavior(.onScrollDown)
     // A floating capsule at the bottom: a strip across the top covered the iPad tab bar / sidebar toggle and the
@@ -133,7 +138,8 @@ struct TabsNavigationView: View {
 
   @TabContentBuilder<NavigationTabs>
   var searchTab: some TabContent<NavigationTabs> {
-    Tab("Tab_Search", systemImage: "magnifyingglass", value: NavigationTabs.search, role: .search) {
+    // A regular tab named for what it offers (collections, genres, picks), not the system's search button.
+    Tab("Tab_Discover", systemImage: "safari", value: NavigationTabs.search) {
       SearchView(model: SearchModel(content: appContext.contentService))
     }
   }

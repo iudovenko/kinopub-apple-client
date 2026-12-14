@@ -293,7 +293,7 @@ public enum YearPreset: Hashable, Sendable {
 // MARK: - Genre groups
 
 /// The same genre exists once per content type in `/v1/genres`; a group shows it once and carries all of its ids.
-public struct GenreGroup: Identifiable, Hashable {
+public struct GenreGroup: Identifiable, Hashable, Codable {
   public let title: String
   public let ids: [Int]
   public var id: String { title }

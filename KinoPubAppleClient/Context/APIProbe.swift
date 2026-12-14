@@ -70,13 +70,19 @@ enum APIProbe {
         out += String(format: "TIMING %@ %@ -> %.2fs %@\n", title, path, Date().timeIntervalSince(t0), r == nil ? "FAILED" : "ok")
         return r
       }
-      let hist = await timed("history", "/v1/history", ["perpage": "40"])
-      var ids: [Int] = []
-      for h in hist?["history"]?.array ?? [] { if let id = h["item"]?["id"]?.int, !ids.contains(id) { ids.append(id) } }
-      for id in ids.prefix(4) {
-        _ = await timed("details", "/v1/items/\(id)", [:])
-        _ = await timed("watch mark", "/v1/watching", ["id": "\(id)"])
+      let list = await call("collections by views", "/v1/collections", ["sort": "-views", "perpage": "20"])
+      var titles: [String] = []
+      for c in list?["items"]?.array ?? [] { if case .string(let t)? = c["title"] { titles.append(t) } }
+      out += "COLLECTION TITLES: \(titles.joined(separator: " | "))\n\n"
+      _ = await call("title filter новогод", "/v1/collections", ["title": "новогод"])
+      _ = await call("title filter рождеств", "/v1/collections", ["title": "рождеств"])
+      if let first = list?["items"]?.array.first, let id = first["id"]?.int {
+        _ = await call("collection items", "/v1/collections/view", ["id": "\(id)"])
+        _ = await call("collection items page 2", "/v1/collections/view", ["id": "\(id)", "page": "2"])
       }
+      _ = await call("hot", "/v1/items/hot", [:])
+      _ = await call("popular no type", "/v1/items/popular", [:])
+      _ = await call("top of year", "/v1/items", ["year": "2025", "sort": "rating-", "perpage": "20"])
       let url = URL.documentsDirectory.appending(path: "api-probe.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8)
       print("API-PROBE-DONE \(url.path)")

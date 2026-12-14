@@ -53,3 +53,28 @@ final class SnapshotCacheTests: XCTestCase {
     XCTAssertNil(cache("b").load(accountKey: "k"))
   }
 }
+
+final class DiscoverCodableTests: XCTestCase {
+  func testCollectionRoundTripKeepsPostersAndCounters() throws {
+    let json = Data(#"{"id":"301","title":"Рождественская феерия","views":42,"watchers":"7","posters":{"medium":"m","big":"b"}}"#.utf8)
+    let decoded = try JSONDecoder().decode(MediaCollection.self, from: json)
+    let again = try JSONDecoder().decode(MediaCollection.self, from: JSONEncoder().encode(decoded))
+    XCTAssertEqual(decoded, again)
+    XCTAssertEqual(again.id, 301)
+    XCTAssertEqual(again.watchers, 7)
+    XCTAssertEqual(again.posterURL, "m")
+  }
+
+  func testCollectionWithoutOptionalsRoundTrips() throws {
+    let plain = MediaCollection(id: 1, title: "T")
+    let again = try JSONDecoder().decode(MediaCollection.self, from: JSONEncoder().encode(plain))
+    XCTAssertEqual(plain, again)
+    XCTAssertNil(again.posters)
+  }
+
+  func testGenreGroupRoundTrip() throws {
+    let groups = [GenreGroup(title: "Драма", ids: [1, 7]), GenreGroup(title: "Комедия", ids: [3])]
+    let again = try JSONDecoder().decode([GenreGroup].self, from: JSONEncoder().encode(groups))
+    XCTAssertEqual(groups, again)
+  }
+}

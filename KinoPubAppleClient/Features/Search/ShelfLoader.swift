@@ -38,12 +38,27 @@ enum SharedGenres {
 /// quietly: a shelf is optional and must never break (or toast over) the screen it lives on.
 @MainActor
 @Observable
-final class ShelfLoader<Value> {
+final class ShelfLoader<Value: Codable> {
 
   private(set) var value: Value?
   private var loaded = false
   private var isLoading = false
   private var loadedToken = 0
+  private let snapshot: SnapshotCache<Value>?
+  /// Younger than this, the saved answer is not asked for again (unless pull-to-refresh forces it).
+  private let freshFor: TimeInterval
+  private var savedAt: Date?
+
+  /// `snapshot` keeps the last answer on disk: the shelf is full in the first frame, and a failing server leaves it
+  /// as it was instead of empty.
+  init(snapshot: SnapshotCache<Value>? = nil, freshFor: TimeInterval = 0) {
+    self.snapshot = snapshot
+    self.freshFor = freshFor
+    if let saved = snapshot?.load(accountKey: RecoAccountEpoch.current()) {
+      value = saved.value
+      savedAt = saved.savedAt
+    }
+  }
 
   /// Loads once; again only when `token` changes (pull-to-refresh). `.task(id:)` re-runs on every appearance,
   /// so the token, not the call, decides whether to hit the network.
@@ -51,12 +66,21 @@ final class ShelfLoader<Value> {
     let force = token != loadedToken
     guard force || !loaded, !isLoading else { return }
     loadedToken = token
+    if !force, value != nil, let savedAt, Date().timeIntervalSince(savedAt) < freshFor {
+      loaded = true
+      return
+    }
     isLoading = true
     defer { isLoading = false }
     for attempt in 1...attempts {
       do {
-        value = try await fetch()
+        let fetched = try await fetch()
+        value = fetched
         loaded = true
+        if let fetched, let snapshot {
+          snapshot.save(fetched, accountKey: RecoAccountEpoch.current())
+          savedAt = .now
+        }
         return
       } catch {
         Logger.app.error("Shelf \(label, privacy: .public) attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")

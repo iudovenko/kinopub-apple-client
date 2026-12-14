@@ -59,6 +59,7 @@ final class AuthState {
   private func refreshToken() async {
     Logger.app.debug("Refreshing token...")
     var attempt = 0
+    var rejections = 0
     while true {
       attempt += 1
       do {
@@ -68,6 +69,15 @@ final class AuthState {
         Logger.app.debug("Auth state: authorized")
         return
       } catch {
+        // The server sometimes answers a valid refresh token with a single stray «401 unauthorized». One such
+        // answer must not sign the user out (everything local is wiped with it): ask again, and only a
+        // rejection that repeats counts.
+        if isDefinitiveRejection(error), rejections < 2 {
+          rejections += 1
+          Logger.app.debug("Token refresh rejected (\(rejections)/3), asking again")
+          try? await Task.sleep(nanoseconds: 1_500_000_000)
+          continue
+        }
         if isDefinitiveRejection(error) {
           await MainActor.run {
             userState = .unauthorized

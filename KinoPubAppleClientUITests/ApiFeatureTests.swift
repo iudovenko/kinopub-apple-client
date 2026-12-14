@@ -11,7 +11,7 @@ import XCTest
 final class ApiFeatureTests: KinoPubUITestCase {
 
   private func openSeriesPage(in app: XCUIApplication, query: String = "Парки и зона") throws {
-    openTab("Поиск", in: app)
+    openTab("Обзор", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
     field.tap()
@@ -25,7 +25,7 @@ final class ApiFeatureTests: KinoPubUITestCase {
   // MARK: TV
 
   func testTVTabFiltersAndOpensLivePlayer() throws {
-    let app = launchApp()
+    let app = launchApp(["-showTVTab", "YES"])
     openTab("ТВ", in: app)
     let channels = app.buttons.matching(identifier: "tv.channel")
     guard channels.firstMatch.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Каналы не загрузились (бэкенд?)") }
@@ -57,7 +57,7 @@ final class ApiFeatureTests: KinoPubUITestCase {
   }
 
   func testTVTabOfflineShowsErrorState() throws {
-    let app = launchApp(["-simulateOffline", "YES"])
+    let app = launchApp(["-simulateOffline", "YES", "-showTVTab", "YES"])
     openTab("ТВ", in: app)
     XCTAssertTrue(element("tv.error", in: app).waitForExistence(timeout: uiTimeout), "Нет экрана ошибки на вкладке ТВ")
     XCTAssertEqual(app.buttons.matching(identifier: "tv.channel").count, 0)

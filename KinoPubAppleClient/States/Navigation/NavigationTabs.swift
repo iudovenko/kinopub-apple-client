@@ -7,6 +7,11 @@
 
 import Foundation
 
+/// Switches for unfinished parts of the app. Launch arguments land in UserDefaults too (`-showTVTab YES`).
+enum AppFeatureFlags {
+  static let showTVTabKey = "showTVTab"
+}
+
 enum NavigationTabs {
   case main
   case tv
