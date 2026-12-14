@@ -33,19 +33,21 @@ struct ProfileView: View {
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.profileRoutes) {
       Form {
-        if model.loadFailed {
-          Section {
-            ContentUnavailableView {
-              Label("Error_Server", systemImage: "wifi.exclamationmark")
-            } actions: {
-              Button("Error_Retry") { model.fetch() }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.KinoPub.accent)
-            }
-            .listRowBackground(Color.clear)
-          }
-        }
         Section {
+          if model.loadFailed {
+            // Inline, so the form does not jump and the card is not left as a skeleton forever.
+            HStack {
+              Label("Error_Server", systemImage: "wifi.exclamationmark")
+                .foregroundStyle(Color.KinoPub.subtitle)
+              Spacer()
+              Button("Error_Retry") { model.fetch() }
+                .buttonStyle(.bordered)
+                .tint(Color.KinoPub.accent)
+                .accessibilityIdentifier("profile.loadFailed.retry")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("profile.loadFailed")
+          } else {
           HStack(spacing: 16) {
             Image(systemName: "person.crop.circle.fill")
               .font(.largeTitle)
@@ -62,6 +64,7 @@ struct ProfileView: View {
             .skeleton(enabled: model.userData.skeleton ?? false)
           LabeledContent("Registration Date", value: "\(model.userData.registrationDateFormatted)")
             .skeleton(enabled: model.userData.skeleton ?? false)
+          }
         }
 
         Section {

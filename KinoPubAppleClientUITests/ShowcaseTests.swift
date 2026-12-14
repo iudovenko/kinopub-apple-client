@@ -79,6 +79,20 @@ final class ShowcaseTests: KinoPubUITestCase {
     result.tap()
   }
 
+  func testTMPPoke() throws {
+    let app = launchPortrait(["-searchSort", "relevance", "-readOnlyAccount", "YES"])
+    goTo("Обзор", app)
+    func shot(_ n: String) { try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/private/tmp/claude-501/s/554663196379/scratchpad/poke-\(n).png")) }
+    Thread.sleep(forTimeInterval: 15); shot("1-feed")
+    let hero = app.descendants(matching: .any)["discover.hero"]
+    if hero.exists { hero.tap(); Thread.sleep(forTimeInterval: 12); shot("2-hero") ; app.navigationBars.buttons.firstMatch.tap(); Thread.sleep(forTimeInterval: 2) }
+    let tile = app.descendants(matching: .any)["discover.type.movie"]
+    if tile.exists { tile.tap(); Thread.sleep(forTimeInterval: 12); shot("3-movies") }
+    app.swipeUp(); Thread.sleep(forTimeInterval: 2); shot("4-scrolled")
+    let cell = app.images.element(boundBy: 3)
+    if cell.exists { cell.tap(); Thread.sleep(forTimeInterval: 12); shot("5-title") }
+  }
+
   func test01_MainTop() throws {
     let app = launchPortrait()
     goTo("Главная", app)

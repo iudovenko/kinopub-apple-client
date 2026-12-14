@@ -17,12 +17,14 @@ struct CollectionsShelfView: View {
   let content: VideoContentService
   /// Changes on pull-to-refresh.
   var reloadToken = 0
+  @State private var retryCount = 0
+  private var token: Int { reloadToken &+ retryCount &* 1000 }
 
   var body: some View {
     VStack(spacing: 0) {
       Color.clear.frame(height: 0)
-        .task(id: reloadToken) {
-          await loader.load(label: "collections", token: reloadToken) {
+        .task(id: token) {
+          await loader.load(label: "collections", token: token) {
             var list = try await content.fetchCollections(title: nil, sort: .views, descending: true, page: nil).items
             // The collection of the season may not be among the most viewed: look it up by title.
             if let theme = SeasonalTheme.current(.now), theme.pick(from: list) == nil {
@@ -35,7 +37,9 @@ struct CollectionsShelfView: View {
             return list
           }
         }
-      if let collections = loader.value, !collections.isEmpty {
+      if loader.failed {
+        ShelfRetryRow(title: "Shelf_Collections", identifier: "discover.collections.error") { retryCount += 1 }
+      } else if let collections = loader.value, !collections.isEmpty {
         if let hero = DiscoverFeed.hero(from: collections) {
           SeasonalHeroView(collection: hero.collection, theme: hero.theme)
             .padding(.bottom, 14)

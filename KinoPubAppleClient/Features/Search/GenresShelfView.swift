@@ -14,6 +14,10 @@ struct GenresShelfView: View {
 
   @State private var loader = ShelfLoader<[GenreGroup]>(snapshot: .init(name: "discover.genres", maxAge: 14 * 24 * 3600), freshFor: 24 * 3600)
   let content: VideoContentService
+  /// Changes on pull-to-refresh.
+  var reloadToken = 0
+  @State private var retryCount = 0
+  private var token: Int { reloadToken &+ retryCount &* 1000 }
 
   @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 48
 
@@ -22,10 +26,12 @@ struct GenresShelfView: View {
   var body: some View {
     VStack(spacing: 0) {
       Color.clear.frame(height: 0)
-        .task {
-          await loader.load(label: "genres") { GenreGroup.group(try await SharedGenres.fetch(using: content)) }
+        .task(id: token) {
+          await loader.load(label: "genres", token: token) { GenreGroup.group(try await SharedGenres.fetch(using: content)) }
         }
-      if let groups = loader.value, !groups.isEmpty {
+      if loader.failed {
+        ShelfRetryRow(title: "Shelf_Genres", identifier: "discover.genres.error") { retryCount += 1 }
+      } else if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Genres")
           ScrollView(.horizontal, showsIndicators: false) {

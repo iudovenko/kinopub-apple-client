@@ -19,6 +19,9 @@ struct ItemsShelfView: View {
   let content: VideoContentService
   /// Changes on pull-to-refresh.
   var reloadToken = 0
+  /// Bumped by the Retry button of a failed shelf.
+  @State private var retryCount = 0
+  private var token: Int { reloadToken &+ retryCount &* 1000 }
 
   init(title: LocalizedStringKey, shortcut: MediaShortcut, content: VideoContentService, reloadToken: Int = 0) {
     self.title = title
@@ -32,8 +35,10 @@ struct ItemsShelfView: View {
   var body: some View {
     VStack(spacing: 0) {
       Color.clear.frame(height: 0)
-        .task(id: reloadToken) { await load() }
-      if let items = loader.value, !items.isEmpty {
+        .task(id: token) { await load() }
+      if loader.failed {
+        ShelfRetryRow(title: title, identifier: "discover.shelf.\(shortcut.rawValue).error") { retryCount += 1 }
+      } else if let items = loader.value, !items.isEmpty {
         PosterShelf(title: title, items: items) { AppRoute.details($0) }
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("discover.shelf.\(shortcut.rawValue)")
@@ -42,7 +47,7 @@ struct ItemsShelfView: View {
   }
 
   private func load() async {
-    await loader.load(label: "\(shortcut.rawValue)", token: reloadToken) {
+    await loader.load(label: "\(shortcut.rawValue)", token: token) {
       // The API refuses these lists without a type (400): ask for movies and series, then interleave them.
       let content = content, shortcut = shortcut
       async let movies = try? await content.fetchShelf(shortcut: shortcut, type: .movie).items

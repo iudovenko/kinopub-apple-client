@@ -34,7 +34,7 @@ struct CollectionDetailView: View {
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged) {
+    PagedItemsGridView(model: paged, errorIdentifier: "collectionDetail.error") {
       CollectionHeader(collection: info.collection)
     }
     .navigationTitle(info.collection.title)
@@ -121,6 +121,6 @@ private struct GenreItemsGrid: View {
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged) { EmptyView() }
+    PagedItemsGridView(model: paged, errorIdentifier: "genreItems.error") { EmptyView() }
   }
 }

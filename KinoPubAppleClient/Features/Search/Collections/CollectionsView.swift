@@ -25,13 +25,18 @@ struct CollectionsView: View {
     Group {
       switch model.phase {
       case .failed:
-        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { model.retry() }
+        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: "collections.error") { model.retry() }
           .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.retry() }
       case .loading:
         grid(skeleton: true)
       case .loaded:
         if model.visibleItems.isEmpty {
-          ContentUnavailableView("Collections_Empty", systemImage: "rectangle.stack")
+          ScrollView {
+            ContentUnavailableView("Collections_Empty", systemImage: "rectangle.stack")
+              .frame(minHeight: 300)
+              .accessibilityIdentifier("collections.empty")
+          }
+          .refreshable { model.retry() }
         } else {
           grid(skeleton: false)
         }

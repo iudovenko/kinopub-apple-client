@@ -15,17 +15,20 @@ public struct ErrorStateView: View {
   private let action: () -> Void
   private let secondaryTitle: LocalizedStringKey?
   private let secondaryAction: (() -> Void)?
+  private let identifier: String
 
   /// `secondaryTitle` / `secondaryAction`: an optional way out under the retry button (e.g. "Open Downloads").
   public init(message: LocalizedStringKey = "Error_Server",
               retryTitle: LocalizedStringKey = "Error_Retry",
               secondaryTitle: LocalizedStringKey? = nil,
               secondaryAction: (() -> Void)? = nil,
+              identifier: String = "state.error",
               action: @escaping () -> Void) {
     self.message = message
     self.retryTitle = retryTitle
     self.secondaryTitle = secondaryTitle
     self.secondaryAction = secondaryAction
+    self.identifier = identifier
     self.action = action
   }
 
@@ -45,6 +48,7 @@ public struct ErrorStateView: View {
       .buttonStyle(.borderedProminent)
       .controlSize(.large)
       .tint(Color.KinoPub.accent)
+      .accessibilityIdentifier("\(identifier).retry")
       if let secondaryTitle, let secondaryAction {
         Button(action: secondaryAction) {
           Text(secondaryTitle)
@@ -57,6 +61,8 @@ public struct ErrorStateView: View {
     }
     .padding(32)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(identifier)
   }
 }
 

@@ -53,7 +53,7 @@ struct SearchView: View {
                          hasQuery: model.mode == .search)
       }
       .background(Color.KinoPub.background)
-      .navigationTitle("Search_Title")
+      .navigationTitle("Tab_Discover")
       // A large title would slide under the pinned filter bar (blurred, unreachable) next to the search field.
       #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
@@ -156,7 +156,7 @@ struct SearchView: View {
         // What can be browsed comes first (the card of the season, collections, genres, kinds of content): the
         // personalised shelves are slow to compute and used to push all of it out of sight.
         CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
-        GenresShelfView(content: appContext.contentService)
+        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
         TypeTilesView { model.apply(type: $0) }
         // Personalised; computed once per session (see `RecommendationsStore`).
         RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
@@ -184,7 +184,7 @@ struct SearchView: View {
   private var resultsView: some View {
     switch model.phase {
     case .failed:
-      ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { model.restart() }
+      ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: "search.error") { model.restart() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
     case .loading, .loaded:

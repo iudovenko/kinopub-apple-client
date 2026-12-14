@@ -97,6 +97,9 @@ struct AppContext: AppContextProtocol {
     if NetworkMonitor.isOfflineSimulated {
       return APIClient(baseUrl: baseURL, plugins: plugins, session: OfflineURLSession())
     }
+    if let status = UserDefaults.standard.object(forKey: "simulateHTTPStatus") as? Int ?? Int(UserDefaults.standard.string(forKey: "simulateHTTPStatus") ?? "") {
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: FaultyURLSession(status: status))
+    }
     #endif
     return APIClient(baseUrl: baseURL, plugins: plugins)
   }
@@ -115,6 +118,21 @@ enum ReadOnlyGuards {
 }
 
 #if DEBUG
+/// Debug helper behind `-simulateHTTPStatus 500`: every content GET is answered with that status and a JSON error
+/// body (a sick server), sign-in and writes still go to the real server. Used by the UI tests of error states.
+struct FaultyURLSession: URLSessionProtocol {
+  let status: Int
+  func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    let path = request.url?.path ?? ""
+    guard request.httpMethod == "GET" || request.httpMethod == nil, !path.contains("/oauth2/") else {
+      return try await URLSession.shared.data(for: request)
+    }
+    let body = Data(#"{"status":\#(status),"error":"simulated"}"#.utf8)
+    let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+    return (body, response)
+  }
+}
+
 /// Debug helper behind `-simulateOffline YES`: every request fails like it does without internet.
 struct OfflineURLSession: URLSessionProtocol {
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {

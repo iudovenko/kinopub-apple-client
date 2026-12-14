@@ -103,6 +103,33 @@ final class ShelfLoader<Value: Codable> {
   }
 }
 
+/// A shelf that failed to load: its header and a Retry button, small enough not to push the feed around.
+struct ShelfRetryRow: View {
+  let title: LocalizedStringKey
+  let identifier: String
+  let action: () -> Void
+
+  var body: some View {
+    HStack {
+      Text(title)
+        .font(.title3.weight(.semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .accessibilityAddTraits(.isHeader)
+      Spacer()
+      Button(action: action) {
+        Label("Error_Retry", systemImage: "arrow.clockwise")
+      }
+      .buttonStyle(.bordered)
+      .tint(Color.KinoPub.accent)
+      .accessibilityIdentifier("\(identifier).retry")
+    }
+    .padding(.horizontal, 16)
+    .padding(.bottom, 12)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(identifier)
+  }
+}
+
 /// Section header used by the Discover shelves, with an optional "why" line under the title.
 struct ShelfHeader: View {
   let title: LocalizedStringKey

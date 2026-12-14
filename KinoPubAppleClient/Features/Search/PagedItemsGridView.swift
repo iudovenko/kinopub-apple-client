@@ -100,6 +100,7 @@ struct PagedItemsGridView<Header: View>: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   var model: PagedItemsModel
+  var errorIdentifier = "pagedItems.error"
   @ViewBuilder let header: () -> Header
 
   private let columns = [GridItem(.adaptive(minimum: 130), spacing: 16, alignment: .top)]
@@ -109,7 +110,7 @@ struct PagedItemsGridView<Header: View>: View {
       header()
       switch model.phase {
       case .failed:
-        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") {
+        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: errorIdentifier) {
           Task { await model.reload() }
         }
         .frame(minHeight: 300)
@@ -120,6 +121,7 @@ struct PagedItemsGridView<Header: View>: View {
         if model.phase == .loaded && model.items.isEmpty {
           ContentUnavailableView("Search_NoResults", systemImage: "film.stack")
             .frame(minHeight: 300)
+            .accessibilityIdentifier("pagedItems.empty")
         } else {
           LazyVGrid(columns: columns, spacing: 22) {
             ForEach(model.items) { item in
