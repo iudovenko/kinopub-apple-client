@@ -10,7 +10,7 @@ import KinoPubLogging
 import OSLog
 
 /// One show with unwatched episodes after the one the user stopped at.
-struct NewEpisodesEntry: Identifiable, Hashable {
+struct NewEpisodesEntry: Identifiable, Hashable, Codable {
   let item: MediaItem
   let summary: NewEpisodesSummary
   var id: Int { item.id }
@@ -26,8 +26,14 @@ final class NewEpisodesModel {
   private var loadedToken: ContinueReloadKey?
   private let hidden: ContinueHiddenStore
 
+  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600)
+
   init(hidden: ContinueHiddenStore = NewEpisodesHidden.store()) {
     self.hidden = hidden
+    if let saved = snapshot.load(accountKey: RecoAccountEpoch.current()) {
+      let hiddenIds = Set(hidden.marks().keys)
+      entries = saved.value.filter { !hiddenIds.contains($0.id) }
+    }
   }
 
   /// Removes a show from this shelf on this device only; it comes back only through the reset in Profile.
@@ -85,7 +91,7 @@ final class NewEpisodesModel {
                 var summary = NewEpisodesResolver.summary(showId: id, watch: watch) else { return nil }
           let item: MediaItem
           if let known = seed?.item { item = known }
-          else if let loaded = try? await content.fetchDetails(for: "\(id)").item { item = loaded }
+          else if let loaded = await ContinueDetailsCache.shared.details(for: id, content: content) { item = loaded }
           else { return nil }
           summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
           return NewEpisodesEntry(item: item, summary: summary)
@@ -104,6 +110,7 @@ final class NewEpisodesModel {
       return $0.summary.unwatched > $1.summary.unwatched
     }
     loadedToken = token
+    snapshot.save(entries, accountKey: RecoAccountEpoch.current())
     Logger.app.info("New episodes: \(result.count, privacy: .public) shows")
   }
 }

@@ -10,7 +10,7 @@ import KinoPubLogging
 import OSLog
 
 /// A history entry plus what to offer the user: resume it or jump to the next episode.
-struct ContinueItem: Identifiable, Hashable {
+struct ContinueItem: Identifiable, Hashable, Codable {
   let entry: HistoryEntry
   /// Season / episode for series; nil for movies.
   var episode: EpisodeKey?
@@ -89,8 +89,19 @@ final class ContinueWatchingModel {
   private var prefetchTask: Task<Void, Never>?
   private let hidden: ContinueHiddenStore
 
+  /// The last shelf, shown in the first frame while the (slow) requests run again.
+  private let snapshot = SnapshotCache<[ContinueItem]>(name: "continue", maxAge: 3 * 24 * 3600)
+  /// When the shown items are from the snapshot (nil once fresh data arrived).
+  private(set) var staleSince: Date?
+
   init(hidden: ContinueHiddenStore = UserDefaultsContinueHiddenStore()) {
     self.hidden = hidden
+    if let saved = snapshot.load(accountKey: RecoAccountEpoch.current()) {
+      let entries = saved.value.map(\.entry)
+      let visible = Set(ContinueHidden.filter(entries, marks: hidden.marks()).visible.map(\.item.id))
+      items = saved.value.filter { visible.contains($0.id) }
+      staleSince = saved.savedAt
+    }
   }
 
   /// Runs `open` while marking the card busy; a second tap during that time does nothing.
@@ -138,6 +149,7 @@ final class ContinueWatchingModel {
     }
     Logger.app.info("History loaded: \(history.count, privacy: .public) entries")
     loaded = true
+    staleSince = nil
 
     // Newest entry per title only.
     var seen = Set<Int>()
@@ -173,6 +185,7 @@ final class ContinueWatchingModel {
     }
     if Task.isCancelled { return }
     await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions)
+    if !Task.isCancelled { snapshot.save(items, accountKey: RecoAccountEpoch.current()) }
   }
 
   /// Movies: hide the finished ones among the shown, then add started movies from `/watching/movies` that the

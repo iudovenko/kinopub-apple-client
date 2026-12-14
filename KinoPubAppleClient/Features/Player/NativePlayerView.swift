@@ -16,6 +16,8 @@ struct NativePlayerView: UIViewControllerRepresentable {
   @ObservedObject var manager: PlayerManager
   /// Any tap on the video (the native controls still get it too).
   var onInteraction: () -> Void
+  /// A swipe down on the video closes the player.
+  var onSwipeDown: () -> Void = {}
 
   func makeCoordinator() -> Coordinator {
     Coordinator(manager: manager)
@@ -54,6 +56,12 @@ struct NativePlayerView: UIViewControllerRepresentable {
     hold.minimumPressDuration = 0.4
     hold.delegate = context.coordinator
     controller.view.addGestureRecognizer(hold)
+    // Swipe down closes (there are no other vertical gestures; the scrubber and AVKit's controls drag sideways).
+    let swipe = UISwipeGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleSwipeDown))
+    swipe.direction = .down
+    swipe.delegate = context.coordinator
+    controller.view.addGestureRecognizer(swipe)
+    context.coordinator.onSwipeDown = onSwipeDown
     // VoiceOver users cannot double tap the sides: offer the same seeks as custom actions.
     controller.view.accessibilityCustomActions = [
       UIAccessibilityCustomAction(name: String(localized: "Player_Seek10Back")) { [weak manager] _ in
@@ -73,11 +81,13 @@ struct NativePlayerView: UIViewControllerRepresentable {
       controller.player = manager.player
     }
     context.coordinator.onInteraction = onInteraction
+    context.coordinator.onSwipeDown = onSwipeDown
   }
 
   final class Coordinator: NSObject, AVPlayerViewControllerDelegate, UIGestureRecognizerDelegate {
     private weak var manager: PlayerManager?
     var onInteraction: (() -> Void)?
+    var onSwipeDown: (() -> Void)?
 
     init(manager: PlayerManager) {
       self.manager = manager
@@ -99,6 +109,10 @@ struct NativePlayerView: UIViewControllerRepresentable {
 
     func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
       manager?.isPictureInPictureActive = false
+    }
+
+    @objc func handleSwipeDown() {
+      onSwipeDown?()
     }
 
     @objc func handleTap() {

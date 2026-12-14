@@ -441,6 +441,17 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
   }
 
+  /// A swipe down on the video closes the player, like the native close button.
+  func testSwipeDownClosesPlayer() throws {
+    let app = launchApp(["-simulateOffline", "YES"])
+    let player = try openDownloadedParksEpisode(in: app)
+    let start = player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+    let end = player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    XCTAssertTrue(waitUntil(timeout: 20) { !player.exists }, "Плеер не закрылся свайпом вниз")
+    XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
+  }
+
   /// The sleep timer (scaled to 1 s per minute) pauses playback.
   func testSleepTimerPausesPlayback() throws {
     let app = launchApp(["-simulateOffline", "YES", "-sleepTimerSecondsPerMinute", "1"])
@@ -575,6 +586,26 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     openTab("Главная", in: app)
     picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
     XCTAssertFalse(picker.waitForExistence(timeout: 5), "-clearRecoCache не очистил снимок")
+  }
+
+  /// «Продолжить» is saved on disk: the next launch shows the cards in the first seconds, long before the slow
+  /// history request answers (it takes ~10 s on a bad day, and the shelf header only exists while the catalog
+  /// has not failed, so this cannot be checked offline).
+  func testContinueShownFromSnapshotOnRelaunch() throws {
+    var app = launchApp(["-clearSnapshots", "YES"])
+    openTab("Главная", in: app)
+    var card = app.descendants(matching: .any).matching(identifier: "continueWatching.card").firstMatch
+    guard card.waitForExistence(timeout: networkTimeout) || scrollMainUntil(card, in: app) else {
+      throw XCTSkip("«Продолжить» не загрузилось (пустая история или бэкенд недоступен)")
+    }
+    Thread.sleep(forTimeInterval: 30) // the snapshot is written when the whole load (series checks, movies) is done
+
+    app.terminate()
+    app = launchApp()
+    openTab("Главная", in: app)
+    card = app.descendants(matching: .any).matching(identifier: "continueWatching.card").firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 5),
+                  "Карточки «Продолжить» не показались из снимка в первые секунды")
   }
 
   /// A show can be removed from «Новые серии» (local only); it stays removed after a relaunch and returns after the

@@ -14,7 +14,7 @@ import KinoPubKit
 import Combine
 
 /// Identifies an episode inside a series by its season and episode numbers.
-struct EpisodeKey: Hashable {
+struct EpisodeKey: Hashable, Codable {
   let season: Int
   let episode: Int
 }

@@ -137,7 +137,7 @@ struct PlayerView: View {
   var videoPlayer: some View {
 #if os(iOS)
     // AVPlayerViewController (not SwiftUI's VideoPlayer) for native controls plus speed menu and Picture in Picture.
-    NativePlayerView(manager: playerManager, onInteraction: { controlsInteraction() })
+    NativePlayerView(manager: playerManager, onInteraction: { controlsInteraction() }, onSwipeDown: { dismiss() })
       .accessibilityIdentifier("player.container")
       .onAppear(perform: {
         playerManager.start()

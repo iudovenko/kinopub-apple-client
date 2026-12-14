@@ -1,6 +1,6 @@
 import Foundation
 
-public struct EpisodeRef: Hashable, Sendable {
+public struct EpisodeRef: Hashable, Sendable, Codable {
   public let season: Int
   public let episode: Int
   public init(season: Int, episode: Int) {
@@ -9,7 +9,7 @@ public struct EpisodeRef: Hashable, Sendable {
   }
 }
 
-public struct NewEpisodesSummary: Hashable, Sendable {
+public struct NewEpisodesSummary: Hashable, Sendable, Codable {
   public let showId: Int
   /// Episodes after the furthest watched one that are not watched.
   public let unwatched: Int

@@ -67,6 +67,7 @@ struct AppContext: AppContextProtocol {
     #if DEBUG
     APIProbe.runIfRequested(apiClient)
     if UserDefaults.standard.bool(forKey: "clearRecoCache") { RecommendationsStore.wipeDiskCache() }
+    if UserDefaults.standard.bool(forKey: "clearSnapshots") { SnapshotCache<[String]>.clearAll() }
     if UserDefaults.standard.bool(forKey: "resetContinueHidden") { UserDefaultsContinueHiddenStore().reset(); NewEpisodesHidden.store().reset() }
     #endif
     let authService = AuthorizationServiceImpl(apiClient: apiClient,

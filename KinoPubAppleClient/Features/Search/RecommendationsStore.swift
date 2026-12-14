@@ -135,6 +135,7 @@ final class RecommendationsStore {
   nonisolated static func wipePersisted() {
     FileRecommendationsCacheStorage().remove()
     RecoAccountEpoch.forget()
+    SnapshotCache<[String]>.clearAll()
     Task { await SharedHistory.forget() }
   }
 
