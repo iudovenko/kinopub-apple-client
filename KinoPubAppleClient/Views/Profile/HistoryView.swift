@@ -29,20 +29,19 @@ final class HistoryModel: ObservableObject {
   }
 }
 
-/// Watch history of the user, newest first. Tapping a row opens the title on the main tab.
+/// Watch history of the user, newest first. Tapping a row opens the title inside the Profile stack.
 struct HistoryView: View {
 
   @StateObject private var model = HistoryModel()
   @Environment(\.appContext) private var appContext
-  @EnvironmentObject private var navigationState: NavigationState
   @EnvironmentObject private var errorHandler: ErrorHandler
 
   var body: some View {
     List {
       ForEach(model.entries.indices, id: \.self) { index in
         let entry = model.entries[index]
-        Button { Task { await open(entry) } } label: { row(entry) }
-          .buttonStyle(.plain)
+        // Opens inside the Profile stack; the title page loads the item by id itself.
+        NavigationLink(value: ProfileRoutes.detailsById(entry.item.id)) { row(entry) }
       }
     }
     .scrollContentBackground(.hidden)
@@ -64,6 +63,7 @@ struct HistoryView: View {
     .navigationTitle("History_Title")
     .refreshable { await model.load(content: appContext.contentService) }
     .task { await model.load(content: appContext.contentService) }
+    .handleError(state: $errorHandler.state)
   }
 
   private func row(_ entry: HistoryEntry) -> some View {
@@ -85,8 +85,11 @@ struct HistoryView: View {
           .font(.headline)
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
-        if let label = episodeLabel(entry) {
-          Text(label).font(.subheadline).foregroundStyle(Color.KinoPub.subtitle)
+        if let number = entry.media?.number, let season = entry.media?.snumber {
+          Text(EpisodeLabel.short(season: season, episode: number))
+            .font(.subheadline)
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .accessibilityLabel(EpisodeLabel.full(season: season, episode: number))
         }
         if let date = lastSeen(entry) {
           Text(date, format: .dateTime.day().month().year().hour().minute())
@@ -99,22 +102,7 @@ struct HistoryView: View {
     .contentShape(Rectangle())
   }
 
-  private func episodeLabel(_ entry: HistoryEntry) -> String? {
-    guard let number = entry.media?.number, let season = entry.media?.snumber else { return nil }
-    return String(localized: "Downloads_SeasonEpisode \(season) \(number)")
-  }
-
   private func lastSeen(_ entry: HistoryEntry) -> Date? {
     entry.lastSeen.map { Date(timeIntervalSince1970: TimeInterval($0)) }
-  }
-
-  private func open(_ entry: HistoryEntry) async {
-    do {
-      let details = try await appContext.contentService.fetchDetails(for: String(entry.item.id))
-      navigationState.mainRoutes = [.details(details.item)]
-      navigationState.selectedTab = .main
-    } catch {
-      errorHandler.setError(error, retry: { Task { await open(entry) } })
-    }
   }
 }

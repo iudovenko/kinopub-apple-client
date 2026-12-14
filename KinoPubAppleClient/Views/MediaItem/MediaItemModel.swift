@@ -43,7 +43,7 @@ struct PlaybackTarget {
 
   let item: any PlayableItem
   let kind: Kind
-  /// "S1 E6" for episodes, nil for movies.
+  /// "S1 · E6" for episodes, nil for movies.
   let episodeLabel: String?
   /// Position to resume from (seconds), for `.resume`.
   let position: TimeInterval?
@@ -51,6 +51,8 @@ struct PlaybackTarget {
   let remaining: TimeInterval?
   /// 0...1, for `.resume` when the duration is known.
   let progress: Double?
+  /// "Season 1, episode 6" (VoiceOver), nil for movies.
+  var episodeAccessibilityLabel: String? = nil
 }
 
 @MainActor
@@ -82,6 +84,8 @@ class MediaItemModel: ObservableObject {
   public private(set) var downloadables: [DownloadableMediaItem] = []
   private var downloadsObserver: AnyCancellable?
   private var watchRefreshInFlight = false
+  /// The running details load (`nil` once it finished).
+  private var loadTask: Task<Void, Never>?
   /// Every bookmark folder with the item's membership; empty until `bookmarkFoldersLoaded`.
   @Published public var bookmarkFolders: [BookmarkFolderMembership] = []
   @Published public var bookmarkFoldersLoaded: Bool = false
@@ -116,38 +120,58 @@ class MediaItemModel: ObservableObject {
       }
   }
 
+  /// First appearance only: an item already on screen (or being loaded) is kept.
+  func loadIfNeeded() {
+    guard !itemLoaded, loadTask == nil else { return }
+    fetchData()
+  }
+
+  /// (Re)loads the item. One load at a time: retry / "network restored" cancel the previous one.
   func fetchData() {
+    loadTask?.cancel()
     loadFailed = false
-    Task {
-      do {
-        mediaItem = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
-        let mediaId = mediaItem.id
-        mediaItem.seasons = mediaItem.seasons?.map({ $0.mediaId = mediaId; return $0 })
-        // Chain the episodes so the player can autoplay the next one (also across seasons).
-        let allEpisodes = (mediaItem.seasons ?? []).sorted { $0.number < $1.number }.flatMap { season in
-          season.episodes.sorted { $0.number < $1.number }.map { episode -> Episode in
-            episode.seasonNumber = season.number
-            episode.mediaId = mediaId
-            return episode
-          }
-        }
-        for (index, episode) in allEpisodes.enumerated() {
-          episode.nextEpisode = index + 1 < allEpisodes.count ? allEpisodes[index + 1] : nil
-        }
-        orderedEpisodes = allEpisodes
-        sortedSeasons = (mediaItem.seasons ?? []).sorted { $0.number < $1.number }
-        seedWatchStates()
-        downloadables = makeDownloadables()
-        refreshDownloaded()
-        itemLoaded = true
-        // After `itemLoaded`: the up-next episode is only computed for a loaded item.
-        selectedSeason = upNext?.seasonNumber ?? sortedSeasons.first?.number ?? 1
-      } catch {
-        loadFailed = true
-        return
-      }
-      await fetchBookmarkFolders()
+    loadTask = Task { [weak self] in
+      await self?.load()
     }
+  }
+
+  private func load() async {
+    defer { if !Task.isCancelled { loadTask = nil } }
+    let wasLoaded = itemLoaded
+    do {
+      var loaded = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
+      guard !Task.isCancelled else { return }
+      let mediaId = loaded.id
+      loaded.seasons = loaded.seasons?.map({ $0.mediaId = mediaId; return $0 })
+      mediaItem = loaded
+      // Chain the episodes so the player can autoplay the next one (also across seasons).
+      let allEpisodes = (mediaItem.seasons ?? []).sorted { $0.number < $1.number }.flatMap { season in
+        season.episodes.sorted { $0.number < $1.number }.map { episode -> Episode in
+          episode.seasonNumber = season.number
+          episode.mediaId = mediaId
+          return episode
+        }
+      }
+      for (index, episode) in allEpisodes.enumerated() {
+        episode.nextEpisode = index + 1 < allEpisodes.count ? allEpisodes[index + 1] : nil
+      }
+      orderedEpisodes = allEpisodes
+      sortedSeasons = (mediaItem.seasons ?? []).sorted { $0.number < $1.number }
+      seedWatchStates()
+      downloadables = makeDownloadables()
+      refreshDownloaded()
+      itemLoaded = true
+      // After `itemLoaded`: the up-next episode is only computed for a loaded item. A reload keeps the season the
+      // user picked unless it is gone.
+      if !wasLoaded || !sortedSeasons.contains(where: { $0.number == selectedSeason }) {
+        selectedSeason = upNext?.seasonNumber ?? sortedSeasons.first?.number ?? 1
+      }
+    } catch {
+      guard !Task.isCancelled else { return }
+      loadFailed = true
+      return
+    }
+    await fetchBookmarkFolders()
   }
 
   /// Loads the bookmark folders; a failure only keeps the bookmark control disabled, the page itself stays usable.
@@ -346,17 +370,14 @@ class MediaItemModel: ObservableObject {
   private func target(for episode: Episode, kind: PlaybackTarget.Kind) -> PlaybackTarget {
     let state = state(of: episode)
     let resume = kind == .resume
+    let season = episode.seasonNumber ?? 0
     return PlaybackTarget(item: episode,
                           kind: kind,
-                          episodeLabel: Self.shortLabel(season: episode.seasonNumber ?? 0, episode: episode.number),
+                          episodeLabel: EpisodeLabel.short(season: season, episode: episode.number),
                           position: resume ? state.time : nil,
                           remaining: resume ? Self.remaining(time: state.time, duration: episode.duration) : nil,
-                          progress: resume ? Self.progress(time: state.time, duration: episode.duration) : nil)
-  }
-
-  /// "S1 E6".
-  static func shortLabel(season: Int, episode: Int) -> String {
-    String(format: String(localized: "MediaItem_EpisodeShort"), season, episode)
+                          progress: resume ? Self.progress(time: state.time, duration: episode.duration) : nil,
+                          episodeAccessibilityLabel: EpisodeLabel.full(season: season, episode: episode.number))
   }
 
   static func progress(time: TimeInterval, duration: Int) -> Double? {
@@ -402,15 +423,6 @@ class MediaItemModel: ObservableObject {
                                   files: mediaItem.files,
                                   mediaItem: mediaItem,
                                   watchingMetadata: WatchingMetadata(id: mediaItem.id, video: nil, season: nil))]
-  }
-
-  /// `true` when this episode / movie is already on the device or being downloaded right now.
-  func isDownloaded(_ item: DownloadableMediaItem) -> Bool {
-    let meta = item.watchingMetadata
-    if downloadedFilesDatabase?.readData()?.contains(where: { $0.metadata.id == item.mediaItem.id && $0.metadata.metadata == meta }) == true {
-      return true
-    }
-    return downloadManager.activeDownloads.values.contains { $0.metadata.id == item.mediaItem.id && $0.metadata.metadata == meta }
   }
 
   /// Lists the qualities / audio tracks / subtitles of an item's HLS stream (the same for every episode).

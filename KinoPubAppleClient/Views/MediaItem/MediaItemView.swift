@@ -32,6 +32,7 @@ struct MediaItemView: View {
 
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var network: NetworkMonitor
+  @EnvironmentObject private var navigationState: NavigationState
   @Environment(\.appContext) private var appContext
   @StateObject private var itemModel: MediaItemModel
   @State private var playRequest: PlayRequest?
@@ -75,19 +76,12 @@ struct MediaItemView: View {
     .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
     #endif
     .task {
-      itemModel.fetchData()
+      // Only the first appearance loads the item; coming back from a pushed screen keeps it (and the season picked).
+      itemModel.loadIfNeeded()
     }
-    .onAppear {
-      // Back from the player: positions / watched marks / downloads may have changed.
-      guard itemModel.itemLoaded else { return }
-      itemModel.refreshDownloaded()
-      Task {
-        await itemModel.refreshWatchState(using: appContext.actionsService)
-        // The player stores its final position without waiting: read the marks once more a moment later.
-        try? await Task.sleep(for: .seconds(2))
-        await itemModel.refreshWatchState(using: appContext.actionsService)
-      }
-    }
+    // Back from a pushed screen or from the full screen player (a cover does not trigger `onAppear`).
+    .onAppear { refreshAfterReturn() }
+    .onChange(of: navigationState.playerDismissals) { refreshAfterReturn() }
     .navigationDestination(item: $playRequest) { request in
       PlayerView(manager: PlayerManager(playItem: request.item,
                                         watchMode: .media,
@@ -98,7 +92,7 @@ struct MediaItemView: View {
     .sheet(item: $downloadRequest) { request in
       EpisodesDownloadSheet(mediaItem: itemModel.mediaItem,
                             items: itemModel.downloadables,
-                            isDownloaded: { itemModel.isDownloaded($0) },
+                            isDownloaded: { itemModel.downloadedIDs.contains($0.id) },
                             inspect: { try await itemModel.inspectDownload($0) },
                             onConfirm: { itemModel.startDownloads($0, selection: $1) },
                             preselected: request.preselected)
@@ -179,7 +173,23 @@ struct MediaItemView: View {
   private func playFromStart(_ item: any PlayableItem) {
     Task {
       await itemModel.resetPosition(of: item, using: appContext.actionsService)
+#if os(iOS)
+      navigationState.player = PlayerPresentation(item: item, watchMode: .media)
+#else
       playRequest = PlayRequest(item: item)
+#endif
+    }
+  }
+
+  /// Positions / watched marks / downloads may have changed while another screen or the player was on top.
+  private func refreshAfterReturn() {
+    guard itemModel.itemLoaded else { return }
+    itemModel.refreshDownloaded()
+    Task {
+      await itemModel.refreshWatchState(using: appContext.actionsService)
+      // The player stores its final position without waiting: read the marks once more a moment later.
+      try? await Task.sleep(for: .seconds(2))
+      await itemModel.refreshWatchState(using: appContext.actionsService)
     }
   }
 }

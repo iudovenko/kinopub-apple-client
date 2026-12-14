@@ -25,7 +25,7 @@ struct ProfileView: View {
   }
   
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $navigationState.profileRoutes) {
       Form {
         if model.loadFailed {
           Section {
@@ -59,20 +59,19 @@ struct ProfileView: View {
         }
 
         Section {
-          NavigationLink {
-            HistoryView()
-          } label: {
+          NavigationLink(value: ProfileRoutes.history) {
             Label("History_Title", systemImage: "clock.arrow.circlepath")
           }
         }
 
+        downloadQualitySection
         settingsSection
 
         Section {
           Button("Logout", role: .destructive) {
             showLogoutAlert = true
           }
-          .skeleton(enabled: model.userData.skeleton ?? false)
+          // No skeleton: logging out must work even when the profile failed to load.
           .confirmationDialog("Are you sure?", isPresented: $showLogoutAlert, titleVisibility: .visible) {
             Button("Logout", role: .destructive) { model.logout() }
             Button("Cancel", role: .cancel) { }
@@ -90,6 +89,22 @@ struct ProfileView: View {
       .frame(maxWidth: .infinity)
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
+      .navigationDestination(for: ProfileRoutes.self) { route in
+        switch route {
+        case .history:
+          HistoryView()
+        case .details(let item):
+          RouteDestinations.mediaItem(id: item.id, linkProvider: ProfileRoutesLinkProvider(),
+                                      appContext: appContext, errorHandler: errorHandler)
+        case .detailsById(let id):
+          RouteDestinations.mediaItem(id: id, linkProvider: ProfileRoutesLinkProvider(),
+                                      appContext: appContext, errorHandler: errorHandler)
+        case .player(let item):
+          RouteDestinations.player(item, watchMode: .media, appContext: appContext)
+        case .trailerPlayer(let item):
+          RouteDestinations.player(item, watchMode: .trailer, appContext: appContext)
+        }
+      }
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
       .refreshable { await model.reload() }
@@ -112,7 +127,14 @@ struct ProfileView: View {
     Binding(get: { wifiOnly }, set: { appContext.downloadManager.isWiFiOnly = $0 })
   }
 
-  private var settingsSection: some View {
+  /// Name of the language the app runs in, in that language's own locale ("Русский", "English").
+  private var currentLanguageName: String {
+    let code = Bundle.main.preferredLocalizations.first ?? Locale.current.language.languageCode?.identifier ?? "en"
+    let name = Locale(identifier: code).localizedString(forLanguageCode: code) ?? code
+    return name.prefix(1).uppercased() + name.dropFirst()
+  }
+
+  private var downloadQualitySection: some View {
     Section {
       Picker(selection: $defaultQuality) {
         ForEach(DownloadQualityPreference.options, id: \.self) { height in
@@ -121,6 +143,13 @@ struct ProfileView: View {
       } label: {
         Label("Profile_DefaultQuality", systemImage: "arrow.down.circle")
       }
+    } footer: {
+      Text("Profile_DefaultQuality_Footer")
+    }
+  }
+
+  private var settingsSection: some View {
+    Section {
       Toggle(isOn: wifiOnlyBinding) {
         Label("Profile_WiFiOnly", systemImage: "wifi")
       }
@@ -134,13 +163,26 @@ struct ProfileView: View {
       Button {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
       } label: {
-        Label("Language", systemImage: "globe")
+        LabeledContent {
+          HStack(spacing: 6) {
+            Text(verbatim: currentLanguageName)
+            Image(systemName: "arrow.up.forward.app")
+              .imageScale(.small)
+              .accessibilityHidden(true)
+          }
+          .foregroundStyle(.secondary)
+        } label: {
+          // Title in the text colour like the other rows; the button tint stays on the icon only.
+          Label {
+            Text("Language").foregroundStyle(Color.KinoPub.text)
+          } icon: {
+            Image(systemName: "globe")
+          }
+        }
       }
 #endif
     } header: {
       Text("Profile_Settings")
-    } footer: {
-      Text("Profile_DefaultQuality_Footer")
     }
   }
 }

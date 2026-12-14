@@ -109,3 +109,34 @@ enum SearchRoutes: Hashable {
     rhs.hashValue == lhs.hashValue
   }
 }
+
+/// Routes of the Profile tab (history and the titles opened from it).
+enum ProfileRoutes: Hashable {
+  case history
+  case details(MediaItem)
+  case detailsById(Int)
+  case player(any PlayableItem)
+  case trailerPlayer(any PlayableItem)
+
+  func hash(into hasher: inout Hasher) {
+    switch self {
+    case .history:
+      hasher.combine("history")
+    case .details(let item):
+      hasher.combine(item)
+    case .detailsById(let id):
+      hasher.combine("id")
+      hasher.combine(id)
+    case .player(let item):
+      hasher.combine("player")
+      hasher.combine(item.id)
+    case .trailerPlayer(let item):
+      hasher.combine("trailer")
+      hasher.combine(item.id)
+    }
+  }
+
+  static func == (lhs: ProfileRoutes, rhs: ProfileRoutes) -> Bool {
+    rhs.hashValue == lhs.hashValue
+  }
+}

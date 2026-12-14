@@ -194,6 +194,7 @@ struct SearchView: View {
           NavigationLink(value: SearchRoutes.details(item)) {
             SearchResultRow(item: item)
           }
+          .accessibilityIdentifier("search.result")
           .listRowBackground(Color.clear)
           .onAppear { model.loadMore(after: item) }
         }
@@ -226,6 +227,7 @@ struct SearchView: View {
             ContentItemView(mediaItem: item)
           }
           .buttonStyle(.plain)
+          .accessibilityIdentifier("search.result")
           .onAppear { model.loadMore(after: item) }
         }
       }
@@ -264,6 +266,7 @@ struct SearchView: View {
       .textCase(nil)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
+      .accessibilityIdentifier("search.summary")
     }
   }
 

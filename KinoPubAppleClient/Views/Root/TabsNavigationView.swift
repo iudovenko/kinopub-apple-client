@@ -17,7 +17,8 @@ struct TabsNavigationView: View {
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var authState: AuthState
   @EnvironmentObject var network: NetworkMonitor
-  
+  @Environment(\.horizontalSizeClass) private var sizeClass
+
   var body: some View {
     TabView(selection: $navigationState.selectedTab) {
       mainTab
@@ -31,12 +32,24 @@ struct TabsNavigationView: View {
     .tabViewStyle(.sidebarAdaptable)
     .tint(Color.KinoPub.accent)
     .tabBarMinimizeBehavior(.onScrollDown)
-    .safeAreaInset(edge: .top, spacing: 0) {
+    // A floating capsule at the bottom: a strip across the top covered the iPad tab bar / sidebar toggle and the
+    // navigation bar buttons. It takes no touches, so nothing under it is blocked.
+    .overlay(alignment: .bottom) {
       if !network.isOnline {
         offlineBanner
-          .transition(.move(edge: .top).combined(with: .opacity))
+          .padding(.bottom, sizeClass == .compact ? 64 : 20)
+          .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
+#if os(iOS)
+    .fullScreenCover(item: $navigationState.player, onDismiss: { navigationState.playerDidDismiss() }) { presentation in
+      RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, appContext: appContext)
+        .id(presentation.id)
+        .environmentObject(navigationState)
+        .environmentObject(errorHandler)
+        .environmentObject(network)
+    }
+#endif
     .onChange(of: network.isOnline) { _, isOnline in
       // VoiceOver users cannot see the banner appear: announce connectivity changes.
       AccessibilityNotification.Announcement(String(localized: isOnline ? "Online_Restored" : "Offline_Banner")).post()
@@ -58,11 +71,13 @@ struct TabsNavigationView: View {
     Label("Offline_Banner", systemImage: "wifi.slash")
       .font(.footnote.weight(.semibold))
       .foregroundStyle(Color.KinoPub.text)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 8)
-      .frame(maxWidth: .infinity)
-      .background(.bar)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 10)
+      .glassEffect(.regular, in: .capsule)
+      .padding(.horizontal, 16)
+      .allowsHitTesting(false)
       .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("offlineBanner")
   }
   
   @TabContentBuilder<NavigationTabs>

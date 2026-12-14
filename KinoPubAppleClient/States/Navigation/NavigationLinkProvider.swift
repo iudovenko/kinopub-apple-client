@@ -55,3 +55,17 @@ struct BookmarksRoutesLinkProvider: NavigationLinkProvider {
     BookmarksRoutes.trailerPlayer(item)
   }
 }
+
+struct ProfileRoutesLinkProvider: NavigationLinkProvider {
+  func link(for item: MediaItem) -> any Hashable {
+    ProfileRoutes.details(item)
+  }
+
+  func player(for item: any PlayableItem) -> any Hashable {
+    ProfileRoutes.player(item)
+  }
+
+  func trailerPlayer(for item: any PlayableItem) -> any Hashable {
+    ProfileRoutes.trailerPlayer(item)
+  }
+}

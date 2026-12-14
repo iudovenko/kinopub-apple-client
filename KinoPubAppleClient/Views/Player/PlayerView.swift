@@ -13,7 +13,11 @@ import KinoPubUI
 struct PlayerView: View {
   
   @StateObject private var playerManager: PlayerManager
-  @State private var hideNavigationBar = false
+  /// Our top controls (back, quality, autoplay) follow the native ones: shown on a tap and while paused, hidden
+  /// a few seconds into playback.
+  @State private var controlsVisible = true
+  /// Bumped on every interaction: restarts the auto-hide countdown.
+  @State private var controlsActivity = 0
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -28,8 +32,17 @@ struct PlayerView: View {
       // Only the video bleeds under the system bars; controls respect the safe area (notch, home indicator, rounded corners).
       videoPlayer
         .ignoresSafeArea()
-      backButton
-      topTrailingControls
+      Group {
+        backButton
+        topTrailingControls
+      }
+      // Using our controls counts as activity too (taps on them do not reach the video view).
+      .simultaneousGesture(TapGesture().onEnded { controlsInteraction() })
+      // Hidden controls must not take touches meant for the native controls underneath.
+      .opacity(hidesControls ? 0 : 1)
+      .allowsHitTesting(!hidesControls)
+      .accessibilityHidden(hidesControls)
+      .animation(.easeInOut(duration: 0.25), value: hidesControls)
       statusOverlay
       bottomOverlays
     }
@@ -38,6 +51,19 @@ struct PlayerView: View {
     .animation(.spring(duration: 0.35), value: showsEndCard)
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       playerManager.handleNetworkRestored()
+    }
+    .onChange(of: playerManager.isPlaying) { _, isPlaying in
+      if isPlaying {
+        controlsActivity += 1
+      } else {
+        controlsVisible = true
+      }
+    }
+    .task(id: controlsActivity) {
+      // About the native controls' own delay; paused playback keeps everything visible.
+      try? await Task.sleep(for: .seconds(4))
+      guard !Task.isCancelled, playerManager.isPlaying else { return }
+      controlsVisible = false
     }
 #if os(macOS)
     .toolbar(.hidden, for: .windowToolbar)
@@ -48,37 +74,57 @@ struct PlayerView: View {
 #if os(iOS)
     .navigationBarHidden(true)
     .toolbar(.hidden, for: .tabBar)
-    .onChange(of: playerManager.isPlaying) { _, isPlaying in
-      hideNavigationBar = isPlaying
-    }
     .onAppear(perform: {
       UIApplication.shared.isIdleTimerDisabled = true
-      AppDelegate.orientationLock = .landscape
-      requestOrientation(.landscape)
-      toggleSidebar()
+      // iPad (and Mac) windows rotate freely and may be split: forcing landscape only makes sense on a phone.
+      if isPhone {
+        AppDelegate.orientationLock = .landscape
+        requestOrientation(.landscape)
+      }
     })
     .onDisappear(perform: {
       playerManager.stop()
       UIApplication.shared.isIdleTimerDisabled = false
-      AppDelegate.orientationLock = .all
-      requestOrientation(.all)
+      if isPhone {
+        AppDelegate.orientationLock = .all
+        requestOrientation(.all)
+      }
     })
 #endif
   }
-  
+
+  /// VoiceOver users keep the controls: they cannot see them come back on a tap.
+  private var hidesControls: Bool {
+    !controlsVisible && !voiceOverEnabled
+  }
+
+  /// Any touch on the video: show our controls together with the native ones and restart the countdown.
+  private func controlsInteraction() {
+    controlsVisible = true
+    controlsActivity += 1
+  }
+
 #if os(iOS)
+  private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
   /// Asks the window scene to rotate to (or release) the given orientations.
   private func requestOrientation(_ mask: UIInterfaceOrientationMask) {
     guard let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return }
     scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
-    scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+    // The player is a full screen cover: the presented controllers decide too, not only the root.
+    var controller = scene.keyWindow?.rootViewController
+    while let current = controller {
+      current.setNeedsUpdateOfSupportedInterfaceOrientations()
+      controller = current.presentedViewController
+    }
   }
 #endif
 
   var videoPlayer: some View {
 #if os(iOS)
     // AVPlayerViewController (not SwiftUI's VideoPlayer) for native controls plus speed menu and Picture in Picture.
-    NativePlayerView(manager: playerManager)
+    NativePlayerView(manager: playerManager, onInteraction: { controlsInteraction() })
+      .accessibilityIdentifier("player.container")
       .onAppear(perform: {
         playerManager.start()
       })
@@ -116,18 +162,17 @@ struct PlayerView: View {
   var backButton: some View {
     HStack(alignment: .top) {
       Button(action: { dismiss() }, label: {
-        // Fade only the glyph: a view with opacity 0 stops receiving taps, which made "back" unusable while playing.
+        // A glass circle keeps the glyph readable over bright video; shown and hidden with the other controls.
         Image(systemName: "chevron.backward")
-          .font(.title2)
-          .opacity(hideNavigationBar ? 0.0 : 1.0)
+          .font(.title3.weight(.semibold))
+          .frame(width: 44, height: 44)
+          .glassEffect(.regular.interactive(), in: .circle)
+          .contentShape(Circle())
       })
       .accessibilityLabel("Player_Back")
-#if os(macOS)
-      .buttonStyle(PlainButtonStyle())
-#endif
-      .frame(minWidth: 60, minHeight: 60)
-      .padding(.leading, 8)
-      .contentShape(Rectangle())
+      .buttonStyle(.plain)
+      .padding(.leading, 16)
+      .padding(.top, 12)
       Spacer()
     }
     .fixedSize(horizontal: false, vertical: true)
@@ -165,7 +210,6 @@ struct PlayerView: View {
           .padding(.horizontal, 12)
           .padding(.vertical, 8)
           .glassEffect(.regular.interactive(), in: .capsule)
-          .opacity(hideNavigationBar ? 0.0 : 1.0)
       }
     }
   }
@@ -190,7 +234,6 @@ struct PlayerView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .glassEffect(.regular.interactive(), in: .capsule)
-            .opacity(hideNavigationBar ? 0.0 : 1.0)
         }
         .tint(autoplayNext ? Color.KinoPub.accent : .white)
       }
@@ -234,9 +277,11 @@ struct PlayerView: View {
     .padding(.bottom, 110)
   }
 
+#if os(macOS)
   private func toggleSidebar() {
     navigationState.columnVisibility = .detailOnly
   }
+#endif
 }
 
 #if os(iOS)
@@ -245,6 +290,8 @@ struct PlayerView: View {
 private struct NativePlayerView: UIViewControllerRepresentable {
 
   @ObservedObject var manager: PlayerManager
+  /// Any tap on the video (the native controls still get it too).
+  var onInteraction: () -> Void
 
   func makeCoordinator() -> Coordinator {
     Coordinator(manager: manager)
@@ -266,6 +313,14 @@ private struct NativePlayerView: UIViewControllerRepresentable {
     if let speed = speeds.first(where: { $0.rate == saved }) {
       controller.selectSpeed(speed)
     }
+    // Observes taps without taking them from AVKit, so our overlay can appear together with the native controls.
+    let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap))
+    tap.cancelsTouchesInView = false
+    tap.delaysTouchesBegan = false
+    tap.delaysTouchesEnded = false
+    tap.delegate = context.coordinator
+    controller.view.addGestureRecognizer(tap)
+    context.coordinator.onInteraction = onInteraction
     return controller
   }
 
@@ -274,10 +329,12 @@ private struct NativePlayerView: UIViewControllerRepresentable {
     if controller.player !== manager.player {
       controller.player = manager.player
     }
+    context.coordinator.onInteraction = onInteraction
   }
 
-  final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
+  final class Coordinator: NSObject, AVPlayerViewControllerDelegate, UIGestureRecognizerDelegate {
     private weak var manager: PlayerManager?
+    var onInteraction: (() -> Void)?
 
     init(manager: PlayerManager) {
       self.manager = manager
@@ -299,6 +356,15 @@ private struct NativePlayerView: UIViewControllerRepresentable {
 
     func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
       manager?.isPictureInPictureActive = false
+    }
+
+    @objc func handleTap() {
+      onInteraction?()
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+      true
     }
   }
 }

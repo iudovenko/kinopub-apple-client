@@ -47,6 +47,11 @@ class DownloadsCatalog: ObservableObject {
       .receive(on: DispatchQueue.main)
       .sink { [weak self] in self?.isOnMeteredNetwork = $0 }
       .store(in: &managerBag)
+    // The setting can also change in Profile: follow the stored value instead of the snapshot taken here.
+    NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in self?.syncWiFiOnly() }
+      .store(in: &managerBag)
     // Downloads that start, finish or get cancelled (the publisher also emits the current value right away).
     downloadManager.$activeDownloads
       .receive(on: DispatchQueue.main)
@@ -180,7 +185,12 @@ class DownloadsCatalog: ObservableObject {
 
   func setWiFiOnly(_ value: Bool) {
     downloadManager.isWiFiOnly = value
-    isWiFiOnly = downloadManager.isWiFiOnly
+    syncWiFiOnly()
+  }
+
+  private func syncWiFiOnly() {
+    let value = downloadManager.isWiFiOnly
+    if value != isWiFiOnly { isWiFiOnly = value }
   }
 
   func pauseAll() {

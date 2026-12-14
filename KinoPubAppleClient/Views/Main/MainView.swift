@@ -94,7 +94,8 @@ struct MainView: View {
       }
       .handleError(state: $errorHandler.state)
       .task {
-        await catalog.fetchItems()
+        // Idempotent: only the first page, and only when it is not loaded yet.
+        catalog.loadIfNeeded()
       }
     }
   }
@@ -130,8 +131,11 @@ struct MainView: View {
   }
   
   var failedView: some View {
-    ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { catalog.refresh() }
-      .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in catalog.refresh() }
+    // Offline: downloaded videos still work, so offer the way there next to "Retry".
+    ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline",
+                   secondaryTitle: network.isOnline ? nil : "Error_OpenDownloads",
+                   secondaryAction: { navigationState.selectedTab = .downloads }) { catalog.reload() }
+    .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in catalog.reload() }
   }
 
   var noMatchesView: some View {

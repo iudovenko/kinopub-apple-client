@@ -131,6 +131,7 @@ struct MediaItemDescriptionCard: View {
       .tint(Color.KinoPub.accent)
       .controlSize(.extraLarge)
       .skeleton(enabled: isSkeleton)
+      .accessibilityIdentifier("mediaItem.primary")
 
       if let caption = caption(for: target) {
         HStack(spacing: 10) {
@@ -144,6 +145,7 @@ struct MediaItemDescriptionCard: View {
             .font(.footnote)
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(2)
+            .accessibilityLabel(self.caption(for: target, spoken: true) ?? caption)
         }
       }
     }
@@ -159,29 +161,33 @@ struct MediaItemDescriptionCard: View {
     }
     .font(.headline)
     .frame(minWidth: 220)
+    // VoiceOver reads "Season 1, episode 6" instead of the abbreviated "S1 · E6".
+    .accessibilityLabel(Text(primaryTitle(for: target, spoken: true)))
   }
 
-  private func primaryTitle(for target: PlaybackTarget?) -> LocalizedStringKey {
+  private func primaryTitle(for target: PlaybackTarget?, spoken: Bool = false) -> LocalizedStringKey {
     guard let target else { return "Watch" }
+    let episodeLabel = spoken ? target.episodeAccessibilityLabel : target.episodeLabel
     switch target.kind {
     case .start:
       return "Watch"
     case .resume:
-      if let label = target.episodeLabel { return "MediaItem_Resume \(label)" }
+      if let label = episodeLabel { return "MediaItem_Resume \(label)" }
       if let position = target.position { return "MediaItem_Resume \(Self.clock(position))" }
       return "Continue_Resume"
     case .next:
-      if let label = target.episodeLabel { return "MediaItem_PlayEpisode \(label)" }
+      if let label = episodeLabel { return "MediaItem_PlayEpisode \(label)" }
       return "Watch"
     }
   }
 
   /// Episode title and / or the remaining time under the primary button.
-  private func caption(for target: PlaybackTarget?) -> String? {
+  private func caption(for target: PlaybackTarget?, spoken: Bool = false) -> String? {
     guard let target else { return nil }
     var parts: [String] = []
     if let episode = target.item as? Episode {
-      if target.kind == .start, let label = target.episodeLabel { parts.append(label) }
+      let episodeLabel = spoken ? target.episodeAccessibilityLabel : target.episodeLabel
+      if target.kind == .start, let label = episodeLabel { parts.append(label) }
       parts.append(Self.title(of: episode))
     }
     if let remaining = target.remaining, remaining >= 60 {

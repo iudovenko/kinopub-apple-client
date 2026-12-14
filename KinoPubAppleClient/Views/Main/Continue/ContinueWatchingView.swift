@@ -12,13 +12,18 @@ import OSLog
 /// A history entry plus what to offer the user: resume it or jump to the next episode.
 struct ContinueItem: Identifiable, Hashable {
   let entry: HistoryEntry
-  /// e.g. "S2 · E5" for series; nil for movies.
-  var episodeLabel: String?
+  /// Season / episode for series; nil for movies.
+  var episode: EpisodeKey?
   var isNext: Bool = false
   /// 0...1 for movies / the current episode, when known.
   var progress: Double?
 
   var id: Int { entry.item.id }
+
+  /// "S2 · E5" / "С2 · Э5".
+  var episodeLabel: String? { episode.map { EpisodeLabel.short(season: $0.season, episode: $0.episode) } }
+  /// "Season 2, episode 5" for VoiceOver.
+  var episodeAccessibilityLabel: String? { episode.map { EpisodeLabel.full(season: $0.season, episode: $0.episode) } }
 }
 
 @MainActor
@@ -58,7 +63,7 @@ final class ContinueWatchingModel: ObservableObject {
     // Newest entry per title only.
     var seen = Set<Int>()
     let unique = history.filter { seen.insert($0.item.id).inserted }.prefix(12)
-    items = unique.map { ContinueItem(entry: $0, episodeLabel: Self.label(for: $0), progress: Self.progress(for: $0)) }
+    items = unique.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }
 
     // Series: if the last episode is finished, offer the next one.
     for entry in unique where entry.isSeries {
@@ -69,13 +74,9 @@ final class ContinueWatchingModel: ObservableObject {
     }
   }
 
-  private static func episodeText(season: Int, number: Int) -> String {
-    String(format: String(localized: "Episode_Label"), season, number)
-  }
-
-  private static func label(for entry: HistoryEntry) -> String? {
+  private static func episode(for entry: HistoryEntry) -> EpisodeKey? {
     guard let media = entry.media, let number = media.number else { return nil }
-    if let season = media.snumber, season > 0 { return episodeText(season: season, number: number) }
+    if let season = media.snumber, season > 0 { return EpisodeKey(season: season, episode: number) }
     return nil
   }
 
@@ -91,12 +92,12 @@ final class ContinueWatchingModel: ObservableObject {
       .flatMap { s in s.episodes.sorted { $0.number < $1.number }.map { (s.number, $0) } }
     guard let current = flat.firstIndex(where: { $0.season == season && $0.episode.number == number }) else { return nil }
 
-    var result = ContinueItem(entry: entry, episodeLabel: episodeText(season: season, number: number), progress: progress(for: entry))
+    var result = ContinueItem(entry: entry, episode: EpisodeKey(season: season, episode: number), progress: progress(for: entry))
     if flat[current].episode.status == 1 {
       // Finished: point at the next one, if there is one.
       guard current + 1 < flat.count else { return nil }
       let next = flat[current + 1]
-      result.episodeLabel = episodeText(season: next.season, number: next.episode.number)
+      result.episode = EpisodeKey(season: next.season, episode: next.episode.number)
       result.isNext = true
       result.progress = nil
     }
@@ -127,6 +128,7 @@ struct ContinueWatchingView: View {
             .font(.title3.weight(.semibold))
             .foregroundStyle(Color.KinoPub.text)
             .padding(.horizontal, 16)
+            .accessibilityIdentifier("continueWatching.title")
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
               ForEach(model.items) { item in
@@ -200,7 +202,7 @@ struct ContinueWatchingView: View {
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: "\(title(item)), \(subtitle(item))"))
+    .accessibilityLabel(Text(verbatim: "\(title(item)), \(subtitle(item, spoken: true))"))
     .accessibilityValue(item.progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
   }
 
@@ -208,8 +210,8 @@ struct ContinueWatchingView: View {
     (item.entry.item.title ?? "").components(separatedBy: " / ")[0]
   }
 
-  private func subtitle(_ item: ContinueItem) -> String {
-    guard let label = item.episodeLabel else { return String(localized: "Continue_Resume") }
+  private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String {
+    guard let label = spoken ? item.episodeAccessibilityLabel : item.episodeLabel else { return String(localized: "Continue_Resume") }
     return item.isNext ? String(localized: "Continue_Next") + ": " + label : label
   }
 }

@@ -2238,23 +2238,6 @@
         }
       }
     },
-    "Episode_Label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld сезон, %2$lld серия"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Season %1$lld, episode %2$lld"
-          }
-        }
-      }
-    },
     "Download_Season %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2922,23 +2905,6 @@
         }
       }
     },
-    "MediaItem_EpisodeShort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S%1$lld E%2$lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S%1$lld E%2$lld"
-          }
-        }
-      }
-    },
     "MediaItem_TimeLeft" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3141,23 +3107,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Downloads_SeasonEpisode %lld %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сезон %1$lld, серия %2$lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Season %1$lld, episode %2$lld"
           }
         }
       }
@@ -5170,6 +5119,57 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Episode_Short %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S%1$lld · E%2$lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С%1$lld · Э%2$lld"
+          }
+        }
+      }
+    },
+    "Episode_Full %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Season %1$lld, episode %2$lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сезон %1$lld, серия %2$lld"
+          }
+        }
+      }
+    },
+    "Error_OpenDownloads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Downloads"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть загрузки"
           }
         }
       }

@@ -60,6 +60,7 @@ struct DownloadedItemView: View {
             .lineLimit(2)
             .font(.caption)
             .foregroundStyle(Color.KinoPub.subtitle)
+            .accessibilityLabel(mediaItem.episodeLabel(spoken: true) ?? episode)
         } else if mediaItem.originalTitle != mediaItem.localizedTitle {
           // The localized and original titles are often identical - do not repeat them.
           Text(mediaItem.originalTitle)
@@ -126,6 +127,7 @@ struct DownloadedEpisodeRow: View {
         .lineLimit(2)
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.text)
+        .accessibilityLabel(item.metadata.episodeLabel(includeSeason: includeSeason, spoken: true) ?? item.metadata.localizedTitle)
       Spacer(minLength: 8)
       if let size = item.sizeOnDisk, size > 0 {
         Text(formatBytes(size))
@@ -205,6 +207,7 @@ struct ActiveDownloadRow: View {
             .lineLimit(1)
             .font(.caption)
             .foregroundStyle(Color.KinoPub.subtitle)
+            .accessibilityLabel(download.metadata.episodeLabel(spoken: true) ?? episode)
         }
         if download.state != .failed {
           ProgressView(value: Double(download.progress))

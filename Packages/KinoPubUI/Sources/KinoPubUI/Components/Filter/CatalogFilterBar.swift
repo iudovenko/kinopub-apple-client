@@ -195,6 +195,7 @@ public struct CatalogFilterBar: View {
     }
     .buttonStyle(.plain)
     .filterChipAccessibility(title: "Filter_Genre", value: value, isActive: !filter.genreIds.isEmpty)
+    .accessibilityIdentifier("filter.genre")
   }
 
   private var yearChip: some View {

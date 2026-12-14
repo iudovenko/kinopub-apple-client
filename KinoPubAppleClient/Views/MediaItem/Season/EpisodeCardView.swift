@@ -61,6 +61,7 @@ struct EpisodeCardView: View {
     .accessibilityLabel(Text(verbatim: [numberText, episode.title.isEmpty ? nil : episode.title, durationText]
       .compactMap { $0 }.joined(separator: ", ")))
     .accessibilityValue(accessibilityValue)
+    .accessibilityIdentifier("episode.card")
   }
 
   private var accessibilityValue: Text {

@@ -26,3 +26,17 @@ public struct Pagination: Codable {
     self.totalItems = totalItems
   }
 }
+
+extension Pagination {
+  /// Another page exists after the current one (pages are 1-based, `total` is the last page).
+  public var hasNextPage: Bool { current < total }
+}
+
+extension Array {
+  /// `self` followed by the elements of `page` whose key is not present yet (also de-duplicated within `page`).
+  /// Pages of a live feed shift while being read, so the next page can repeat items already shown.
+  public func appendingUnique<Key: Hashable>(_ page: [Element], by key: (Element) -> Key) -> [Element] {
+    var seen = Set(map(key))
+    return self + page.filter { seen.insert(key($0)).inserted }
+  }
+}

@@ -201,6 +201,7 @@ struct DownloadsView: View {
     NavigationLink(value: DownloadsRoutes.player(fileInfo.metadata)) {
       DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
     }
+    .accessibilityIdentifier("downloads.single")
     .tag(fileInfo.localFilename)
     .swipeActions(edge: .trailing) {
       deleteButton { confirmDelete(fileInfo) }
@@ -217,6 +218,7 @@ struct DownloadsView: View {
         NavigationLink(value: DownloadsRoutes.player(fileInfo.metadata)) {
           DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
         }
+        .accessibilityIdentifier("downloads.episode")
         .tag(fileInfo.localFilename)
         .swipeActions(edge: .trailing) {
           deleteButton { confirmDelete(fileInfo) }
@@ -227,6 +229,7 @@ struct DownloadsView: View {
       }
     } label: {
       DownloadedShowRow(group: group)
+        .accessibilityIdentifier("downloads.show")
         .contextMenu {
           Button(role: .destructive) { confirmDelete(group) } label: {
             Label("Downloads_DeleteAllEpisodes", systemImage: "trash")

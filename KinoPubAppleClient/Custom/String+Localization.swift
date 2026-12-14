@@ -12,3 +12,17 @@ extension String {
     NSLocalizedString(self, comment: "")
   }
 }
+
+/// The one format for "season / episode" captions (Continue watching, title page button, Downloads, History):
+/// a short visible form and a spelled-out one for VoiceOver.
+enum EpisodeLabel {
+  /// "S1 · E6" / "С1 · Э6".
+  static func short(season: Int, episode: Int) -> String {
+    String(localized: "Episode_Short \(season) \(episode)")
+  }
+
+  /// "Season 1, episode 6" / "Сезон 1, серия 6".
+  static func full(season: Int, episode: Int) -> String {
+    String(localized: "Episode_Full \(season) \(episode)")
+  }
+}

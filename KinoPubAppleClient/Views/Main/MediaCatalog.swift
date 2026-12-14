@@ -11,6 +11,11 @@ import OSLog
 import KinoPubLogging
 import Combine
 
+/// The Main feed: one content type + sort, loaded page by page.
+///
+/// Loading rules: the first page is loaded once (`loadIfNeeded`, safe to call on every appearance); further pages
+/// only come from `loadMoreContent` / `fillFilteredResults`; one request at a time. Every (re)start bumps
+/// `generation` and cancels the running request, so a late page of the previous type / sort is dropped.
 @MainActor
 class MediaCatalog: ObservableObject {
 
@@ -27,8 +32,15 @@ class MediaCatalog: ObservableObject {
   /// `true` when the first page failed to load, so the UI can offer a retry instead of endless skeletons.
   @Published public var loadFailed: Bool = false
 
+  /// The running request (first page, next page or refresh); `nil` when idle.
+  private var loadTask: Task<Void, Never>?
+  private var generation = 0
+  private var autoLoadedPages = 0
+
   /// Items after the client-side filter (skeleton placeholders always pass).
   var filteredItems: [MediaItem] { filter.apply(to: items) }
+
+  private var showsSkeleton: Bool { items.contains { $0.skeleton ?? false } }
 
   /// Genres present in the loaded items, for the filter sheet.
   var availableGenres: [TypeClass] {
@@ -50,86 +62,101 @@ class MediaCatalog: ObservableObject {
     subscribe()
   }
 
-  func fetchItems() async {
-    guard authState.userState == .authorized else {
-      subscribeForAuth()
-      return
-    }
+  // MARK: - Loading
 
-    do {
-      let page = pagination.map { $0.current + 1 }
-      let data = try await itemsService.fetch(shortcut: shortcut, contentType: contentType, page: page)
-      handleData(data)
-    } catch {
-      Logger.app.debug("fetch items error: \(error)")
-      if items.contains(where: { $0.skeleton ?? false }) {
-        items = []
-        loadFailed = true
-      }
-      errorHandler.setError(error)
-    }
+  /// Loads the first page unless it is already there or on its way. Called on every appearance of the screen.
+  func loadIfNeeded() {
+    guard pagination == nil, loadTask == nil else { return }
+    startLoad(page: nil)
   }
 
-  private func handleData(_ data: PaginatedData<MediaItem>) {
-    loadFailed = false
-    if items.first(where: { $0.skeleton ?? false }) != nil {
-      items = data.items
-    } else {
-      items.append(contentsOf: data.items)
-    }
-    pagination = data.pagination
+  /// Next page when the last visible item appears.
+  func loadMoreContent(after item: MediaItem) {
+    guard let pagination, pagination.hasNextPage, loadTask == nil, filteredItems.last?.id == item.id else { return }
+    Logger.app.debug("load more content after item: \(item.id)")
+    startLoad(page: pagination.current + 1)
   }
 
   /// With an active filter the visible list can be much shorter than the loaded one, so keep pulling pages
   /// (bounded) until the screen is reasonably filled.
   func fillFilteredResults() {
-    guard filter.isActive, let pagination, pagination.current < pagination.total, !isLoadingMore,
+    guard filter.isActive, let pagination, pagination.hasNextPage, loadTask == nil,
           filteredItems.count < 24, autoLoadedPages < 6 else {
       return
     }
     autoLoadedPages += 1
-    isLoadingMore = true
+    let task = startLoad(page: pagination.current + 1)
     Task {
-      await fetchItems()
-      isLoadingMore = false
+      await task?.value
       fillFilteredResults()
     }
   }
 
-  private var isLoadingMore = false
-  private var autoLoadedPages = 0
-
-  func loadMoreContent(after item: MediaItem) {
-    guard let pagination = pagination else {
-      return
-    }
-
-    let visible = filteredItems
-    let thresholdIndex = visible.index(visible.endIndex, offsetBy: -1)
-    if thresholdIndex == visible.firstIndex(of: item), pagination.current <= pagination.total {
-      Logger.app.debug("load more content after item: \(item.id)")
-      Task {
-        await fetchItems()
-      }
-    }
+  /// Pull to refresh: the current items stay until the new first page arrives; returns when it did (or failed),
+  /// so the refresh spinner lasts as long as the request.
+  func refresh() async {
+    errorHandler.reset()
+    Logger.app.debug("refetch items")
+    await startLoad(page: nil)?.value
   }
 
-  @MainActor
-  func refresh() {
+  /// Start over with placeholders: another content type / sort, retry after a failure, sign-in.
+  func reload() {
     items = MediaItem.skeletonMock()
     pagination = nil
     loadFailed = false
+    autoLoadedPages = 0
     errorHandler.reset()
-    Task {
-      Logger.app.debug("refetch items")
-      await fetchItems()
-    }
+    startLoad(page: nil)
   }
 
+  /// Cancels whatever is running and requests `page` (`nil` = first page, replacing the items).
+  @discardableResult
+  private func startLoad(page: Int?) -> Task<Void, Never>? {
+    // Signed out: the sign-in observer (see `subscribe`) starts the load.
+    guard authState.userState == .authorized else { return nil }
+    loadTask?.cancel()
+    generation += 1
+    let generation = generation
+    let shortcut = shortcut
+    let contentType = contentType
+    let task = Task { [weak self] in
+      guard let self else { return }
+      defer { if generation == self.generation { self.loadTask = nil } }
+      do {
+        let data = try await itemsService.fetch(shortcut: shortcut, contentType: contentType, page: page)
+        guard generation == self.generation, !Task.isCancelled else { return }
+        handleData(data, replacing: page == nil)
+      } catch {
+        // Superseded requests stay silent: a refresh or a type change cancelled them on purpose.
+        guard generation == self.generation, !Task.isCancelled else { return }
+        Logger.app.debug("fetch items error: \(error)")
+        if page == nil, showsSkeleton {
+          items = []
+          loadFailed = true
+        }
+        errorHandler.setError(error)
+      }
+    }
+    loadTask = task
+    return task
+  }
+
+  private func handleData(_ data: PaginatedData<MediaItem>, replacing: Bool) {
+    loadFailed = false
+    let base = replacing || showsSkeleton ? [] : items
+    items = base.appendingUnique(data.items, by: \.id)
+    pagination = data.pagination
+  }
+
+  // MARK: - Observing
+
   private func subscribe() {
+    // `@Published` emits before the new value is stored: hop to the next main-queue turn so the reads see it.
     $filter
       .dropFirst()
       .removeDuplicates()
+      .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
         self?.autoLoadedPages = 0
         self?.fillFilteredResults()
@@ -138,25 +165,27 @@ class MediaCatalog: ObservableObject {
     $contentType
       .dropFirst()
       .removeDuplicates()
+      .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
-      self?.refresh()
-    }.store(in: &bag)
+        self?.reload()
+      }.store(in: &bag)
 
     $shortcut
       .dropFirst()
       .removeDuplicates()
+      .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
-      self?.refresh()
-    }.store(in: &bag)
-  }
+        self?.reload()
+      }.store(in: &bag)
 
-  private func subscribeForAuth() {
-    authState.$userState.filter({ $0 == .authorized })
-      .first()
+    // Every sign-in (first launch, or logout and back in with another account) starts the feed over.
+    authState.$userState
       .removeDuplicates()
+      .dropFirst()
+      .filter { $0 == .authorized }
+      .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
-      self?.refresh()
-    }.store(in: &bag)
+        self?.reload()
+      }.store(in: &bag)
   }
-
 }

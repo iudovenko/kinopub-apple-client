@@ -55,14 +55,17 @@ extension DownloadMeta {
                         episodeTitle: episodeTitle)
   }
 
-  /// "Episode 6 · Rock Show" or "Season 1, episode 6" (with the season when the number alone is ambiguous or
-  /// the episode has no name); `nil` for a movie.
-  func episodeLabel(includeSeason: Bool = true) -> String? {
+  /// "Episode 6 · Rock Show" or "S1 · E6 · Rock Show" (with the season when the number alone is ambiguous or
+  /// the episode has no name); `nil` for a movie. `spoken`: "Season 1, episode 6" for VoiceOver.
+  func episodeLabel(includeSeason: Bool = true, spoken: Bool = false) -> String? {
     guard let season = metadata.season else { return nil }
     let number = metadata.video ?? 0
-    let base = includeSeason || episodeTitle == nil
-      ? String(localized: "Downloads_SeasonEpisode \(season) \(number)")
-      : String(localized: "Downloads_Episode \(number)")
+    let base: String
+    if includeSeason || episodeTitle == nil {
+      base = spoken ? EpisodeLabel.full(season: season, episode: number) : EpisodeLabel.short(season: season, episode: number)
+    } else {
+      base = String(localized: "Downloads_Episode \(number)")
+    }
     guard let episodeTitle else { return base }
     return "\(base) · \(episodeTitle)"
   }
