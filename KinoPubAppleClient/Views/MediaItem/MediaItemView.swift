@@ -34,12 +34,13 @@ struct MediaItemView: View {
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(NavigationState.self) private var navigationState: NavigationState
   @Environment(\.appContext) private var appContext
-  @StateObject private var itemModel: MediaItemModel
+  @State private var itemModelHolder: LazyModel<MediaItemModel>
+  private var itemModel: MediaItemModel { itemModelHolder.value }
   @State private var playRequest: PlayRequest?
   @State private var downloadRequest: DownloadRequest?
 
   init(model: @autoclosure @escaping () -> MediaItemModel) {
-    _itemModel = StateObject(wrappedValue: model())
+    _itemModelHolder = State(wrappedValue: LazyModel(model))
   }
 
 #if os(iOS)

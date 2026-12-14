@@ -14,7 +14,7 @@ import KinoPubBackend
 /// Tap plays the episode (resuming where it was left), long press offers play from start / watched / download.
 struct MediaItemEpisodesShelf: View {
 
-  @ObservedObject var model: MediaItemModel
+  @Bindable var model: MediaItemModel
   @Environment(\.appContext) private var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
   /// Horizontal inset of the page, so the first card lines up with the text while the shelf scrolls edge to edge.

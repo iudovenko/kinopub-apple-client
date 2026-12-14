@@ -14,13 +14,14 @@ struct MainView: View {
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   
-  @StateObject private var catalog: MediaCatalog
+  @State private var catalogHolder: LazyModel<MediaCatalog>
+  private var catalog: MediaCatalog { catalogHolder.value }
   /// Bumped on pull-to-refresh so the "Continue watching" row reloads too.
   @State private var continueReloadToken = 0
   @State private var showFilterPicker: Bool = false
   
   init(catalog: @autoclosure @escaping () -> MediaCatalog) {
-    _catalog = StateObject(wrappedValue: catalog())
+    _catalogHolder = State(wrappedValue: LazyModel(catalog))
   }
   
   var toolbarItemPlacement: ToolbarItemPlacement {
@@ -32,6 +33,7 @@ struct MainView: View {
   }
   
   var body: some View {
+    @Bindable var catalog = catalog
     @Bindable var errorHandler = errorHandler
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.mainRoutes) {

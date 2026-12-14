@@ -9,12 +9,13 @@ import KinoPubUI
 
 struct AuthView: View {
   
-  @State var model: AuthModel
+  @State var modelHolder: LazyModel<AuthModel>
+  private var model: AuthModel { modelHolder.value }
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.dismiss) var dismiss
   
   init(model: @autoclosure @escaping () -> AuthModel) {
-    _model = State(wrappedValue: model())
+    _modelHolder = State(wrappedValue: LazyModel(model))
   }
   
   var body: some View {

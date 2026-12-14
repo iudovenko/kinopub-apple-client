@@ -15,11 +15,12 @@ struct BookmarkView: View {
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   
-  @State private var model: BookmarkModel
+  @State private var modelHolder: LazyModel<BookmarkModel>
+  private var model: BookmarkModel { modelHolder.value }
   @Environment(\.appContext) var appContext
 
   init(model: @autoclosure @escaping () -> BookmarkModel) {
-    _model = State(wrappedValue: model())
+    _modelHolder = State(wrappedValue: LazyModel(model))
   }
 
   var body: some View {
@@ -47,7 +48,8 @@ struct BookmarkView: View {
   }
 
   var listView: some View {
-    ContentItemsListView(items: $model.items, onLoadMoreContent: { _ in
+    @Bindable var model = model
+    return ContentItemsListView(items: $model.items, onLoadMoreContent: { _ in
     }, onRefresh: {
       await model.refresh()
     }, navigationLinkProvider: { item in

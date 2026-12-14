@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Observation
 import KinoPubBackend
 import OSLog
 import KinoPubLogging
@@ -56,7 +57,8 @@ struct PlaybackTarget {
 }
 
 @MainActor
-class MediaItemModel: ObservableObject {
+@Observable
+class MediaItemModel {
 
   private var itemsService: VideoContentService
   private var downloadManager: DownloadManager<DownloadMeta>
@@ -64,19 +66,19 @@ class MediaItemModel: ObservableObject {
   private var downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>?
   public var mediaItemId: Int
   
-  @Published public var mediaItem: MediaItem = MediaItem.mock()
-  @Published public var itemLoaded: Bool = false
-  @Published public var loadFailed: Bool = false
+  public var mediaItem: MediaItem = MediaItem.mock()
+  public var itemLoaded: Bool = false
+  public var loadFailed: Bool = false
   /// Watch mark of a single-video item (movie); series use `episodeStates`.
-  @Published public var movieState: WatchState = .unwatched
+  public var movieState: WatchState = .unwatched
   /// Watch marks of every episode, seeded from the details and refreshed from the server (e.g. after the player).
-  @Published public var episodeStates: [EpisodeKey: WatchState] = [:]
+  public var episodeStates: [EpisodeKey: WatchState] = [:]
   /// Ids (`DownloadableMediaItem.id`) of the episodes / movie that are on the device or being downloaded.
-  @Published public var downloadedIDs: Set<String> = []
+  public var downloadedIDs: Set<String> = []
   /// Downloads of this title that are still running / paused / failed (finished ones are in `downloadedIDs`).
-  @Published var activeDownloads: [Download<DownloadMeta>] = []
+  var activeDownloads: [Download<DownloadMeta>] = []
   /// Season number shown in the episodes shelf.
-  @Published public var selectedSeason: Int = 1
+  public var selectedSeason: Int = 1
   /// Seasons and their episodes in playback order.
   public private(set) var sortedSeasons: [Season] = []
   /// Every episode in playback order (across seasons).
@@ -88,8 +90,8 @@ class MediaItemModel: ObservableObject {
   /// The running details load (`nil` once it finished).
   private var loadTask: Task<Void, Never>?
   /// Every bookmark folder with the item's membership; empty until `bookmarkFoldersLoaded`.
-  @Published public var bookmarkFolders: [BookmarkFolderMembership] = []
-  @Published public var bookmarkFoldersLoaded: Bool = false
+  public var bookmarkFolders: [BookmarkFolderMembership] = []
+  public var bookmarkFoldersLoaded: Bool = false
   /// Folders whose toggle request is still running: further taps on them are ignored so a rollback cannot invert state.
   private var bookmarkTogglesInFlight = Set<Int>()
 

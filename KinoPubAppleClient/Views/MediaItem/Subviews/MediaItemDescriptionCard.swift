@@ -14,7 +14,7 @@ import KinoPubKit
 /// Title, meta line with ratings, the primary "Watch / Resume" button, the round secondary actions and the plot.
 struct MediaItemDescriptionCard: View {
 
-  @ObservedObject var model: MediaItemModel
+  var model: MediaItemModel
   @Environment(\.appContext) private var appContext
   @Environment(NetworkMonitor.self) private var network: NetworkMonitor
   /// Opens the download sheet (series: episode picker, movie: quality / tracks).
@@ -408,7 +408,7 @@ struct MediaItemDescriptionCard_Previews: PreviewProvider {
 
 /// One running download: episode, progress bar, state and pause / resume.
 private struct DownloadProgressRow: View {
-  @ObservedObject var download: Download<DownloadMeta>
+  var download: Download<DownloadMeta>
   let showsEpisode: Bool
 
   var body: some View {

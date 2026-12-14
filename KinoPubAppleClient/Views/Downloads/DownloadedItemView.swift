@@ -188,7 +188,7 @@ struct DownloadsStorageHeader: View {
 /// a readable reason with a retry when it failed.
 struct ActiveDownloadRow: View {
 
-  @ObservedObject var download: Download<DownloadMeta>
+  var download: Download<DownloadMeta>
   /// Wi-Fi only is on and the device is on cellular: the transfers are held by the system.
   var isWaitingForWiFi = false
   let onToggle: () -> Void

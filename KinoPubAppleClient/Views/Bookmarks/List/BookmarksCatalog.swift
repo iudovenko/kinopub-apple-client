@@ -6,22 +6,24 @@
 //
 
 import Foundation
+import Observation
 import KinoPubBackend
 import OSLog
 import KinoPubLogging
 import Combine
 
 @MainActor
-class BookmarksCatalog: ObservableObject {
+@Observable
+class BookmarksCatalog {
 
   private var authState: AuthState
   private var contentService: VideoContentService
   private var errorHandler: ErrorHandler
   private var bag = Set<AnyCancellable>()
 
-  @Published public var items: [Bookmark] = Bookmark.skeletonMock()
-  @Published public var loadFailed: Bool = false
-  @Published public var isLoaded: Bool = false
+  public var items: [Bookmark] = Bookmark.skeletonMock()
+  public var loadFailed: Bool = false
+  public var isLoaded: Bool = false
 
   init(itemsService: VideoContentService, authState: AuthState, errorHandler: ErrorHandler) {
     self.contentService = itemsService

@@ -14,14 +14,15 @@ struct ProfileView: View {
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
-  @State private var model: ProfileModel
+  @State private var modelHolder: LazyModel<ProfileModel>
+  private var model: ProfileModel { modelHolder.value }
   @State private var showLogoutAlert: Bool = false
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
-    _model = State(wrappedValue: model())
+    _modelHolder = State(wrappedValue: LazyModel(model))
   }
   
   var body: some View {

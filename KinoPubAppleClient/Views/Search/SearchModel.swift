@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Observation
 import Combine
 import KinoPubBackend
 import KinoPubLogging
@@ -12,7 +13,8 @@ import OSLog
 /// State of the Search tab: shelves feed, filtered browse (`/v1/items`) or typed search (`/v1/items/search`).
 /// Which filter criteria are sent to the server in each mode is documented on `CatalogFilter`.
 @MainActor
-final class SearchModel: ObservableObject {
+@Observable
+final class SearchModel {
 
   enum Mode: Equatable {
     /// Empty query, default filter: the Discover shelves.
@@ -30,22 +32,32 @@ final class SearchModel: ObservableObject {
 
   #if DEBUG
   /// `-searchQuery <text>` launch argument pre-fills the search (UI tests cannot type in the simulator).
-  @Published var query = UserDefaults.standard.string(forKey: "searchQuery") ?? ""
+  var query = UserDefaults.standard.string(forKey: "searchQuery") ?? "" {
+    didSet { if query != oldValue { scheduleUpdate() } }
+  }
   #else
-  @Published var query = ""
+  var query = "" {
+    didSet { if query != oldValue { scheduleUpdate() } }
+  }
   #endif
-  @Published var filter: CatalogFilter
+  var filter: CatalogFilter {
+    didSet {
+      guard filter != oldValue else { return }
+      scheduleUpdate()
+      Task { @MainActor [weak self] in self?.filterDidChange() }
+    }
+  }
   /// Loaded items, before client-side filtering.
-  @Published private(set) var results: [MediaItem] = []
+  private(set) var results: [MediaItem] = []
   /// What the screen shows: `results` filtered (and, in search mode, sorted) on the client.
-  @Published private(set) var visible: [MediaItem] = []
-  @Published private(set) var phase: LoadPhase = .loaded
-  @Published private(set) var hasMore = false
-  @Published private(set) var recents: [String]
-  @Published private(set) var genres: [GenreGroup] = []
-  @Published private(set) var countries: [Country] = []
-  @Published private(set) var collectionSuggestions: [MediaCollection] = []
-  @Published private(set) var isPicking = false
+  private(set) var visible: [MediaItem] = []
+  private(set) var phase: LoadPhase = .loaded
+  private(set) var hasMore = false
+  private(set) var recents: [String]
+  private(set) var genres: [GenreGroup] = []
+  private(set) var countries: [Country] = []
+  private(set) var collectionSuggestions: [MediaCollection] = []
+  private(set) var isPicking = false
 
   private let content: VideoContentService
   private let store = RecentSearches()
@@ -62,7 +74,7 @@ final class SearchModel: ObservableObject {
   private var isLoadingMore = false
   private var autoLoadedPages = 0
   private var facetsLoaded = false
-  private var bag = Set<AnyCancellable>()
+  private var debounce: Task<Void, Never>?
 
   init(content: VideoContentService) {
     self.content = content
@@ -72,7 +84,6 @@ final class SearchModel: ObservableObject {
     applyDebugLaunchArguments()
     #endif
     loadedKey = fetchKey
-    subscribe()
     if mode != .feed { restart() }   // a remembered filter or a pre-filled query is loaded right away
   }
 
@@ -235,31 +246,27 @@ final class SearchModel: ObservableObject {
     }
   }
 
-  private func subscribe() {
-    // Client-side criteria apply at once; the next run loop pass sees the new value (`@Published` emits on willSet).
-    $filter
-      .dropFirst()
-      .removeDuplicates()
-      .receive(on: DispatchQueue.main)
-      .sink { [weak self] filter in
-        guard let self else { return }
-        if persistsFilter { filterStore.save(filter) }
-        autoLoadedPages = 0
-        if fetchKey == loadedKey {
-          refreshVisible()
-          fillIfNeeded()
-        } else {
-          // Chip taps are discrete: reload at once instead of flashing "no results" until the debounce fires.
-          restart()
-        }
-      }
-      .store(in: &bag)
+  /// Client-side criteria apply at once (on the next main-actor turn, so reads see the new value).
+  private func filterDidChange() {
+    if persistsFilter { filterStore.save(filter) }
+    autoLoadedPages = 0
+    if fetchKey == loadedKey {
+      refreshVisible()
+      fillIfNeeded()
+    } else {
+      // Chip taps are discrete: reload at once instead of flashing "no results" until the debounce fires.
+      restart()
+    }
+  }
 
-    Publishers.CombineLatest($query.removeDuplicates(), $filter.removeDuplicates())
-      .dropFirst()
-      .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main)
-      .sink { [weak self] _, _ in self?.update() }
-      .store(in: &bag)
+  /// Typing and filter changes settle for 0.4 s before the server-side request is updated.
+  private func scheduleUpdate() {
+    debounce?.cancel()
+    debounce = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(0.4))
+      guard !Task.isCancelled else { return }
+      self?.update()
+    }
   }
 
   /// Reloads when the server-side part of the request changed.

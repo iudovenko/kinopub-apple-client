@@ -15,10 +15,11 @@ struct BookmarksView: View {
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
-  @StateObject private var catalog: BookmarksCatalog
+  @State private var catalogHolder: LazyModel<BookmarksCatalog>
+  private var catalog: BookmarksCatalog { catalogHolder.value }
   
   init(catalog: @autoclosure @escaping () -> BookmarksCatalog) {
-    _catalog = StateObject(wrappedValue: catalog())
+    _catalogHolder = State(wrappedValue: LazyModel(catalog))
   }
   
   var body: some View {

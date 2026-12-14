@@ -11,15 +11,17 @@ import KinoPubBackend
 struct CollectionsView: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
-  @StateObject private var model: CollectionsModel
+  @State private var modelHolder: LazyModel<CollectionsModel>
+  private var model: CollectionsModel { modelHolder.value }
 
   private let columns = [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)]
 
   init(model: @autoclosure @escaping () -> CollectionsModel) {
-    _model = StateObject(wrappedValue: model())
+    _modelHolder = State(wrappedValue: LazyModel(model))
   }
 
   var body: some View {
+    @Bindable var model = model
     Group {
       switch model.phase {
       case .failed:
@@ -69,7 +71,8 @@ struct CollectionsView: View {
   }
 
   private var sortMenu: some View {
-    Menu {
+    @Bindable var model = model
+    return Menu {
       Picker("Sort_Title", selection: $model.sort) {
         ForEach(CollectionSort.allCases) { sort in
           Text(sort.label).tag(sort)

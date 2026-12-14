@@ -14,7 +14,8 @@ struct DownloadsView: View {
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
-  @StateObject private var catalog: DownloadsCatalog
+  @State private var catalogHolder: LazyModel<DownloadsCatalog>
+  private var catalog: DownloadsCatalog { catalogHolder.value }
   /// Downloads waiting for the delete confirmation.
   @State private var pendingDelete: PendingDelete?
   @State private var editMode: EditMode = .inactive
@@ -32,7 +33,7 @@ struct DownloadsView: View {
   }
 
   init(catalog: @autoclosure @escaping () -> DownloadsCatalog) {
-    _catalog = StateObject(wrappedValue: catalog())
+    _catalogHolder = State(wrappedValue: LazyModel(catalog))
   }
 
   private var isEditing: Bool { editMode.isEditing }

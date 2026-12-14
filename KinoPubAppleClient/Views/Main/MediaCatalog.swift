@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Observation
 import KinoPubBackend
 import OSLog
 import KinoPubLogging
@@ -17,20 +18,30 @@ import Combine
 /// only come from `loadMoreContent` / `fillFilteredResults`; one request at a time. Every (re)start bumps
 /// `generation` and cancels the running request, so a late page of the previous type / sort is dropped.
 @MainActor
-class MediaCatalog: ObservableObject {
+@Observable
+class MediaCatalog {
 
   private var authState: AuthState
   private var errorHandler: ErrorHandler
   private var itemsService: VideoContentService
   private var bag = Set<AnyCancellable>()
 
-  @Published public var items: [MediaItem] = MediaItem.skeletonMock()
-  @Published public var pagination: Pagination?
-  @Published public var contentType: MediaType = .movie
-  @Published public var shortcut: MediaShortcut = .popular
-  @Published var filter = MediaFilter()
+  public var items: [MediaItem] = MediaItem.skeletonMock()
+  public var pagination: Pagination?
+  public var contentType: MediaType = .movie {
+    didSet { if contentType != oldValue { hop { $0.reload() } } }
+  }
+  public var shortcut: MediaShortcut = .popular {
+    didSet { if shortcut != oldValue { hop { $0.reload() } } }
+  }
+  var filter = MediaFilter() {
+    didSet {
+      guard filter != oldValue else { return }
+      hop { $0.autoLoadedPages = 0; $0.fillFilteredResults() }
+    }
+  }
   /// `true` when the first page failed to load, so the UI can offer a retry instead of endless skeletons.
-  @Published public var loadFailed: Bool = false
+  public var loadFailed: Bool = false
 
   /// The running request (first page, next page or refresh); `nil` when idle.
   private var loadTask: Task<Void, Never>?
@@ -155,33 +166,16 @@ class MediaCatalog: ObservableObject {
 
   // MARK: - Observing
 
+  /// Runs `work` on the next main-actor turn, so it sees the value that was just stored (what the Combine
+  /// `receive(on:)` hop used to guarantee).
+  private func hop(_ work: @escaping @MainActor (MediaCatalog) -> Void) {
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      work(self)
+    }
+  }
+
   private func subscribe() {
-    // `@Published` emits before the new value is stored: hop to the next main-queue turn so the reads see it.
-    $filter
-      .dropFirst()
-      .removeDuplicates()
-      .receive(on: DispatchQueue.main)
-      .sink { [weak self] _ in
-        self?.autoLoadedPages = 0
-        self?.fillFilteredResults()
-      }.store(in: &bag)
-
-    $contentType
-      .dropFirst()
-      .removeDuplicates()
-      .receive(on: DispatchQueue.main)
-      .sink { [weak self] _ in
-        self?.reload()
-      }.store(in: &bag)
-
-    $shortcut
-      .dropFirst()
-      .removeDuplicates()
-      .receive(on: DispatchQueue.main)
-      .sink { [weak self] _ in
-        self?.reload()
-      }.store(in: &bag)
-
     // Every sign-in (first launch, or logout and back in with another account) starts the feed over.
     authState.userStatePublisher
       .removeDuplicates()

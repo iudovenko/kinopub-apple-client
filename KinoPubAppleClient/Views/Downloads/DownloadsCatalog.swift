@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Observation
 import KinoPubBackend
 import KinoPubLogging
 import KinoPubKit
@@ -14,24 +15,27 @@ import Combine
 import KinoPubUI
 
 @MainActor
-class DownloadsCatalog: ObservableObject {
+@Observable
+class DownloadsCatalog {
 
   private var downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
   private var downloadManager: DownloadManager<DownloadMeta>
 
-  @Published public var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = []
-  @Published public var activeDownloads: [Download<DownloadMeta>] = []
+  public var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = []
+  public var activeDownloads: [Download<DownloadMeta>] = []
   /// Bytes used by the finished downloads.
-  @Published public var usedBytes: Int64 = 0
+  public var usedBytes: Int64 = 0
   /// Bumped whenever an active download finishes (drives the success haptic).
-  @Published public private(set) var completedCount = 0
+  public private(set) var completedCount = 0
+  /// Bumped whenever a running download reports progress, so views that read totals re-render.
+  public private(set) var progressTick = 0
   /// Free / total space of the device (`nil` until measured).
-  @Published public private(set) var availableBytes: Int64?
-  @Published public private(set) var totalCapacity: Int64?
+  public private(set) var availableBytes: Int64?
+  public private(set) var totalCapacity: Int64?
   /// "Download only over Wi-Fi" (stored in UserDefaults by the manager).
-  @Published public private(set) var isWiFiOnly: Bool
+  public private(set) var isWiFiOnly: Bool
   /// Online over cellular / a hotspot.
-  @Published public private(set) var isOnMeteredNetwork = false
+  public private(set) var isOnMeteredNetwork = false
 
   private var downloadBag = [AnyCancellable]()
   private var managerBag = Set<AnyCancellable>()
@@ -67,7 +71,8 @@ class DownloadsCatalog: ObservableObject {
 
   /// Finished downloads plus what the unfinished ones already hold.
   var storageSummary: DownloadStorageSummary {
-    DownloadStorageSummary(appBytes: usedBytes + activeDownloads.reduce(0) { $0 + $1.writtenBytes },
+    _ = progressTick
+    return DownloadStorageSummary(appBytes: usedBytes + activeDownloads.reduce(0) { $0 + $1.writtenBytes },
                            availableBytes: availableBytes, totalBytes: totalCapacity)
   }
 
@@ -88,7 +93,7 @@ class DownloadsCatalog: ObservableObject {
     }
     // Re-render the rows when a download's progress changes.
     downloadBag = activeDownloads.map {
-      $0.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+      $0.objectWillChange.sink { [weak self] in self?.progressTick &+= 1 }
     }
     checkStorage()
   }

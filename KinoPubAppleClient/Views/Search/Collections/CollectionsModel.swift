@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Observation
 import Combine
 import KinoPubBackend
 import KinoPubLogging
@@ -12,16 +13,17 @@ import OSLog
 /// "All collections": server-side title search (3+ characters), sorting and pagination. Loaded pages are cached
 /// per (title, sort, direction), so switching back to a previous query or sort is instant.
 @MainActor
-final class CollectionsModel: ObservableObject {
+@Observable
+final class CollectionsModel {
 
   static let minServerQueryLength = 3
   private static let perPage = 20
 
-  @Published var query = ""
-  @Published var sort: CollectionSort = .watchers
-  @Published var descending = true
-  @Published private(set) var items: [MediaCollection] = []
-  @Published private(set) var phase: LoadPhase = .loading
+  var query = "" { didSet { if query != oldValue { scheduleApply() } } }
+  var sort: CollectionSort = .watchers { didSet { if sort != oldValue { scheduleApply() } } }
+  var descending = true { didSet { if descending != oldValue { scheduleApply() } } }
+  private(set) var items: [MediaCollection] = []
+  private(set) var phase: LoadPhase = .loading
 
   private struct Key: Hashable {
     let title: String
@@ -40,16 +42,21 @@ final class CollectionsModel: ObservableObject {
   private var key: Key
   private var isLoadingMore = false
   private var task: Task<Void, Never>?
-  private var bag = Set<AnyCancellable>()
+  private var debounce: Task<Void, Never>?
 
   init(content: VideoContentService) {
     self.content = content
     key = Key(title: "", sort: .watchers, descending: true)
-    Publishers.CombineLatest3($query.removeDuplicates(), $sort.removeDuplicates(), $descending.removeDuplicates())
-      .dropFirst()
-      .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main)
-      .sink { [weak self] _, _, _ in self?.apply() }
-      .store(in: &bag)
+  }
+
+  /// Typing and sort changes settle for 0.4 s before the request is made.
+  private func scheduleApply() {
+    debounce?.cancel()
+    debounce = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(0.4))
+      guard !Task.isCancelled else { return }
+      self?.apply()
+    }
   }
 
   private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }

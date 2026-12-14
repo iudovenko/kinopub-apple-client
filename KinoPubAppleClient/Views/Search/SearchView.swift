@@ -23,7 +23,8 @@ struct SearchView: View {
   @Environment(\.appContext) var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
 
-  @StateObject private var model: SearchModel
+  @State private var modelHolder: LazyModel<SearchModel>
+  private var model: SearchModel { modelHolder.value }
   /// `-searchLayout grid|list` launch argument overrides it (DEBUG sessions).
   @AppStorage("searchLayout") private var layout: SearchLayout = .list
   @State private var searchPresented = false
@@ -32,10 +33,11 @@ struct SearchView: View {
   @State private var feedReloadToken = 0
 
   init(model: @autoclosure @escaping () -> SearchModel) {
-    _model = StateObject(wrappedValue: model())
+    _modelHolder = State(wrappedValue: LazyModel(model))
   }
 
   var body: some View {
+    @Bindable var model = model
     @Bindable var errorHandler = errorHandler
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.searchRoutes) {
@@ -312,7 +314,7 @@ struct SearchView: View {
 
 /// Recent queries as chips, with a "clear" action.
 private struct RecentSearchesView: View {
-  @ObservedObject var model: SearchModel
+  var model: SearchModel
 
   var body: some View {
     if !model.recents.isEmpty {
