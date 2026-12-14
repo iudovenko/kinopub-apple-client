@@ -96,6 +96,18 @@ struct AppContext: AppContextProtocol {
   }
 }
 
+/// Debug switch behind `-readOnlyAccount YES`: writes to the user's account (watch marks, bookmarks) become no-ops,
+/// so UI tests and manual runs cannot change the real history. Always `false` in Release.
+enum ReadOnlyGuards {
+  static var isEnabled: Bool {
+    #if DEBUG
+    return UserDefaults.standard.bool(forKey: "readOnlyAccount")
+    #else
+    return false
+    #endif
+  }
+}
+
 #if DEBUG
 /// Debug helper behind `-simulateOffline YES`: every request fails like it does without internet.
 struct OfflineURLSession: URLSessionProtocol {

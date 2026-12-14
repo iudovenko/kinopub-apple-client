@@ -24,7 +24,7 @@ final class KinoPubAppleClientUITests: XCTestCase {
 
   private func launchApp(_ extraArguments: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-searchLayout", "list"] + extraArguments
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-searchLayout", "list", "-readOnlyAccount", "YES"] + extraArguments
     app.launch()
     return app
   }

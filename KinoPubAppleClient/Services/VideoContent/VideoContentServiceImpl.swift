@@ -70,6 +70,7 @@ final class VideoContentServiceImpl: VideoContentService {
 
   @discardableResult
   func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool? {
+    guard !ReadOnlyGuards.isEnabled else { return nil }
     let request = ToggleBookmarkItemRequest(itemId: itemId, folderId: folderId)
     return try await apiClient.performRequest(with: request, decodingType: ToggleBookmarkResponse.self).isMember
   }

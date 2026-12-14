@@ -17,6 +17,7 @@ final class UserActionsServiceImpl: UserActionsService {
   }
   
   func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws {
+    guard !ReadOnlyGuards.isEnabled else { return }
     let request = MarkTimeRequest(id: id, time: time, video: video, season: season)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
@@ -27,6 +28,7 @@ final class UserActionsServiceImpl: UserActionsService {
   }
   
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
+    guard !ReadOnlyGuards.isEnabled else { return }
     let request = ToggleWatchingRequest(id: id, video: video, season: season)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
