@@ -42,6 +42,13 @@ public enum SeasonalTheme: String, CaseIterable, Sendable {
 }
 
 public enum DiscoverFeed {
+  /// Puts collections found by a seasonal title search in front of the list (no repeats), so the season's card can
+  /// be picked even when its collection is not among the most viewed.
+  public static func merge(seasonal: [MediaCollection], into list: [MediaCollection]) -> [MediaCollection] {
+    var seen = Set<Int>()
+    return (seasonal + list).filter { seen.insert($0.id).inserted }
+  }
+
   /// The collection for the top card: a seasonal one, else the most viewed that has a poster.
   public static func hero(from collections: [MediaCollection], now: Date = .now, calendar: Calendar = .current)
     -> (collection: MediaCollection, theme: SeasonalTheme?)? {

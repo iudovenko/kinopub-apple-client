@@ -70,19 +70,17 @@ enum APIProbe {
         out += String(format: "TIMING %@ %@ -> %.2fs %@\n", title, path, Date().timeIntervalSince(t0), r == nil ? "FAILED" : "ok")
         return r
       }
-      let list = await call("collections by views", "/v1/collections", ["sort": "-views", "perpage": "20"])
-      var titles: [String] = []
-      for c in list?["items"]?.array ?? [] { if case .string(let t)? = c["title"] { titles.append(t) } }
-      out += "COLLECTION TITLES: \(titles.joined(separator: " | "))\n\n"
-      _ = await call("title filter новогод", "/v1/collections", ["title": "новогод"])
-      _ = await call("title filter рождеств", "/v1/collections", ["title": "рождеств"])
-      if let first = list?["items"]?.array.first, let id = first["id"]?.int {
-        _ = await call("collection items", "/v1/collections/view", ["id": "\(id)"])
-        _ = await call("collection items page 2", "/v1/collections/view", ["id": "\(id)", "page": "2"])
+      // The app refreshes the access token at launch; asking before it is done uses the old, rejected token.
+      try? await Task.sleep(for: .seconds(25))
+      for shortcut in ["fresh", "hot", "popular"] {
+        for type in ["movie", "serial"] {
+          let t0 = Date()
+          _ = await call("\(shortcut) \(type)", "/v1/items/\(shortcut)", ["type": type])
+          out += String(format: "TIMING %@ %@ %.2fs\n\n", shortcut, type, Date().timeIntervalSince(t0))
+        }
       }
-      _ = await call("hot", "/v1/items/hot", [:])
-      _ = await call("popular no type", "/v1/items/popular", [:])
-      _ = await call("top of year", "/v1/items", ["year": "2025", "sort": "rating-", "perpage": "20"])
+      _ = await call("genres", "/v1/genres", [:])
+      _ = await call("collections by views", "/v1/collections", ["sort": "-views"])
       let url = URL.documentsDirectory.appending(path: "api-probe.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8)
       print("API-PROBE-DONE \(url.path)")

@@ -28,7 +28,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   /// TV is hidden by default (Profile has a switch); Discover is a regular tab with the search field in it.
   func testTVTabHiddenAndDiscoverTabPresent() throws {
-    let app = launchApp()
+    let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
     openTab("Обзор", in: app)
     // Landscape shows the field; portrait folds it into a magnifier button at the top right.
     let search = app.searchFields.firstMatch
@@ -39,7 +39,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   /// The top of Discover offers the card of the season and a tile per kind of content; a tile opens that catalog.
   func testDiscoverHeroAndTypeTiles() throws {
-    let app = launchApp()
+    let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
     openTab("Обзор", in: app)
     let hero = element("discover.hero", in: app)
     guard hero.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Подборки не загрузились (бэкенд или вход)") }
@@ -51,10 +51,25 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(waitUntil(timeout: 10) { !tiles.exists }, "Плитка типа не открыла каталог")
   }
 
+  /// «Новинки» / «Популярное» / «Сейчас смотрят» ask the API per type (it answers 400 without one): they must show.
+  func testDiscoverItemShelvesLoad() throws {
+    let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
+    openTab("Обзор", in: app)
+    var seen = 0
+    for id in ["discover.shelf.fresh", "discover.shelf.popular"] {
+      let shelf = element(id, in: app)
+      if shelf.waitForExistence(timeout: 20) || scrollMainUntil(shelf, in: app, maxSwipes: 12) { seen += 1 }
+    }
+    // On 2026-12-14 the server answered these lists (and genres) with 401 for the simulator's token: no shelf at all
+    // is the server, one of the two missing is a bug.
+    if seen == 0 { throw XCTSkip("Сервер не отдал полки «Новинки»/«Популярное» (401 или недоступен)") }
+    XCTAssertEqual(seen, 2, "Показалась только одна из полок «Новинки» / «Популярное»")
+  }
+
   /// The Discover shelves are saved: after one online run the collections are there again within seconds on the
   /// next launch, before the slow server could have answered.
   func testDiscoverCollectionsShownFromSnapshotOnRelaunch() throws {
-    var app = launchApp(["-clearSnapshots", "YES"])
+    var app = launchApp(["-clearSnapshots", "YES", "-searchSort", "relevance"])
     openTab("Обзор", in: app)
     var shelf = element("discover.collections", in: app)
     guard shelf.waitForExistence(timeout: networkTimeout) || scrollMainUntil(shelf, in: app) else {
@@ -63,7 +78,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     Thread.sleep(forTimeInterval: 3)
 
     app.terminate()
-    app = launchApp()
+    app = launchApp(["-searchSort", "relevance"])
     openTab("Обзор", in: app)
     shelf = element("discover.collections", in: app)
     XCTAssertTrue(shelf.waitForExistence(timeout: 4), "Подборки не показались из снимка в первые секунды")

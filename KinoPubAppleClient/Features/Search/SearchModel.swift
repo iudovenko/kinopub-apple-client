@@ -63,6 +63,8 @@ final class SearchModel {
   private let store = RecentSearches()
   private let filterStore = CatalogFilterStore()
   private var persistsFilter = true
+  /// A kind of content picked from the Discover tiles lasts for this visit only: the next launch opens the feed.
+  private var sessionOnlyFilter = false
   private var launchArguments: [String: String] = [:]
   private var pagination: Pagination?
   private var loadedKey: FetchKey?
@@ -146,6 +148,7 @@ final class SearchModel {
 
   /// «Types» tile: browse that kind of content, the most popular first.
   func apply(type: MediaType) {
+    sessionOnlyFilter = true
     filter.type = type
     filter.sort = .popular
     query = ""
@@ -255,7 +258,8 @@ final class SearchModel {
 
   /// Client-side criteria apply at once (on the next main-actor turn, so reads see the new value).
   private func filterDidChange() {
-    if persistsFilter { filterStore.save(filter) }
+    if sessionOnlyFilter && !filter.isActive { sessionOnlyFilter = false }
+    if persistsFilter && !sessionOnlyFilter { filterStore.save(filter) }
     autoLoadedPages = 0
     if fetchKey == loadedKey {
       refreshVisible()

@@ -35,18 +35,21 @@ struct ItemsShelfView: View {
         .task(id: reloadToken) { await load() }
       if let items = loader.value, !items.isEmpty {
         PosterShelf(title: title, items: items) { AppRoute.details($0) }
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("discover.shelf.\(shortcut.rawValue)")
       }
     }
   }
 
   private func load() async {
     await loader.load(label: "\(shortcut.rawValue)", token: reloadToken) {
-      var page = try await content.fetchShelf(shortcut: shortcut, type: nil)
-      if page.items.isEmpty {
-        // Not sure the API accepts a missing type: fall back to movies.
-        page = try await content.fetchShelf(shortcut: shortcut, type: .movie)
-      }
-      return Array(page.items.prefix(20))
+      // The API refuses these lists without a type (400): ask for movies and series, then interleave them.
+      let content = content, shortcut = shortcut
+      async let movies = try? await content.fetchShelf(shortcut: shortcut, type: .movie).items
+      async let series = try? await content.fetchShelf(shortcut: shortcut, type: .serial).items
+      let lists = [await movies, await series]
+      guard lists.contains(where: { $0 != nil }) else { throw URLError(.cannotConnectToHost) }
+      return ShelfMerge.interleave(lists.map { $0 ?? [] }, id: \.id, limit: 20)
     }
   }
 }

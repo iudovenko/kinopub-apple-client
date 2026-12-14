@@ -23,7 +23,16 @@ struct CollectionsShelfView: View {
       Color.clear.frame(height: 0)
         .task(id: reloadToken) {
           await loader.load(label: "collections", token: reloadToken) {
-            try await content.fetchCollections(title: nil, sort: .views, descending: true, page: nil).items
+            var list = try await content.fetchCollections(title: nil, sort: .views, descending: true, page: nil).items
+            // The collection of the season may not be among the most viewed: look it up by title.
+            if let theme = SeasonalTheme.current(.now), theme.pick(from: list) == nil {
+              var found: [MediaCollection] = []
+              for keyword in theme.keywords.prefix(2) {
+                found += (try? await content.fetchCollections(title: keyword, sort: .views, descending: true, page: nil).items) ?? []
+              }
+              if !found.isEmpty { list = DiscoverFeed.merge(seasonal: found, into: list) }
+            }
+            return list
           }
         }
       if let collections = loader.value, !collections.isEmpty {

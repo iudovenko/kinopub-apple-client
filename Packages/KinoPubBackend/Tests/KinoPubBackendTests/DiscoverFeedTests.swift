@@ -59,3 +59,16 @@ final class DiscoverFeedTests: XCTestCase {
     XCTAssertEqual(DiscoverFeed.topYear(for: date(2026, 12, 14), calendar: cal), 2026)
   }
 }
+
+final class DiscoverMergeTests: XCTestCase {
+  func testSeasonalCollectionsComeFirstWithoutRepeats() {
+    let a = MediaCollection(id: 1, title: "A"), b = MediaCollection(id: 2, title: "B"), c = MediaCollection(id: 301, title: "Рождественская феерия")
+    let merged = DiscoverFeed.merge(seasonal: [c, a], into: [a, b])
+    XCTAssertEqual(merged.map(\.id), [301, 1, 2])
+  }
+
+  func testNothingFoundKeepsTheList() {
+    let a = MediaCollection(id: 1, title: "A")
+    XCTAssertEqual(DiscoverFeed.merge(seasonal: [], into: [a]).map(\.id), [1])
+  }
+}
