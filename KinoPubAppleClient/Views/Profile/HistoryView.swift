@@ -10,11 +10,12 @@ import KinoPubLogging
 import OSLog
 
 @MainActor
-final class HistoryModel: ObservableObject {
+@Observable
+final class HistoryModel {
 
-  @Published private(set) var entries: [HistoryEntry] = []
-  @Published private(set) var isLoading = false
-  @Published private(set) var failed = false
+  private(set) var entries: [HistoryEntry] = []
+  private(set) var isLoading = false
+  private(set) var failed = false
 
   func load(content: VideoContentService) async {
     isLoading = true
@@ -32,11 +33,12 @@ final class HistoryModel: ObservableObject {
 /// Watch history of the user, newest first. Tapping a row opens the title inside the Profile stack.
 struct HistoryView: View {
 
-  @StateObject private var model = HistoryModel()
+  @State private var model = HistoryModel()
   @Environment(\.appContext) private var appContext
-  @EnvironmentObject private var errorHandler: ErrorHandler
+  @Environment(ErrorHandler.self) private var errorHandler: ErrorHandler
 
   var body: some View {
+    @Bindable var errorHandler = errorHandler
     List {
       ForEach(model.entries.indices, id: \.self) { index in
         let entry = model.entries[index]

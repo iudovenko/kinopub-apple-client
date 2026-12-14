@@ -11,8 +11,8 @@ import KinoPubKit
 
 struct DownloadsView: View {
 
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
   @StateObject private var catalog: DownloadsCatalog
   /// Downloads waiting for the delete confirmation.
@@ -38,6 +38,7 @@ struct DownloadsView: View {
   private var isEditing: Bool { editMode.isEditing }
 
   var body: some View {
+    @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.downloadsRoutes) {
       ZStack {
         if catalog.isEmpty {

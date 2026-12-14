@@ -183,7 +183,7 @@ class MediaCatalog: ObservableObject {
       }.store(in: &bag)
 
     // Every sign-in (first launch, or logout and back in with another account) starts the feed over.
-    authState.$userState
+    authState.userStatePublisher
       .removeDuplicates()
       .dropFirst()
       .filter { $0 == .authorized }

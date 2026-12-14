@@ -14,11 +14,13 @@ import KinoPubBackend
 struct SidebarView: View {
   
   @Environment(\.appContext) var appContext
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var authState: AuthState
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(AuthState.self) var authState: AuthState
   
   var body: some View {
+    @Bindable var authState = authState
+    @Bindable var navigationState = navigationState
     NavigationSplitView(columnVisibility: $navigationState.columnVisibility) {
       Sidebar(selection: $navigationState.selectedTab)
     } detail: {
@@ -31,8 +33,8 @@ struct SidebarView: View {
                                 errorHandler: errorHandler))
       .frame(width: 600, height: 600)
     })
-    .environmentObject(navigationState)
-    .environmentObject(errorHandler)
+    .environment(navigationState)
+    .environment(errorHandler)
     .task {
       await authState.check()
     }

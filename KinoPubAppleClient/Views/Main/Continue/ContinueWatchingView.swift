@@ -33,9 +33,10 @@ struct ContinueReloadKey: Hashable {
 }
 
 @MainActor
-final class ContinueWatchingModel: ObservableObject {
+@Observable
+final class ContinueWatchingModel {
 
-  @Published private(set) var items: [ContinueItem] = []
+  private(set) var items: [ContinueItem] = []
   private var loaded = false
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false
@@ -119,8 +120,8 @@ final class ContinueWatchingModel: ObservableObject {
 
 struct ContinueWatchingView: View {
 
-  @ObservedObject var model: ContinueWatchingModel
-  @EnvironmentObject private var navigationState: NavigationState
+  var model: ContinueWatchingModel
+  @Environment(NavigationState.self) private var navigationState: NavigationState
   @Environment(\.horizontalSizeClass) private var sizeClass
   let content: VideoContentService
   let actions: UserActionsService

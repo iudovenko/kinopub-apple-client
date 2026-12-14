@@ -11,7 +11,8 @@ import KinoPubUI
 import KinoPubKit
 
 /// ErrorHandler holds the error toast shown by `handleError(state:)`: a human message instead of raw system text.
-final class ErrorHandler: ObservableObject {
+@Observable
+final class ErrorHandler {
 
   /// The toast currently on screen (or the last one, with `showError == false`).
   struct State {
@@ -28,7 +29,7 @@ final class ErrorHandler: ObservableObject {
   }
 
   /// The current state of the ErrorHandler.
-  @Published var state: State = State(error: nil, showError: false)
+  var state: State = State(error: nil, showError: false)
 
   /// `true` while the full screen player is on top: errors from the screens underneath are dropped (no toast,
   /// announcement or haptic over the video); they are stale by the time the player closes.

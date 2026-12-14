@@ -13,13 +13,15 @@ import KinoPubBackend
 struct TabsNavigationView: View {
   
   @Environment(\.appContext) var appContext
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var authState: AuthState
-  @EnvironmentObject var network: NetworkMonitor
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(AuthState.self) var authState: AuthState
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
+    @Bindable var authState = authState
+    @Bindable var navigationState = navigationState
     TabView(selection: $navigationState.selectedTab) {
       mainTab
       TabSection("Library") {
@@ -48,9 +50,9 @@ struct TabsNavigationView: View {
     }) { presentation in
       RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, appContext: appContext)
         .id(presentation.id)
-        .environmentObject(navigationState)
-        .environmentObject(errorHandler)
-        .environmentObject(network)
+        .environment(navigationState)
+        .environment(errorHandler)
+        .environment(network)
     }
     // No error toasts (or their announcement / haptic) from the screens underneath while the video plays.
     .onChange(of: navigationState.player != nil) { _, presented in
@@ -67,8 +69,8 @@ struct TabsNavigationView: View {
                                 authState: authState,
                                 errorHandler: errorHandler))
     })
-    .environmentObject(navigationState)
-    .environmentObject(errorHandler)
+    .environment(navigationState)
+    .environment(errorHandler)
     .task {
       await authState.check()
     }

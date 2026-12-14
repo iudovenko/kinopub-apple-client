@@ -13,7 +13,7 @@ import OSLog
 struct CollectionsShelfView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
 
-  @StateObject private var loader = ShelfLoader<[MediaCollection]>()
+  @State private var loader = ShelfLoader<[MediaCollection]>()
   let content: VideoContentService
   /// Changes on pull-to-refresh.
   var reloadToken = 0

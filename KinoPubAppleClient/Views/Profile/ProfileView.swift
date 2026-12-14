@@ -11,20 +11,22 @@ import KinoPubUI
 
 struct ProfileView: View {
   
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
-  @StateObject private var model: ProfileModel
+  @State private var model: ProfileModel
   @State private var showLogoutAlert: Bool = false
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
-    _model = StateObject(wrappedValue: model())
+    _model = State(wrappedValue: model())
   }
   
   var body: some View {
+    @Bindable var errorHandler = errorHandler
+    @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.profileRoutes) {
       Form {
         if model.loadFailed {

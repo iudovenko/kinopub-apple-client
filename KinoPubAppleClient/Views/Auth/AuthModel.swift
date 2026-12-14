@@ -12,14 +12,15 @@ import KinoPubLogging
 import OSLog
 
 @MainActor
-class AuthModel: ObservableObject {
+@Observable
+class AuthModel {
 
   private var authService: AuthorizationService
   private var authState: AuthState
   private var errorHandler: ErrorHandler
 
-  @Published var deviceCode: String = ""
-  @Published var close: Bool = false
+  var deviceCode: String = ""
+  var close: Bool = false
 
   private var tempVerificationResponse: VerificationResponse?
 

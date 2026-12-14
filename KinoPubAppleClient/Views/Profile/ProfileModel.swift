@@ -6,20 +6,22 @@
 //
 
 import Foundation
+import Observation
 import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
 @MainActor
-class ProfileModel: ObservableObject {
+@Observable
+class ProfileModel {
     
     private var userService: UserService
     private var errorHandler: ErrorHandler
     private var authState: AuthState
     
-    @Published public var userData: UserData = UserData.mock()
-    @Published public var loadFailed: Bool = false
-    @Published var selectedLanguage: String
+    public var userData: UserData = UserData.mock()
+    public var loadFailed: Bool = false
+    var selectedLanguage: String
     
     
     init(userService: UserService,

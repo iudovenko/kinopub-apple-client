@@ -30,9 +30,9 @@ private struct DownloadRequest: Identifiable {
 /// round secondary actions, the episodes shelf for series and the information table.
 struct MediaItemView: View {
 
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var network: NetworkMonitor
-  @EnvironmentObject private var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
+  @Environment(NavigationState.self) private var navigationState: NavigationState
   @Environment(\.appContext) private var appContext
   @StateObject private var itemModel: MediaItemModel
   @State private var playRequest: PlayRequest?
@@ -57,6 +57,7 @@ struct MediaItemView: View {
   private var horizontalInset: CGFloat { isRegular ? 40 : 20 }
 
   var body: some View {
+    @Bindable var errorHandler = errorHandler
     Group {
       if itemModel.loadFailed {
         ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { itemModel.fetchData() }

@@ -16,7 +16,7 @@ struct MediaItemDescriptionCard: View {
 
   @ObservedObject var model: MediaItemModel
   @Environment(\.appContext) private var appContext
-  @EnvironmentObject private var network: NetworkMonitor
+  @Environment(NetworkMonitor.self) private var network: NetworkMonitor
   /// Opens the download sheet (series: episode picker, movie: quality / tracks).
   var onDownload: () -> Void
   /// Plays the item from 0:00 (resets the saved position first).
@@ -399,7 +399,7 @@ struct MediaItemDescriptionCard_Previews: PreviewProvider {
                                                      errorHandler: ErrorHandler()),
                                onDownload: {},
                                onPlayFromStart: { _ in })
-      .environmentObject(NetworkMonitor.shared)
+      .environment(NetworkMonitor.shared)
       .padding()
     }
   }

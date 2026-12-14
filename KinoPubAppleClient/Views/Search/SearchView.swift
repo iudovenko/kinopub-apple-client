@@ -17,9 +17,9 @@ enum SearchLayout: String {
 /// (nothing chosen), a filtered catalog (filters without a query) or search results (typed query).
 struct SearchView: View {
 
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var network: NetworkMonitor
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -36,6 +36,8 @@ struct SearchView: View {
   }
 
   var body: some View {
+    @Bindable var errorHandler = errorHandler
+    @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.searchRoutes) {
       Group {
         if model.mode == .feed {

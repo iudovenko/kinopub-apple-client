@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Observation
 import Network
 import Combine
 
@@ -15,11 +16,12 @@ extension Notification.Name {
 /// Tracks whether the device is online.
 /// Debug builds can be launched with `-simulateOffline YES` to fake "no internet" (every API call fails).
 @MainActor
-final class NetworkMonitor: ObservableObject {
+@Observable
+final class NetworkMonitor {
 
   static let shared = NetworkMonitor()
 
-  @Published private(set) var isOnline: Bool = true
+  private(set) var isOnline: Bool = true
 
   nonisolated static var isOfflineSimulated: Bool {
     #if DEBUG

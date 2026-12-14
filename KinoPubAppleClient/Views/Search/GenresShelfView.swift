@@ -12,7 +12,7 @@ import OSLog
 
 struct GenresShelfView: View {
 
-  @StateObject private var loader = ShelfLoader<[GenreGroup]>()
+  @State private var loader = ShelfLoader<[GenreGroup]>()
   let content: VideoContentService
 
   @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 48

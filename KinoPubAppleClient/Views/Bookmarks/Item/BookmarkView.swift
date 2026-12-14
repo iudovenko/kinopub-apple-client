@@ -11,18 +11,19 @@ import KinoPubUI
 import KinoPubBackend
 
 struct BookmarkView: View {
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var network: NetworkMonitor
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
   
-  @StateObject private var model: BookmarkModel
+  @State private var model: BookmarkModel
   @Environment(\.appContext) var appContext
 
   init(model: @autoclosure @escaping () -> BookmarkModel) {
-    _model = StateObject(wrappedValue: model())
+    _model = State(wrappedValue: model())
   }
 
   var body: some View {
+    @Bindable var errorHandler = errorHandler
     Group {
       if model.loadFailed {
         ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { model.refresh() }

@@ -11,8 +11,8 @@ import KinoPubBackend
 /// recommendations; it is independent of the catalog type chosen in the toolbar.
 struct RecommendedForYouShelf: View {
 
-  @ObservedObject private var store = RecommendationsStore.shared
-  @EnvironmentObject private var authState: AuthState
+  private var store = RecommendationsStore.shared
+  @Environment(AuthState.self) private var authState: AuthState
   @AppStorage("mainRecoKind") private var kind: ContentKind = .all
   let content: VideoContentService
 

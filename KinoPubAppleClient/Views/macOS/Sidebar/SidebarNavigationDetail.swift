@@ -11,9 +11,9 @@ import SwiftUI
 #if os(macOS)
 struct SidebarNavigationDetail: View {
   @Environment(\.appContext) var appContext
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var authState: AuthState
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(AuthState.self) var authState: AuthState
   
   @Binding var selection: NavigationTabs
   

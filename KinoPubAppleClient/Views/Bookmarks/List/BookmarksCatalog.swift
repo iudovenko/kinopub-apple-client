@@ -63,7 +63,7 @@ class BookmarksCatalog: ObservableObject {
   }
 
   private func subscribeForAuth() {
-    authState.$userState.filter({ $0 == .authorized }).first().sink { [weak self] _ in
+    authState.userStatePublisher.filter({ $0 == .authorized }).first().sink { [weak self] _ in
       Task {
         await self?.refresh()
       }

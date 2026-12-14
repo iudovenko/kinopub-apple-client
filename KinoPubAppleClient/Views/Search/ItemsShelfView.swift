@@ -13,7 +13,7 @@ import OSLog
 /// Horizontal poster shelf for `/v1/items/fresh|popular`. Renders nothing while empty or unavailable.
 struct ItemsShelfView: View {
 
-  @StateObject private var loader = ShelfLoader<[MediaItem]>()
+  @State private var loader = ShelfLoader<[MediaItem]>()
   let title: LocalizedStringKey
   let shortcut: MediaShortcut
   let content: VideoContentService

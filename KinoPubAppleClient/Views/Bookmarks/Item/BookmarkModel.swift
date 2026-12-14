@@ -6,20 +6,22 @@
 //
 
 import Foundation
+import Observation
 import KinoPubBackend
 import OSLog
 import KinoPubLogging
 
 @MainActor
-class BookmarkModel: ObservableObject {
+@Observable
+class BookmarkModel {
 
   private var contentService: VideoContentService
   private var errorHandler: ErrorHandler
 
   public var bookmark: Bookmark
-  @Published public var items: [MediaItem] = MediaItem.skeletonMock()
-  @Published public var loadFailed: Bool = false
-  @Published public var isLoaded: Bool = false
+  public var items: [MediaItem] = MediaItem.skeletonMock()
+  public var loadFailed: Bool = false
+  public var isLoaded: Bool = false
 
   init(bookmark: Bookmark, itemsService: VideoContentService, errorHandler: ErrorHandler) {
     self.contentService = itemsService

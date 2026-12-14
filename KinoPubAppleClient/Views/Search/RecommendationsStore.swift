@@ -45,18 +45,19 @@ enum RecommendationPlacement {
 /// just yields no shelf, the screen never shows an error for it. The decisions live in `Recommendations`
 /// (KinoPubBackend, unit tested); this class only fetches.
 @MainActor
-final class RecommendationsStore: ObservableObject {
+@Observable
+final class RecommendationsStore {
 
   static let shared = RecommendationsStore()
 
   /// Search order: first "Because you watched", the taste shelf, then the second "Because you watched".
-  @Published private(set) var shelves: [RecommendationShelf] = []
+  private(set) var shelves: [RecommendationShelf] = []
   /// Extra titles per kind for the Main switch when the session shelves have too few of that kind.
-  @Published private(set) var topUps: [ContentKind: [MediaItem]] = [:]
+  private(set) var topUps: [ContentKind: [MediaItem]] = [:]
   private var tasteProfile: TasteProfile?
   private var watchedIds: Set<Int> = []
   /// First computation in progress for a user with history: show a skeleton row.
-  @Published private(set) var showsPlaceholder = false
+  private(set) var showsPlaceholder = false
 
   private static let historyPageSize = 40
   private static let similarShelves = 2

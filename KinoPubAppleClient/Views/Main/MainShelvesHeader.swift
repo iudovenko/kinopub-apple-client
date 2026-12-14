@@ -8,7 +8,7 @@ import KinoPubBackend
 
 /// The shelves above the catalog on Main. Each shelf is its own view; this only lists them.
 struct MainShelvesHeader: View {
-  @StateObject private var continueModel = ContinueWatchingModel()
+  @State private var continueModel = ContinueWatchingModel()
   let content: VideoContentService
   let actions: UserActionsService
   let reloadToken: Int

@@ -19,9 +19,10 @@ struct NewEpisodesEntry: Identifiable, Hashable {
 /// Shows from the history and the newest bookmark folders that have episodes after the furthest watched one.
 /// Kept light for a flaky backend: bounded candidates, three requests at a time, nothing retried.
 @MainActor
-final class NewEpisodesModel: ObservableObject {
+@Observable
+final class NewEpisodesModel {
 
-  @Published private(set) var entries: [NewEpisodesEntry] = []
+  private(set) var entries: [NewEpisodesEntry] = []
   private var loadedToken: ContinueReloadKey?
 
   private static let maxCandidates = 10
@@ -89,8 +90,8 @@ final class NewEpisodesModel: ObservableObject {
 
 struct NewEpisodesShelf: View {
 
-  @StateObject private var model = NewEpisodesModel()
-  @EnvironmentObject private var navigationState: NavigationState
+  @State private var model = NewEpisodesModel()
+  @Environment(NavigationState.self) private var navigationState: NavigationState
   @Environment(\.horizontalSizeClass) private var sizeClass
   let content: VideoContentService
   let actions: UserActionsService

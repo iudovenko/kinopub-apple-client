@@ -12,14 +12,15 @@ import OSLog
 /// Picks a random title from a bookmark folder (by default the "watch later" one), without repeats until the
 /// folder is used up.
 @MainActor
-final class TonightModel: ObservableObject {
+@Observable
+final class TonightModel {
 
   enum Phase { case loading, ready, empty, failed }
 
-  @Published private(set) var phase: Phase = .loading
-  @Published private(set) var folders: [Bookmark] = []
-  @Published private(set) var folder: Bookmark?
-  @Published private(set) var current: MediaItem?
+  private(set) var phase: Phase = .loading
+  private(set) var folders: [Bookmark] = []
+  private(set) var folder: Bookmark?
+  private(set) var current: MediaItem?
 
   private var picker = TonightPicker(items: [])
   private let content: VideoContentService
@@ -68,13 +69,13 @@ struct TonightView: View {
 
   @Environment(\.appContext) private var appContext
   @Environment(\.dismiss) private var dismiss
-  @EnvironmentObject private var navigationState: NavigationState
-  @StateObject private var model: TonightModel
+  @Environment(NavigationState.self) private var navigationState: NavigationState
+  @State private var model: TonightModel
   @AppStorage("tonightFolderId") private var folderId = 0
   @State private var isStarting = false
 
   init(content: VideoContentService) {
-    _model = StateObject(wrappedValue: TonightModel(content: content))
+    _model = State(wrappedValue: TonightModel(content: content))
   }
 
   var body: some View {

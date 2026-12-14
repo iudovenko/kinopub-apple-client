@@ -14,14 +14,14 @@ enum WindowSize {
 @main
 struct KinoPubAppleClientApp: App {
   
-  @StateObject var navigationState = NavigationState()
-  @StateObject var errorHandler = ErrorHandler()
-  @StateObject var networkMonitor = NetworkMonitor.shared
-  @StateObject var authState = AuthState(authService: AppContext.shared.authService,
+  @State var navigationState = NavigationState()
+  @State var errorHandler = ErrorHandler()
+  @State var networkMonitor = NetworkMonitor.shared
+  @State var authState = AuthState(authService: AppContext.shared.authService,
                                          accessTokenService: AppContext.shared.accessTokenService)
   
 #if os(macOS)
-  @StateObject var windowSettings = WindowSettings()
+  @State var windowSettings = WindowSettings()
 #endif
   
 #if os(iOS)
@@ -36,10 +36,10 @@ struct KinoPubAppleClientApp: App {
     WindowGroup {
       RootView()
         .environment(\.appContext, AppContext.shared)
-        .environmentObject(navigationState)
-        .environmentObject(authState)
-        .environmentObject(errorHandler)
-        .environmentObject(networkMonitor)
+        .environment(navigationState)
+        .environment(authState)
+        .environment(errorHandler)
+        .environment(networkMonitor)
 #if os(macOS)
         .frame(minWidth: WindowSize.macos.width, minHeight: WindowSize.macos.height)
 #endif

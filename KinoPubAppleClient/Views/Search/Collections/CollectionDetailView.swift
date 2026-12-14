@@ -9,21 +9,22 @@ import KinoPubBackend
 
 /// Keeps the collection header up to date with what `/v1/collections/view` returns.
 @MainActor
-final class CollectionInfo: ObservableObject {
-  @Published var collection: MediaCollection
+@Observable
+final class CollectionInfo {
+  var collection: MediaCollection
   init(_ collection: MediaCollection) { self.collection = collection }
 }
 
 /// A collection: header with poster, title and counters, then its items.
 struct CollectionDetailView: View {
 
-  @StateObject private var info: CollectionInfo
-  @StateObject private var paged: PagedItemsModel
+  @State private var info: CollectionInfo
+  @State private var paged: PagedItemsModel
 
   init(collection: MediaCollection, content: VideoContentService) {
     let info = CollectionInfo(collection)
-    _info = StateObject(wrappedValue: info)
-    _paged = StateObject(wrappedValue: PagedItemsModel { page in
+    _info = State(wrappedValue: info)
+    _paged = State(wrappedValue: PagedItemsModel { page in
       let view = try await content.fetchCollection(id: collection.id, page: page)
       if let loaded = view.collection {
         await MainActor.run { info.collection = loaded }
@@ -110,10 +111,10 @@ struct GenreItemsView: View {
 }
 
 private struct GenreItemsGrid: View {
-  @StateObject private var paged: PagedItemsModel
+  @State private var paged: PagedItemsModel
 
   init(genreIds: [Int], sort: ItemsSort, content: VideoContentService) {
-    _paged = StateObject(wrappedValue: PagedItemsModel { page in
+    _paged = State(wrappedValue: PagedItemsModel { page in
       try await content.discoverItems(type: nil, genreIds: genreIds, countryIds: [], year: nil,
                                       sort: sort, descending: sort != .title, page: page)
     })

@@ -10,11 +10,11 @@ import KinoPubBackend
 struct PersonFilmographyView: View {
 
   let query: PersonQuery
-  @StateObject private var paged: PagedItemsModel
+  @State private var paged: PagedItemsModel
 
   init(query: PersonQuery, content: VideoContentService) {
     self.query = query
-    _paged = StateObject(wrappedValue: PagedItemsModel { _ in
+    _paged = State(wrappedValue: PagedItemsModel { _ in
       // One logical page: the client-side filter already reads a few search pages.
       ItemsPage(items: try await content.fetchFilmography(query), pagination: nil)
     })

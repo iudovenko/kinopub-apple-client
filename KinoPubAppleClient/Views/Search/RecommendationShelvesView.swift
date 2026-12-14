@@ -14,8 +14,8 @@ import OSLog
 /// stands in during the first computation.
 struct RecommendationShelvesView<Route: Hashable>: View {
 
-  @ObservedObject private var store = RecommendationsStore.shared
-  @EnvironmentObject private var authState: AuthState
+  private var store = RecommendationsStore.shared
+  @Environment(AuthState.self) private var authState: AuthState
   let placement: RecommendationPlacement
   let content: VideoContentService
   let route: (MediaItem) -> Route

@@ -9,9 +9,9 @@ import KinoPubUI
 import KinoPubBackend
 
 struct MainView: View {
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var network: NetworkMonitor
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   
   @StateObject private var catalog: MediaCatalog
@@ -32,6 +32,8 @@ struct MainView: View {
   }
   
   var body: some View {
+    @Bindable var errorHandler = errorHandler
+    @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.mainRoutes) {
       VStack {
         if catalog.loadFailed {
@@ -154,10 +156,10 @@ struct MainView: View {
 }
 
 struct MainView_Previews: PreviewProvider {
-  @StateObject static var navState = NavigationState()
+  static let navState = NavigationState()
   
   static var previews: some View {
     MainView(catalog: MediaCatalog(itemsService: VideoContentServiceMock(), authState: AuthState(authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock()), errorHandler: ErrorHandler()))
-      .environmentObject(navState)
+      .environment(navState)
   }
 }

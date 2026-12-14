@@ -7,6 +7,8 @@
 //
 
 import Foundation
+import Combine
+import Observation
 import KinoPubBackend
 import KinoPubLogging
 import OSLog
@@ -19,9 +21,15 @@ enum UserState {
 
 /// A class that manages the authentication state of the user.
 @MainActor
-final class AuthState: ObservableObject {
-  @Published var userState: UserState = .unauthorized
-  @Published var shouldShowAuthentication: Bool = false
+@Observable
+final class AuthState {
+  var userState: UserState = .unauthorized {
+    didSet { if userState != oldValue { userStateSubject.send(userState) } }
+  }
+  /// Combine view of `userState` (current value first) for the catalogs that still subscribe with Combine.
+  @ObservationIgnored private let userStateSubject = CurrentValueSubject<UserState, Never>(.unauthorized)
+  var userStatePublisher: AnyPublisher<UserState, Never> { userStateSubject.eraseToAnyPublisher() }
+  var shouldShowAuthentication: Bool = false
   
   private var authService: AuthorizationService
   private var accessTokenService: AccessTokenService

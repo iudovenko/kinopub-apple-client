@@ -10,7 +10,7 @@ import KinoPubBackend
 /// "All collections": searchable, sortable, paginated grid.
 struct CollectionsView: View {
 
-  @EnvironmentObject var network: NetworkMonitor
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @StateObject private var model: CollectionsModel
 
   private let columns = [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)]

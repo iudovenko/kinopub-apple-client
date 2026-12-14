@@ -11,12 +11,13 @@ import OSLog
 
 /// Paginated list of regular items (collection content, genre content).
 @MainActor
-final class PagedItemsModel: ObservableObject {
+@Observable
+final class PagedItemsModel {
 
   typealias Fetch = (_ page: Int?) async throws -> ItemsPage
 
-  @Published private(set) var items: [MediaItem] = MediaItem.skeletonMock()
-  @Published private(set) var phase: LoadPhase = .loading
+  private(set) var items: [MediaItem] = MediaItem.skeletonMock()
+  private(set) var phase: LoadPhase = .loading
 
   private let fetch: Fetch
   private var page = 0
@@ -91,8 +92,8 @@ final class PagedItemsModel: ObservableObject {
 /// Scrollable poster grid with an optional header, skeletons while loading, an error state and pagination.
 struct PagedItemsGridView<Header: View>: View {
 
-  @EnvironmentObject var network: NetworkMonitor
-  @ObservedObject var model: PagedItemsModel
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
+  var model: PagedItemsModel
   @ViewBuilder let header: () -> Header
 
   private let columns = [GridItem(.adaptive(minimum: 130), spacing: 16, alignment: .top)]

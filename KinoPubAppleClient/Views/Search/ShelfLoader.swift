@@ -37,9 +37,10 @@ enum SharedGenres {
 /// Loads the content of one independent shelf. The backend is flaky, so it retries a few times and then gives up
 /// quietly: a shelf is optional and must never break (or toast over) the screen it lives on.
 @MainActor
-final class ShelfLoader<Value>: ObservableObject {
+@Observable
+final class ShelfLoader<Value> {
 
-  @Published private(set) var value: Value?
+  private(set) var value: Value?
   private var loaded = false
   private var isLoading = false
   private var loadedToken = 0

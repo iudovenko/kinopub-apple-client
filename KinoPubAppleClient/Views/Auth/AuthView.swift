@@ -9,15 +9,16 @@ import KinoPubUI
 
 struct AuthView: View {
   
-  @StateObject var model: AuthModel
-  @EnvironmentObject var errorHandler: ErrorHandler
+  @State var model: AuthModel
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.dismiss) var dismiss
   
   init(model: @autoclosure @escaping () -> AuthModel) {
-    _model = StateObject(wrappedValue: model())
+    _model = State(wrappedValue: model())
   }
   
   var body: some View {
+    @Bindable var errorHandler = errorHandler
     ZStack {
       Color.KinoPub.background.edgesIgnoringSafeArea(.all)
       VStack(spacing: 50) {
@@ -31,11 +32,11 @@ struct AuthView: View {
     .task {
       model.fetchDeviceCode()
     }
-    .onReceive(model.$close, perform: { shouldClose in
+    .onChange(of: model.close, initial: true) { _, shouldClose in
       if shouldClose {
         dismiss()
       }
-    })
+    }
     .handleError(state: $errorHandler.state)
   }
   

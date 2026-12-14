@@ -22,7 +22,7 @@ struct PlayerView: View {
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-  @EnvironmentObject var navigationState: NavigationState
+  @Environment(NavigationState.self) var navigationState: NavigationState
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())

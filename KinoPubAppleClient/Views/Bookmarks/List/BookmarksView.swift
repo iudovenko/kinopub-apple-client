@@ -10,10 +10,10 @@ import KinoPubUI
 import KinoPubBackend
 
 struct BookmarksView: View {
-  @EnvironmentObject var navigationState: NavigationState
-  @EnvironmentObject var authState: AuthState
-  @EnvironmentObject var errorHandler: ErrorHandler
-  @EnvironmentObject var network: NetworkMonitor
+  @Environment(NavigationState.self) var navigationState: NavigationState
+  @Environment(AuthState.self) var authState: AuthState
+  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @StateObject private var catalog: BookmarksCatalog
   
@@ -22,6 +22,8 @@ struct BookmarksView: View {
   }
   
   var body: some View {
+    @Bindable var errorHandler = errorHandler
+    @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.bookmarksRoutes) {
       Group {
         if catalog.loadFailed {
