@@ -7,7 +7,10 @@
 
 import Foundation
 import KinoPubBackend
+import KinoPubKit
 
+/// Stored with every download (downloadedFiles.plist and Downloads/<id>/manifest.json). New fields must be
+/// optional: entries written by older versions do not have them.
 public struct DownloadMeta: PlayableItem, Codable, Equatable {
   public var id: Int
   public var files: [FileInfo]
@@ -16,6 +19,10 @@ public struct DownloadMeta: PlayableItem, Codable, Equatable {
   public var localizedTitle: String
   public var imageUrl: String
   public var metadata: WatchingMetadata
+  /// Title of the show without the episode part (`nil` for movies and older entries).
+  public var showTitle: String?
+  /// Name of the episode as given by the catalog (`nil` when unknown or empty).
+  public var episodeTitle: String?
 }
 
 extension DownloadMeta {
@@ -24,13 +31,50 @@ extension DownloadMeta {
     "\(id)_\(metadata.id)_s\(metadata.season ?? 0)_e\(metadata.video ?? 0)"
   }
 
+  /// An episode of a show (movies have no season).
+  var isEpisode: Bool { metadata.season != nil }
+
   static func make(from item: DownloadableMediaItem) -> DownloadMeta {
-    let originalTitle = item.mediaItem.isSeries ? "\(item.mediaItem.originalTitle) \(item.name)" : item.mediaItem.originalTitle
-    let localizedTitle = item.mediaItem.isSeries ? "\(item.mediaItem.localizedTitle) \(item.name)" : item.mediaItem.localizedTitle
+    let isSeries = item.mediaItem.isSeries
+    let originalTitle = isSeries ? "\(item.mediaItem.originalTitle) \(item.name)" : item.mediaItem.originalTitle
+    let localizedTitle = isSeries ? "\(item.mediaItem.localizedTitle) \(item.name)" : item.mediaItem.localizedTitle
+    var episodeTitle: String?
+    if isSeries, let season = item.watchingMetadata.season {
+      let episode = item.mediaItem.seasons?.first { $0.number == season }?
+        .episodes.first { $0.id == item.watchingMetadata.id }
+      let title = episode?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      episodeTitle = title.isEmpty ? nil : title
+    }
     return DownloadMeta(id: item.mediaItem.id,
                         files: item.files,
                         originalTitle: originalTitle,
                         localizedTitle: localizedTitle,
-                        imageUrl: item.mediaItem.posters.small, metadata: item.watchingMetadata)
+                        imageUrl: item.mediaItem.posters.small,
+                        metadata: item.watchingMetadata,
+                        showTitle: isSeries ? item.mediaItem.localizedTitle : nil,
+                        episodeTitle: episodeTitle)
+  }
+
+  /// "Episode 6 · Rock Show" or "Season 1, episode 6" (with the season when the number alone is ambiguous or
+  /// the episode has no name); `nil` for a movie.
+  func episodeLabel(includeSeason: Bool = true) -> String? {
+    guard let season = metadata.season else { return nil }
+    let number = metadata.video ?? 0
+    let base = includeSeason || episodeTitle == nil
+      ? String(localized: "Downloads_SeasonEpisode \(season) \(number)")
+      : String(localized: "Downloads_Episode \(number)")
+    guard let episodeTitle else { return base }
+    return "\(base) · \(episodeTitle)"
+  }
+}
+
+extension DownloadMeta: DownloadGroupingMeta {
+  public var groupID: Int { id }
+  public var seasonNumber: Int? { metadata.season }
+  public var episodeNumber: Int? { metadata.video }
+  /// The show title; older entries only stored "<show> S1E6".
+  public var groupTitle: String {
+    if let showTitle, !showTitle.isEmpty { return showTitle }
+    return isEpisode ? DownloadLibrary.showTitle(fromCombinedTitle: localizedTitle) : localizedTitle
   }
 }

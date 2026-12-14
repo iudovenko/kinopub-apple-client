@@ -53,11 +53,11 @@ struct FilterView: View {
 
   var yearSection: some View {
     Section("Filter_Year") {
-      Picker("From", selection: $filter.yearFrom) {
+      Picker("Filter_From", selection: $filter.yearFrom) {
         Text("Filter_Any").tag(Int?.none)
         ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
       }
-      Picker("To", selection: $filter.yearTo) {
+      Picker("Filter_To", selection: $filter.yearTo) {
         Text("Filter_Any").tag(Int?.none)
         ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
       }

@@ -56,6 +56,19 @@ final class VideoContentServiceImpl: VideoContentService {
     return response
   }
 
+  func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership] {
+    async let folders = apiClient.performRequest(with: BookmarksRequest(), decodingType: ArrayData<Bookmark>.self)
+    async let containing = apiClient.performRequest(with: ItemBookmarkFoldersRequest(itemId: itemId),
+                                                    decodingType: ItemBookmarkFoldersResponse.self)
+    return try await BookmarkFolderMembership.merge(folders: folders.items, containing: containing.folders)
+  }
+
+  @discardableResult
+  func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool? {
+    let request = ToggleBookmarkItemRequest(itemId: itemId, folderId: folderId)
+    return try await apiClient.performRequest(with: request, decodingType: ToggleBookmarkResponse.self).isMember
+  }
+
   // MARK: - Search / Discover
 
   func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage {
@@ -96,6 +109,10 @@ final class VideoContentServiceImpl: VideoContentService {
     // The catalog also lists music genres (Chillout, Hip-Hop...), which have no place next to movies and series.
     try await apiClient.performRequest(with: GenresRequest(), decodingType: GenresResponse.self).items
       .filter { $0.type != "music" }
+  }
+
+  func fetchCountries() async throws -> [Country] {
+    try await apiClient.performRequest(with: CountriesRequest(), decodingType: CountriesResponse.self).items
   }
 
   /// The descending-sort syntax is unverified (`-field` vs `field-`). Try the default style first; when the server

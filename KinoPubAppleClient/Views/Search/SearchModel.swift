@@ -9,11 +9,24 @@ import KinoPubBackend
 import KinoPubLogging
 import OSLog
 
-/// State of the typed-search results.
+/// State of the Search tab: shelves feed, filtered browse (`/v1/items`) or typed search (`/v1/items/search`).
+/// Which filter criteria are sent to the server in each mode is documented on `CatalogFilter`.
 @MainActor
 final class SearchModel: ObservableObject {
 
+  enum Mode: Equatable {
+    /// Empty query, default filter: the Discover shelves.
+    case feed
+    /// Empty query, some filter or sort chosen: server-side filtered catalog.
+    case browse
+    /// Typed query.
+    case search
+  }
+
   static let minQueryLength = 2
+  /// Client-side criteria can leave pages sparse: keep loading (bounded) until this many items are visible.
+  private static let fillTarget = 24
+  private static let maxAutoPages = 6
 
   #if DEBUG
   /// `-searchQuery <text>` launch argument pre-fills the search (UI tests cannot type in the simulator).
@@ -21,49 +34,140 @@ final class SearchModel: ObservableObject {
   #else
   @Published var query = ""
   #endif
-  /// `nil` searches every content type.
-  @Published var scope: MediaType?
-  @Published var filter = MediaFilter()
+  @Published var filter: CatalogFilter
+  /// Loaded items, before client-side filtering.
   @Published private(set) var results: [MediaItem] = []
+  /// What the screen shows: `results` filtered (and, in search mode, sorted) on the client.
+  @Published private(set) var visible: [MediaItem] = []
   @Published private(set) var phase: LoadPhase = .loaded
+  @Published private(set) var hasMore = false
   @Published private(set) var recents: [String]
+  @Published private(set) var genres: [GenreGroup] = []
+  @Published private(set) var countries: [Country] = []
+  @Published private(set) var collectionSuggestions: [MediaCollection] = []
+  @Published private(set) var isPicking = false
 
   private let content: VideoContentService
   private let store = RecentSearches()
+  private let filterStore = CatalogFilterStore()
+  private var persistsFilter = true
+  private var launchArguments: [String: String] = [:]
   private var pagination: Pagination?
+  private var loadedKey: FetchKey?
+  /// Browse fell back to type + sort only after the full query failed; the rest is filtered on the client.
+  private var usesSafeQuery = false
   private var task: Task<Void, Never>?
+  private var suggestTask: Task<Void, Never>?
   private var generation = 0
   private var isLoadingMore = false
+  private var autoLoadedPages = 0
+  private var facetsLoaded = false
   private var bag = Set<AnyCancellable>()
 
   init(content: VideoContentService) {
     self.content = content
     recents = RecentSearches().values
-    Publishers.CombineLatest($query.removeDuplicates(), $scope.removeDuplicates())
-      .dropFirst()
-      .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main)
-      .sink { [weak self] _, _ in self?.restart() }
-      .store(in: &bag)
-    if isSearching { restart() }   // a pre-filled query (debug launch argument) is searched right away
+    filter = filterStore.load()
+    #if DEBUG
+    applyDebugLaunchArguments()
+    #endif
+    loadedKey = fetchKey
+    subscribe()
+    if mode != .feed { restart() }   // a remembered filter or a pre-filled query is loaded right away
   }
+
+  // MARK: Derived state
 
   var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
   var isSearching: Bool { trimmedQuery.count >= Self.minQueryLength }
-  var filteredResults: [MediaItem] { filter.apply(to: results) }
 
-  /// Genres present in the loaded results, for the filter sheet.
-  var availableGenres: [TypeClass] {
-    var seen = Set<Int>()
-    return results.flatMap(\.genres)
-      .filter { $0.title != nil && seen.insert($0.id).inserted }
-      .sorted { ($0.title ?? "") < ($1.title ?? "") }
+  var mode: Mode {
+    if isSearching { return .search }
+    return filter.isDefault ? .feed : .browse
   }
 
-  /// Recent queries matching what is typed, for `searchSuggestions`.
-  var suggestions: [String] {
+  /// Exact number of matches when the server reports it and no client-side criterion narrows it further.
+  var serverTotal: Int? {
+    guard let total = pagination?.totalItems else { return nil }
+    let clientOnly = filter.kinopoiskActive || filter.imdbActive || filter.quality != nil
+    switch mode {
+    case .feed:
+      return nil
+    case .browse:
+      return clientOnly || usesSafeQuery ? nil : total
+    case .search:
+      return clientOnly || filter.yearActive || !filter.genreIds.isEmpty || !filter.countryIds.isEmpty ? nil : total
+    }
+  }
+
+  /// Recent queries matching what is typed.
+  var recentSuggestions: [String] {
     let text = trimmedQuery
     guard !text.isEmpty else { return recents }
     return recents.filter { $0.localizedCaseInsensitiveContains(text) && $0.caseInsensitiveCompare(text) != .orderedSame }
+  }
+
+  /// Genres whose title matches what is typed: "Genre: Comedy" suggestions.
+  var genreSuggestions: [GenreGroup] {
+    let text = trimmedQuery
+    guard text.count >= Self.minQueryLength else { return [] }
+    return Array(genres.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(3))
+  }
+
+  var countrySuggestions: [Country] {
+    let text = trimmedQuery
+    guard text.count >= Self.minQueryLength else { return [] }
+    return Array(countries.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(2))
+  }
+
+  // MARK: Filter
+
+  func resetFilter() {
+    filter.reset()
+    filterStore.clear()
+  }
+
+  /// "Genre: X" suggestion: switch to browsing that genre.
+  func apply(genre: GenreGroup) {
+    if !filter.contains(genre) { filter.toggle(genre) }
+    query = ""
+  }
+
+  func apply(country: Country) {
+    filter.countryIds.insert(country.id)
+    query = ""
+  }
+
+  /// Genres and countries for the filter bar. Retried a few times: the backend is flaky and the bar is useless
+  /// without them.
+  func loadFacets() async {
+    guard !facetsLoaded else { return }
+    facetsLoaded = true
+    async let genres = Self.retry { try await self.content.fetchGenres() }
+    async let countries = Self.retry { try await self.content.fetchCountries() }
+    let (loadedGenres, loadedCountries) = await (genres, countries)
+    self.genres = GenreGroup.group(loadedGenres ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+    self.countries = (loadedCountries ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+    if loadedGenres == nil || loadedCountries == nil { facetsLoaded = false }   // try again on the next appearance
+    #if DEBUG
+    // Genre / country launch arguments given by title can be resolved only now.
+    if !launchArguments.isEmpty {
+      filter.applyLaunchArguments(launchArguments, genres: self.genres, countries: self.countries)
+    }
+    #endif
+  }
+
+  private static func retry<T>(attempts: Int = 3, _ fetch: () async throws -> T) async -> T? {
+    for attempt in 1...attempts {
+      do {
+        return try await fetch()
+      } catch {
+        Logger.app.error("Search facets attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
+        if Task.isCancelled || attempt == attempts { return nil }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+      }
+    }
+    return nil
   }
 
   // MARK: Recents
@@ -85,53 +189,229 @@ final class SearchModel: ObservableObject {
 
   func select(recent: String) {
     query = recent
-    restart()
+    update()
     commitQuery()
   }
 
+  // MARK: Random pick
+
+  /// A random well-rated title matching the current filter: from the visible results when there are any,
+  /// otherwise from a random page of the filtered catalog sorted by rating.
+  /// Throws when the catalog could not be loaded; `nil` means nothing matches the filter.
+  func randomPick() async throws -> MediaItem? {
+    isPicking = true
+    defer { isPicking = false }
+    var pool = mode == .feed ? [] : visible.filter { !($0.skeleton ?? false) }
+    if pool.isEmpty {
+      let query = filter.discoverQuery
+      for page in Set([Int.random(in: 1...5), 1]).sorted(by: >) {
+        let result = try await content.discoverItems(type: query.type, genreIds: query.genreIds,
+                                                     countryIds: query.countryIds, year: query.year,
+                                                     sort: .rating, descending: true, page: page)
+        pool = filter.apply(to: result.items)
+        if !pool.isEmpty { break }
+      }
+    }
+    let good = pool.filter { max($0.kinopoiskRating ?? 0, $0.imdbRating ?? 0) >= 7 }
+    return (good.isEmpty ? pool : good).randomElement()
+  }
+
   // MARK: Loading
+
+  /// What the current results were loaded for: a change of it needs a new request, anything else is re-filtered
+  /// on the client.
+  private struct FetchKey: Equatable {
+    let mode: Mode
+    let query: String
+    let searchType: MediaType?
+    let discover: DiscoverQuery?
+  }
+
+  private var fetchKey: FetchKey {
+    switch mode {
+    case .feed: return FetchKey(mode: .feed, query: "", searchType: nil, discover: nil)
+    case .search: return FetchKey(mode: .search, query: trimmedQuery, searchType: filter.searchType, discover: nil)
+    case .browse: return FetchKey(mode: .browse, query: "", searchType: nil, discover: filter.discoverQuery)
+    }
+  }
+
+  private func subscribe() {
+    // Client-side criteria apply at once; the next run loop pass sees the new value (`@Published` emits on willSet).
+    $filter
+      .dropFirst()
+      .removeDuplicates()
+      .receive(on: RunLoop.main)
+      .sink { [weak self] filter in
+        guard let self else { return }
+        if persistsFilter { filterStore.save(filter) }
+        autoLoadedPages = 0
+        if fetchKey == loadedKey {
+          refreshVisible()
+          fillIfNeeded()
+        } else {
+          // Chip taps are discrete: reload at once instead of flashing "no results" until the debounce fires.
+          restart()
+        }
+      }
+      .store(in: &bag)
+
+    Publishers.CombineLatest($query.removeDuplicates(), $filter.removeDuplicates())
+      .dropFirst()
+      .debounce(for: .seconds(0.4), scheduler: DispatchQueue.main)
+      .sink { [weak self] _, _ in self?.update() }
+      .store(in: &bag)
+  }
+
+  /// Reloads when the server-side part of the request changed.
+  func update() {
+    refreshSuggestions()
+    guard fetchKey != loadedKey else { return }
+    restart()
+  }
 
   func restart() {
     task?.cancel()
     generation += 1
     pagination = nil
     isLoadingMore = false
+    autoLoadedPages = 0
+    usesSafeQuery = false
+    hasMore = false
     results = []
-    guard isSearching else {
+    loadedKey = fetchKey
+    guard mode != .feed else {
+      visible = []
       phase = .loaded
       return
     }
+    visible = MediaItem.skeletonMock()
     phase = .loading
     fetch(page: nil)
   }
 
   func loadMore(after item: MediaItem) {
-    guard phase == .loaded, !isLoadingMore, let pagination, pagination.current < pagination.total,
-          filteredResults.last?.id == item.id else { return }
+    guard phase == .loaded, hasMore, !isLoadingMore, let pagination, visible.last?.id == item.id else { return }
     isLoadingMore = true
     fetch(page: pagination.current + 1)
   }
 
+  /// "Search further" on an empty filtered page: lifts the auto-fill limit once more.
+  func loadMoreManually() {
+    autoLoadedPages = 0
+    fillIfNeeded()
+  }
+
+  private func fillIfNeeded() {
+    guard mode != .feed, phase == .loaded, hasMore, !isLoadingMore, let pagination,
+          visible.count < Self.fillTarget, autoLoadedPages < Self.maxAutoPages else { return }
+    autoLoadedPages += 1
+    isLoadingMore = true
+    fetch(page: pagination.current + 1)
+  }
+
+  private func refreshVisible() {
+    guard phase != .loading else { return }
+    let filtered = filter.apply(to: results)
+    visible = mode == .search ? filter.sort.sorted(filtered) : filtered
+  }
+
   private func fetch(page: Int?) {
     let generation = generation
-    let text = trimmedQuery
-    let type = scope
+    guard let key = loadedKey else { return }
+    let safe = usesSafeQuery
     task = Task { [weak self] in
       guard let self else { return }
       do {
-        let result = try await content.searchItems(query: text, type: type, page: page)
+        let result = try await load(key, safe: safe, page: page)
         guard generation == self.generation else { return }
         var seen = Set(results.map(\.id))
-        results += result.items.filter { seen.insert($0.id).inserted }
+        let fresh = result.items.filter { seen.insert($0.id).inserted }
+        results += fresh
         pagination = result.pagination
+        hasMore = !fresh.isEmpty && result.pagination.map { $0.current < $0.total } ?? false
         phase = .loaded
+        isLoadingMore = false
+        refreshVisible()
+        fillIfNeeded()
       } catch {
         guard generation == self.generation, !Task.isCancelled else { return }
         Logger.app.error("Search failed: \(String(reflecting: error), privacy: .public)")
-        // A failed "next page" is not worth an error screen; just stop paginating.
-        if page == nil { phase = .failed } else { pagination = nil }
+        isLoadingMore = false
+        if page == nil, key.mode == .browse, !safe, Self.isRejection(error),
+           filter.discoverQuery != filter.safeDiscoverQuery {
+          // The server may reject a parameter whose syntax is unverified (year range, genre / country lists):
+          // retry with type + sort only, the client-side filter still applies every criterion.
+          usesSafeQuery = true
+          fetch(page: nil)
+        } else if page == nil {
+          visible = []
+          phase = .failed
+        } else {
+          // A failed "next page" is not worth an error screen; just stop paginating.
+          hasMore = false
+        }
       }
-      isLoadingMore = false
     }
   }
+
+  /// The server answered but did not accept the request (as opposed to a flaky connection, which deserves the
+  /// error screen with a retry).
+  private static func isRejection(_ error: Error) -> Bool {
+    if case APIClientError.decodingError = error { return true }
+    if case APIClientError.networkError(let inner) = error, !(inner is URLError) { return true }
+    return false
+  }
+
+  private func load(_ key: FetchKey, safe: Bool, page: Int?) async throws -> ItemsPage {
+    switch key.mode {
+    case .feed:
+      return ItemsPage(items: [], pagination: nil)
+    case .search:
+      return try await content.searchItems(query: key.query, type: key.searchType, page: page)
+    case .browse:
+      let query = safe ? filter.safeDiscoverQuery : (key.discover ?? filter.discoverQuery)
+      return try await content.discoverItems(type: query.type, genreIds: query.genreIds, countryIds: query.countryIds,
+                                             year: query.year, sort: query.sort, descending: query.descending,
+                                             page: page)
+    }
+  }
+
+  /// "Collection: X" suggestions; the collections endpoint ignores titles shorter than 3 characters.
+  private func refreshSuggestions() {
+    suggestTask?.cancel()
+    let text = trimmedQuery
+    guard text.count >= 3 else {
+      collectionSuggestions = []
+      return
+    }
+    suggestTask = Task { [weak self] in
+      guard let self else { return }
+      let page = try? await content.fetchCollections(title: text, sort: .watchers, descending: true, page: nil)
+      guard !Task.isCancelled, text == trimmedQuery else { return }
+      collectionSuggestions = Array((page?.items ?? []).prefix(3))
+    }
+  }
+
+  // MARK: Debug
+
+  #if DEBUG
+  /// `-searchType serial -searchGenre Комедия -searchYear 2010-2019 -searchCountry 1 -searchSort rating
+  /// -searchMinKP 7 -searchMinIMDb 7 -searchQuality uhd`: pre-selects filters (the UI driver cannot type).
+  /// The filter set this way is not persisted.
+  private func applyDebugLaunchArguments() {
+    let domain = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+    let keys = ["searchType", "searchGenre", "searchYear", "searchCountry", "searchSort", "searchMinKP",
+                "searchMinIMDb", "searchQuality"]
+    var args: [String: String] = [:]
+    for key in keys {
+      if let value = domain[key] { args[key] = "\(value)" }
+    }
+    guard !args.isEmpty else { return }
+    persistsFilter = false
+    launchArguments = args
+    var filter = CatalogFilter()
+    filter.applyLaunchArguments(args, genres: [], countries: [])
+    self.filter = filter
+  }
+  #endif
 }

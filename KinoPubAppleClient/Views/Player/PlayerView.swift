@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import AVKit
+import KinoPubUI
 
 struct PlayerView: View {
   
@@ -15,6 +16,7 @@ struct PlayerView: View {
   @State private var hideNavigationBar = false
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
   @EnvironmentObject var navigationState: NavigationState
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
@@ -29,10 +31,10 @@ struct PlayerView: View {
       backButton
       topTrailingControls
       statusOverlay
-      if let continueTime = playerManager.continueTime {
-        continueWatching(to: continueTime)
-      }
+      bottomOverlays
     }
+    .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
+    .animation(.spring(duration: 0.35), value: playerManager.nextEpisodeOffer == nil)
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       if playerManager.playbackFailed { playerManager.retryPlayback() }
     }
@@ -53,11 +55,9 @@ struct PlayerView: View {
       AppDelegate.orientationLock = .landscape
       requestOrientation(.landscape)
       toggleSidebar()
-      Task {
-        await playerManager.fetchWatchMark()
-      }
     })
     .onDisappear(perform: {
+      playerManager.stop()
       UIApplication.shared.isIdleTimerDisabled = false
       AppDelegate.orientationLock = .all
       requestOrientation(.all)
@@ -75,10 +75,18 @@ struct PlayerView: View {
 #endif
 
   var videoPlayer: some View {
+#if os(iOS)
+    // AVPlayerViewController (not SwiftUI's VideoPlayer) for native controls plus speed menu and Picture in Picture.
+    NativePlayerView(manager: playerManager)
+      .onAppear(perform: {
+        playerManager.start()
+      })
+#else
     VideoPlayer(player: playerManager.player)
       .onAppear(perform: {
-        playerManager.player.play()
+        playerManager.start()
       })
+#endif
   }
   
   /// Spinner while buffering and a retry prompt if recovery failed.
@@ -188,22 +196,99 @@ struct PlayerView: View {
     }
   }
 
-  func continueWatching(to continueTime: TimeInterval) -> some View {
-    VStack(alignment: .center) {
-      Spacer()
-      PlayerContinueWatchingView(time: continueTime, onContinueWatching: {
-        playerManager.seekToContinueWatching()
-      }, onCancelContinueWatching: {
-        playerManager.cancelContinueWatching()
-      })
-      .frame(minWidth: 180)
-      .fixedSize()
-      .padding(.bottom, 24)
+  /// "Start over" capsule and "next episode" card, above the native transport bar. Only they take touches.
+  var bottomOverlays: some View {
+    VStack(alignment: .trailing, spacing: 12) {
+      Spacer(minLength: 0)
+      if let offer = playerManager.nextEpisodeOffer {
+        PlayerNextEpisodeCard(offer: offer,
+                              onWatchNow: { playerManager.playNextEpisode() },
+                              onCancel: { playerManager.dismissNextEpisodeOffer() })
+          .transition(.move(edge: .trailing).combined(with: .opacity))
+      } else if let resumedFrom = playerManager.resumedFrom {
+        PlayerStartOverCapsule(resumedFrom: resumedFrom) {
+          playerManager.startOver()
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        // Hidden again after a while; VoiceOver users get more time to reach it.
+        .task(id: resumedFrom) {
+          try? await Task.sleep(for: .seconds(voiceOverEnabled ? 20 : 6))
+          guard !Task.isCancelled, playerManager.resumedFrom == resumedFrom else { return }
+          playerManager.dismissStartOver()
+        }
+      }
     }
-    
+    .frame(maxWidth: .infinity, alignment: .trailing)
+    .padding(.trailing, 24)
+    .padding(.bottom, 110)
   }
-  
+
   private func toggleSidebar() {
     navigationState.columnVisibility = .detailOnly
   }
 }
+
+#if os(iOS)
+/// Native AVKit player: system transport controls, audio / subtitle menus, a playback speed menu and
+/// Picture in Picture (also started automatically when the app goes to the background while playing).
+private struct NativePlayerView: UIViewControllerRepresentable {
+
+  @ObservedObject var manager: PlayerManager
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(manager: manager)
+  }
+
+  func makeUIViewController(context: Context) -> AVPlayerViewController {
+    let controller = AVPlayerViewController()
+    controller.player = manager.player
+    controller.delegate = context.coordinator
+    controller.showsPlaybackControls = true
+    controller.allowsPictureInPicturePlayback = true
+    controller.canStartPictureInPictureAutomaticallyFromInline = true
+    controller.updatesNowPlayingInfoCenter = true
+    let speeds = PlaybackSpeedPreference.speeds.map { rate in
+      AVPlaybackSpeed(rate: rate, localizedName: rate.formatted(.number.precision(.fractionLength(0...2))) + "×")
+    }
+    controller.speeds = speeds
+    let saved = PlaybackSpeedPreference.load()
+    if let speed = speeds.first(where: { $0.rate == saved }) {
+      controller.selectSpeed(speed)
+    }
+    return controller
+  }
+
+  func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+    // Reassigning the same player would reset the controls and an active Picture in Picture session.
+    if controller.player !== manager.player {
+      controller.player = manager.player
+    }
+  }
+
+  final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
+    private weak var manager: PlayerManager?
+
+    init(manager: PlayerManager) {
+      self.manager = manager
+    }
+
+    // The player stays embedded in its screen, so there is nothing to dismiss or rebuild around Picture in Picture.
+    func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ playerViewController: AVPlayerViewController) -> Bool {
+      false
+    }
+
+    func playerViewController(_ playerViewController: AVPlayerViewController,
+                              restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void) {
+      completionHandler(true)
+    }
+
+    func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+      manager?.isPictureInPictureActive = true
+    }
+
+    func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+      manager?.isPictureInPictureActive = false
+    }
+  }
+}
+#endif

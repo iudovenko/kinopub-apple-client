@@ -170,12 +170,6 @@ struct CollectionsShelfView: View {
 
 // MARK: - Genres
 
-private struct GenreGroup: Identifiable, Hashable {
-  let title: String
-  let ids: [Int]
-  var id: String { title }
-}
-
 struct GenresShelfView: View {
 
   @StateObject private var loader = ShelfLoader<[GenreGroup]>()
@@ -189,7 +183,7 @@ struct GenresShelfView: View {
     VStack(spacing: 0) {
       Color.clear.frame(height: 0)
         .task {
-          await loader.load(label: "genres") { Self.group(try await content.fetchGenres()) }
+          await loader.load(label: "genres") { GenreGroup.group(try await content.fetchGenres()) }
         }
       if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
@@ -216,17 +210,5 @@ struct GenresShelfView: View {
         .padding(.bottom, 12)
       }
     }
-  }
-
-  /// The same genre exists once per content type; show it once and query all of its ids.
-  private static func group(_ genres: [DiscoverGenre]) -> [GenreGroup] {
-    var order: [String] = []
-    var ids: [String: [Int]] = [:]
-    for genre in genres {
-      let key = genre.title.trimmingCharacters(in: .whitespaces)
-      if ids[key] == nil { order.append(key) }
-      if !(ids[key] ?? []).contains(genre.id) { ids[key, default: []].append(genre.id) }
-    }
-    return order.map { GenreGroup(title: $0, ids: ids[$0] ?? []) }
   }
 }

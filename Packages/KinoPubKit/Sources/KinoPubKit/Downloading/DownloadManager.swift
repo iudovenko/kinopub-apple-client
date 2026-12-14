@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Network
 import OSLog
 import KinoPubLogging
 
@@ -22,11 +23,34 @@ import KinoPubLogging
 ///   audio_N/index.m3u8   + segments, sub_N/index.m3u8 + segments
 ///
 /// Public API and all bookkeeping are main-thread only; URLSession delegate calls only move files and hop to main.
+///
+/// "Wi-Fi only": a background session configuration can not change after creation, so the session itself allows
+/// every network and each segment REQUEST carries `allowsCellularAccess` / `allowsExpensiveNetworkAccess` from the
+/// current setting (request flags can only narrow the configuration). With `waitsForConnectivity` the system holds
+/// such requests until an allowed network appears. Changing the setting restarts the running transfers so they
+/// pick up the new flags (finished segments are kept). `isOnMeteredNetwork` lets the UI say "waiting for Wi-Fi".
 public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDownloadDelegate {
 
   public static var sessionIdentifier: String { "com.kinopub.backgroundDownloadSession" }
 
   @Published public private(set) var activeDownloads: [String: Download<Meta>] = [:]
+
+  /// UserDefaults key of the "download only over Wi-Fi" setting (default off).
+  public static var wifiOnlyDefaultsKey: String { "downloads.wifiOnly" }
+
+  /// Download only over Wi-Fi / Ethernet (no cellular, no personal hotspot). Applies to the running downloads
+  /// right away (their transfers are restarted with the new network policy).
+  public var isWiFiOnly: Bool {
+    get { UserDefaults.standard.bool(forKey: Self.wifiOnlyDefaultsKey) }
+    set {
+      guard newValue != isWiFiOnly else { return }
+      UserDefaults.standard.set(newValue, forKey: Self.wifiOnlyDefaultsKey)
+      restartTransfersForNetworkPolicy()
+    }
+  }
+
+  /// The device is online over cellular / a personal hotspot. With `isWiFiOnly` the transfers wait.
+  @Published public private(set) var isOnMeteredNetwork = false
 
   /// Set by the app delegate when the system relaunches the app to deliver finished background transfers.
   public var backgroundCompletionHandler: (() -> Void)?
@@ -47,6 +71,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
     return queue
   }()
   private var moveResults: [Int: TaskOutcome] = [:]
+  private var pathMonitor: NWPathMonitor?
 
   /// Documents/Downloads.
   let rootDirectory: URL
@@ -54,6 +79,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
   private enum TaskOutcome {
     case saved(Int64)
     case failed(status: Int?)
+    case diskFull
     case cancelled
   }
 
@@ -67,6 +93,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
               playlistSession: URLSession(configuration: .ephemeral))
     // Downloaded streams are played through the loopback server; start it early so playback never waits.
     LocalHLSServer.shared.start()
+    startNetworkMonitoring()
   }
 
   /// `configuration` / `playlistSession` are injectable for tests (a background configuration ignores
@@ -135,9 +162,20 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
     Logger.kit.info("[DOWNLOAD] removed \(id)")
   }
 
+  /// Pauses every running / queued download.
+  public func pauseAll() {
+    for download in activeDownloads.values { pause(download) }
+  }
+
+  /// Resumes every paused download and retries the failed ones.
+  public func resumeAll() {
+    for download in activeDownloads.values { resume(download) }
+  }
+
   func pause(_ download: Download<Meta>) {
     guard download.state == .inProgress || download.state == .queued else { return }
     download.state = .paused
+    download.stopRateMeasurement()
     download.manifest.isPaused = true
     cancelTransfers(of: download)
     saveManifest(download)
@@ -147,6 +185,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
     guard download.state == .paused || download.state == .failed else { return }
     let wasFailed = download.state == .failed
     download.manifest.isPaused = false
+    download.failureReason = nil
     download.attempts = [:]
     download.validationRounds = 0
     download.state = .queued
@@ -183,7 +222,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
         self.apply(plan, to: download)
       case .failure(let error):
         Logger.kit.error("[DOWNLOAD] could not prepare \(download.id): \(error)")
-        if download.state != .paused { download.state = .failed }
+        if download.state != .paused { self.fail(download, reason: error is URLError ? .network : .playlist) }
       }
     }
   }
@@ -208,7 +247,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
       }
     } catch {
       Logger.kit.error("[DOWNLOAD] could not write playlists for \(download.id): \(error)")
-      download.state = .failed
+      fail(download, reason: Self.isOutOfSpace(error) ? .diskFull : .fileSystem)
       return
     }
     download.manifest.files = plan.files
@@ -223,6 +262,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
 
   private func enqueueMissing(_ download: Download<Meta>) {
     guard let files = download.manifest.files, download.state != .paused, !download.isFinalizing else { return }
+    if download.state != .inProgress { download.restartRateMeasurement() }
     download.state = .inProgress
     for file in files where download.manifest.completedSizes[file.id] == nil && download.inFlight[file.id] == nil {
       startTask(for: file, of: download)
@@ -231,7 +271,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
   }
 
   private func startTask(for file: HLSRemoteFile, of download: Download<Meta>, delay: TimeInterval = 0) {
-    let task = session.downloadTask(with: URLRequest(url: file.url))
+    let task = session.downloadTask(with: Self.request(for: file.url, wifiOnly: isWiFiOnly))
     task.taskDescription = "\(download.id)/\(file.id)"
     // Honoured by background sessions even while the app is suspended (unlike a timer).
     if delay > 0 { task.earliestBeginDate = Date().addingTimeInterval(delay) }
@@ -255,11 +295,17 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
       download.manifest.completedSizes[fileID] = size
       download.attempts[fileID] = nil
       download.updateProgress()
+      if download.state == .inProgress { download.recordRateSample() }
       scheduleManifestSave(download)
       finalizeIfComplete(download)
 
     case .cancelled where !isCurrent:
       break   // cancelled by us (pause / cancel / replaced)
+
+    case .diskFull:
+      guard download.state == .inProgress else { return }
+      Logger.kit.error("[DOWNLOAD] out of space while storing \(fileID) of \(download.id)")
+      fail(download, reason: .diskFull)
 
     case .cancelled, .failed:
       guard isCurrent, download.state == .inProgress,
@@ -278,15 +324,65 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
       download.attempts[fileID] = attempt
       guard attempt < maxAttempts else {
         Logger.kit.error("[DOWNLOAD] giving up on \(download.id) after \(attempt) attempts for \(fileID)")
-        download.state = .failed
-        cancelTransfers(of: download)
-        saveManifest(download)
+        if let status, status > 0 {
+          fail(download, reason: .server(status: status))
+        } else {
+          fail(download, reason: .network)
+        }
         return
       }
       let delay = min(retryBaseDelay * pow(2, Double(attempt - 1)), 60)
       Logger.kit.info("[DOWNLOAD] retry \(attempt) of \(fileID) in \(delay)s (status \(String(describing: status)))")
       startTask(for: file, of: download, delay: delay)
     }
+  }
+
+  /// Ends the download in `.failed` (finished segments stay; `resume()` retries).
+  private func fail(_ download: Download<Meta>, reason: Download<Meta>.FailureReason) {
+    download.state = .failed
+    download.failureReason = reason
+    download.stopRateMeasurement()
+    cancelTransfers(of: download)
+    saveManifest(download)
+  }
+
+  // MARK: - Network policy
+
+  /// A segment request honouring the Wi-Fi only setting.
+  static func request(for url: URL, wifiOnly: Bool) -> URLRequest {
+    var request = URLRequest(url: url)
+    request.allowsCellularAccess = !wifiOnly
+    request.allowsExpensiveNetworkAccess = !wifiOnly
+    return request
+  }
+
+  /// Running transfers keep the network flags they were created with: start them again with the current ones.
+  private func restartTransfersForNetworkPolicy() {
+    for download in activeDownloads.values where download.state == .inProgress && !download.inFlight.isEmpty {
+      cancelTransfers(of: download)
+      enqueueMissing(download)
+    }
+  }
+
+  private func startNetworkMonitoring() {
+    let monitor = NWPathMonitor()
+    monitor.pathUpdateHandler = { [weak self] path in
+      let metered = path.status == .satisfied && path.isExpensive
+      DispatchQueue.main.async {
+        guard let self, self.isOnMeteredNetwork != metered else { return }
+        self.isOnMeteredNetwork = metered
+      }
+    }
+    monitor.start(queue: DispatchQueue(label: "kinopub.downloads.path-monitor", qos: .utility))
+    pathMonitor = monitor
+  }
+
+  static func isOutOfSpace(_ error: Error) -> Bool {
+    let nsError = error as NSError
+    if nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileWriteOutOfSpaceError { return true }
+    if nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOSPC) { return true }
+    if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error { return isOutOfSpace(underlying) }
+    return false
   }
 
   // MARK: - Completion
@@ -313,7 +409,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
           if download.validationRounds < 3 {
             self.enqueueMissing(download)
           } else {
-            download.state = .failed
+            self.fail(download, reason: .incomplete)
           }
         }
       }
@@ -449,7 +545,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
       moveResults[downloadTask.taskIdentifier] = .saved(size)
     } catch {
       Logger.kit.error("[DOWNLOAD] could not store \(fileID): \(error)")
-      moveResults[downloadTask.taskIdentifier] = .failed(status: nil)
+      moveResults[downloadTask.taskIdentifier] = Self.isOutOfSpace(error) ? .diskFull : .failed(status: nil)
     }
   }
 

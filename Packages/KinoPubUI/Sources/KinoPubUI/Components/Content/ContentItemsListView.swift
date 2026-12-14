@@ -9,12 +9,14 @@ import Foundation
 import SwiftUI
 import KinoPubBackend
 
-public struct ContentItemsListView: View {
+/// Poster grid with pull-to-refresh and pagination; an optional `header` scrolls away together with the posters.
+public struct ContentItemsListView<Header: View>: View {
 
   @Binding public var items: [MediaItem]
   public var onLoadMoreContent: (MediaItem) -> Void
   public var onRefresh: @Sendable () async -> Void
   public var navigationLinkProvider: (MediaItem) -> any Hashable
+  private let header: Header
 
 #if os(iOS)
   @Environment(\.horizontalSizeClass) private var sizeClass
@@ -41,7 +43,9 @@ public struct ContentItemsListView: View {
   public init(items: Binding<[MediaItem]>,
               onLoadMoreContent: @escaping (MediaItem) -> Void,
               onRefresh: @escaping @Sendable () async -> Void,
-              navigationLinkProvider: @escaping (MediaItem) -> any Hashable) {
+              navigationLinkProvider: @escaping (MediaItem) -> any Hashable,
+              @ViewBuilder header: () -> Header) {
+    self.header = header()
     self._items = items
     self.onRefresh = onRefresh
     self.onLoadMoreContent = onLoadMoreContent
@@ -50,6 +54,7 @@ public struct ContentItemsListView: View {
 
   public var body: some View {
     ScrollView {
+      header
       LazyVGrid(columns: gridLayout, spacing: 22, content: {
         ForEach(items, id: \.id) { item in
           NavigationLink(value: navigationLinkProvider(item)) {
@@ -67,6 +72,16 @@ public struct ContentItemsListView: View {
     .refreshable { await onRefresh() }
   }
 
+}
+
+public extension ContentItemsListView where Header == EmptyView {
+  init(items: Binding<[MediaItem]>,
+       onLoadMoreContent: @escaping (MediaItem) -> Void,
+       onRefresh: @escaping @Sendable () async -> Void,
+       navigationLinkProvider: @escaping (MediaItem) -> any Hashable) {
+    self.init(items: items, onLoadMoreContent: onLoadMoreContent, onRefresh: onRefresh,
+              navigationLinkProvider: navigationLinkProvider, header: { EmptyView() })
+  }
 }
 
 struct ContentItemsListView_Previews: PreviewProvider {

@@ -118,20 +118,6 @@ struct MainView: View {
   }
   
   var catalogView: some View {
-    VStack(spacing: 0) {
-      if !catalog.filter.isActive {
-        ContinueWatchingView(content: appContext.contentService,
-                             actions: appContext.actionsService,
-                             reloadToken: continueReloadToken) { item in
-          // The details screen loads the title by id itself, so no pre-fetch (and no silent wait) is needed.
-          navigationState.mainRoutes.append(.detailsById(item.id))
-        }
-      }
-      catalogGrid
-    }
-  }
-
-  var catalogGrid: some View {
     ContentItemsListView(items: Binding(get: { catalog.filteredItems }, set: { _ in }),
                          onLoadMoreContent: { item in
       catalog.loadMoreContent(after: item)
@@ -140,6 +126,16 @@ struct MainView: View {
       await catalog.refresh()
     }, navigationLinkProvider: { item in
       MainRoutesLinkProvider().link(for: item)
+    }, header: {
+      // Scrolls away with the posters, so it does not take a fixed strip of the screen.
+      if !catalog.filter.isActive {
+        ContinueWatchingView(content: appContext.contentService,
+                             actions: appContext.actionsService,
+                             reloadToken: continueReloadToken) { item in
+          // The details screen loads the title by id itself, so no pre-fetch (and no silent wait) is needed.
+          navigationState.mainRoutes.append(.detailsById(item.id))
+        }
+      }
     })
   }
   

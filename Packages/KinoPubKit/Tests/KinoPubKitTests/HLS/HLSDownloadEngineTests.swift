@@ -190,10 +190,13 @@ final class HLSDownloadEngineTests: XCTestCase {
 
     waitUntil { download.state == .failed }
     XCTAssertEqual(download.state, .failed)
+    XCTAssertEqual(download.failureReason, .server(status: 404))
+    XCTAssertNil(download.bytesPerSecond)
     XCTAssertNil(database.readData())
     XCTAssertFalse(FileManager.default.fileExists(atPath: downloadDirectory.appendingPathComponent("video/00001.ts").path))
 
     download.resume()
+    XCTAssertNil(download.failureReason)
     waitUntil { self.database.readData()?.isEmpty == false }
     XCTAssertEqual(database.readData()?.count, 1)
   }
@@ -255,6 +258,35 @@ final class HLSDownloadEngineTests: XCTestCase {
     XCTAssertEqual(second.activeDownloads["ep1"]?.state, .paused)
     RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     XCTAssertEqual(StubURLProtocol.totalCount(prefix: "/v/seg"), 0)
+  }
+
+  func testPauseAllAndResumeAll() throws {
+    let manager = makeManager()
+    let download = try XCTUnwrap(manager.startDownload(id: "ep1", masterURL: masterURL, selection: selection, metadata: "meta"))
+    manager.pauseAll()
+    XCTAssertEqual(download.state, .paused)
+    manager.resumeAll()
+    XCTAssertNotEqual(download.state, .paused)
+    waitUntil { self.database.readData()?.isEmpty == false }
+    XCTAssertEqual(database.readData()?.count, 1)
+  }
+
+  func testSegmentRequestsHonourTheWiFiOnlySetting() {
+    let url = URL(string: "https://cdn.example.net/v/seg-0.ts")!
+    let restricted = DownloadManager<String>.request(for: url, wifiOnly: true)
+    XCTAssertFalse(restricted.allowsCellularAccess)
+    XCTAssertFalse(restricted.allowsExpensiveNetworkAccess)
+    let open = DownloadManager<String>.request(for: url, wifiOnly: false)
+    XCTAssertTrue(open.allowsCellularAccess)
+    XCTAssertTrue(open.allowsExpensiveNetworkAccess)
+  }
+
+  func testOutOfSpaceErrorsAreRecognised() {
+    XCTAssertTrue(DownloadManager<String>.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)))
+    let wrapped = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,
+                          userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))])
+    XCTAssertTrue(DownloadManager<String>.isOutOfSpace(wrapped))
+    XCTAssertFalse(DownloadManager<String>.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError)))
   }
 
   func testCancelDeletesTheDirectory() throws {

@@ -97,6 +97,15 @@ struct BookmarksView: View {
 }
 
 /// A bookmark folder as a card: icon, localized name and the number of titles inside.
+/// Server folder names ("Movies", "Series") come in English; known ones are localized, custom ones stay as typed.
+enum BookmarkFolderTitle {
+  static func localized(_ serverTitle: String) -> String {
+    let key = "Bookmark_Folder_\(serverTitle)"
+    let localized = NSLocalizedString(key, comment: "")
+    return localized == key ? serverTitle : localized
+  }
+}
+
 private struct BookmarkFolderCard: View {
   let bookmark: Bookmark
 
@@ -108,12 +117,7 @@ private struct BookmarkFolderCard: View {
     }
   }
 
-  /// Server folder names ("Movies", "Series") come in English; known ones are localized, custom ones stay as typed.
-  private var title: String {
-    let key = "Bookmark_Folder_\(bookmark.title)"
-    let localized = NSLocalizedString(key, comment: "")
-    return localized == key ? bookmark.title : localized
-  }
+  private var title: String { BookmarkFolderTitle.localized(bookmark.title) }
 
   /// "12 titles" with proper plural forms; falls back to the raw server string if it is not a number.
   private var countText: Text {

@@ -1,0 +1,117 @@
+import XCTest
+@testable import KinoPubUI
+
+final class PlayerPreferencesTests: XCTestCase {
+
+  private var defaults: UserDefaults!
+  private var suiteName: String!
+
+  override func setUp() {
+    super.setUp()
+    suiteName = "PlayerPreferencesTests.\(UUID().uuidString)"
+    defaults = UserDefaults(suiteName: suiteName)
+  }
+
+  override func tearDown() {
+    defaults.removePersistentDomain(forName: suiteName)
+    defaults = nil
+    super.tearDown()
+  }
+
+  // MARK: Matcher
+
+  private let dubs = [
+    MediaSelectionCandidate(language: "ru", name: "Дубляж"),
+    MediaSelectionCandidate(language: "ru", name: "LostFilm"),
+    MediaSelectionCandidate(language: "en", name: "Original")
+  ]
+
+  func testMatchPrefersNameAndLanguage() {
+    let choice = MediaSelectionChoice(language: "ru-RU", name: "lostfilm ")
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: choice, in: dubs), 1)
+  }
+
+  func testMatchFallsBackToNameThenLanguage() {
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "de", name: "Original"), in: dubs), 2)
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "EN", name: "Director"), in: dubs), 2)
+    XCTAssertNil(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "fr", name: "Other"), in: dubs))
+  }
+
+  func testOffAndEmptyNeverMatch() {
+    XCTAssertNil(MediaSelectionMatcher.bestMatch(for: .off, in: dubs))
+    XCTAssertNil(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "ru", name: "Дубляж"), in: []))
+  }
+
+  func testForcedSubtitlesOnlyByExactName() {
+    let subs = [
+      MediaSelectionCandidate(language: "ru", name: "Forced", isForced: true),
+      MediaSelectionCandidate(language: "ru", name: "Full")
+    ]
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "ru", name: nil), in: subs), 1)
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "ru", name: "Forced"), in: subs), 0)
+  }
+
+  // MARK: Memory
+
+  func testMemoryIsPerTitleAndKeepsBothKinds() {
+    let memory = MediaSelectionMemory(defaults: defaults)
+    XCTAssertEqual(memory.selection(forTitle: 1), TitleMediaSelection())
+    memory.remember(audio: MediaSelectionChoice(language: "ru", name: "LostFilm"), forTitle: 1)
+    memory.remember(subtitle: .off, forTitle: 1)
+    memory.remember(audio: MediaSelectionChoice(language: "en", name: "Original"), forTitle: 2)
+
+    let first = memory.selection(forTitle: 1)
+    XCTAssertEqual(first.audio?.name, "LostFilm")
+    XCTAssertEqual(first.subtitle, .off)
+    XCTAssertEqual(memory.selection(forTitle: 2).audio?.language, "en")
+    XCTAssertNil(memory.selection(forTitle: 2).subtitle)
+  }
+
+  // MARK: Speed
+
+  func testSpeedRoundTripAndValidation() {
+    XCTAssertEqual(PlaybackSpeedPreference.load(from: defaults), 1)
+    XCTAssertTrue(PlaybackSpeedPreference.save(1.5, to: defaults))
+    XCTAssertEqual(PlaybackSpeedPreference.load(from: defaults), 1.5)
+    XCTAssertFalse(PlaybackSpeedPreference.save(0, to: defaults))
+    XCTAssertFalse(PlaybackSpeedPreference.save(3, to: defaults))
+    XCTAssertEqual(PlaybackSpeedPreference.load(from: defaults), 1.5)
+    defaults.set(Float(7), forKey: PlaybackSpeedPreference.defaultsKey)
+    XCTAssertEqual(PlaybackSpeedPreference.load(from: defaults), 1)
+  }
+
+  // MARK: Resume
+
+  func testResumePolicy() {
+    XCTAssertNil(ResumePolicy.resumeTime(saved: nil, duration: 3000))
+    XCTAssertNil(ResumePolicy.resumeTime(saved: 5, duration: 3000))
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 197, duration: 3000), 197)
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 197, duration: nil), 197)
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 197, duration: .nan), 197)
+    XCTAssertNil(ResumePolicy.resumeTime(saved: 2980, duration: 3000))
+    XCTAssertNil(ResumePolicy.resumeTime(saved: 2900, duration: 3000))
+  }
+
+  // MARK: Next episode countdown
+
+  func testCountdownWindow() {
+    let countdown = NextEpisodeCountdown()
+    XCTAssertNil(countdown.remaining(currentTime: 100, duration: 2400))
+    XCTAssertNil(countdown.remaining(currentTime: 2374, duration: 2400))
+    XCTAssertEqual(countdown.remaining(currentTime: 2375, duration: 2400), 25)
+    XCTAssertEqual(countdown.remaining(currentTime: 2390, duration: 2400), 10)
+    XCTAssertEqual(countdown.remaining(currentTime: 2405, duration: 2400), 0)
+    XCTAssertNil(countdown.remaining(currentTime: 50, duration: 60), "short clips never show the card")
+    XCTAssertNil(countdown.remaining(currentTime: .nan, duration: 2400))
+  }
+
+  func testCountdownProgressAndRearm() {
+    let countdown = NextEpisodeCountdown(leadTime: 20)
+    XCTAssertEqual(countdown.progress(remaining: 20), 1)
+    XCTAssertEqual(countdown.progress(remaining: 5), 0.25)
+    XCTAssertEqual(countdown.progress(remaining: -1), 0)
+    XCTAssertFalse(countdown.shouldRearm(currentTime: 2390, duration: 2400))
+    XCTAssertFalse(countdown.shouldRearm(currentTime: 2376, duration: 2400))
+    XCTAssertTrue(countdown.shouldRearm(currentTime: 2300, duration: 2400))
+  }
+}

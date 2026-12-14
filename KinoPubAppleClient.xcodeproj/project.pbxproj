@@ -82,7 +82,6 @@
 		CCF3882B2A718E6300242581 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3882A2A718E6300242581 /* Configuration.swift */; };
 		CCF3882F2A718EAA00242581 /* BundleConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3882E2A718EAA00242581 /* BundleConfiguration.swift */; };
 		CCF388322A71C13900242581 /* MediaCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388312A71C13900242581 /* MediaCatalog.swift */; };
-		CCF388352A71C83500242581 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = CCF388342A71C83500242581 /* KeychainAccess */; };
 		CCF388382A71C87E00242581 /* KeychainStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF388372A71C87E00242581 /* KeychainStorage.swift */; };
 		CCF3883C2A71C8D600242581 /* KeychainStorageImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3883B2A71C8D600242581 /* KeychainStorageImpl.swift */; };
 		CCF3883F2A71C98C00242581 /* AccessTokenService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF3883E2A71C98C00242581 /* AccessTokenService.swift */; };
@@ -210,7 +209,6 @@
 				CC71E7082A6DD119004AFB3F /* KinoPubLogging in Frameworks */,
 				CC71E7062A6DD119004AFB3F /* KinoPubKit in Frameworks */,
 				CC71E7042A6DD119004AFB3F /* KinoPubBackend in Frameworks */,
-				CCF388352A71C83500242581 /* KeychainAccess in Frameworks */,
 				CC71E70A2A6DD119004AFB3F /* KinoPubUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -709,7 +707,6 @@
 				CC71E7052A6DD119004AFB3F /* KinoPubKit */,
 				CC71E7072A6DD119004AFB3F /* KinoPubLogging */,
 				CC71E7092A6DD119004AFB3F /* KinoPubUI */,
-				CCF388342A71C83500242581 /* KeychainAccess */,
 			);
 			productName = KinoPubAppleClient;
 			productReference = CC88E1E12A6586E600E9387F /* KinoPub.app */;
@@ -740,7 +737,6 @@
 			);
 			mainGroup = CC88E1D82A6586E600E9387F;
 			packageReferences = (
-				CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */,
 			);
 			productRefGroup = CC88E1E22A6586E600E9387F /* Products */;
 			projectDirPath = "";
@@ -1094,14 +1090,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/kishikawakatsumi/KeychainAccess.git";
-			requirement = {
-				kind = upToNextMinorVersion;
-				minimumVersion = 4.2.2;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1120,11 +1108,6 @@
 		CC71E7092A6DD119004AFB3F /* KinoPubUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KinoPubUI;
-		};
-		CCF388342A71C83500242581 /* KeychainAccess */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CCF388332A71C83500242581 /* XCRemoteSwiftPackageReference "KeychainAccess" */;
-			productName = KeychainAccess;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -24,6 +24,13 @@ class DownloadsCatalog: ObservableObject {
   @Published public var usedBytes: Int64 = 0
   /// Bumped whenever an active download finishes (drives the success haptic).
   @Published public private(set) var completedCount = 0
+  /// Free / total space of the device (`nil` until measured).
+  @Published public private(set) var availableBytes: Int64?
+  @Published public private(set) var totalCapacity: Int64?
+  /// "Download only over Wi-Fi" (stored in UserDefaults by the manager).
+  @Published public private(set) var isWiFiOnly: Bool
+  /// Online over cellular / a hotspot.
+  @Published public private(set) var isOnMeteredNetwork = false
 
   private var downloadBag = [AnyCancellable]()
   private var managerBag = Set<AnyCancellable>()
@@ -35,12 +42,34 @@ class DownloadsCatalog: ObservableObject {
   init(downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>, downloadManager: DownloadManager<DownloadMeta>) {
     self.downloadsDatabase = downloadsDatabase
     self.downloadManager = downloadManager
+    self.isWiFiOnly = downloadManager.isWiFiOnly
+    downloadManager.$isOnMeteredNetwork
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] in self?.isOnMeteredNetwork = $0 }
+      .store(in: &managerBag)
     // Downloads that start, finish or get cancelled (the publisher also emits the current value right away).
     downloadManager.$activeDownloads
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in self?.refresh() }
       .store(in: &managerBag)
   }
+
+  /// Finished downloads, episodes grouped by show.
+  var libraryEntries: [DownloadLibraryEntry<DownloadMeta>] {
+    DownloadLibrary.group(downloadedItems)
+  }
+
+  /// Finished downloads plus what the unfinished ones already hold.
+  var storageSummary: DownloadStorageSummary {
+    DownloadStorageSummary(appBytes: usedBytes + activeDownloads.reduce(0) { $0 + $1.writtenBytes },
+                           availableBytes: availableBytes, totalBytes: totalCapacity)
+  }
+
+  /// Transfers are held back until a Wi-Fi network appears.
+  var isWaitingForWiFi: Bool { isWiFiOnly && isOnMeteredNetwork }
+
+  var canPauseAll: Bool { activeDownloads.contains { $0.state == .inProgress || $0.state == .queued } }
+  var canResumeAll: Bool { activeDownloads.contains { $0.state == .paused || $0.state == .failed } }
 
   func refresh() {
     let previousIDs = Set(activeDownloads.map(\.id))
@@ -76,7 +105,13 @@ class DownloadsCatalog: ObservableObject {
                   isPackage: $0.isPackage, knownSize: $0.sizeOnDisk)
     }
     Task {
-      let (broken, total) = await Task.detached(priority: .utility) { Self.inspect(entries) }.value
+      let (broken, total, capacity) = await Task.detached(priority: .utility) {
+        let (broken, total) = Self.inspect(entries)
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return (broken, total, DownloadStorageSummary.volumeCapacity(at: documents))
+      }.value
+      availableBytes = capacity.available
+      totalCapacity = capacity.total
       if !broken.isEmpty {
         for info in downloadsDatabase.readData() ?? [] where broken.contains(info.localFilename) {
           Logger.app.info("[DOWNLOAD] purging broken entry \(info.localFilename)")
@@ -123,6 +158,37 @@ class DownloadsCatalog: ObservableObject {
   func delete(_ item: DownloadedFileInfo<DownloadMeta>) {
     downloadsDatabase.remove(fileInfo: item)
     refresh()
+  }
+
+  /// Deletes finished downloads and cancels active ones by id (finished: `localFilename` or a "show:<id>" group;
+  /// active: the download id). Used by the multi-select edit mode.
+  func delete(selection ids: Set<String>) {
+    for download in activeDownloads where ids.contains(download.id) {
+      downloadManager.removeDownload(id: download.id)
+    }
+    for item in DownloadLibrary.items(for: ids, in: libraryEntries) {
+      downloadsDatabase.remove(fileInfo: item)
+    }
+    refresh()
+  }
+
+  /// Deletes all downloaded episodes of a show.
+  func delete(group: DownloadShowGroup<DownloadMeta>) {
+    group.episodes.forEach { downloadsDatabase.remove(fileInfo: $0) }
+    refresh()
+  }
+
+  func setWiFiOnly(_ value: Bool) {
+    downloadManager.isWiFiOnly = value
+    isWiFiOnly = downloadManager.isWiFiOnly
+  }
+
+  func pauseAll() {
+    downloadManager.pauseAll()
+  }
+
+  func resumeAll() {
+    downloadManager.resumeAll()
   }
 
   func deleteActiveDownload(at indexSet: IndexSet) {

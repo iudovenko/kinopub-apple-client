@@ -27,10 +27,13 @@ extension Color {
     public static let background = Color(uiColor: .systemBackground)
     public static let selectionBackground = Color(uiColor: .secondarySystemBackground)
     public static let skeleton = Color(uiColor: .secondarySystemFill)
+    /// Background of an inactive chip / control.
+    public static let fill = Color(uiColor: .tertiarySystemFill)
 #else
     public static let background = Color(nsColor: .windowBackgroundColor)
     public static let selectionBackground = Color(nsColor: .controlBackgroundColor)
     public static let skeleton = Color(nsColor: .quaternaryLabelColor)
+    public static let fill = Color(nsColor: .quaternaryLabelColor)
 #endif
   }
 }

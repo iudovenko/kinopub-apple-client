@@ -14,11 +14,14 @@ struct MediaItemFieldsCard: View {
 
   var mediaItem: MediaItem
   var isSkeleton: Bool
+  /// Label column width; grows with Dynamic Type.
+  @ScaledMetric(relativeTo: .callout) private var labelWidth: CGFloat = 150
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private var rows: [(key: String, value: String)] {
     [("MediaItem_Title", mediaItem.originalTitle),
-     ("MediaItem_Year", "\(mediaItem.year)"),
-     ("MediaItem_Duration", mediaItem.duration.totalFormatted),
+     ("MediaItem_Year", mediaItem.year > 0 ? "\(mediaItem.year)" : ""),
+     ("MediaItem_Duration", mediaItem.runtimeSummary ?? ""),
      ("MediaItem_Country", mediaItem.countries.compactMap { $0.title }.joined(separator: ", ")),
      ("MediaItem_Genre", mediaItem.genres.compactMap { $0.title ?? "" }.joined(separator: ", ")),
      ("MediaItem_Voice", mediaItem.voice ?? ""),
@@ -29,18 +32,23 @@ struct MediaItemFieldsCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("MediaItem_Description")
-        .font(.title3.weight(.semibold))
+      Text("MediaItem_Info")
+        .font(.title2.weight(.bold))
+        .accessibilityAddTraits(.isHeader)
         .foregroundStyle(Color.KinoPub.text)
         .skeleton(enabled: isSkeleton, size: CGSize(width: 200, height: 28))
 
       VStack(spacing: 0) {
         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
           if index > 0 { Divider().padding(.leading, 16) }
-          HStack(alignment: .firstTextBaseline, spacing: 16) {
+          // Accessibility sizes: label above the value instead of a column that would eat the width.
+          let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+          layout {
             Text(NSLocalizedString(row.key, comment: ""))
               .foregroundStyle(Color.KinoPub.subtitle)
-              .frame(width: 170, alignment: .leading)
+              .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
             Text(row.value)
               .foregroundStyle(Color.KinoPub.text)
               .multilineTextAlignment(.leading)

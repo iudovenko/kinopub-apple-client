@@ -14,6 +14,11 @@ protocol VideoContentService {
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem>
   func fetchBookmarks() async throws -> ArrayData<Bookmark>
   func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem>
+  /// Every bookmark folder, flagged with whether the item is in it.
+  func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership]
+  /// Toggles the item's membership in a folder; returns the new membership when the server reports it.
+  @discardableResult
+  func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool?
   func fetchHistory() async throws -> [HistoryEntry]
 
   // MARK: Search / Discover
@@ -26,6 +31,7 @@ protocol VideoContentService {
   func fetchCollection(id: Int, page: Int?) async throws -> CollectionView
   func fetchSimilar(to id: Int) async throws -> [MediaItem]
   func fetchGenres() async throws -> [DiscoverGenre]
+  func fetchCountries() async throws -> [Country]
 }
 
 protocol VideoContentServiceProvider {
@@ -62,6 +68,8 @@ struct VideoContentServiceMock: VideoContentService {
 
   func fetchGenres() async throws -> [DiscoverGenre] { [] }
 
+  func fetchCountries() async throws -> [Country] { [] }
+
   private func decodeEmpty<T: Decodable>() throws -> T {
     try JSONDecoder().decode(T.self, from: Data("{}".utf8))
   }
@@ -85,5 +93,9 @@ struct VideoContentServiceMock: VideoContentService {
   func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
     return ArrayData.mock(data: [])
   }
+
+  func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership] { [] }
+
+  func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool? { nil }
 
 }

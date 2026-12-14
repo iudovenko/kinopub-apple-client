@@ -11,29 +11,50 @@ import KinoPubUI
 import KinoPubBackend
 import KinoPubKit
 
+/// A player push that does not go through the tab's route enum (context menu actions cannot hold a `NavigationLink`).
+private struct PlayRequest: Hashable, Identifiable {
+  let id = UUID()
+  let item: any PlayableItem
+
+  static func == (lhs: PlayRequest, rhs: PlayRequest) -> Bool { lhs.id == rhs.id }
+  func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+/// Download sheet presentation, optionally with episodes ticked in advance.
+private struct DownloadRequest: Identifiable {
+  let id = UUID()
+  var preselected: Set<String> = []
+}
+
+/// Title page in the spirit of the Apple TV app: backdrop, poster, title + meta + primary "Watch / Resume" button,
+/// round secondary actions, the episodes shelf for series and the information table.
 struct MediaItemView: View {
-  
+
   @EnvironmentObject var errorHandler: ErrorHandler
   @EnvironmentObject var network: NetworkMonitor
   @Environment(\.appContext) private var appContext
   @StateObject private var itemModel: MediaItemModel
-  
+  @State private var playRequest: PlayRequest?
+  @State private var downloadRequest: DownloadRequest?
+
   init(model: @autoclosure @escaping () -> MediaItemModel) {
     _itemModel = StateObject(wrappedValue: model())
   }
-  
+
 #if os(iOS)
   @Environment(\.horizontalSizeClass) private var sizeClass
 #endif
-  
-  var toolbarItemPlacement: ToolbarItemPlacement {
+
+  private var isRegular: Bool {
 #if os(iOS)
-    .topBarTrailing
-#elseif os(macOS)
-    .navigation
+    sizeClass == .regular
+#else
+    true
 #endif
   }
-  
+
+  private var horizontalInset: CGFloat { isRegular ? 40 : 20 }
+
   var body: some View {
     Group {
       if itemModel.loadFailed {
@@ -41,6 +62,11 @@ struct MediaItemView: View {
           .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in itemModel.fetchData() }
       } else {
         content
+          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
+            // Folders failed to load while offline: retry once the connection is back.
+            guard itemModel.itemLoaded, !itemModel.bookmarkFoldersLoaded else { return }
+            Task { await itemModel.fetchBookmarkFolders() }
+          }
       }
     }
     .background(Color.KinoPub.background)
@@ -48,65 +74,113 @@ struct MediaItemView: View {
     // Keep the tab bar / sidebar toggle on iPad (regular width); hide it only where it would eat the phone screen.
     .toolbar(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
     #endif
-    .toolbar {
-      if itemModel.itemLoaded, let url = URL(string: "https://kino.pub/item/view/\(itemModel.mediaItemId)") {
-        ToolbarItem(placement: toolbarItemPlacement) {
-          ShareLink(item: url)
-        }
-      }
-    }
     .task {
       itemModel.fetchData()
+    }
+    .onAppear {
+      // Back from the player: positions / watched marks / downloads may have changed.
+      guard itemModel.itemLoaded else { return }
+      itemModel.refreshDownloaded()
+      Task {
+        await itemModel.refreshWatchState(using: appContext.actionsService)
+        // The player stores its final position without waiting: read the marks once more a moment later.
+        try? await Task.sleep(for: .seconds(2))
+        await itemModel.refreshWatchState(using: appContext.actionsService)
+      }
+    }
+    .navigationDestination(item: $playRequest) { request in
+      PlayerView(manager: PlayerManager(playItem: request.item,
+                                        watchMode: .media,
+                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase,
+                                        actionsService: appContext.actionsService))
+    }
+    // One sheet for series (pick episodes) and movies: quality, audio tracks, subtitles.
+    .sheet(item: $downloadRequest) { request in
+      EpisodesDownloadSheet(mediaItem: itemModel.mediaItem,
+                            items: itemModel.downloadables,
+                            isDownloaded: { itemModel.isDownloaded($0) },
+                            inspect: { try await itemModel.inspectDownload($0) },
+                            onConfirm: { itemModel.startDownloads($0, selection: $1) },
+                            preselected: request.preselected)
     }
     .handleError(state: $errorHandler.state)
   }
 
   var content: some View {
     ScrollView(.vertical) {
-      #if os(iOS)
-      let isRegular = sizeClass == .regular
-      #else
-      let isRegular = true
-      #endif
-      Group {
+      VStack(alignment: .leading, spacing: 0) {
         if isRegular {
-          // iPad / large windows: poster + actions on the left, details on the right.
-          HStack(alignment: .top, spacing: 40) {
-            headerView
-            detailsColumn
-          }
+          regularHeader
         } else {
-          VStack(spacing: 24) {
-            headerView
-            detailsColumn
-          }
+          compactHeader
         }
+        if itemModel.itemLoaded, itemModel.hasSeasons {
+          MediaItemEpisodesShelf(model: itemModel,
+                                 horizontalInset: horizontalInset,
+                                 onPlayFromStart: { playFromStart($0) },
+                                 onDownload: { episode in
+            downloadRequest = DownloadRequest(preselected: Set([itemModel.downloadable(for: episode)?.id].compactMap { $0 }))
+          })
+          .padding(.top, 36)
+        }
+        MediaItemFieldsCard(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
+          .frame(maxWidth: 900, alignment: .leading)
+          .padding(.horizontal, horizontalInset)
+          .padding(.top, 36)
       }
-      .padding(24)
-      .frame(maxWidth: 1200)
+      .padding(.bottom, 32)
+      .frame(maxWidth: 1400)
       .frame(maxWidth: .infinity)
     }
   }
 
-  var detailsColumn: some View {
-    VStack(alignment: .leading, spacing: 28) {
-      MediaItemDescriptionCard(mediaItem: itemModel.mediaItem,
-                               isSkeleton: !itemModel.itemLoaded,
-                               onDownload: { itemModel.startDownloads($0, selection: $1) },
-                               inspectDownload: { try await itemModel.inspectDownload($0) },
-                               isDownloaded: { itemModel.isDownloaded($0) },
-                               isWatched: itemModel.isWatched,
-                               onWatchedToggle: { itemModel.toggleWatched(using: appContext.actionsService) })
-      MediaItemFieldsCard(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
+  // MARK: - Headers
+
+  /// iPad / large windows: backdrop across the top, the poster overlapping it, details next to the poster.
+  var regularHeader: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 340)
+      HStack(alignment: .top, spacing: 36) {
+        MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
+          .frame(width: 240)
+          // Lifts the poster into the backdrop without moving the text column.
+          .padding(.top, -150)
+        details
+      }
+      .padding(.horizontal, horizontalInset)
+      .padding(.top, 8)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  var headerView: some View {
-    MediaItemHeaderView(size: .standard,
-                        mediaItem: itemModel.mediaItem,
-                        linkProvider: itemModel.linkProvider,
-                        isSkeleton: !itemModel.itemLoaded)
+  /// Phone: wide backdrop when the item has one, otherwise the poster; details underneath.
+  var compactHeader: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      if MediaItemBackdropView.hasWideImage(itemModel.mediaItem) {
+        MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 240)
+      } else {
+        MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
+          .frame(maxWidth: 220)
+          .frame(maxWidth: .infinity)
+          .padding(.top, 8)
+      }
+      details
+        .padding(.horizontal, horizontalInset)
+    }
+  }
+
+  var details: some View {
+    MediaItemDescriptionCard(model: itemModel,
+                             onDownload: { downloadRequest = DownloadRequest() },
+                             onPlayFromStart: { playFromStart($0) })
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// Clears the saved position, then opens the player (which then does not offer to continue).
+  private func playFromStart(_ item: any PlayableItem) {
+    Task {
+      await itemModel.resetPosition(of: item, using: appContext.actionsService)
+      playRequest = PlayRequest(item: item)
+    }
   }
 }
 

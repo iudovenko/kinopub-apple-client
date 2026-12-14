@@ -20,6 +20,22 @@ public final class Download<Meta: Codable & Equatable>: ObservableObject, Identi
     case failed
   }
 
+  /// Why a download ended in `.failed`.
+  public enum FailureReason: Equatable {
+    /// No connection / the connection kept dropping.
+    case network
+    /// The server kept answering with this HTTP status.
+    case server(status: Int)
+    /// The device ran out of space.
+    case diskFull
+    /// Files could not be written.
+    case fileSystem
+    /// The playlists could not be loaded or understood.
+    case playlist
+    /// Downloaded files kept disappearing during the final check.
+    case incomplete
+  }
+
   /// Stable id, also the directory name in Documents/Downloads.
   public let id: String
 
@@ -30,6 +46,16 @@ public final class Download<Meta: Codable & Equatable>: ObservableObject, Identi
   @Published public internal(set) var writtenBytes: Int64 = 0
   /// Estimated total size: extrapolated from the finished files, or BANDWIDTH * duration before that.
   @Published public internal(set) var totalBytes: Int64 = 0
+  /// Set while `state == .failed`.
+  @Published public internal(set) var failureReason: FailureReason?
+  /// Current speed (bytes / s) while transferring; `nil` until enough was observed.
+  @Published public internal(set) var bytesPerSecond: Double?
+
+  /// Estimated seconds left at the current speed; `nil` when unknown.
+  public var estimatedTimeRemaining: TimeInterval? {
+    guard state == .inProgress else { return nil }
+    return rateEstimator.timeRemaining(forRemainingBytes: totalBytes - writtenBytes)
+  }
 
   public var metadata: Meta { manifest.metadata }
   public var masterURL: URL { manifest.masterURL }
@@ -48,6 +74,7 @@ public final class Download<Meta: Codable & Equatable>: ObservableObject, Identi
   var lastPlanRefresh: Date?
   var validationRounds = 0
   var saveScheduled = false
+  var rateEstimator = TransferRateEstimator()
   weak var manager: DownloadManager<Meta>?
 
   init(manifest: HLSDownloadManifest<Meta>, directory: URL, manager: DownloadManager<Meta>) {
@@ -69,6 +96,23 @@ public final class Download<Meta: Codable & Equatable>: ObservableObject, Identi
 
   /// Stops the download and deletes everything downloaded so far.
   public func cancel() { manager?.removeDownload(id: id) }
+
+  /// Starts measuring the speed from the bytes present now (on start / resume / relaunch).
+  func restartRateMeasurement(at time: Date = Date()) {
+    rateEstimator.reset()
+    rateEstimator.record(totalBytes: writtenBytes, at: time)
+    bytesPerSecond = nil
+  }
+
+  func recordRateSample(at time: Date = Date()) {
+    rateEstimator.record(totalBytes: writtenBytes, at: time)
+    bytesPerSecond = rateEstimator.bytesPerSecond
+  }
+
+  func stopRateMeasurement() {
+    rateEstimator.reset()
+    bytesPerSecond = nil
+  }
 
   func updateProgress() {
     let total = manifest.files?.count ?? 0

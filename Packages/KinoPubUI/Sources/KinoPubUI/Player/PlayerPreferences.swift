@@ -1,0 +1,204 @@
+//
+//  PlayerPreferences.swift
+//  KinoPubUI
+//
+//  Pure, Foundation-only player logic (selection memory, speed, resume and next-episode timing),
+//  kept here so it can be unit tested without AVFoundation or the app target.
+//
+
+import Foundation
+
+// MARK: - Audio / subtitle selection memory
+
+/// A remembered audio track or subtitle choice. `isOff` means "subtitles explicitly turned off".
+public struct MediaSelectionChoice: Codable, Equatable, Sendable {
+  public var language: String?
+  public var name: String?
+  public var isOff: Bool
+
+  public init(language: String?, name: String?, isOff: Bool = false) {
+    self.language = language
+    self.name = name
+    self.isOff = isOff
+  }
+
+  public static let off = MediaSelectionChoice(language: nil, name: nil, isOff: true)
+}
+
+/// A media selection option as offered by the stream, reduced to the fields used for matching.
+public struct MediaSelectionCandidate: Equatable, Sendable {
+  public var language: String?
+  public var name: String
+  public var isForced: Bool
+
+  public init(language: String?, name: String, isForced: Bool = false) {
+    self.language = language
+    self.name = name
+    self.isForced = isForced
+  }
+}
+
+public enum MediaSelectionMatcher {
+
+  /// Index of the candidate that best matches a remembered choice, or `nil` when nothing fits
+  /// (the caller then keeps the stream's own default).
+  /// Order: name + language, then name only, then language only. Several dubs often share a language
+  /// and differ only by name, so the name is the stronger signal. Forced subtitles are only picked by exact name.
+  public static func bestMatch(for choice: MediaSelectionChoice, in candidates: [MediaSelectionCandidate]) -> Int? {
+    guard !choice.isOff, !candidates.isEmpty else { return nil }
+    let name = normalizedName(choice.name)
+    let language = primaryLanguage(choice.language)
+
+    func nameMatches(_ candidate: MediaSelectionCandidate) -> Bool {
+      guard let name else { return false }
+      return normalizedName(candidate.name) == name
+    }
+    func languageMatches(_ candidate: MediaSelectionCandidate) -> Bool {
+      guard let language else { return false }
+      return primaryLanguage(candidate.language) == language
+    }
+
+    if let index = candidates.firstIndex(where: { nameMatches($0) && languageMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { nameMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { !$0.isForced && languageMatches($0) }) { return index }
+    return nil
+  }
+
+  static func normalizedName(_ name: String?) -> String? {
+    guard let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+    return trimmed.lowercased()
+  }
+
+  /// "ru-RU", "ru_RU" and "RU" all become "ru".
+  static func primaryLanguage(_ tag: String?) -> String? {
+    guard let tag = tag?.trimmingCharacters(in: .whitespacesAndNewlines), !tag.isEmpty else { return nil }
+    let primary = tag.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? tag
+    return primary.lowercased()
+  }
+}
+
+/// Audio and subtitle choice remembered for one title.
+public struct TitleMediaSelection: Codable, Equatable, Sendable {
+  public var audio: MediaSelectionChoice?
+  public var subtitle: MediaSelectionChoice?
+
+  public init(audio: MediaSelectionChoice? = nil, subtitle: MediaSelectionChoice? = nil) {
+    self.audio = audio
+    self.subtitle = subtitle
+  }
+}
+
+/// Per-title (all episodes of a series share one entry) audio / subtitle memory in `UserDefaults`.
+public struct MediaSelectionMemory {
+  public static let keyPrefix = "player.mediaSelection."
+  private let defaults: UserDefaults
+
+  public init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+  }
+
+  public func selection(forTitle titleId: Int) -> TitleMediaSelection {
+    guard let data = defaults.data(forKey: Self.key(titleId)),
+          let selection = try? JSONDecoder().decode(TitleMediaSelection.self, from: data) else {
+      return TitleMediaSelection()
+    }
+    return selection
+  }
+
+  public func remember(audio: MediaSelectionChoice, forTitle titleId: Int) {
+    var selection = selection(forTitle: titleId)
+    selection.audio = audio
+    store(selection, titleId: titleId)
+  }
+
+  public func remember(subtitle: MediaSelectionChoice, forTitle titleId: Int) {
+    var selection = selection(forTitle: titleId)
+    selection.subtitle = subtitle
+    store(selection, titleId: titleId)
+  }
+
+  private func store(_ selection: TitleMediaSelection, titleId: Int) {
+    guard let data = try? JSONEncoder().encode(selection) else { return }
+    defaults.set(data, forKey: Self.key(titleId))
+  }
+
+  static func key(_ titleId: Int) -> String { keyPrefix + String(titleId) }
+}
+
+// MARK: - Playback speed
+
+public enum PlaybackSpeedPreference {
+  public static let defaultsKey = "player.playbackSpeed"
+  /// Speeds offered in the player menu.
+  public static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+  /// The offered speed equal (within rounding) to `rate`, or `nil` for any other rate (e.g. 0 = paused).
+  public static func normalized(_ rate: Float) -> Float? {
+    speeds.first { abs($0 - rate) < 0.01 }
+  }
+
+  public static func load(from defaults: UserDefaults = .standard) -> Float {
+    guard defaults.object(forKey: defaultsKey) != nil else { return 1 }
+    return normalized(defaults.float(forKey: defaultsKey)) ?? 1
+  }
+
+  /// Stores `rate` if it is one of the offered speeds; returns whether it was stored.
+  @discardableResult
+  public static func save(_ rate: Float, to defaults: UserDefaults = .standard) -> Bool {
+    guard let speed = normalized(rate) else { return false }
+    defaults.set(speed, forKey: defaultsKey)
+    return true
+  }
+}
+
+// MARK: - Resume
+
+public enum ResumePolicy {
+  /// Positions closer than this to the start are not worth resuming.
+  public static let minimumPosition: TimeInterval = 10
+  /// Positions in the last part of the video (credits) start over instead.
+  public static let endMargin: TimeInterval = 30
+  public static let endFraction: Double = 0.95
+
+  /// Where to resume from, or `nil` to start at the beginning. `duration` may be unknown (nil / 0 / NaN).
+  public static func resumeTime(saved: TimeInterval?, duration: TimeInterval?) -> TimeInterval? {
+    guard let saved, saved.isFinite, saved >= minimumPosition else { return nil }
+    if let duration, duration.isFinite, duration > 0 {
+      if saved >= duration - endMargin || saved >= duration * endFraction { return nil }
+    }
+    return saved
+  }
+}
+
+// MARK: - Next episode card
+
+/// When the "next episode" card is visible: during the last `leadTime` seconds of an episode.
+public struct NextEpisodeCountdown: Equatable, Sendable {
+  public static let defaultLeadTime: TimeInterval = 25
+  public let leadTime: TimeInterval
+
+  public init(leadTime: TimeInterval = NextEpisodeCountdown.defaultLeadTime) {
+    self.leadTime = leadTime
+  }
+
+  /// Seconds left until the end while the card should be shown, otherwise `nil`.
+  /// Videos shorter than three lead times (clips, broken durations) never show the card.
+  public func remaining(currentTime: TimeInterval, duration: TimeInterval) -> TimeInterval? {
+    guard currentTime.isFinite, duration.isFinite, currentTime >= 0, duration >= leadTime * 3 else { return nil }
+    let remaining = duration - currentTime
+    guard remaining <= leadTime else { return nil }
+    return max(0, remaining)
+  }
+
+  /// Fraction of the countdown ring still filled (1 when the card appears, 0 at the end).
+  public func progress(remaining: TimeInterval) -> Double {
+    guard leadTime > 0 else { return 0 }
+    return min(1, max(0, remaining / leadTime))
+  }
+
+  /// A dismissed card comes back only after the user seeks clearly out of the window.
+  public func shouldRearm(currentTime: TimeInterval, duration: TimeInterval) -> Bool {
+    guard currentTime.isFinite, duration.isFinite else { return false }
+    return duration - currentTime > leadTime + 5
+  }
+}

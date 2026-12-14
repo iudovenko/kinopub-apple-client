@@ -20,6 +20,8 @@ struct EpisodesDownloadSheet: View {
   let isDownloaded: (DownloadableMediaItem) -> Bool
   let inspect: (DownloadableMediaItem) async throws -> HLSStreamInfo
   let onConfirm: ([DownloadableMediaItem], HLSDownloadSelection) -> Void
+  /// Ids of episodes to tick when the sheet opens (e.g. "Download" from an episode's context menu).
+  var preselected: Set<String> = []
 
   @State private var selected = Set<String>()
   @State private var info: HLSStreamInfo?
@@ -174,6 +176,9 @@ struct EpisodesDownloadSheet: View {
     guard info == nil, let item = items.first(where: { !isDownloaded($0) }) ?? items.first else { return }
     loadFailed = false
     if !isSeries, !isDownloaded(item) { selected = [item.id] }
+    if isSeries, selected.isEmpty {
+      selected = Set(items.filter { preselected.contains($0.id) && !isDownloaded($0) }.map(\.id))
+    }
     do {
       let info = try await inspect(item)
       quality = (info.qualities.first { $0.label == "720p" } ?? info.quality(closestTo: 720))?.height ?? 0

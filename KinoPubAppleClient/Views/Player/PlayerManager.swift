@@ -10,6 +10,7 @@ import SwiftUI
 import Combine
 import KinoPubBackend
 import KinoPubKit
+import KinoPubUI
 import AVFoundation
 import KinoPubLogging
 import OSLog
@@ -19,16 +20,35 @@ enum WatchMode {
   case trailer
 }
 
+/// Content of the "next episode" card shown near the end of an episode.
+struct NextEpisodeOffer: Equatable {
+  let title: String
+  let season: Int?
+  let episode: Int
+  /// Whole seconds left until the current episode ends.
+  let secondsLeft: Int
+  /// Fraction of the countdown ring still filled (1 → 0).
+  let progress: Double
+  /// `true`: the next episode starts by itself when the countdown ends.
+  let autoplay: Bool
+}
+
+/// Owns the `AVPlayer` of one player screen. All state is touched on the main thread:
+/// KVO hops to main, notifications and the periodic observer use the main queue, async work runs in `@MainActor` tasks.
 class PlayerManager: ObservableObject {
-  
+
   @Published var isPlaying: Bool = false
   @Published var watchMark: WatchData?
-  @Published var continueTime: TimeInterval?
+  /// Position playback was automatically resumed from; while set, the "start over" capsule is visible.
+  @Published var resumedFrom: TimeInterval?
   @Published var isBuffering: Bool = false
   /// Set once automatic recovery gave up; the UI then offers a manual retry.
   @Published var playbackFailed: Bool = false
   /// `true` while the item being played is a series episode with a successor.
   @Published var hasNextEpisode: Bool = false
+  /// Non-nil while the "next episode" card should be visible.
+  @Published var nextEpisodeOffer: NextEpisodeOffer?
+  @Published var isPictureInPictureActive: Bool = false
 
   /// Qualities offered by the current stream (empty for trailers / downloaded files / single-quality items).
   @Published var qualities: [String] = []
@@ -36,17 +56,48 @@ class PlayerManager: ObservableObject {
   @Published var selectedQuality: String?
 
   static let autoplayDefaultsKey = "autoplayNextEpisode"
-  private var endObserver: NSObjectProtocol?
 
+  private var endObserver: NSObjectProtocol?
   private var statusObservation: NSKeyValueObservation?
   private var bufferingObservation: NSKeyValueObservation?
+  private var rateObservation: NSKeyValueObservation?
+  private var defaultRateObservation: NSKeyValueObservation?
   private var stallObserver: NSObjectProtocol?
   private var failObserver: NSObjectProtocol?
+  private var selectionObserver: NSObjectProtocol?
+  private var timeObserverToken: Any?
   private var retryCount = 0
   private var currentURL: URL?
   /// Seconds of media the player may download ahead of the playhead, to ride out short backend / network hiccups.
   private let forwardBuffer: TimeInterval = 40
-  
+
+  // Start / resume
+  private var started = false
+  /// `true` between `start()` (or an episode switch) and the first `play()`, which waits for the watch mark.
+  private var awaitingFirstPlay = false
+  /// Applied once the current item is ready: seeking earlier is not allowed by AVFoundation.
+  private var pendingSeek: TimeInterval?
+  /// Incremented for every new episode, so late async results for the previous one are dropped.
+  private var itemGeneration = 0
+
+  // Periodic tick
+  private var lastSavedPosition: TimeInterval = 0
+  private var lastTickPosition: TimeInterval?
+  /// Programmatic seeks are not user scrubbing (which dismisses the "start over" capsule).
+  private var ignoreJumpsUntil: Date = .distantPast
+
+  // Next episode
+  private let countdown = NextEpisodeCountdown()
+  /// The user closed the card for the current episode: no card and no automatic switch until they seek back.
+  private var nextOfferDismissed = false
+  /// Items already marked as watched in this session (by `PlayableItem.id`).
+  private var finishedItems = Set<Int>()
+
+  private let selectionMemory = MediaSelectionMemory()
+  /// Selection groups of the current item, loaded when it became ready.
+  private var audibleGroup: AVMediaSelectionGroup?
+  private var legibleGroup: AVMediaSelectionGroup?
+
   lazy var player: AVPlayer = {
     let url = fileURL
     currentURL = url
@@ -57,15 +108,15 @@ class PlayerManager: ObservableObject {
     // Offline copies are served on this device's loopback, which an AirPlay receiver cannot reach: mirror instead.
     player.allowsExternalPlayback = !LocalHLSServer.isLocal(url)
     player.usesExternalPlaybackWhileExternalScreenIsActive = true
+    // `play()` starts at `defaultRate`, so the remembered speed survives quality switches, retries and episode changes.
+    player.defaultRate = PlaybackSpeedPreference.load()
     return player
   }()
-  private var playerTimeObserver: PlayerTimeObserver?
   private var playItem: any PlayableItem
   private var watchMode: WatchMode
   private var downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
-  private var rateObservation: NSKeyValueObservation?
   private var actionsService: UserActionsService
-  
+
   private var fileURL: URL {
     switch watchMode {
     case .media:
@@ -86,7 +137,7 @@ class PlayerManager: ObservableObject {
       return URL(string: playItem.trailer?.url ?? "") ?? Self.invalidURL
     }
   }
-  
+
   /// Fallback so a missing stream URL ends in the player's error state instead of a crash.
   private static let invalidURL = URL(string: "about:blank")!
 
@@ -101,10 +152,20 @@ class PlayerManager: ObservableObject {
     self.downloadedFilesDatabase = downloadedFilesDatabase
     rateObservation = player.observe(\.rate, options: [.new]) { [weak self] player, _ in
       DispatchQueue.main.async {
-        self?.isPlaying = player.rate > 0
+        guard let self else { return }
+        let rate = player.rate
+        self.isPlaying = rate > 0
+        // Whatever changed the speed (the native AVKit menu included), remember it.
+        if PlaybackSpeedPreference.save(rate) { player.defaultRate = rate }
       }
     }
-    
+    // A speed picked while paused may only change `defaultRate`.
+    defaultRateObservation = player.observe(\.defaultRate, options: [.new]) { player, _ in
+      DispatchQueue.main.async {
+        PlaybackSpeedPreference.save(player.defaultRate)
+      }
+    }
+
     observeItem()
     bufferingObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
       DispatchQueue.main.async {
@@ -113,10 +174,193 @@ class PlayerManager: ObservableObject {
       }
     }
 
-    playerTimeObserver = PlayerTimeObserver(player: player, period: 10.0, timeUpdateHandler: { [weak self] time in
-      self?.saveWatchMark(time: time)
-    })
+    let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
+    timeObserverToken = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+      self?.tick(time.seconds)
+    }
     refreshQualities()
+  }
+
+  deinit {
+    if let timeObserverToken { player.removeTimeObserver(timeObserverToken) }
+    for observer in [endObserver, stallObserver, failObserver, selectionObserver].compactMap({ $0 }) {
+      NotificationCenter.default.removeObserver(observer)
+    }
+    statusObservation?.invalidate()
+    bufferingObservation?.invalidate()
+    rateObservation?.invalidate()
+    defaultRateObservation?.invalidate()
+    player.pause()
+  }
+
+  // MARK: - Start / stop
+
+  /// Called when the screen appears: waits briefly for the saved position, resumes there and starts playback.
+  func start() {
+    guard !started else {
+      // Back on screen (e.g. after a sheet): just keep playing.
+      player.play()
+      return
+    }
+    started = true
+    beginPlayback()
+  }
+
+  /// Called when the screen goes away: stores the position and stops the sound.
+  func stop() {
+    saveCurrentPosition()
+    player.pause()
+  }
+
+  /// Plays the current item once its watch mark is known, or after 2 s at the latest (offline the request just fails).
+  private func beginPlayback() {
+    guard watchMode == .media else {
+      player.play()
+      return
+    }
+    awaitingFirstPlay = true
+    let generation = itemGeneration
+    let meta = playItem.metadata
+    let service = actionsService
+    let episodeDuration = (playItem as? Episode).map { TimeInterval($0.duration) }
+
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(2))
+      guard let self, generation == self.itemGeneration else { return }
+      self.playIfAwaiting()
+    }
+    Task { @MainActor [weak self] in
+      let data: WatchData?
+      do {
+        data = try await service.fetchWatchMark(id: meta.id, video: meta.video, season: meta.season)
+      } catch {
+        Logger.app.error("Failed to fetch watch mark: \(error)")
+        data = nil
+      }
+      guard let self, generation == self.itemGeneration else { return }
+      self.watchMark = data
+      let saved = data.flatMap { Self.entry(in: $0, for: meta) }?.time
+      let duration = self.currentDuration ?? episodeDuration
+      // A late answer must not yank the user back if they already scrubbed or watched a while.
+      let position = self.player.currentTime().seconds
+      if let resume = ResumePolicy.resumeTime(saved: saved, duration: duration),
+         !position.isFinite || position < 15 {
+        self.seekWhenReady(to: resume)
+        self.resumedFrom = resume
+      }
+      self.playIfAwaiting()
+    }
+  }
+
+  private func playIfAwaiting() {
+    guard awaitingFirstPlay else { return }
+    awaitingFirstPlay = false
+    player.play()
+  }
+
+  // MARK: - Start over capsule
+
+  /// "Start over": jumps back to the beginning and hides the capsule.
+  func startOver() {
+    resumedFrom = nil
+    pendingSeek = nil
+    seekWhenReady(to: 0)
+    player.play()
+  }
+
+  func dismissStartOver() {
+    resumedFrom = nil
+  }
+
+  // MARK: - Seeking
+
+  private func seekWhenReady(to seconds: TimeInterval) {
+    if player.currentItem?.status == .readyToPlay {
+      performSeek(to: seconds)
+    } else {
+      pendingSeek = seconds
+    }
+  }
+
+  /// Programmatic seek (only once the item is ready). The jump it causes is not taken for user scrubbing,
+  /// however long the seek takes on a slow stream.
+  private func performSeek(to seconds: TimeInterval) {
+    ignoreJumpsUntil = .distantFuture
+    player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] _ in
+      DispatchQueue.main.async {
+        self?.lastTickPosition = nil
+        self?.ignoreJumpsUntil = Date().addingTimeInterval(1)
+      }
+    }
+  }
+
+  /// Applies the seek requested before the item was ready. A resume position is checked again now that the
+  /// duration is known (movies have no duration up front), so playback never resumes into the credits.
+  private func applyPendingSeek() {
+    guard let target = pendingSeek else { return }
+    pendingSeek = nil
+    if let resumedFrom, resumedFrom == target,
+       ResumePolicy.resumeTime(saved: target, duration: currentDuration) == nil {
+      self.resumedFrom = nil
+      return
+    }
+    performSeek(to: target)
+  }
+
+  /// Duration of the current item once known.
+  private var currentDuration: TimeInterval? {
+    guard let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 else { return nil }
+    return duration
+  }
+
+  // MARK: - Periodic tick
+
+  private func tick(_ position: TimeInterval) {
+    guard position.isFinite else { return }
+
+    // Watch mark every 10 s of movement past the first minute (same cadence as before).
+    if watchMode == .media, position > 60, abs(position - lastSavedPosition) >= 10 {
+      lastSavedPosition = position
+      saveWatchMark(time: position)
+    }
+
+    // Scrubbing counts as interaction with the player: the "start over" offer is no longer relevant.
+    if let last = lastTickPosition, resumedFrom != nil, Date() > ignoreJumpsUntil, abs(position - last) > 3 {
+      resumedFrom = nil
+    }
+    lastTickPosition = position
+
+    updateNextEpisodeOffer(position: position)
+  }
+
+  private func updateNextEpisodeOffer(position: TimeInterval) {
+    guard watchMode == .media,
+          let next = (playItem as? Episode)?.nextEpisode,
+          let duration = currentDuration ?? (playItem as? Episode).map({ TimeInterval($0.duration) }) else {
+      setNextEpisodeOffer(nil)
+      return
+    }
+    if nextOfferDismissed {
+      guard countdown.shouldRearm(currentTime: position, duration: duration) else {
+        setNextEpisodeOffer(nil)
+        return
+      }
+      nextOfferDismissed = false
+    }
+    guard let remaining = countdown.remaining(currentTime: position, duration: duration) else {
+      setNextEpisodeOffer(nil)
+      return
+    }
+    setNextEpisodeOffer(NextEpisodeOffer(title: next.title,
+                                         season: next.seasonNumber,
+                                         episode: next.number,
+                                         secondsLeft: Int(remaining.rounded(.up)),
+                                         progress: countdown.progress(remaining: remaining),
+                                         autoplay: autoplayEnabled))
+  }
+
+  private func setNextEpisodeOffer(_ offer: NextEpisodeOffer?) {
+    if offer != nextEpisodeOffer { nextEpisodeOffer = offer }
   }
 
   // MARK: - Quality
@@ -134,21 +378,16 @@ class PlayerManager: ObservableObject {
   func selectQuality(_ quality: String?) {
     guard quality != selectedQuality else { return }
     selectedQuality = quality
-    let position = player.currentTime()
+    let position = player.currentTime().seconds
     let url = fileURL
     currentURL = url
     retryCount = 0
-    player.replaceCurrentItem(with: makeItem(url: url))
-    player.allowsExternalPlayback = !LocalHLSServer.isLocal(url)
-    observeItem()
-    Task { @MainActor in
-      if position.isValid && position.seconds > 1 { await player.seek(to: position) }
-      player.play()
-    }
+    replaceItem(url: url, resumeAt: position)
+    player.play()
   }
-  
-  /// `.playback` + the `audio` background mode keep playback (and AirPlay) alive when the device is locked,
-  /// and make sound ignore the silent switch like any video app.
+
+  /// `.playback` + the `audio` background mode keep playback (and AirPlay, Picture in Picture) alive when the
+  /// device is locked or the app is in the background, and make sound ignore the silent switch like any video app.
   private static func activatePlaybackAudioSession() {
     #if os(iOS)
     let session = AVAudioSession.sharedInstance()
@@ -169,21 +408,36 @@ class PlayerManager: ObservableObject {
     return item
   }
 
-  /// Watches the current item for failures / stalls and loads its audio tracks once it is ready.
+  /// Puts a new item for `url` into the player, optionally continuing at `resumeAt` once it is ready.
+  private func replaceItem(url: URL, resumeAt position: TimeInterval?) {
+    pendingSeek = nil
+    lastTickPosition = nil
+    player.replaceCurrentItem(with: makeItem(url: url))
+    player.allowsExternalPlayback = !LocalHLSServer.isLocal(url)
+    observeItem()
+    if let position, position.isFinite, position > 1 { seekWhenReady(to: position) }
+  }
+
+  /// Watches the current item for failures / stalls / the end, and restores the remembered tracks once it is ready.
   private func observeItem() {
     statusObservation = nil
-    if let stallObserver { NotificationCenter.default.removeObserver(stallObserver) }
-    if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
-    if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+    for observer in [stallObserver, failObserver, endObserver, selectionObserver].compactMap({ $0 }) {
+      NotificationCenter.default.removeObserver(observer)
+    }
+    selectionObserver = nil
     guard let item = player.currentItem else { return }
 
     statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
       DispatchQueue.main.async {
+        guard let self, self.player.currentItem === item else { return }
         switch item.status {
-        case .readyToPlay: self?.playbackFailed = false
+        case .readyToPlay:
+          self.playbackFailed = false
+          self.applyPendingSeek()
+          self.restoreMediaSelection(for: item)
         case .failed:
           Logger.app.error("Player item failed: \(String(describing: item.error), privacy: .public)")
-          self?.recover()
+          self.recover()
         default: break
         }
       }
@@ -193,7 +447,7 @@ class PlayerManager: ObservableObject {
       self?.player.play()
     }
     endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-      self?.playNextEpisodeIfNeeded()
+      self?.handlePlaybackEnded()
     }
     failObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
       self?.recover()
@@ -207,18 +461,17 @@ class PlayerManager: ObservableObject {
       return
     }
     retryCount += 1
-    // Recomputed: the loopback server of an offline copy may be listening on another port after a restart.
-    let url = fileURL
-    currentURL = url
-    let position = player.currentTime()
+    let position = player.currentTime().seconds
     let delay = UInt64(retryCount) * 2_000_000_000
-    Task { @MainActor in
+    let generation = itemGeneration
+    Task { @MainActor [weak self] in
       try? await Task.sleep(nanoseconds: delay)
-      player.replaceCurrentItem(with: makeItem(url: url))
-      player.allowsExternalPlayback = !LocalHLSServer.isLocal(url)
-      observeItem()
-      if position.isValid && position.seconds > 1 { await player.seek(to: position) }
-      player.play()
+      guard let self, generation == self.itemGeneration else { return }
+      // Recomputed: the loopback server of an offline copy may be listening on another port after a restart.
+      let url = self.fileURL
+      self.currentURL = url
+      self.replaceItem(url: url, resumeAt: position)
+      self.player.play()
     }
   }
 
@@ -228,71 +481,177 @@ class PlayerManager: ObservableObject {
     recover()
   }
 
-  // MARK: - Autoplay
+  // MARK: - Audio / subtitle memory
+
+  /// Re-applies the audio track / subtitles chosen earlier for this title, then starts recording new choices.
+  /// Recording starts only afterwards, so neither the stream's automatic initial pick nor our own restore
+  /// overwrite what the user chose.
+  private func restoreMediaSelection(for item: AVPlayerItem) {
+    guard watchMode == .media, selectionObserver == nil else { return }
+    let titleId = playItem.metadata.id
+    let memory = selectionMemory.selection(forTitle: titleId)
+    Task { @MainActor [weak self] in
+      let audible = try? await item.asset.loadMediaSelectionGroup(for: .audible)
+      let legible = try? await item.asset.loadMediaSelectionGroup(for: .legible)
+      guard let self, self.player.currentItem === item, self.selectionObserver == nil else { return }
+
+      if let group = audible, let choice = memory.audio, let option = Self.option(matching: choice, in: group) {
+        item.select(option, in: group)
+      }
+      if let group = legible, let choice = memory.subtitle {
+        if choice.isOff {
+          if group.allowsEmptySelection { item.select(nil, in: group) }
+        } else if let option = Self.option(matching: choice, in: group) {
+          item.select(option, in: group)
+        }
+      }
+
+      self.audibleGroup = audible
+      self.legibleGroup = legible
+      self.observeMediaSelection(of: item, titleId: titleId)
+    }
+  }
+
+  private func observeMediaSelection(of item: AVPlayerItem, titleId: Int) {
+    selectionObserver = NotificationCenter.default.addObserver(
+      forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: item, queue: .main
+    ) { [weak self] notification in
+      guard let item = notification.object as? AVPlayerItem else { return }
+      self?.rememberMediaSelection(of: item, titleId: titleId)
+    }
+  }
+
+  private func rememberMediaSelection(of item: AVPlayerItem, titleId: Int) {
+    guard player.currentItem === item else { return }
+    let audible = audibleGroup
+    let legible = legibleGroup
+    let selection = item.currentMediaSelection
+    if let audible, let option = selection.selectedMediaOption(in: audible) {
+      selectionMemory.remember(audio: Self.choice(for: option), forTitle: titleId)
+    }
+    if let legible {
+      let option = selection.selectedMediaOption(in: legible)
+      // Forced-only subtitles are what AVKit shows for "Off": remember that as off.
+      if let option, !option.hasMediaCharacteristic(.containsOnlyForcedSubtitles) {
+        selectionMemory.remember(subtitle: Self.choice(for: option), forTitle: titleId)
+      } else {
+        selectionMemory.remember(subtitle: .off, forTitle: titleId)
+      }
+    }
+  }
+
+  private static func choice(for option: AVMediaSelectionOption) -> MediaSelectionChoice {
+    MediaSelectionChoice(language: option.extendedLanguageTag ?? option.locale?.identifier, name: option.displayName)
+  }
+
+  private static func option(matching choice: MediaSelectionChoice, in group: AVMediaSelectionGroup) -> AVMediaSelectionOption? {
+    let candidates = group.options.map {
+      MediaSelectionCandidate(language: $0.extendedLanguageTag ?? $0.locale?.identifier,
+                              name: $0.displayName,
+                              isForced: $0.hasMediaCharacteristic(.containsOnlyForcedSubtitles))
+    }
+    return MediaSelectionMatcher.bestMatch(for: choice, in: candidates).map { group.options[$0] }
+  }
+
+  // MARK: - Next episode
 
   private var autoplayEnabled: Bool {
     UserDefaults.standard.object(forKey: Self.autoplayDefaultsKey) as? Bool ?? true
   }
 
-  /// When an episode ends and autoplay is on, continues with the next episode in the same player.
-  private func playNextEpisodeIfNeeded() {
-    guard watchMode == .media, autoplayEnabled,
-          let next = (playItem as? Episode)?.nextEpisode else { return }
+  /// End of the item: mark it watched and, if autoplay is on and the card was not cancelled, continue with the next episode.
+  private func handlePlaybackEnded() {
+    guard watchMode == .media else { return }
+    markFinished(playItem, duration: currentDuration)
+    if autoplayEnabled, !nextOfferDismissed, let next = (playItem as? Episode)?.nextEpisode {
+      advance(to: next)
+    }
+  }
+
+  /// "Watch now" / "Next episode" on the card.
+  func playNextEpisode() {
+    guard watchMode == .media, let next = (playItem as? Episode)?.nextEpisode else { return }
+    markFinished(playItem, duration: currentDuration)
+    advance(to: next)
+  }
+
+  /// "Cancel" on the card: hides it and suppresses the automatic switch for this episode.
+  func dismissNextEpisodeOffer() {
+    nextOfferDismissed = true
+    setNextEpisodeOffer(nil)
+  }
+
+  /// Continues with `next` in the same player (Picture in Picture and AirPlay keep running).
+  private func advance(to next: Episode) {
+    itemGeneration += 1
     playItem = next
     hasNextEpisode = next.nextEpisode != nil
     retryCount = 0
     playbackFailed = false
-    continueTime = nil
+    resumedFrom = nil
+    watchMark = nil
+    nextOfferDismissed = false
+    setNextEpisodeOffer(nil)
+    lastSavedPosition = 0
     let url = fileURL
     currentURL = url
-    player.replaceCurrentItem(with: makeItem(url: url))
-    player.allowsExternalPlayback = !LocalHLSServer.isLocal(url)
-    observeItem()
+    replaceItem(url: url, resumeAt: nil)
     refreshQualities()
-    player.play()
+    beginPlayback()
+  }
+
+  /// Stores the final position of a finished item and makes sure it is marked as watched.
+  /// `toggleWatching` flips the state, so it is only called when the server reports the item as not watched yet.
+  private func markFinished(_ item: any PlayableItem, duration: TimeInterval?) {
+    guard finishedItems.insert(item.id).inserted else { return }
+    let meta = item.metadata
+    let service = actionsService
+    let end = duration ?? (item as? Episode).map { TimeInterval($0.duration) } ?? 0
+    Task {
+      do {
+        if end > 0 {
+          try await service.markWatch(id: meta.id, time: Int(end), video: meta.video, season: meta.season)
+        }
+        let data = try await service.fetchWatchMark(id: meta.id, video: meta.video, season: meta.season)
+        if let entry = Self.entry(in: data, for: meta), entry.status != 1 {
+          try await service.toggleWatching(id: meta.id, video: meta.video, season: meta.season)
+        }
+      } catch {
+        Logger.app.error("Failed to mark item as watched: \(error)")
+      }
+    }
   }
 
   // MARK: - Watch marks
-  
+
+  /// Saves `time` for the item playing right now. The metadata is read here, on the main thread, so a save that
+  /// is still in flight after an episode switch cannot land on the next episode; the task does not retain `self`.
   func saveWatchMark(time: TimeInterval) {
-    Task.detached(priority: .utility) { [unowned self] in
+    guard watchMode == .media, time.isFinite else { return }
+    let meta = playItem.metadata
+    let service = actionsService
+    Task(priority: .utility) {
       do {
-        try await self.actionsService.markWatch(id: playItem.metadata.id, 
-                                                time: Int(time), video: playItem.metadata.video,
-                                                season: playItem.metadata.season)
+        try await service.markWatch(id: meta.id, time: Int(time), video: meta.video, season: meta.season)
       } catch {
         Logger.app.error("Failed to save watch mark: \(error)")
       }
     }
   }
-  
-  func fetchWatchMark() async {
-    do {
-      watchMark = try await actionsService.fetchWatchMark(id: playItem.metadata.id, video: playItem.metadata.video, season: playItem.metadata.season)
-      if let watchMark {
-        let remoteContinueTime = watchMark.item.videos?.first?.time ?? watchMark.item.seasons?.first?.episodes.first?.time
-        self.continueTime = remoteContinueTime ?? 0 > 0 ? remoteContinueTime : nil
-      }
-    } catch {
-      Logger.app.error("Failed to fetch watch mark: \(error)")
+
+  private func saveCurrentPosition() {
+    let position = player.currentTime().seconds
+    guard position.isFinite, position > 60 else { return }
+    saveWatchMark(time: position)
+  }
+
+  /// The watch-data entry of the played video (matched by season / number, falling back to the first one).
+  private static func entry(in data: WatchData, for meta: WatchingMetadata) -> WatchData.WatchDataVideoItem? {
+    if let seasons = data.item.seasons, !seasons.isEmpty {
+      let season = seasons.first { $0.number == meta.season } ?? seasons.first
+      return season?.episodes.first { $0.number == meta.video } ?? season?.episodes.first
     }
+    let videos = data.item.videos
+    return videos?.first { $0.number == meta.video } ?? videos?.first
   }
-  
-  // MARK: - Continue watching
-  
-  func seekToContinueWatching() {
-    guard let continueTime else {
-      return
-    }
-    
-    let seekTime = CMTime(seconds: continueTime, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
-    player.seek(to: seekTime)
-    
-    self.continueTime = nil
-  }
-  
-  func cancelContinueWatching() {
-    self.continueTime = nil
-  }
-  
 }
