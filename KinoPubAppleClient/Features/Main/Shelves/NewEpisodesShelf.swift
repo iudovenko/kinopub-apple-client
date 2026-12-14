@@ -54,56 +54,60 @@ final class NewEpisodesModel {
     if afterPlayer { try? await Task.sleep(for: .seconds(2)) }
     guard !Task.isCancelled else { return }
 
-    var candidates: [Int: (item: MediaItem?, lastSeen: Int?)] = [:]
-    var order: [Int] = []
-    func add(_ id: Int, item: MediaItem?, lastSeen: Int?) {
-      if candidates[id] == nil { order.append(id); candidates[id] = (item, lastSeen) }
-      else if candidates[id]?.item == nil, let item { candidates[id] = (item, candidates[id]?.lastSeen) }
-    }
+    // Optional and slow: background priority (takes turns, quiet while the server struggles).
+    let found: [NewEpisodesEntry]? = await RequestPriority.runInBackground { () -> [NewEpisodesEntry]? in
+      var candidates: [Int: (item: MediaItem?, lastSeen: Int?)] = [:]
+      var order: [Int] = []
+      func add(_ id: Int, item: MediaItem?, lastSeen: Int?) {
+        if candidates[id] == nil { order.append(id); candidates[id] = (item, lastSeen) }
+        else if candidates[id]?.item == nil, let item { candidates[id] = (item, candidates[id]?.lastSeen) }
+      }
 
-    var seenAt: [Int: Int] = [:]
-    for entry in (try? await SharedHistory.fetch(content: content, fresh: force)) ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
-    // The server already knows which started shows have unwatched episodes: one request, and shows outside the
-    // history are found too.
-    if let serials = try? await actions.fetchWatchingSerials() {
-      for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
-    } else {
-      // Older server / request failed: history, then the newest bookmark folders.
-      for (id, lastSeen) in seenAt.sorted(by: { $0.value > $1.value }) { add(id, item: nil, lastSeen: lastSeen) }
-      if let folders = try? await content.fetchBookmarks().items {
-        for folder in folders.sorted(by: { $0.updated > $1.updated }).prefix(Self.maxFolders) {
-          guard let items = try? await content.fetchBookmarkItems(id: "\(folder.id)").items else { continue }
-          for item in items where MediaType(rawValue: item.type)?.kind == .series { add(item.id, item: item, lastSeen: seenAt[item.id]) }
+      var seenAt: [Int: Int] = [:]
+      for entry in (try? await SharedHistory.fetch(content: content, fresh: force)) ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+      // The server already knows which started shows have unwatched episodes: one request, and shows outside the
+      // history are found too.
+      if let serials = try? await actions.fetchWatchingSerials() {
+        for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
+      } else {
+        // Older server / request failed: history, then the newest bookmark folders.
+        for (id, lastSeen) in seenAt.sorted(by: { $0.value > $1.value }) { add(id, item: nil, lastSeen: lastSeen) }
+        if let folders = try? await content.fetchBookmarks().items {
+          for folder in folders.sorted(by: { $0.updated > $1.updated }).prefix(Self.maxFolders) {
+            guard let items = try? await content.fetchBookmarkItems(id: "\(folder.id)").items else { continue }
+            for item in items where MediaType(rawValue: item.type)?.kind == .series { add(item.id, item: item, lastSeen: seenAt[item.id]) }
+          }
         }
       }
-    }
-    guard !Task.isCancelled else { return }
+      guard !Task.isCancelled else { return nil }
 
-    let ids = NewEpisodesHidden.candidates(order: order, hidden: Set(hidden.marks().keys), max: Self.maxCandidates)
-    var result: [NewEpisodesEntry] = []
-    await withTaskGroup(of: NewEpisodesEntry?.self) { group in
-      var pending = ids[...]
-      func startNext() {
-        guard let id = pending.popFirst() else { return }
-        let seed = candidates[id]
-        group.addTask {
-          guard let watch = try? await actions.fetchWatchMark(id: id, video: nil, season: nil),
-                var summary = NewEpisodesResolver.summary(showId: id, watch: watch) else { return nil }
-          let item: MediaItem
-          if let known = seed?.item { item = known }
-          else if let loaded = await ContinueDetailsCache.shared.details(for: id, content: content) { item = loaded }
-          else { return nil }
-          summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
-          return NewEpisodesEntry(item: item, summary: summary)
+      let ids = NewEpisodesHidden.candidates(order: order, hidden: Set(hidden.marks().keys), max: Self.maxCandidates)
+      var result: [NewEpisodesEntry] = []
+      await withTaskGroup(of: NewEpisodesEntry?.self) { group in
+        var pending = ids[...]
+        func startNext() {
+          guard let id = pending.popFirst() else { return }
+          let seed = candidates[id]
+          group.addTask {
+            guard let watch = try? await actions.fetchWatchMark(id: id, video: nil, season: nil),
+                  var summary = NewEpisodesResolver.summary(showId: id, watch: watch) else { return nil }
+            let item: MediaItem
+            if let known = seed?.item { item = known }
+            else if let loaded = await ContinueDetailsCache.shared.details(for: id, content: content) { item = loaded }
+            else { return nil }
+            summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
+            return NewEpisodesEntry(item: item, summary: summary)
+          }
+        }
+        for _ in 0..<Self.concurrency { startNext() }
+        for await entry in group {
+          if let entry { result.append(entry) }
+          startNext()
         }
       }
-      for _ in 0..<Self.concurrency { startNext() }
-      for await entry in group {
-        if let entry { result.append(entry) }
-        startNext()
-      }
+      return Task.isCancelled ? nil : result
     }
-    guard !Task.isCancelled else { return }
+    guard let result = found else { return }
     // Fresh updates first, then by how many episodes are waiting.
     entries = result.sorted {
       if $0.summary.isFresh != $1.summary.isFresh { return $0.summary.isFresh }

@@ -12,11 +12,25 @@ public class APIClient {
   private let requestBuilder: RequestBuilder
   private let baseUrl: URL
   private var plugins: [APIClientPlugin]
+  public let health: ServerHealth
+  private let gate: BackgroundGate
+  private let sleeper: @Sendable (TimeInterval) async throws -> Void
+  private let now: @Sendable () -> Date
+  private let jitter: @Sendable () -> Double
 
-  public init(baseUrl: String, plugins: [APIClientPlugin] = [], session: URLSessionProtocol = URLSessionImpl(session: .shared)) {
+  public init(baseUrl: String, plugins: [APIClientPlugin] = [], session: URLSessionProtocol = URLSessionImpl(session: .shared),
+              health: ServerHealth = ServerHealth(), gate: BackgroundGate = BackgroundGate(),
+              sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+              now: @escaping @Sendable () -> Date = { .now },
+              jitter: @escaping @Sendable () -> Double = { .random(in: 0..<0.5) }) {
     self.baseUrl = URL(string: baseUrl)!
     self.plugins = plugins
     self.session = session
+    self.health = health
+    self.gate = gate
+    self.sleeper = sleeper
+    self.now = now
+    self.jitter = jitter
     self.requestBuilder = RequestBuilder(baseURL: self.baseUrl)
   }
 
@@ -30,7 +44,15 @@ public class APIClient {
     // Notify plugins
     plugins.forEach { $0.willSend(preparedRequest) }
 
-    let (data, response) = try await send(preparedRequest, isIdempotent: requestData.method.uppercased() == "GET")
+    let isGet = requestData.method.uppercased() == "GET"
+    let (data, response): (Data, URLResponse)
+    if RequestPriority.current == .background, isGet {
+      // Warming work stays quiet while the server is struggling, and takes turns when it is not.
+      guard await health.allowsBackground(now: now()) else { throw APIClientError.serverBusy }
+      (data, response) = try await gate.run { try await self.send(preparedRequest, isIdempotent: true, priority: .background) }
+    } else {
+      (data, response) = try await send(preparedRequest, isIdempotent: isGet, priority: .userInitiated)
+    }
 
     // Notify plugins
     plugins.forEach { $0.didReceive(response, data: data) }
@@ -38,37 +60,57 @@ public class APIClient {
     return try decode(T.self, from: data, throwDecodingErrorImmediately: false)
   }
 
-  /// Maximum number of extra attempts for idempotent requests hitting transient failures.
-  private let maxRetries = 2
+  /// Per attempt and in total, so a bad server costs seconds and not minutes (the system default is 60 s per
+  /// attempt, and the attempts used to add up).
+  struct Budget {
+    let attempt: TimeInterval
+    let total: TimeInterval
+    let retries: Int
+    static let user = Budget(attempt: 20, total: 35, retries: 2)
+    static let background = Budget(attempt: 25, total: 40, retries: 1)
+  }
 
   /// Sends the request, retrying idempotent calls on transient failures (timeouts, connection loss, 502/503/504)
-  /// with a short exponential backoff. The backend is known to return 5xx HTML pages and to be slow at times.
-  private func send(_ request: URLRequest, isIdempotent: Bool) async throws -> (Data, URLResponse) {
+  /// with a short exponential backoff plus jitter, inside the time budget. The backend is known to return 5xx HTML
+  /// pages and to be slow at times.
+  private func send(_ request: URLRequest, isIdempotent: Bool, priority: RequestPriority) async throws -> (Data, URLResponse) {
+    let budget = priority == .background ? Budget.background : Budget.user
+    let deadline = now().addingTimeInterval(budget.total)
     var attempt = 0
     var retriedUnauthorized = false
     while true {
+      var attemptRequest = request
+      attemptRequest.timeoutInterval = max(1, min(budget.attempt, deadline.timeIntervalSince(now())))
+      let started = now()
+      func backoff() -> TimeInterval { Double(attempt) + jitter() }
       do {
-        let result = try await session.data(for: request)
+        let result = try await session.data(for: attemptRequest)
         let status = (result.1 as? HTTPURLResponse)?.statusCode
-        if isIdempotent, attempt < maxRetries, Self.isTransient(statusCode: status) {
+        let transient = Self.isTransient(statusCode: status)
+        await health.record(duration: now().timeIntervalSince(started), failed: transient, now: now())
+        if isIdempotent, attempt < budget.retries, transient {
           attempt += 1
-          try await Task.sleep(nanoseconds: UInt64(attempt) * 1_000_000_000)
+          let delay = backoff()
+          if now().addingTimeInterval(delay) >= deadline { return result }
+          try await sleeper(delay)
           continue
         }
         // The server sometimes answers a single call with 401 "unauthorized" on a perfectly valid token (the next
         // identical call succeeds). One retry for reads; a truly rejected token still fails after about a second.
         if isIdempotent, status == 401, !retriedUnauthorized, !Task.isCancelled {
           retriedUnauthorized = true
-          try await Task.sleep(nanoseconds: 1_000_000_000)
+          try await sleeper(1)
           continue
         }
         return result
       } catch {
-        guard isIdempotent, attempt < maxRetries, Self.isTransient(error: error), !Task.isCancelled else {
-          throw error
-        }
+        let transient = Self.isTransient(error: error)
+        if !Task.isCancelled { await health.record(duration: now().timeIntervalSince(started), failed: transient, now: now()) }
+        guard isIdempotent, attempt < budget.retries, transient, !Task.isCancelled else { throw error }
         attempt += 1
-        try await Task.sleep(nanoseconds: UInt64(attempt) * 1_000_000_000)
+        let delay = backoff()
+        if now().addingTimeInterval(delay) >= deadline { throw error }
+        try await sleeper(delay)
       }
     }
   }

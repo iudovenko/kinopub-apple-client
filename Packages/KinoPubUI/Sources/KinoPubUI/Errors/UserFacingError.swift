@@ -108,6 +108,9 @@ public struct UserFacingError: Equatable, Sendable {
         return UserFacingError(kind: .noStream)
       case .invalidUrlParams:
         return UserFacingError(kind: .unknown)
+      case .serverBusy:
+        // Only background work is refused while the server struggles: nothing the user asked for, so no message.
+        return nil
       }
     }
 

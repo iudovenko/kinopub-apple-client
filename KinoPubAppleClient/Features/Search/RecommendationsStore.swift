@@ -210,7 +210,8 @@ final class RecommendationsStore {
     }
     generation += 1
     let generation = generation
-    let task = Task { await self.compute(content: content, generation: generation) }
+    // Heavy and optional: takes turns with the rest and stays quiet while the server struggles.
+    let task = Task { await RequestPriority.runInBackground { await self.compute(content: content, generation: generation) } }
     self.task = task
     await task.value
     if generation == self.generation { self.task = nil }

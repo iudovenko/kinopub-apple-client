@@ -15,7 +15,10 @@ enum SharedHistory {
 
   static func fetch(content: VideoContentService, fresh: Bool = false) async throws -> [HistoryEntry] {
     if fresh { await coalescer.invalidate() }
-    return try await coalescer.value(for: 1, ttl: lifetime) { try await content.fetchHistory() }
+    // The screens waiting for it are user-facing whoever asked first: never run it as background work.
+    return try await coalescer.value(for: 1, ttl: lifetime) {
+      try await RequestPriority.$current.withValue(.userInitiated) { try await content.fetchHistory() }
+    }
   }
 
   /// Signed out or the account changed: nothing may leak to the next login.

@@ -124,9 +124,9 @@ struct MainView: View {
   private func openContinue(_ item: ContinueItem) async {
     guard navigationState.player == nil else { return }
     var loaded: MediaItem?
-    for attempt in 1...3 where loaded == nil {
+    for attempt in 1...2 where loaded == nil {
       loaded = await ContinueDetailsCache.shared.details(for: item.id, content: appContext.contentService)
-      if loaded == nil, attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
+      if loaded == nil, attempt < 2 { try? await Task.sleep(for: .seconds(1)) }
       if Task.isCancelled { return }
     }
     guard let loaded else {

@@ -12,4 +12,6 @@ public enum APIClientError: Error {
   case invalidUrlParams
   case networkError(Error)
   case decodingError(Error)
+  /// A background request was not sent because the server is struggling; user-initiated ones still go out.
+  case serverBusy
 }

@@ -15,6 +15,8 @@ extension APIClientError: @retroactive CustomStringConvertible {
       return "Wrong URL"
     case .invalidUrlParams:
       return "Invalid URL params"
+    case .serverBusy:
+      return "Server busy, background request skipped"
     case .decodingError(let error):
       return "Decoding issue: \(error)"
     case .networkError(let error):
@@ -51,6 +53,8 @@ extension APIClientError: @retroactive LocalizedError {
       return String(localized: "Error_Server")
     case .urlError, .invalidUrlParams:
       return String(localized: "Error_Generic")
+    case .serverBusy:
+      return String(localized: "Error_Server")
     }
   }
 }

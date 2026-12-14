@@ -133,7 +133,7 @@ final class ContinueWatchingModel {
     gaveUp = false
     // The backend is flaky: retry a few times before giving up quietly (this row is optional).
     var fetched: [HistoryEntry]?
-    for attempt in 1...4 {
+    for attempt in 1...2 {
       do {
         fetched = try await SharedHistory.fetch(content: content, fresh: force)
         break
@@ -167,7 +167,7 @@ final class ContinueWatchingModel {
     // Series: if the last episode is finished, offer the next one. Only episodes that may be finished need the
     // (slow) watch mark request; the history row already says where the others stand. Three at a time.
     let checks = unique.filter { $0.isSeries && ContinueWatchMarkPolicy.needsCheck($0) }
-    await withTaskGroup(of: (Int, WatchData?).self) { group in
+    await RequestPriority.runInBackground { await withTaskGroup(of: (Int, WatchData?).self) { group in
       var pending = checks[...]
       func startNext() {
         guard let entry = pending.popFirst() else { return }
@@ -182,9 +182,9 @@ final class ContinueWatchingModel {
         }
         startNext()
       }
-    }
+    } }
     if Task.isCancelled { return }
-    await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions)
+    await RequestPriority.runInBackground { await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions) }
     if !Task.isCancelled { snapshot.save(items, accountKey: RecoAccountEpoch.current()) }
   }
 
