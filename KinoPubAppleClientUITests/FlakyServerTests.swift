@@ -26,7 +26,7 @@ final class FlakyServerTests: KinoPubUITestCase {
     let app = launchApp(sick)
     openTab("Обзор", in: app)
     let retry = element("discover.collections.error.retry", in: app)
-    XCTAssertTrue(retry.waitForExistence(timeout: networkTimeout), "Подборки: после сбоя нет кнопки «Повторить»")
+    XCTAssertTrue(retry.waitForExistence(timeout: networkTimeout) || scrollMainUntil(retry, in: app), "Подборки: после сбоя нет кнопки «Повторить»")
   }
 
   func testTypeTileOnASickServerShowsErrorNotNothingFound() throws {

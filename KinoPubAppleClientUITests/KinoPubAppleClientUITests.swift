@@ -99,10 +99,9 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   func testDiscoverCollectionsAndTypeTiles() throws {
     let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
     openTab("Обзор", in: app)
-    let collections = element("discover.collections", in: app)
-    guard collections.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Подборки не загрузились (бэкенд или вход)") }
+    // The kinds of content are the first thing on the screen and need no network.
     let tiles = element("discover.types", in: app)
-    XCTAssertTrue(tiles.waitForExistence(timeout: uiTimeout) || scrollMainUntil(tiles, in: app), "Нет плиток типов")
+    XCTAssertTrue(tiles.waitForExistence(timeout: uiTimeout), "Плитки типов не на первом экране «Обзора»")
     let series = element("discover.type.serial", in: app)
     XCTAssertTrue(series.waitForExistence(timeout: uiTimeout), "Нет плитки «Сериалы»")
     series.tap()
@@ -139,7 +138,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     app = launchApp(["-searchSort", "relevance"])
     openTab("Обзор", in: app)
     shelf = element("discover.collections", in: app)
-    XCTAssertTrue(shelf.waitForExistence(timeout: 4), "Подборки не показались из снимка в первые секунды")
+    XCTAssertTrue(shelf.waitForExistence(timeout: 4) || scrollMainUntil(shelf, in: app, maxSwipes: 4), "Подборки не показались из снимка в первые секунды")
   }
 
   // MARK: - 2. Search with real typing
