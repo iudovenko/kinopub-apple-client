@@ -3047,48 +3047,48 @@
         "en" : {
           "variations" : {
             "plural" : {
-                "one" : {
-                  "stringUnit" : {
-                    "state" : "translated",
-                    "value" : "%lld episode downloaded"
-                  }
-                },
-                "other" : {
-                  "stringUnit" : {
-                    "state" : "translated",
-                    "value" : "%lld episodes downloaded"
-                  }
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episode downloaded"
                 }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld episodes downloaded"
+                }
+              }
             }
           }
         },
         "ru" : {
           "variations" : {
             "plural" : {
-                "one" : {
-                  "stringUnit" : {
-                    "state" : "translated",
-                    "value" : "Скачана %lld серия"
-                  }
-                },
-                "few" : {
-                  "stringUnit" : {
-                    "state" : "translated",
-                    "value" : "Скачано %lld серии"
-                  }
-                },
-                "many" : {
-                  "stringUnit" : {
-                    "state" : "translated",
-                    "value" : "Скачано %lld серий"
-                  }
-                },
-                "other" : {
-                  "stringUnit" : {
-                    "state" : "translated",
-                    "value" : "Скачано %lld серии"
-                  }
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Скачана %lld серия"
                 }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Скачано %lld серии"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Скачано %lld серий"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Скачано %lld серии"
+                }
+              }
             }
           }
         }
@@ -5223,6 +5223,159 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть загрузки"
+          }
+        }
+      }
+    },
+    "Player_SkipIntro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропустить заставку"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip intro"
+          }
+        }
+      }
+    },
+    "Player_SleepTimer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер сна"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep timer"
+          }
+        }
+      }
+    },
+    "Player_SleepTimer_Minutes %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мин"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "Player_SleepTimer_EndEpisode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До конца серии"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until end of episode"
+          }
+        }
+      }
+    },
+    "Player_SleepTimer_EndMovie" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До конца фильма"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until end of movie"
+          }
+        }
+      }
+    },
+    "Player_SleepTimer_Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключить"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off"
+          }
+        }
+      }
+    },
+    "Player_SeekBack %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld с"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        }
+      }
+    },
+    "Player_Seek10Back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад на 10 с"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back 10 s"
+          }
+        }
+      }
+    },
+    "Player_Seek10Forward" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вперёд на 10 с"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward 10 s"
           }
         }
       }

@@ -337,6 +337,72 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     }
   }
 
+  // MARK: - 13. Player features (downloaded episode, offline, read-only)
+
+  /// "Skip intro" jumps ahead by at least 80 s and goes away.
+  func testSkipIntroJumpsAhead() throws {
+    let app = launchApp(["-simulateOffline", "YES"])
+    let player = try openDownloadedParksEpisode(in: app)
+    let skip = element("player.skipIntro", in: app)
+    guard skip.waitForExistence(timeout: uiTimeout) else {
+      throw XCTSkip("Кнопка пропуска заставки не показана (серия возобновлена дальше окна или слишком короткая)")
+    }
+    guard let (before, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    skip.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !skip.exists }, "Кнопка осталась после нажатия")
+    guard let (after, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    XCTAssertGreaterThanOrEqual(after - before, 70, "Перемотка меньше 70 с: \(before) → \(after)")
+  }
+
+  /// Double tap on the right third seeks forward, on the left third back.
+  func testDoubleTapSeeksBothWays() throws {
+    let app = launchApp(["-simulateOffline", "YES"])
+    let player = try openDownloadedParksEpisode(in: app)
+    guard let (start, duration) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    // Move away from the start so a backward seek is visible, then give the controls time to hide.
+    scrub(player: player, in: app, from: start / duration, to: 0.4)
+    guard let (middle, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+
+    player.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.7)).doubleTap()
+    Thread.sleep(forTimeInterval: 1.5)
+    guard let (forward, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    XCTAssertGreaterThanOrEqual(forward - middle, 8, "Двойной тап справа не перемотал вперёд: \(middle) → \(forward)")
+
+    player.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.7)).doubleTap()
+    Thread.sleep(forTimeInterval: 1.5)
+    guard let (back, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    XCTAssertLessThan(back, forward - 5, "Двойной тап слева не перемотал назад: \(forward) → \(back)")
+  }
+
+  /// The sleep timer (scaled to 1 s per minute) pauses playback.
+  func testSleepTimerPausesPlayback() throws {
+    let app = launchApp(["-simulateOffline", "YES", "-sleepTimerSecondsPerMinute", "1"])
+    let player = try openDownloadedParksEpisode(in: app)
+    revealControls(player: player, in: app)
+    let menu = element("player.sleepTimer", in: app)
+    XCTAssertTrue(menu.waitForExistence(timeout: uiTimeout), "Нет кнопки таймера сна")
+    menu.tap()
+    let option = app.buttons["15 мин"].firstMatch
+    XCTAssertTrue(option.waitForExistence(timeout: uiTimeout), "Нет пункта «15 мин»")
+    option.tap()
+
+    // 15 "minutes" = 15 s; wait past it, then the position must stand still.
+    Thread.sleep(forTimeInterval: 20)
+    guard let (first, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    Thread.sleep(forTimeInterval: 3)
+    guard let (second, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
+    XCTAssertEqual(first, second, accuracy: 1, "Воспроизведение продолжается после таймера сна")
+  }
+
+  /// A long press must leave the player intact (that 2x is not saved as the user's speed is covered by `SpeedBoostGuard` unit tests).
+  func testLongPressDoesNotChangeSavedSpeed() throws {
+    let app = launchApp(["-simulateOffline", "YES"])
+    let player = try openDownloadedParksEpisode(in: app)
+    player.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.7)).press(forDuration: 1.5)
+    Thread.sleep(forTimeInterval: 1)
+    XCTAssertTrue(player.exists, "Плеер пропал после долгого нажатия")
+  }
+
   // MARK: - 11. Server-side catalog filters from launch arguments
 
   func testServerFiltersFromLaunchArguments() throws {

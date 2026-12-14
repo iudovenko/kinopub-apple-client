@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftUI
+import KinoPubPlayer
 import AVKit
 import KinoPubUI
 
@@ -45,10 +46,13 @@ struct PlayerView: View {
       .animation(.easeInOut(duration: 0.25), value: hidesControls)
       statusOverlay
       bottomOverlays
+      gestureHUDOverlay
     }
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
+    .animation(.spring(duration: 0.35), value: playerManager.introSkipOffered)
     .animation(.spring(duration: 0.35), value: playerManager.nextEpisodeOffer == nil)
     .animation(.spring(duration: 0.35), value: showsEndCard)
+    .animation(.easeInOut(duration: 0.2), value: playerManager.gestureHUD)
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       playerManager.handleNetworkRestored()
     }
@@ -193,6 +197,7 @@ struct PlayerView: View {
   var topTrailingControls: some View {
     GlassEffectContainer(spacing: 12) {
       HStack(spacing: 12) {
+        sleepTimerMenu
         qualityMenu
         autoplayButton
       }
@@ -201,6 +206,46 @@ struct PlayerView: View {
     .padding(.trailing, 16)
     .padding(.top, 12)
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// Sleep timer: fixed durations, "until the end of the episode / movie" and off.
+  var sleepTimerMenu: some View {
+    Menu {
+      ForEach([15, 30, 60], id: \.self) { minutes in
+        Button { playerManager.setSleepTimer(.minutes(minutes)) } label: {
+          Text("Player_SleepTimer_Minutes \(minutes)")
+        }
+      }
+      Button { playerManager.setSleepTimer(.endOfItem) } label: {
+        Text(playerManager.isPlayingEpisode ? "Player_SleepTimer_EndEpisode" : "Player_SleepTimer_EndMovie")
+      }
+      if playerManager.sleepTimer.isActive {
+        Button(role: .destructive) { playerManager.setSleepTimer(nil) } label: {
+          Text("Player_SleepTimer_Off")
+        }
+      }
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: playerManager.sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz")
+        if let deadline = playerManager.sleepTimer.deadline {
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(Self.clock(max(deadline.timeIntervalSince(context.date), 0)))
+              .monospacedDigit()
+          }
+        }
+      }
+      .font(.subheadline.weight(.semibold))
+      .padding(.horizontal, 12)
+      .padding(.vertical, 8)
+      .glassEffect(.regular.interactive(), in: .capsule)
+    }
+    .accessibilityIdentifier("player.sleepTimer")
+    .accessibilityLabel(Text("Player_SleepTimer"))
+  }
+
+  private static func clock(_ seconds: TimeInterval) -> String {
+    let total = Int(seconds.rounded(.up))
+    return String(format: "%d:%02d", total / 60, total % 60)
   }
 
   @ViewBuilder
@@ -271,6 +316,19 @@ struct PlayerView: View {
                               onWatchNow: { playerManager.watchNextEpisodeNow() },
                               onCancel: { playerManager.dismissNextEpisodeOffer() })
           .transition(.move(edge: .trailing).combined(with: .opacity))
+      } else if playerManager.introSkipOffered {
+        Button { playerManager.skipIntro() } label: {
+          Label("Player_SkipIntro", systemImage: "forward.fill")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .accessibilityIdentifier("player.skipIntro")
+        .transition(.move(edge: .bottom).combined(with: .opacity))
       } else if let resumedFrom = playerManager.resumedFrom {
         PlayerStartOverCapsule(resumedFrom: resumedFrom) {
           playerManager.startOver()
@@ -287,6 +345,40 @@ struct PlayerView: View {
     .frame(maxWidth: .infinity, alignment: .trailing)
     .padding(.trailing, 24)
     .padding(.bottom, 110)
+  }
+
+  /// Feedback of the double tap / long press gestures; never takes touches and fades after a moment.
+  @ViewBuilder
+  var gestureHUDOverlay: some View {
+    if let hud = playerManager.gestureHUD {
+      let isBack: Bool = { if case .seek(let seconds) = hud { return seconds < 0 } else { return false } }()
+      HStack {
+        if !isBack { Spacer() }
+        Group {
+          switch hud {
+          case .seek(let seconds):
+            Label("Player_SeekBack \(abs(seconds))", systemImage: seconds < 0 ? "gobackward" : "goforward")
+          case .speedBoost:
+            Label("2×", systemImage: "forward.fill")
+          }
+        }
+        .font(.title3.weight(.semibold))
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityIdentifier("player.hud")
+        if isBack || hud == .speedBoost { Spacer() }
+      }
+      .padding(.horizontal, 60)
+      .frame(maxHeight: .infinity)
+      .allowsHitTesting(false)
+      .transition(.opacity)
+      .task(id: hud) {
+        guard hud != .speedBoost else { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        if playerManager.gestureHUD == hud { playerManager.gestureHUD = nil }
+      }
+    }
   }
 
 #if os(macOS)
@@ -332,6 +424,25 @@ private struct NativePlayerView: UIViewControllerRepresentable {
     tap.delaysTouchesEnded = false
     tap.delegate = context.coordinator
     controller.view.addGestureRecognizer(tap)
+    // Double tap on the side thirds seeks 10 s; the middle stays with AVKit.
+    let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleDoubleTap(_:)))
+    doubleTap.numberOfTapsRequired = 2
+    doubleTap.delegate = context.coordinator
+    controller.view.addGestureRecognizer(doubleTap)
+    // Holding anywhere plays at 2x until released.
+    let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleHold(_:)))
+    hold.minimumPressDuration = 0.4
+    hold.delegate = context.coordinator
+    controller.view.addGestureRecognizer(hold)
+    // VoiceOver users cannot double tap the sides: offer the same seeks as custom actions.
+    controller.view.accessibilityCustomActions = [
+      UIAccessibilityCustomAction(name: String(localized: "Player_Seek10Back")) { [weak manager] _ in
+        manager?.doubleTapSeek(zone: .back); return true
+      },
+      UIAccessibilityCustomAction(name: String(localized: "Player_Seek10Forward")) { [weak manager] _ in
+        manager?.doubleTapSeek(zone: .forward); return true
+      }
+    ]
     context.coordinator.onInteraction = onInteraction
     return controller
   }
@@ -374,9 +485,39 @@ private struct NativePlayerView: UIViewControllerRepresentable {
       onInteraction?()
     }
 
+    @objc func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
+      guard let view = recognizer.view else { return }
+      let zone = PlayerGestureLayout.zone(x: recognizer.location(in: view).x, width: view.bounds.width)
+      manager?.doubleTapSeek(zone: zone)
+      onInteraction?()
+    }
+
+    @objc func handleHold(_ recognizer: UILongPressGestureRecognizer) {
+      switch recognizer.state {
+      case .began: manager?.beginSpeedBoost()
+      case .ended, .cancelled, .failed: manager?.endSpeedBoost()
+      default: break
+      }
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+      guard let tap = gestureRecognizer as? UITapGestureRecognizer, tap.numberOfTapsRequired == 2,
+            let view = gestureRecognizer.view else { return true }
+      return PlayerGestureLayout.zone(x: tap.location(in: view).x, width: view.bounds.width) != .center
+    }
+
+    /// Other double taps (AVKit's zoom) wait for ours, so a side double tap seeks instead of zooming.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+      (gestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+        && (otherGestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-      true
+      let ours = (gestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+      let theirs = (otherGestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 2
+      return !(ours && theirs)
     }
   }
 }

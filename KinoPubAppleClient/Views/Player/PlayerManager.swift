@@ -12,6 +12,7 @@ import KinoPubBackend
 import KinoPubKit
 import KinoPubUI
 import AVFoundation
+import KinoPubPlayer
 import KinoPubLogging
 import OSLog
 
@@ -49,6 +50,17 @@ class PlayerManager: ObservableObject {
   /// Non-nil while the "next episode" card should be visible.
   @Published var nextEpisodeOffer: NextEpisodeOffer?
   @Published var isPictureInPictureActive: Bool = false
+  /// Sleep timer state; changes only through `setSleepTimer`.
+  @Published private(set) var sleepTimer = SleepTimerState()
+  /// "Skip intro" is on offer (early part of an episode, see `IntroSkipPolicy`).
+  @Published private(set) var introSkipOffered = false
+  /// Transient feedback of a seek / speed gesture; cleared by the view after a moment.
+  @Published var gestureHUD: GestureHUD?
+  private var introSkipped = false
+  private var seekAccumulator = SeekAccumulator()
+  private var speedBoost = SpeedBoostGuard()
+  private let introPolicy = IntroSkipPolicy()
+  private let introMemory = IntroSkipMemory()
   /// The item played to its end and nothing follows automatically: the end card is offered.
   /// Only set by the end-of-item notification, so pausing close to the end never shows it.
   @Published var playbackEnded: Bool = false
@@ -179,12 +191,13 @@ class PlayerManager: ObservableObject {
         self.isPlaying = rate > 0
         if rate > 0, self.playbackEnded { self.playbackEnded = false }
         // Whatever changed the speed (the native AVKit menu included), remember it.
-        if PlaybackSpeedPreference.save(rate) { player.defaultRate = rate }
+        if self.speedBoost.shouldPersist(rate: rate), PlaybackSpeedPreference.save(rate) { player.defaultRate = rate }
       }
     }
     // A speed picked while paused may only change `defaultRate`.
-    defaultRateObservation = player.observe(\.defaultRate, options: [.new]) { player, _ in
+    defaultRateObservation = player.observe(\.defaultRate, options: [.new]) { [weak self] player, _ in
       DispatchQueue.main.async {
+        guard self?.speedBoost.isBoosting != true else { return }
         PlaybackSpeedPreference.save(player.defaultRate)
       }
     }
@@ -307,6 +320,7 @@ class PlayerManager: ObservableObject {
          !position.isFinite || position < 15 {
         self.seekWhenReady(to: resume)
         self.resumedFrom = resume
+        self.resumedFromAtStart = resume
       }
       self.playIfAwaiting()
     }
@@ -403,6 +417,91 @@ class PlayerManager: ObservableObject {
     if hasNext != hasNextEpisode { hasNextEpisode = hasNext }
 
     updateNextEpisodeOffer(position: position)
+    updateSleepTimer()
+    updateIntroSkip(position: position)
+  }
+
+  // MARK: - Sleep timer
+
+  func setSleepTimer(_ option: SleepTimerOption?) {
+    var state = SleepTimerState()
+    #if DEBUG
+    let scale = UserDefaults.standard.double(forKey: "sleepTimerSecondsPerMinute")
+    if scale > 0 { state.secondsPerMinute = scale }
+    #endif
+    state.set(option, now: Date())
+    sleepTimer = state
+    player.volume = 1
+  }
+
+  private func updateSleepTimer() {
+    guard sleepTimer.isActive else { return }
+    let now = Date()
+    if sleepTimer.shouldFire(now: now) {
+      player.pause()
+      saveCurrentPosition()
+      player.volume = 1
+      sleepTimer.clear()
+    } else {
+      player.volume = sleepTimer.fadeVolume(now: now)
+    }
+  }
+
+  // MARK: - Intro skip
+
+  private var introShowId: Int { Self.watchMetadata(of: playItem).id }
+
+  private func updateIntroSkip(position: TimeInterval) {
+    let duration = currentDuration ?? (playItem as? Episode).map { TimeInterval($0.duration) }
+    let offered = watchMode == .media && introPolicy.isOffered(position: position, duration: duration,
+                                                                 isEpisode: isPlayingEpisode,
+                                                                 alreadySkipped: introSkipped,
+                                                                 resumedFrom: resumedFromAtStart)
+    if offered != introSkipOffered { introSkipOffered = offered }
+  }
+
+  /// Where this item started, to tell a resumed episode (no intro to skip) from a fresh one.
+  private var resumedFromAtStart: TimeInterval?
+
+  func skipIntro() {
+    let position = player.currentTime().seconds
+    guard position.isFinite else { return }
+    let target = introPolicy.target(from: position, duration: currentDuration,
+                                    remembered: introMemory.rememberedTarget(forShow: introShowId))
+    introSkipped = true
+    introSkipOffered = false
+    introMemory.remember(target: target, forShow: introShowId)
+    resumedFrom = nil
+    performSeek(to: target)
+  }
+
+  // MARK: - Gestures
+
+  /// Double tap on the left / right third.
+  func doubleTapSeek(zone: SeekZone) {
+    let shift = seekAccumulator.register(zone, now: Date())
+    guard shift != 0 else { return }
+    let delta: TimeInterval = zone == .back ? -10 : 10
+    let position = player.currentTime().seconds
+    guard position.isFinite else { return }
+    resumedFrom = nil
+    performSeek(to: SeekClamp.target(position, delta: delta, duration: currentDuration))
+    gestureHUD = .seek(seconds: Int(shift))
+  }
+
+  func beginSpeedBoost() {
+    guard !speedBoost.isBoosting, player.timeControlStatus != .paused else { return }
+    speedBoost.begin(currentRate: player.rate)
+    player.rate = SpeedBoostGuard.boostRate
+    gestureHUD = .speedBoost
+  }
+
+  func endSpeedBoost() {
+    guard speedBoost.isBoosting else { return }
+    let restore = speedBoost.end()
+    player.rate = restore
+    player.defaultRate = restore
+    gestureHUD = nil
   }
 
   private func updateNextEpisodeOffer(position: TimeInterval) {
@@ -428,7 +527,7 @@ class PlayerManager: ObservableObject {
                                          episode: next.episode,
                                          secondsLeft: Int(remaining.rounded(.up)),
                                          progress: countdown.progress(remaining: remaining),
-                                         autoplay: autoplayEnabled))
+                                         autoplay: autoplayEnabled && !sleepTimer.blocksAutoplay))
   }
 
   private func setNextEpisodeOffer(_ offer: NextEpisodeOffer?) {
@@ -623,8 +722,12 @@ class PlayerManager: ObservableObject {
   /// next episode. Otherwise the last frame stays and the end card is offered.
   private func handlePlaybackEnded() {
     if watchMode == .media {
+      // The episode is still marked watched when the "end of episode" timer stops playback: that is the
+      // normal result of finishing it.
       markFinished(playItem, duration: currentDuration)
-      if autoplayEnabled, !nextOfferDismissed, let next = upNext {
+      if sleepTimer.blocksAutoplay {
+        sleepTimer.clear()
+      } else if autoplayEnabled, !nextOfferDismissed, let next = upNext {
         advance(to: next.item)
         return
       }
@@ -690,6 +793,9 @@ class PlayerManager: ObservableObject {
     resumedFrom = nil
     watchMark = nil
     nextOfferDismissed = false
+    introSkipped = false
+    introSkipOffered = false
+    resumedFromAtStart = nil
     setNextEpisodeOffer(nil)
     lastSavedPosition = 0
     startedOver = false
@@ -927,4 +1033,10 @@ private actor PlaybackAudioSession {
     }
     #endif
   }
+}
+
+/// Transient feedback shown over the video after a gesture.
+enum GestureHUD: Equatable {
+  case seek(seconds: Int)
+  case speedBoost
 }
