@@ -37,12 +37,57 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertFalse(app.buttons["ТВ"].exists || app.cells["ТВ"].exists, "Вкладка «ТВ» видна по умолчанию")
   }
 
-  /// The top of Discover offers the card of the season and a tile per kind of content; a tile opens that catalog.
-  func testDiscoverHeroAndTypeTiles() throws {
+  /// «New episodes» can be switched off in Profile (and back on): off means the shelf is not on Home at all.
+  /// Only an app setting changes, nothing in the account.
+  func testNewEpisodesShelfCanBeSwitchedOffInProfile() throws {
+    let app = launchApp()
+    openTab("Профиль", in: app)
+    let toggle = app.switches["profile.showNewEpisodes"]
+    if !toggle.waitForExistence(timeout: uiTimeout) { scrollMainUntilExists(toggle, in: app) }
+    XCTAssertTrue(toggle.exists, "В Профиле нет переключателя «Новые серии»")
+    let wasOn = (toggle.value as? String) == "1"
+    defer {
+      // Put the setting back (the switch lives in Profile, the test may be on Home by now).
+      openTab("Профиль", in: app)
+      if toggle.waitForExistence(timeout: uiTimeout), (toggle.value as? String) != (wasOn ? "1" : "0") { flip(toggle) }
+    }
+    if wasOn { flip(toggle) }
+    XCTAssertEqual(toggle.value as? String, "0")
+    openTab("Главная", in: app)
+    Thread.sleep(forTimeInterval: 3)
+    XCTAssertFalse(element("main.newEpisodes", in: app).exists, "Полка «Новые серии» видна при выключенном переключателе")
+    XCTAssertFalse(element("newEpisodes.menu", in: app).exists)
+  }
+
+  /// The card and the shelf header have a visible menu (the long press is not discoverable).
+  func testNewEpisodesVisibleMenuOffersHideActions() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let more = element("newEpisodes.card.more", in: app)
+    guard more.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Нет карточек «Новые серии» (бэкенд или нет новых серий)") }
+    more.tap()
+    XCTAssertTrue(element("newEpisodes.hide", in: app).waitForExistence(timeout: uiTimeout), "В меню карточки нет «Больше не показывать»")
+    XCTAssertTrue(element("newEpisodes.hideShelf", in: app).exists, "В меню карточки нет «Скрыть «Новые серии»»")
+    app.tap() // closes the menu without choosing anything
+    XCTAssertTrue(element("newEpisodes.menu", in: app).exists, "В шапке полки нет меню")
+  }
+
+  /// A tap in the middle of a Form row hits the label; the switch itself is at the trailing edge.
+  private func flip(_ toggle: XCUIElement) {
+    toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+  }
+
+  private func scrollMainUntilExists(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8) {
+    var swipes = 0
+    while !element.exists && swipes < maxSwipes { app.swipeUp(); swipes += 1 }
+  }
+
+  /// Discover offers the collections (most viewed first) and a tile per kind of content; a tile opens that catalog.
+  func testDiscoverCollectionsAndTypeTiles() throws {
     let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
     openTab("Обзор", in: app)
-    let hero = element("discover.hero", in: app)
-    guard hero.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Подборки не загрузились (бэкенд или вход)") }
+    let collections = element("discover.collections", in: app)
+    guard collections.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Подборки не загрузились (бэкенд или вход)") }
     let tiles = element("discover.types", in: app)
     XCTAssertTrue(tiles.waitForExistence(timeout: uiTimeout) || scrollMainUntil(tiles, in: app), "Нет плиток типов")
     let series = element("discover.type.serial", in: app)
