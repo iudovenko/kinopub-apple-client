@@ -146,9 +146,10 @@ struct MainView: View {
   
   var failedView: some View {
     // Offline: downloaded videos still work, so offer the way there next to "Retry".
-    ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline",
+    ErrorStateView(message: network.isOnline ? (catalog.loadError.map { LocalizedStringKey($0.message) } ?? "Error_Server") : "Error_Offline",
                    secondaryTitle: network.isOnline ? nil : "Error_OpenDownloads",
-                   secondaryAction: { navigationState.selectedTab = .downloads }) { catalog.reload() }
+                   secondaryAction: { navigationState.selectedTab = .downloads },
+                   identifier: "home.error") { catalog.reload() }
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in catalog.reload() }
   }
 

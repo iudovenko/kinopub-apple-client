@@ -39,6 +39,8 @@ struct CollectionsShelfView: View {
         }
       if loader.failed {
         ShelfRetryRow(title: "Shelf_Collections", identifier: "discover.collections.error") { retryCount += 1 }
+      } else if loader.value == nil, loader.isLoading {
+        ShelfPlaceholder(identifier: "discover.collections.loading", height: 150)
       } else if let collections = loader.value, !collections.isEmpty {
         if let hero = DiscoverFeed.hero(from: collections) {
           SeasonalHeroView(collection: hero.collection, theme: hero.theme)

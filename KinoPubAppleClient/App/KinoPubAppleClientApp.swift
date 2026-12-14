@@ -40,6 +40,10 @@ struct KinoPubAppleClientApp: App {
         .environment(authState)
         .environment(errorHandler)
         .environment(networkMonitor)
+        .task {
+          errorHandler.sessionIsAlive = { authState.userState == .authorized }
+          errorHandler.refreshSession = { Task { await authState.check() } }
+        }
 #if os(macOS)
         .frame(minWidth: WindowSize.macos.width, minHeight: WindowSize.macos.height)
 #endif

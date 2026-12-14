@@ -80,6 +80,13 @@ public struct UserFacingError: Equatable, Sendable {
     }
   }
 
+  /// While the app still holds a working session, a «401» is the flaky server (it answers valid tokens with stray
+  /// 401s), not an expired session: say «server is unavailable» with Retry instead of a misleading «sign in again».
+  public func adjusted(sessionIsAlive: Bool) -> UserFacingError {
+    guard kind == .unauthorized, sessionIsAlive, serverMessage == nil else { return self }
+    return UserFacingError(kind: .server)
+  }
+
   /// Trying again may help (transport and server side failures).
   public var isRetryable: Bool {
     switch kind {

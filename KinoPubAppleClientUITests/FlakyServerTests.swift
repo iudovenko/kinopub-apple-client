@@ -47,4 +47,13 @@ final class FlakyServerTests: KinoPubUITestCase {
     XCTAssertTrue(element("profile.loadFailed", in: app).waitForExistence(timeout: networkTimeout), "Профиль: нет строки ошибки")
     XCTAssertTrue(element("profile.loadFailed.retry", in: app).exists)
   }
+
+  /// The home error says «server», and never «session expired» next to it while the session is fine.
+  func testHomeShowsServerErrorWithoutSessionExpiredBanner() throws {
+    let app = launchApp(sick)
+    openTab("Главная", in: app)
+    XCTAssertTrue(element("home.error", in: app).waitForExistence(timeout: networkTimeout), "Главная: нет ошибки при сбое сервера")
+    XCTAssertTrue(element("home.error.retry", in: app).exists)
+    XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера висит «Сессия истекла»")
+  }
 }

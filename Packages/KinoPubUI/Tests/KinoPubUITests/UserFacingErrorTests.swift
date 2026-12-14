@@ -248,3 +248,21 @@ final class ImagePipelineTests: XCTestCase {
     XCTAssertTrue(FileManager.default.fileExists(atPath: support.appendingPathComponent(ImagePipeline.fileName(for: url)).path))
   }
 }
+
+final class SessionAdjustmentTests: XCTestCase {
+  func testUnauthorizedWithALiveSessionIsAServerProblemWithRetry() {
+    let adjusted = UserFacingError(kind: .unauthorized).adjusted(sessionIsAlive: true)
+    XCTAssertEqual(adjusted.kind, .server)
+    XCTAssertTrue(adjusted.isRetryable)
+  }
+
+  func testUnauthorizedWithoutASessionStaysUnauthorized() {
+    XCTAssertEqual(UserFacingError(kind: .unauthorized).adjusted(sessionIsAlive: false).kind, .unauthorized)
+  }
+
+  func testOtherKindsAndServerMessagesAreKept() {
+    XCTAssertEqual(UserFacingError(kind: .timeout).adjusted(sessionIsAlive: true).kind, .timeout)
+    let withMessage = UserFacingError(kind: .unauthorized, serverMessage: "Код истёк")
+    XCTAssertEqual(withMessage.adjusted(sessionIsAlive: true), withMessage)
+  }
+}

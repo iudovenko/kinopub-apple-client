@@ -8,6 +8,7 @@
 import Foundation
 import Observation
 import KinoPubBackend
+import KinoPubUI
 import OSLog
 import KinoPubLogging
 import Combine
@@ -42,6 +43,8 @@ class MediaCatalog {
   }
   /// `true` when the first page failed to load, so the UI can offer a retry instead of endless skeletons.
   public var loadFailed: Bool = false
+  /// Why the first load failed, so the failed screen says the truth (offline, server).
+  public var loadError: UserFacingError?
 
   /// The running request (first page, next page or refresh); `nil` when idle.
   private var loadTask: Task<Void, Never>?
@@ -118,6 +121,7 @@ class MediaCatalog {
     items = MediaItem.skeletonMock()
     pagination = nil
     loadFailed = false
+    loadError = nil
     autoLoadedPages = 0
     errorHandler.reset(owner: self)
     startLoad(page: nil)
@@ -147,6 +151,7 @@ class MediaCatalog {
         if page == nil, showsSkeleton {
           items = []
           loadFailed = true
+          loadError = UserFacingError(error)?.adjusted(sessionIsAlive: authState.userState == .authorized)
           // The failed view already explains it and offers a retry: no toast on top.
           return
         }

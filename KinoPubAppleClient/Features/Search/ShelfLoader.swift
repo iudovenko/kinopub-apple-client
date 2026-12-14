@@ -49,7 +49,8 @@ final class ShelfLoader<Value: Codable> {
   /// Every attempt failed (or answered with nothing) and there is nothing to show: the shelf offers Retry.
   private(set) var failed = false
   private var loaded = false
-  private var isLoading = false
+  /// A request is running (and there is nothing to show yet): the shelf shows a placeholder, not a hole.
+  private(set) var isLoading = false
   private var loadedToken = 0
   private let snapshot: SnapshotCache<Value>?
   /// Younger than this, the saved answer is not asked for again (unless pull-to-refresh forces it).
@@ -78,6 +79,7 @@ final class ShelfLoader<Value: Codable> {
       return
     }
     isLoading = true
+    failed = false
     defer { isLoading = false }
     for attempt in 1...attempts {
       do {
@@ -100,6 +102,22 @@ final class ShelfLoader<Value: Codable> {
       }
     }
     failed = value == nil
+  }
+}
+
+/// Stands in for a shelf that is loading and has nothing saved: the feed never shows an empty hole.
+struct ShelfPlaceholder: View {
+  let identifier: String
+  var height: CGFloat = 110
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: 14, style: .continuous)
+      .fill(.quaternary)
+      .frame(height: height)
+      .padding(.horizontal, 16)
+      .padding(.bottom, 12)
+      .accessibilityHidden(true)
+      .accessibilityIdentifier(identifier)
   }
 }
 

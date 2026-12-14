@@ -31,6 +31,8 @@ struct GenresShelfView: View {
         }
       if loader.failed {
         ShelfRetryRow(title: "Shelf_Genres", identifier: "discover.genres.error") { retryCount += 1 }
+      } else if loader.value == nil, loader.isLoading {
+        ShelfPlaceholder(identifier: "discover.genres.loading", height: 80)
       } else if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Genres")

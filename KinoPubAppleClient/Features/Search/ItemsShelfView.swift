@@ -38,6 +38,8 @@ struct ItemsShelfView: View {
         .task(id: token) { await load() }
       if loader.failed {
         ShelfRetryRow(title: title, identifier: "discover.shelf.\(shortcut.rawValue).error") { retryCount += 1 }
+      } else if loader.value == nil, loader.isLoading {
+        ShelfPlaceholder(identifier: "discover.shelf.\(shortcut.rawValue).loading")
       } else if let items = loader.value, !items.isEmpty {
         PosterShelf(title: title, items: items) { AppRoute.details($0) }
           .accessibilityElement(children: .contain)

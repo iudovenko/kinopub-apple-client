@@ -31,6 +31,11 @@ final class ErrorHandler {
   /// The current state of the ErrorHandler.
   var state: State = State(error: nil, showError: false)
 
+  /// Set by the app: is the signed-in session still considered valid, and a way to re-check it quietly.
+  var sessionIsAlive: () -> Bool = { false }
+  var refreshSession: () -> Void = {}
+  @ObservationIgnored private var lastSessionRefresh = Date.distantPast
+
   /// `true` while the full screen player is on top: errors from the screens underneath are dropped (no toast,
   /// announcement or haptic over the video); they are stale by the time the player closes.
   var isSuppressed = false {
@@ -51,8 +56,15 @@ final class ErrorHandler {
 
   /// Shows an already mapped error (e.g. `UserFacingError(kind: .noStream)`).
   /// The announcement and the haptic come from the visible screen's `handleError(state:)`.
-  func show(_ userFacing: UserFacingError, retry: (() -> Void)? = nil, owner: AnyObject? = nil) {
+  func show(_ shown: UserFacingError, retry: (() -> Void)? = nil, owner: AnyObject? = nil) {
     guard !isSuppressed else { return }
+    let alive = sessionIsAlive()
+    let userFacing = shown.adjusted(sessionIsAlive: alive)
+    if shown.kind == .unauthorized, alive, Date().timeIntervalSince(lastSessionRefresh) > 60 {
+      // Make sure the token really is fine: a rejected refresh token opens the sign-in sheet by itself.
+      lastSessionRefresh = .now
+      refreshSession()
+    }
     state = State(error: userFacing.message,
                   showError: true,
                   id: UUID(),
