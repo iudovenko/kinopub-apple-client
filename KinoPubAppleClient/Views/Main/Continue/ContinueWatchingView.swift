@@ -28,8 +28,12 @@ final class ContinueWatchingModel: ObservableObject {
   private var loaded = false
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false
+  private var loadedToken = 0
 
-  func load(content: VideoContentService, actions: UserActionsService, force: Bool = false) async {
+  /// `token` changes on pull-to-refresh; `.task(id:)` re-runs on every appearance, so only a new token forces.
+  func load(content: VideoContentService, actions: UserActionsService, token: Int = 0, force: Bool = false) async {
+    let force = force || token != loadedToken
+    loadedToken = token
     guard force || (!loaded && !gaveUp) else { return }
     gaveUp = false
     // The backend is flaky: retry a few times before giving up quietly (this row is optional).
@@ -115,7 +119,7 @@ struct ContinueWatchingView: View {
       // Always-present anchor: `.task` never fires on a view that renders nothing.
       Color.clear.frame(height: 0)
         .task(id: reloadToken) {
-          await model.load(content: content, actions: actions, force: reloadToken != 0)
+          await model.load(content: content, actions: actions, token: reloadToken)
         }
       if !model.items.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
@@ -144,7 +148,7 @@ struct ContinueWatchingView: View {
     }
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       guard model.items.isEmpty else { return }
-      Task { await model.load(content: content, actions: actions, force: true) }
+      Task { await model.load(content: content, actions: actions, token: reloadToken, force: true) }
     }
   }
 
@@ -154,7 +158,7 @@ struct ContinueWatchingView: View {
         Color(uiColor: .secondarySystemFill)
           .aspectRatio(16.0 / 9.0, contentMode: .fit)
           .overlay {
-            AsyncImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
+            CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
               if case .success(let image) = phase {
                 image.resizable().scaledToFill()
               } else {

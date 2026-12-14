@@ -28,6 +28,8 @@ struct SearchView: View {
   @AppStorage("searchLayout") private var layout: SearchLayout = .list
   @State private var searchPresented = false
   @State private var pickFailed = false
+  /// Bumped on pull-to-refresh of the feed so the shelves reload.
+  @State private var feedReloadToken = 0
 
   init(model: @autoclosure @escaping () -> SearchModel) {
     _model = StateObject(wrappedValue: model())
@@ -61,6 +63,9 @@ struct SearchView: View {
       // Remember the query once a result is actually opened (keeps the link's own tap highlight intact).
       .onChange(of: navigationState.searchRoutes) { _, routes in
         if case .details = routes.last { model.commitQuery() }
+      }
+      .standardPosterContextActions(contentService: appContext.contentService) { item in
+        navigationState.searchRoutes.append(.details(item))
       }
       .handleError(state: $errorHandler.state)
     }
@@ -140,15 +145,24 @@ struct SearchView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 8) {
         RecentSearchesView(model: model)
-        ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService)
-        ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService)
-        CollectionsShelfView(content: appContext.contentService)
+        // Personalised first; computed once per session (see `RecommendationsStore`).
+        RecommendationShelvesView(placement: .search, content: appContext.contentService) { SearchRoutes.details($0) }
+        ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
+                       reloadToken: feedReloadToken)
+        ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
+                       reloadToken: feedReloadToken)
+        CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
         GenresShelfView(content: appContext.contentService)
-        SimilarShelfView(content: appContext.contentService)
       }
       .padding(.vertical, 8)
     }
     .scrollDismissesKeyboard(.interactively)
+    .refreshable {
+      feedReloadToken += 1
+      // Not awaited: the recommendations pipeline is slow, old shelves stay until the new ones are ready.
+      let content = appContext.contentService
+      Task { await RecommendationsStore.shared.refresh(content: content) }
+    }
   }
 
   // MARK: Results

@@ -20,6 +20,8 @@ protocol VideoContentService {
   @discardableResult
   func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool?
   func fetchHistory() async throws -> [HistoryEntry]
+  /// One page of the history (newest first); `fetchHistory()` is the first page of 40.
+  func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry]
 
   // MARK: Search / Discover
   func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage
@@ -32,6 +34,12 @@ protocol VideoContentService {
   func fetchSimilar(to id: Int) async throws -> [MediaItem]
   func fetchGenres() async throws -> [DiscoverGenre]
   func fetchCountries() async throws -> [Country]
+}
+
+extension VideoContentService {
+  func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry] {
+    page == 1 ? try await fetchHistory() : []
+  }
 }
 
 protocol VideoContentServiceProvider {

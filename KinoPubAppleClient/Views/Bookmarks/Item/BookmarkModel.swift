@@ -38,7 +38,9 @@ class BookmarkModel: ObservableObject {
         items = []
         loadFailed = true
       } else {
-        errorHandler.setError(error)
+        errorHandler.setError(error, retry: { [weak self] in
+          Task { await self?.fetchItems() }
+        })
       }
     }
   }

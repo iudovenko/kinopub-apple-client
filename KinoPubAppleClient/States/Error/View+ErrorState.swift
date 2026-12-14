@@ -11,23 +11,47 @@ import KinoPubUI
 
 /// Extension for the View protocol to handle error states.
 extension View {
-  
-  /// Shows the error message as a toast at the bottom; it hides itself after 5 seconds or on tap.
+
+  /// Shows the error as a glass capsule at the top (below the navigation bar, safe area aware). It hides itself
+  /// after 5 seconds or on tap; transient errors may offer "Retry".
   /// - Parameter state: A binding to the error state.
   func handleError(state: Binding<ErrorHandler.State>) -> some View {
-    overlay(alignment: .bottom) {
-      if state.showError.wrappedValue {
-        ToastContentView(text: state.error.wrappedValue ?? "")
-          .padding()
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .onTapGesture { state.showError.wrappedValue = false }
-          .task(id: state.error.wrappedValue) {
-            try? await Task.sleep(for: .seconds(5))
-            if !Task.isCancelled { state.showError.wrappedValue = false }
-          }
-      }
-    }
-    .animation(.spring(), value: state.showError.wrappedValue)
+    modifier(ErrorToastModifier(state: state))
   }
 
+}
+
+private struct ErrorToastModifier: ViewModifier {
+  @Binding var state: ErrorHandler.State
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    content
+      .overlay(alignment: .top) {
+        if state.showError {
+          ToastContentView(text: state.error ?? "",
+                           systemImage: state.systemImage,
+                           actionTitle: state.retry == nil ? nil : "Error_Retry",
+                           action: state.retry.map { retry in
+                             {
+                               state.showError = false
+                               retry()
+                             }
+                           })
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            .onTapGesture { state.showError = false }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { state.showError = false }
+            .accessibilityHint(Text("Error_Toast_DismissHint"))
+            .task(id: state.id) {
+              try? await Task.sleep(for: .seconds(5))
+              if !Task.isCancelled { state.showError = false }
+            }
+        }
+      }
+      .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: state.showError)
+      .sensoryFeedback(.error, trigger: state.id) { _, _ in state.showError }
+  }
 }

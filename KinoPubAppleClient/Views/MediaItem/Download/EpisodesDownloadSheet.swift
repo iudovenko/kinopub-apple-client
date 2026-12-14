@@ -181,7 +181,7 @@ struct EpisodesDownloadSheet: View {
     }
     do {
       let info = try await inspect(item)
-      quality = (info.qualities.first { $0.label == "720p" } ?? info.quality(closestTo: 720))?.height ?? 0
+      quality = info.quality(closestTo: DownloadQualityPreference.storedHeight())?.height ?? 0
       let preferred = info.audioTracks.first(where: \.isDefault)
         ?? info.audioTracks.first { $0.language?.lowercased().hasPrefix("ru") == true }
         ?? info.audioTracks.first

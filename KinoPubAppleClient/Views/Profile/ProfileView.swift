@@ -7,6 +7,7 @@
 import SwiftUI
 import KinoPubBackend
 import KinoPubKit
+import KinoPubUI
 
 struct ProfileView: View {
   
@@ -15,6 +16,9 @@ struct ProfileView: View {
   @Environment(\.appContext) var appContext
   @StateObject private var model: ProfileModel
   @State private var showLogoutAlert: Bool = false
+  @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
+  @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
+  @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
     _model = StateObject(wrappedValue: model())
@@ -48,7 +52,7 @@ struct ProfileView: View {
           .padding(.vertical, 4)
           .skeleton(enabled: model.userData.skeleton ?? false)
 
-          LabeledContent("Profile_Subscription", value: "\(model.userData.subscription.days) \("days".localized)")
+          LabeledContent("Profile_Subscription", value: subscriptionText)
             .skeleton(enabled: model.userData.skeleton ?? false)
           LabeledContent("Registration Date", value: "\(model.userData.registrationDateFormatted)")
             .skeleton(enabled: model.userData.skeleton ?? false)
@@ -62,7 +66,7 @@ struct ProfileView: View {
           }
         }
 
-        languageSection
+        settingsSection
 
         Section {
           Button("Logout", role: .destructive) {
@@ -81,23 +85,62 @@ struct ProfileView: View {
         }
       }
       .scrollContentBackground(.hidden)
+      // Readable width on iPad: a 640 pt column centered in the screen.
+      .frame(maxWidth: 640)
+      .frame(maxWidth: .infinity)
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
+      .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
       .refreshable { await model.reload() }
     }
   }
 
-  /// The app language is a per-app system setting since iOS 16, so send the user there instead of restarting the app.
-  private var languageSection: some View {
+  /// "62 days left · until 15 February 2027" (whole days, rounded down).
+  private var subscriptionText: String {
+    let subscription = model.userData.subscription
+    guard let period = SubscriptionPeriod(days: subscription.days, isActive: subscription.active) else {
+      return String(localized: "Profile_SubscriptionInactive")
+    }
+    let until = String(localized: "Profile_SubscriptionUntil \(period.formattedEndDate())")
+    guard period.daysLeft > 0 else { return until }
+    return "\(String(localized: "Profile_SubscriptionDaysLeft \(period.daysLeft)")) · \(until)"
+  }
+
+  /// Goes through the download manager: changing the policy restarts running transfers with the new flags.
+  private var wifiOnlyBinding: Binding<Bool> {
+    Binding(get: { wifiOnly }, set: { appContext.downloadManager.isWiFiOnly = $0 })
+  }
+
+  private var settingsSection: some View {
     Section {
+      Picker(selection: $defaultQuality) {
+        ForEach(DownloadQualityPreference.options, id: \.self) { height in
+          Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
+        }
+      } label: {
+        Label("Profile_DefaultQuality", systemImage: "arrow.down.circle")
+      }
+      Toggle(isOn: wifiOnlyBinding) {
+        Label("Profile_WiFiOnly", systemImage: "wifi")
+      }
+      .tint(Color.KinoPub.accent)
+      Toggle(isOn: $autoplayNext) {
+        Label("Profile_AutoplayNext", systemImage: "forward.end")
+      }
+      .tint(Color.KinoPub.accent)
 #if os(iOS)
+      // The app language is a per-app system setting since iOS 16: open Settings instead of restarting the app.
       Button {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
       } label: {
         Label("Language", systemImage: "globe")
       }
 #endif
+    } header: {
+      Text("Profile_Settings")
+    } footer: {
+      Text("Profile_DefaultQuality_Footer")
     }
   }
 }

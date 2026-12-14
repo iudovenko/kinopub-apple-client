@@ -71,7 +71,7 @@ struct HistoryView: View {
       Color(uiColor: .secondarySystemFill)
         .frame(width: 128, height: 72)
         .overlay {
-          AsyncImage(url: URL(string: entry.media?.thumbnail ?? entry.item.posters?.wide ?? entry.item.posters?.medium ?? "")) { phase in
+          CachedImage(url: URL(string: entry.media?.thumbnail ?? entry.item.posters?.wide ?? entry.item.posters?.medium ?? "")) { phase in
             if case .success(let image) = phase {
               image.resizable().scaledToFill()
             } else {
@@ -101,7 +101,7 @@ struct HistoryView: View {
 
   private func episodeLabel(_ entry: HistoryEntry) -> String? {
     guard let number = entry.media?.number, let season = entry.media?.snumber else { return nil }
-    return "\(season) сезон, \(number) серия"
+    return String(localized: "Downloads_SeasonEpisode \(season) \(number)")
   }
 
   private func lastSeen(_ entry: HistoryEntry) -> Date? {
@@ -114,7 +114,7 @@ struct HistoryView: View {
       navigationState.mainRoutes = [.details(details.item)]
       navigationState.selectedTab = .main
     } catch {
-      errorHandler.setError(error)
+      errorHandler.setError(error, retry: { Task { await open(entry) } })
     }
   }
 }

@@ -22,9 +22,14 @@ final class ShelfLoader<Value>: ObservableObject {
   @Published private(set) var value: Value?
   private var loaded = false
   private var isLoading = false
+  private var loadedToken = 0
 
-  func load(label: String, attempts: Int = 3, force: Bool = false, fetch: () async throws -> Value?) async {
+  /// Loads once; again only when `token` changes (pull-to-refresh). `.task(id:)` re-runs on every appearance,
+  /// so the token, not the call, decides whether to hit the network.
+  func load(label: String, attempts: Int = 3, token: Int = 0, fetch: () async throws -> Value?) async {
+    let force = token != loadedToken
     guard force || !loaded, !isLoading else { return }
+    loadedToken = token
     isLoading = true
     defer { isLoading = false }
     for attempt in 1...attempts {
@@ -42,14 +47,24 @@ final class ShelfLoader<Value>: ObservableObject {
   }
 }
 
-/// Section header used by the Discover shelves.
+/// Section header used by the Discover shelves, with an optional "why" line under the title.
 struct ShelfHeader: View {
   let title: LocalizedStringKey
+  var subtitle: Text?
 
   var body: some View {
-    Text(title)
-      .font(.title3.weight(.semibold))
-      .foregroundStyle(Color.KinoPub.text)
-      .padding(.horizontal, 16)
+    VStack(alignment: .leading, spacing: 2) {
+      Text(title)
+        .font(.title3.weight(.semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .accessibilityAddTraits(.isHeader)
+      if let subtitle {
+        subtitle
+          .font(.subheadline)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .lineLimit(1)
+      }
+    }
+    .padding(.horizontal, 16)
   }
 }

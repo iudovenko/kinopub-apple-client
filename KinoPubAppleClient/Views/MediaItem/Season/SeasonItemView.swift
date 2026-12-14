@@ -32,7 +32,7 @@ public struct SeasonItemView: View {
     Color.KinoPub.skeleton
       .aspectRatio(16.0 / 9.0, contentMode: .fit)
       .overlay {
-        AsyncImage(url: URL(string: episode.thumbnail)) { phase in
+        CachedImage(url: URL(string: episode.thumbnail)) { phase in
           if case .success(let image) = phase {
             image.resizable().scaledToFill()
           }
@@ -121,7 +121,7 @@ struct EpisodeCardView: View {
     Color.KinoPub.skeleton
       .aspectRatio(16.0 / 9.0, contentMode: .fit)
       .overlay {
-        AsyncImage(url: URL(string: episode.thumbnail), transaction: Transaction(animation: .easeIn(duration: 0.2))) { phase in
+        CachedImage(url: URL(string: episode.thumbnail), transaction: Transaction(animation: .easeIn(duration: 0.2))) { phase in
           if case .success(let image) = phase {
             image.resizable().scaledToFill()
           } else {

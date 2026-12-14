@@ -20,7 +20,7 @@ struct MediaItemPosterView: View {
     Color.KinoPub.skeleton
       .aspectRatio(2.0 / 3.0, contentMode: .fit)
       .overlay {
-        AsyncImage(url: URL(string: mediaItem.posters.big), transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
+        CachedImage(url: URL(string: mediaItem.posters.big), transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
           switch phase {
           case .success(let image):
             image.resizable().scaledToFill()
@@ -62,7 +62,7 @@ struct MediaItemBackdropView: View {
       .frame(height: height)
       .frame(maxWidth: .infinity)
       .overlay {
-        AsyncImage(url: wideURL ?? URL(string: mediaItem.posters.big),
+        CachedImage(url: wideURL ?? URL(string: mediaItem.posters.big),
                    transaction: Transaction(animation: .easeIn(duration: 0.3))) { phase in
           if case .success(let image) = phase {
             if wideURL != nil {

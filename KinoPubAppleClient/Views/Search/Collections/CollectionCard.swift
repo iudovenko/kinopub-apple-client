@@ -17,7 +17,7 @@ struct CollectionCard: View {
     Color.KinoPub.skeleton
       .aspectRatio(16.0 / 10.0, contentMode: .fit)
       .overlay {
-        AsyncImage(url: URL(string: collection.posterURL ?? "")) { phase in
+        CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
           switch phase {
           case .success(let image):
             image.resizable().scaledToFill()

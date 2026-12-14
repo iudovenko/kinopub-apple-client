@@ -49,7 +49,7 @@ class ProfileModel: ObservableObject {
             if self.userData.skeleton ?? false {
                 loadFailed = true
             } else {
-                errorHandler.setError(error)
+                errorHandler.setError(error, retry: { [weak self] in self?.fetch() })
             }
         }
     }

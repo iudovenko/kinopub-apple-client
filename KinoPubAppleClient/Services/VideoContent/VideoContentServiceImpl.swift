@@ -42,6 +42,11 @@ final class VideoContentServiceImpl: VideoContentService {
     return response.history
   }
 
+  func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry] {
+    let request = HistoryRequest(page: page, perPage: perPage)
+    return try await apiClient.performRequest(with: request, decodingType: HistoryResponse.self).history
+  }
+
   func fetchBookmarks() async throws -> ArrayData<Bookmark> {
     let request = BookmarksRequest()
     let response = try await apiClient.performRequest(with: request,

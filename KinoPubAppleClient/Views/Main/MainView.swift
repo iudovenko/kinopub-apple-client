@@ -124,6 +124,9 @@ struct MainView: View {
     }, onRefresh: {
       continueReloadToken += 1
       await catalog.refresh()
+      // Not awaited: the recommendations pipeline is slow, old shelves stay until the new ones are ready.
+      let content = appContext.contentService
+      Task { @MainActor in await RecommendationsStore.shared.refresh(content: content) }
     }, navigationLinkProvider: { item in
       MainRoutesLinkProvider().link(for: item)
     }, header: {
@@ -135,8 +138,13 @@ struct MainView: View {
           // The details screen loads the title by id itself, so no pre-fetch (and no silent wait) is needed.
           navigationState.mainRoutes.append(.detailsById(item.id))
         }
+        // "You might like": one shelf from the shared session cache, no extra requests.
+        RecommendationShelvesView(placement: .main, content: appContext.contentService) { MainRoutes.details($0) }
       }
     })
+    .standardPosterContextActions(contentService: appContext.contentService) { item in
+      navigationState.mainRoutes.append(.details(item))
+    }
   }
   
   var failedView: some View {

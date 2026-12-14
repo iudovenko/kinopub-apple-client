@@ -29,6 +29,7 @@ public struct ContentItemView: View {
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+    .posterContextMenu(for: mediaItem, isEnabled: !isSkeleton)
   }
 
   /// Poster fills the grid cell width and keeps the 2:3 cover ratio on every device.
@@ -36,7 +37,7 @@ public struct ContentItemView: View {
     Color.KinoPub.skeleton
       .aspectRatio(2.0 / 3.0, contentMode: .fit)
       .overlay {
-        AsyncImage(url: URL(string: mediaItem.posters.medium), transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
+        CachedImage(url: URL(string: mediaItem.posters.medium), transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
           switch phase {
           case .success(let image):
             image.resizable().scaledToFill()

@@ -49,7 +49,7 @@ private struct CollectionHeader: View {
       Color.KinoPub.skeleton
         .frame(width: 120, height: 120)
         .overlay {
-          AsyncImage(url: URL(string: collection.posterURL ?? "")) { phase in
+          CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
             if case .success(let image) = phase {
               image.resizable().scaledToFill()
             } else {

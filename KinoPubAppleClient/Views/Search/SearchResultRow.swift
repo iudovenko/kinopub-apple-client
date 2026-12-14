@@ -58,7 +58,7 @@ struct SearchResultRow: View {
     Color.KinoPub.skeleton
       .frame(width: posterWidth, height: posterWidth * 1.5)
       .overlay {
-        AsyncImage(url: URL(string: item.posters.small)) { phase in
+        CachedImage(url: URL(string: item.posters.small)) { phase in
           switch phase {
           case .success(let image):
             image.resizable().scaledToFill()

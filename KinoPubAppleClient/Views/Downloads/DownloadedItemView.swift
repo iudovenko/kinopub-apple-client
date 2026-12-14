@@ -9,20 +9,30 @@ import KinoPubBackend
 import KinoPubKit
 import KinoPubUI
 
+/// Poster of a download. `pinned` keeps the image in permanent storage the first time it is shown (normally while
+/// the download is running), so the Downloads tab still shows it offline.
 private struct DownloadPoster: View {
   let url: String
 
   var body: some View {
-    AsyncImage(url: URL(string: url)) { image in
-      image.resizable()
-        .renderingMode(.original)
-        .posterStyle(size: .small, orientation: .vertical)
-    } placeholder: {
-      Color.KinoPub.skeleton
-        .frame(width: PosterStyle.Size.small.width,
-               height: PosterStyle.Size.small.height)
+    // Offline, a medium / big copy of the same poster seen on the title page is better than a blank tile.
+    CachedImage(url: URL(string: url).map { ImagePipeline.shared.bestOfflineURL(for: $0) }, pinned: true) { phase in
+      if let image = phase.image {
+        image.resizable()
+          .renderingMode(.original)
+          .scaledToFill()
+      } else {
+        Color.KinoPub.skeleton
+          .overlay {
+            if case .failure = phase {
+              Image(systemName: "film")
+                .foregroundStyle(.secondary)
+            }
+          }
+      }
     }
-    .cornerRadius(8)
+    .frame(width: PosterStyle.Size.small.width, height: PosterStyle.Size.small.height)
+    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     .accessibilityHidden(true)
   }
 }

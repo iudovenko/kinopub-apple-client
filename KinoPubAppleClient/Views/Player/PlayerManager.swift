@@ -49,6 +49,9 @@ class PlayerManager: ObservableObject {
   /// Non-nil while the "next episode" card should be visible.
   @Published var nextEpisodeOffer: NextEpisodeOffer?
   @Published var isPictureInPictureActive: Bool = false
+  /// The item played to its end and nothing follows automatically: the end card is offered.
+  /// Only set by the end-of-item notification, so pausing close to the end never shows it.
+  @Published var playbackEnded: Bool = false
 
   /// Qualities offered by the current stream (empty for trailers / downloaded files / single-quality items).
   @Published var qualities: [String] = []
@@ -90,8 +93,17 @@ class PlayerManager: ObservableObject {
   private let countdown = NextEpisodeCountdown()
   /// The user closed the card for the current episode: no card and no automatic switch until they seek back.
   private var nextOfferDismissed = false
-  /// Items already marked as watched in this session (by `PlayableItem.id`).
-  private var finishedItems = Set<Int>()
+  /// Items already marked as watched in this session (by their watch-mark metadata).
+  private var finishedItems = Set<WatchingMetadata>()
+  /// The next downloaded episode of the show (from disk, works offline). May skip episodes that are not downloaded.
+  private var downloadedNext: UpNext?
+  /// The episode that really follows in the catalog: its downloaded copy if there is one, otherwise the stream.
+  private var catalogNext: UpNext?
+  /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
+  private var catalogEpisodes: [Episode]?
+  private var catalogRequested = false
+  /// Playhead position when the end card was triggered.
+  private var endedAt: TimeInterval?
 
   private let selectionMemory = MediaSelectionMemory()
   /// Selection groups of the current item, loaded when it became ready.
@@ -101,7 +113,6 @@ class PlayerManager: ObservableObject {
   lazy var player: AVPlayer = {
     let url = fileURL
     currentURL = url
-    hasNextEpisode = (playItem as? Episode)?.nextEpisode != nil
     let player = AVPlayer(playerItem: makeItem(url: url))
     player.automaticallyWaitsToMinimizeStalling = true
     // AirPlay: hand the stream over to the TV / receiver instead of only mirroring the screen.
@@ -116,6 +127,7 @@ class PlayerManager: ObservableObject {
   private var watchMode: WatchMode
   private var downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   private var actionsService: UserActionsService
+  private let contentService: VideoContentService
 
   private var fileURL: URL {
     switch watchMode {
@@ -144,17 +156,20 @@ class PlayerManager: ObservableObject {
   init(playItem: any PlayableItem,
        watchMode: WatchMode,
        downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
-       actionsService: UserActionsService) {
+       actionsService: UserActionsService,
+       contentService: VideoContentService = AppContext.shared.contentService) {
     Self.activatePlaybackAudioSession()
     self.playItem = playItem
     self.watchMode = watchMode
     self.actionsService = actionsService
+    self.contentService = contentService
     self.downloadedFilesDatabase = downloadedFilesDatabase
     rateObservation = player.observe(\.rate, options: [.new]) { [weak self] player, _ in
       DispatchQueue.main.async {
         guard let self else { return }
         let rate = player.rate
         self.isPlaying = rate > 0
+        if rate > 0, self.playbackEnded { self.playbackEnded = false }
         // Whatever changed the speed (the native AVKit menu included), remember it.
         if PlaybackSpeedPreference.save(rate) { player.defaultRate = rate }
       }
@@ -179,6 +194,7 @@ class PlayerManager: ObservableObject {
       self?.tick(time.seconds)
     }
     refreshQualities()
+    resolveUpNext()
   }
 
   deinit {
@@ -220,7 +236,7 @@ class PlayerManager: ObservableObject {
     }
     awaitingFirstPlay = true
     let generation = itemGeneration
-    let meta = playItem.metadata
+    let meta = Self.watchMetadata(of: playItem)
     let service = actionsService
     let episodeDuration = (playItem as? Episode).map { TimeInterval($0.duration) }
 
@@ -330,12 +346,20 @@ class PlayerManager: ObservableObject {
     }
     lastTickPosition = position
 
+    // Scrubbed back after the end: the end card is no longer relevant.
+    if playbackEnded, let endedAt, position < endedAt - 2 {
+      playbackEnded = false
+    }
+    // The streamed successor depends on the connection, which may have changed.
+    let hasNext = watchMode == .media && upNext != nil
+    if hasNext != hasNextEpisode { hasNextEpisode = hasNext }
+
     updateNextEpisodeOffer(position: position)
   }
 
   private func updateNextEpisodeOffer(position: TimeInterval) {
     guard watchMode == .media,
-          let next = (playItem as? Episode)?.nextEpisode,
+          let next = upNext,
           let duration = currentDuration ?? (playItem as? Episode).map({ TimeInterval($0.duration) }) else {
       setNextEpisodeOffer(nil)
       return
@@ -352,8 +376,8 @@ class PlayerManager: ObservableObject {
       return
     }
     setNextEpisodeOffer(NextEpisodeOffer(title: next.title,
-                                         season: next.seasonNumber,
-                                         episode: next.number,
+                                         season: next.season,
+                                         episode: next.episode,
                                          secondsLeft: Int(remaining.rounded(.up)),
                                          progress: countdown.progress(remaining: remaining),
                                          autoplay: autoplayEnabled))
@@ -488,7 +512,7 @@ class PlayerManager: ObservableObject {
   /// overwrite what the user chose.
   private func restoreMediaSelection(for item: AVPlayerItem) {
     guard watchMode == .media, selectionObserver == nil else { return }
-    let titleId = playItem.metadata.id
+    let titleId = Self.watchMetadata(of: playItem).id
     let memory = selectionMemory.selection(forTitle: titleId)
     Task { @MainActor [weak self] in
       let audible = try? await item.asset.loadMediaSelectionGroup(for: .audible)
@@ -559,20 +583,26 @@ class PlayerManager: ObservableObject {
     UserDefaults.standard.object(forKey: Self.autoplayDefaultsKey) as? Bool ?? true
   }
 
-  /// End of the item: mark it watched and, if autoplay is on and the card was not cancelled, continue with the next episode.
+  /// End of the item: mark it watched and, if autoplay is on and the card was not cancelled, continue with the
+  /// next episode. Otherwise the last frame stays and the end card is offered.
   private func handlePlaybackEnded() {
-    guard watchMode == .media else { return }
-    markFinished(playItem, duration: currentDuration)
-    if autoplayEnabled, !nextOfferDismissed, let next = (playItem as? Episode)?.nextEpisode {
-      advance(to: next)
+    if watchMode == .media {
+      markFinished(playItem, duration: currentDuration)
+      if autoplayEnabled, !nextOfferDismissed, let next = upNext {
+        advance(to: next.item)
+        return
+      }
     }
+    let position = player.currentTime().seconds
+    endedAt = position.isFinite ? position : currentDuration
+    playbackEnded = true
   }
 
   /// "Watch now" / "Next episode" on the card.
   func playNextEpisode() {
-    guard watchMode == .media, let next = (playItem as? Episode)?.nextEpisode else { return }
+    guard watchMode == .media, let next = upNext else { return }
     markFinished(playItem, duration: currentDuration)
-    advance(to: next)
+    advance(to: next.item)
   }
 
   /// "Cancel" on the card: hides it and suppresses the automatic switch for this episode.
@@ -581,13 +611,33 @@ class PlayerManager: ObservableObject {
     setNextEpisodeOffer(nil)
   }
 
+  /// "Watch again" on the end card.
+  func replay() {
+    playbackEnded = false
+    nextOfferDismissed = false
+    resumedFrom = nil
+    seekWhenReady(to: 0)
+    player.play()
+  }
+
+  /// The connection is back: retry a failed stream and the catalog lookup of the next episode.
+  func handleNetworkRestored() {
+    if playbackFailed { retryPlayback() }
+    if catalogEpisodes == nil { resolveUpNext() }
+  }
+
+  /// `true` while a series episode is playing (the end card names it accordingly).
+  var isPlayingEpisode: Bool {
+    watchMode == .media && (playItem is Episode || (playItem as? DownloadMeta)?.isEpisode == true)
+  }
+
   /// Continues with `next` in the same player (Picture in Picture and AirPlay keep running).
-  private func advance(to next: Episode) {
+  private func advance(to next: any PlayableItem) {
     itemGeneration += 1
     playItem = next
-    hasNextEpisode = next.nextEpisode != nil
     retryCount = 0
     playbackFailed = false
+    playbackEnded = false
     resumedFrom = nil
     watchMark = nil
     nextOfferDismissed = false
@@ -597,14 +647,137 @@ class PlayerManager: ObservableObject {
     currentURL = url
     replaceItem(url: url, resumeAt: nil)
     refreshQualities()
+    resolveUpNext()
     beginPlayback()
+  }
+
+  // MARK: - Next episode lookup
+
+  /// What plays after the current item and what the card shows about it.
+  private struct UpNext {
+    let item: any PlayableItem
+    let title: String
+    let season: Int?
+    let episode: Int
+    /// Played from disk, so it does not need a connection.
+    let isLocal: Bool
+  }
+
+  /// The catalog successor while it is playable (downloaded, or streamable because we are online),
+  /// otherwise the next downloaded episode.
+  private var upNext: UpNext? {
+    if let catalogNext, catalogNext.isLocal || isOnline { return catalogNext }
+    return downloadedNext
+  }
+
+  private var isOnline: Bool {
+    MainActor.assumeIsolated { NetworkMonitor.shared.isOnline }
+  }
+
+  /// Recomputes the successor of the current item. When the catalog order is unknown (a downloaded episode, or an
+  /// episode opened without its siblings) the show is fetched once in the background and this runs again.
+  private func resolveUpNext() {
+    downloadedNext = nil
+    catalogNext = nil
+    defer { hasNextEpisode = watchMode == .media && upNext != nil }
+    guard watchMode == .media, let current = Self.showPosition(of: playItem) else { return }
+
+    let downloads = availableDownloads()
+    if let file = NextDownloadedEpisode.find(after: current.position, inShow: current.show, among: downloads) {
+      downloadedNext = Self.upNext(for: file.metadata, fallbackTitle: nil)
+    }
+
+    let chained = (playItem as? Episode)?.nextEpisode
+    guard let successor = chained ?? catalogSuccessor(of: current) else {
+      if chained == nil { loadCatalogIfNeeded(show: current.show) }
+      return
+    }
+    guard let season = successor.seasonNumber else { return }
+    let position = EpisodePosition(season: season, episode: successor.number)
+    if let copy = NextDownloadedEpisode.entry(at: position, inShow: current.show, among: downloads) {
+      catalogNext = Self.upNext(for: copy.metadata, fallbackTitle: successor.title)
+    } else {
+      catalogNext = UpNext(item: successor, title: successor.title, season: season, episode: successor.number, isLocal: false)
+    }
+  }
+
+  /// Finished downloads whose files are still on disk.
+  private func availableDownloads() -> [DownloadedFileInfo<DownloadMeta>] {
+    (downloadedFilesDatabase.readData() ?? []).filter { FileManager.default.fileExists(atPath: $0.localFileURL.path) }
+  }
+
+  private func catalogSuccessor(of current: (show: Int, position: EpisodePosition)) -> Episode? {
+    catalogEpisodes?.first { $0.seasonNumber == current.position.season && $0.number == current.position.episode }?.nextEpisode
+  }
+
+  private func loadCatalogIfNeeded(show: Int) {
+    guard catalogEpisodes == nil, !catalogRequested else { return }
+    catalogRequested = true
+    let service = contentService
+    Task { @MainActor [weak self] in
+      do {
+        let item = try await service.fetchDetails(for: "\(show)").item
+        guard let self else { return }
+        self.catalogEpisodes = Self.chainedEpisodes(of: item)
+        self.resolveUpNext()
+      } catch {
+        // Offline or a server hiccup: tried again on the next episode switch or when the connection is back.
+        Logger.app.error("Failed to load the show for the next episode: \(error)")
+        self?.catalogRequested = false
+      }
+    }
+  }
+
+  /// All episodes of `item` in playback order (across seasons), linked through `nextEpisode`.
+  private static func chainedEpisodes(of item: MediaItem) -> [Episode] {
+    let mediaId = item.id
+    let episodes = (item.seasons ?? []).sorted { $0.number < $1.number }.flatMap { season in
+      season.episodes.sorted { $0.number < $1.number }.map { episode -> Episode in
+        episode.seasonNumber = season.number
+        episode.mediaId = mediaId
+        return episode
+      }
+    }
+    for (index, episode) in episodes.enumerated() {
+      episode.nextEpisode = index + 1 < episodes.count ? episodes[index + 1] : nil
+    }
+    return episodes
+  }
+
+  private static func upNext(for meta: DownloadMeta, fallbackTitle: String?) -> UpNext {
+    UpNext(item: meta,
+           title: meta.episodeTitle ?? fallbackTitle ?? "",
+           season: meta.metadata.season,
+           episode: meta.metadata.video ?? 0,
+           isLocal: true)
+  }
+
+  /// Show id and season / episode of a series episode; `nil` for movies and trailers.
+  private static func showPosition(of item: any PlayableItem) -> (show: Int, position: EpisodePosition)? {
+    if let meta = item as? DownloadMeta {
+      guard let position = meta.episodePosition else { return nil }
+      return (meta.groupID, position)
+    }
+    if let episode = item as? Episode, let season = episode.seasonNumber, let show = episode.mediaId {
+      return (show, EpisodePosition(season: season, episode: episode.number))
+    }
+    return nil
+  }
+
+  /// Metadata for the watch-mark API (item id + episode number + season). Downloaded episodes store the episode id
+  /// in `metadata.id`; the API and the audio / subtitle memory need the show id, like a streamed episode sends.
+  private static func watchMetadata(of item: any PlayableItem) -> WatchingMetadata {
+    if let meta = item as? DownloadMeta, meta.isEpisode {
+      return WatchingMetadata(id: meta.id, video: meta.metadata.video, season: meta.metadata.season)
+    }
+    return item.metadata
   }
 
   /// Stores the final position of a finished item and makes sure it is marked as watched.
   /// `toggleWatching` flips the state, so it is only called when the server reports the item as not watched yet.
   private func markFinished(_ item: any PlayableItem, duration: TimeInterval?) {
-    guard finishedItems.insert(item.id).inserted else { return }
-    let meta = item.metadata
+    let meta = Self.watchMetadata(of: item)
+    guard finishedItems.insert(meta).inserted else { return }
     let service = actionsService
     let end = duration ?? (item as? Episode).map { TimeInterval($0.duration) } ?? 0
     Task {
@@ -628,7 +801,7 @@ class PlayerManager: ObservableObject {
   /// is still in flight after an episode switch cannot land on the next episode; the task does not retain `self`.
   func saveWatchMark(time: TimeInterval) {
     guard watchMode == .media, time.isFinite else { return }
-    let meta = playItem.metadata
+    let meta = Self.watchMetadata(of: playItem)
     let service = actionsService
     Task(priority: .utility) {
       do {

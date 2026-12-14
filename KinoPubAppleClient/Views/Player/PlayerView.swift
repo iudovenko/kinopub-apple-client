@@ -35,8 +35,9 @@ struct PlayerView: View {
     }
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
     .animation(.spring(duration: 0.35), value: playerManager.nextEpisodeOffer == nil)
+    .animation(.spring(duration: 0.35), value: showsEndCard)
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
-      if playerManager.playbackFailed { playerManager.retryPlayback() }
+      playerManager.handleNetworkRestored()
     }
 #if os(macOS)
     .toolbar(.hidden, for: .windowToolbar)
@@ -196,11 +197,21 @@ struct PlayerView: View {
     }
   }
 
-  /// "Start over" capsule and "next episode" card, above the native transport bar. Only they take touches.
+  /// The item ended with nothing to continue with (the "next episode" card, if any, takes precedence).
+  private var showsEndCard: Bool {
+    playerManager.playbackEnded && playerManager.nextEpisodeOffer == nil && !playerManager.isPictureInPictureActive
+  }
+
+  /// "Start over" capsule, "next episode" card and end card, above the native transport bar. Only they take touches.
   var bottomOverlays: some View {
     VStack(alignment: .trailing, spacing: 12) {
       Spacer(minLength: 0)
-      if let offer = playerManager.nextEpisodeOffer {
+      if showsEndCard {
+        PlayerEndCard(isEpisode: playerManager.isPlayingEpisode,
+                      onReplay: { playerManager.replay() },
+                      onClose: { dismiss() })
+          .transition(.move(edge: .trailing).combined(with: .opacity))
+      } else if let offer = playerManager.nextEpisodeOffer {
         PlayerNextEpisodeCard(offer: offer,
                               onWatchNow: { playerManager.playNextEpisode() },
                               onCancel: { playerManager.dismissNextEpisodeOffer() })

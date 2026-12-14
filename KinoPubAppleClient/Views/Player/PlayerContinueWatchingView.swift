@@ -116,3 +116,43 @@ struct PlayerNextEpisodeCard: View {
     .accessibilityLabel(Text("Player_NextIn \(offer.secondsLeft)"))
   }
 }
+
+/// Glass card shown when playback reached the end and nothing follows: the last frame and the native controls stay.
+struct PlayerEndCard: View {
+
+  var isEpisode: Bool
+  var onReplay: () -> Void
+  var onClose: () -> Void
+
+  @AccessibilityFocusState private var focused: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text(isEpisode ? "Player_EpisodeEnded" : "Player_PlaybackEnded")
+        .font(.headline)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityFocused($focused)
+      HStack(spacing: 10) {
+        Button(action: onReplay) {
+          Label("Player_WatchAgain", systemImage: "arrow.counterclockwise")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.KinoPub.accent)
+        Button(action: onClose) {
+          Text("Player_Close")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 6)
+        }
+        .buttonStyle(.glass)
+      }
+    }
+    .foregroundStyle(.white)
+    .padding(16)
+    .frame(maxWidth: 420, alignment: .leading)
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    .accessibilityElement(children: .contain)
+    .onAppear { focused = true }
+  }
+}
