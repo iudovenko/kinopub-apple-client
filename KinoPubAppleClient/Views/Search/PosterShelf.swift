@@ -1,0 +1,61 @@
+//
+//  PosterShelf.swift
+//  KinoPubAppleClient
+//
+
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+import KinoPubLogging
+import OSLog
+
+
+/// Titled horizontal row of posters. `route` makes it usable in any navigation stack (Search and Main register
+/// different route types). `isPlaceholder` shows skeleton posters that cannot be tapped.
+struct PosterShelf<Route: Hashable>: View {
+  @Environment(\.horizontalSizeClass) private var sizeClass
+  let title: LocalizedStringKey?
+  var subtitle: Text?
+  let items: [MediaItem]
+  var isPlaceholder = false
+  let route: (MediaItem) -> Route
+
+  init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
+       route: @escaping (MediaItem) -> Route) {
+    self.title = title
+    self.subtitle = subtitle
+    self.items = items
+    self.isPlaceholder = isPlaceholder
+    self.route = route
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if let title { ShelfHeader(title: title, subtitle: subtitle) }
+      ScrollView(.horizontal, showsIndicators: false) {
+        LazyHStack(alignment: .top, spacing: 14) {
+          ForEach(items) { item in
+            if isPlaceholder {
+              poster(item)
+            } else {
+              NavigationLink(value: route(item)) { poster(item) }
+                .buttonStyle(.plain)
+            }
+          }
+        }
+        .padding(.horizontal, 16)
+      }
+      .scrollClipDisabled()
+      .scrollDisabled(isPlaceholder)
+      .accessibilityHidden(isPlaceholder)
+    }
+    .padding(.bottom, 12)
+  }
+
+  private func poster(_ item: MediaItem) -> some View {
+    ContentItemView(mediaItem: item)
+      .containerRelativeFrame(.horizontal) { length, _ in
+        min(max(length / (sizeClass == .compact ? 2.8 : 6.5), 120), 200)
+      }
+  }
+}
