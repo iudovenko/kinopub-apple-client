@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 70;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -33,30 +33,18 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		CC9B00012C0000000000A003 /* Exceptions for "KinoPubAppleClient" folder in "KinoPubAppleClient" target */ = {
+		CC9B00012C0000000000A003 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				Resources/KinoPubAppleClient.entitlements,
 			);
 			target = CC88E1E02A6586E600E9387F /* KinoPubAppleClient */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		CC9B00012C0000000000A001 /* KinoPubAppleClient */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				CC9B00012C0000000000A003 /* Exceptions for "KinoPubAppleClient" folder in "KinoPubAppleClient" target */,
-			);
-			path = KinoPubAppleClient;
-			sourceTree = "<group>";
-		};
-		CC9B00012C0000000000A002 /* KinoPubAppleClientUITests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = KinoPubAppleClientUITests;
-			sourceTree = "<group>";
-		};
+		CC9B00012C0000000000A001 /* KinoPubAppleClient */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (CC9B00012C0000000000A003 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = KinoPubAppleClient; sourceTree = "<group>"; };
+		CC9B00012C0000000000A002 /* KinoPubAppleClientUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = KinoPubAppleClientUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -532,9 +520,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		CC71E7032A6DD119004AFB3F /* KinoPubBackend */ = {

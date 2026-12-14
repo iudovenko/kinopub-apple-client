@@ -69,14 +69,14 @@ struct AppContext: AppContextProtocol {
                                                accessTokenService: accessTokenService)
     return AppContext(configuration: configuration,
                       authService: authService,
-                      contentService: VideoContentServiceImpl(apiClient: apiClient),
+                      contentService: VideoContentServiceImpl(apiClient: apiClient, isWriteBlocked: { ReadOnlyGuards.isEnabled }),
                       accessTokenService: accessTokenService,
                       userService: UserServiceImpl(apiClient: apiClient),
                       keychainStorage: keychainStorage,
                       fileSaver: fileSaver,
                       downloadManager: downloadManager,
                       downloadedFilesDatabase: downloadedFilesDatabase,
-                      actionsService: UserActionsServiceImpl(apiClient: apiClient))
+                      actionsService: UserActionsServiceImpl(apiClient: apiClient, isWriteBlocked: { ReadOnlyGuards.isEnabled }))
   }()
   
   // MARK: - API Client building

@@ -8,60 +8,64 @@
 import Foundation
 import KinoPubBackend
 
-final class VideoContentServiceImpl: VideoContentService {
+public final class VideoContentServiceImpl: VideoContentService {
 
   private var apiClient: APIClient
 
-  init(apiClient: APIClient) {
+  /// Debug hook: when it returns `true`, calls that change the user's account are skipped.
+  private let isWriteBlocked: @Sendable () -> Bool
+
+  public init(apiClient: APIClient, isWriteBlocked: @escaping @Sendable () -> Bool = { false }) {
     self.apiClient = apiClient
+    self.isWriteBlocked = isWriteBlocked
   }
 
-  func fetch(shortcut: MediaShortcut, contentType: MediaType, page: Int?) async throws -> PaginatedData<MediaItem> {
+  public func fetch(shortcut: MediaShortcut, contentType: MediaType, page: Int?) async throws -> PaginatedData<MediaItem> {
     let request = ShortcutItemsRequest(shortcut: shortcut, contentType: contentType, page: page)
     let response = try await apiClient.performRequest(with: request,
                                                       decodingType: PaginatedData<MediaItem>.self)
     return response
   }
 
-  func search(query: String?, page: Int?) async throws -> PaginatedData<MediaItem> {
+  public func search(query: String?, page: Int?) async throws -> PaginatedData<MediaItem> {
     let request = SearchItemsRequest(contentType: nil, page: page, query: query)
     let response = try await apiClient.performRequest(with: request,
                                                       decodingType: PaginatedData<MediaItem>.self)
     return response
   }
 
-  func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem> {
+  public func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem> {
     let request = ItemDetailsRequest(id: id)
     let response = try await apiClient.performRequest(with: request,
                                                       decodingType: SingleItemData<MediaItem>.self)
     return response
   }
   
-  func fetchHistory() async throws -> [HistoryEntry] {
+  public func fetchHistory() async throws -> [HistoryEntry] {
     let response = try await apiClient.performRequest(with: HistoryRequest(), decodingType: HistoryResponse.self)
     return response.history
   }
 
-  func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry] {
+  public func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry] {
     let request = HistoryRequest(page: page, perPage: perPage)
     return try await apiClient.performRequest(with: request, decodingType: HistoryResponse.self).history
   }
 
-  func fetchBookmarks() async throws -> ArrayData<Bookmark> {
+  public func fetchBookmarks() async throws -> ArrayData<Bookmark> {
     let request = BookmarksRequest()
     let response = try await apiClient.performRequest(with: request,
                                                       decodingType: ArrayData<Bookmark>.self)
     return response
   }
   
-  func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
+  public func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
     let request = BookmarkItemsRequest(id: id)
     let response = try await apiClient.performRequest(with: request,
                                                       decodingType: ArrayData<MediaItem>.self)
     return response
   }
 
-  func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership] {
+  public func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership] {
     async let folders = apiClient.performRequest(with: BookmarksRequest(), decodingType: ArrayData<Bookmark>.self)
     async let containing = apiClient.performRequest(with: ItemBookmarkFoldersRequest(itemId: itemId),
                                                     decodingType: ItemBookmarkFoldersResponse.self)
@@ -69,25 +73,25 @@ final class VideoContentServiceImpl: VideoContentService {
   }
 
   @discardableResult
-  func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool? {
-    guard !ReadOnlyGuards.isEnabled else { return nil }
+  public func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool? {
+    guard !isWriteBlocked() else { return nil }
     let request = ToggleBookmarkItemRequest(itemId: itemId, folderId: folderId)
     return try await apiClient.performRequest(with: request, decodingType: ToggleBookmarkResponse.self).isMember
   }
 
   // MARK: - Search / Discover
 
-  func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage {
+  public func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage {
     let request = SearchItemsRequest(contentType: type, page: page, query: query)
     return try await apiClient.performRequest(with: request, decodingType: ItemsPage.self)
   }
 
-  func fetchShelf(shortcut: MediaShortcut, type: MediaType?) async throws -> ItemsPage {
+  public func fetchShelf(shortcut: MediaShortcut, type: MediaType?) async throws -> ItemsPage {
     let request = ShortcutItemsRequest(shortcut: shortcut, contentType: type)
     return try await apiClient.performRequest(with: request, decodingType: ItemsPage.self)
   }
 
-  func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
+  public func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
                      sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage {
     try await withSortFallback(sort: sort?.rawValue, descending: descending) { sortValue in
       let request = DiscoverItemsRequest(type: type, genreIds: genreIds, countryIds: countryIds, year: year,
@@ -96,28 +100,28 @@ final class VideoContentServiceImpl: VideoContentService {
     } isEmpty: { $0.items.isEmpty && (page ?? 1) == 1 }
   }
 
-  func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage {
+  public func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage {
     try await withSortFallback(sort: sort.rawValue, descending: descending) { sortValue in
       let request = CollectionsRequest(title: title, sort: sortValue, page: page)
       return try await self.apiClient.performRequest(with: request, decodingType: CollectionsPage.self)
     } isEmpty: { $0.items.isEmpty && (page ?? 1) == 1 }
   }
 
-  func fetchCollection(id: Int, page: Int?) async throws -> CollectionView {
+  public func fetchCollection(id: Int, page: Int?) async throws -> CollectionView {
     try await apiClient.performRequest(with: CollectionViewRequest(id: id, page: page), decodingType: CollectionView.self)
   }
 
-  func fetchSimilar(to id: Int) async throws -> [MediaItem] {
+  public func fetchSimilar(to id: Int) async throws -> [MediaItem] {
     try await apiClient.performRequest(with: SimilarItemsRequest(id: id), decodingType: ItemsPage.self).items
   }
 
-  func fetchGenres() async throws -> [DiscoverGenre] {
+  public func fetchGenres() async throws -> [DiscoverGenre] {
     // The catalog also lists music genres (Chillout, Hip-Hop...), which have no place next to movies and series.
     try await apiClient.performRequest(with: GenresRequest(), decodingType: GenresResponse.self).items
       .filter { $0.type != "music" }
   }
 
-  func fetchCountries() async throws -> [Country] {
+  public func fetchCountries() async throws -> [Country] {
     try await apiClient.performRequest(with: CountriesRequest(), decodingType: CountriesResponse.self).items
   }
 

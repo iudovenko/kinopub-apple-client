@@ -8,27 +8,31 @@
 import Foundation
 import KinoPubBackend
 
-final class UserActionsServiceImpl: UserActionsService {
+public final class UserActionsServiceImpl: UserActionsService {
   
   private var apiClient: APIClient
   
-  init(apiClient: APIClient) {
+  /// Debug hook: when it returns `true`, calls that change the user's account are skipped.
+  private let isWriteBlocked: @Sendable () -> Bool
+
+  public init(apiClient: APIClient, isWriteBlocked: @escaping @Sendable () -> Bool = { false }) {
     self.apiClient = apiClient
+    self.isWriteBlocked = isWriteBlocked
   }
   
-  func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws {
-    guard !ReadOnlyGuards.isEnabled else { return }
+  public func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws {
+    guard !isWriteBlocked() else { return }
     let request = MarkTimeRequest(id: id, time: time, video: video, season: season)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
   
-  func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData {
+  public func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData {
     let request = GetWatchingDataRequest(id: id, video: video, season: season)
     return try await apiClient.performRequest(with: request, decodingType: WatchData.self)
   }
   
-  func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
-    guard !ReadOnlyGuards.isEnabled else { return }
+  public func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
+    guard !isWriteBlocked() else { return }
     let request = ToggleWatchingRequest(id: id, video: video, season: season)
     _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
   }
