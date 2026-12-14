@@ -72,9 +72,8 @@ final class VisualSmokeTests: KinoPubUITestCase {
     let sleep = element("player.sleepTimer", in: app)
     XCTAssertTrue(sleep.waitForExistence(timeout: uiTimeout), "Нет кнопки таймера сна")
     assertVisibleControl(sleep, minContrast: 25, name: "Таймер сна")
-    let back = app.buttons["player.back"].firstMatch
-    XCTAssertTrue(back.waitForExistence(timeout: uiTimeout), "Нет кнопки «Назад»")
-    assertVisibleControl(back, minContrast: 25, name: "Назад")
+    // The native close button replaces our former back button: it must be there.
+    XCTAssertTrue(app.buttons["Закрыть"].firstMatch.waitForExistence(timeout: uiTimeout), "Нет нативной кнопки «Закрыть»")
     // Quality and autoplay only exist for streams / when a next episode is known: check them when present.
     for (id, name) in [("player.quality", "Качество"), ("player.autoplay", "Автоплей")] {
       let control = app.descendants(matching: .any).matching(identifier: id).firstMatch

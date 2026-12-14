@@ -72,6 +72,7 @@ final class AuthState {
           await MainActor.run {
             userState = .unauthorized
             shouldShowAuthentication = true
+            RecommendationsStore.wipePersisted()
             Logger.app.debug("Failed to refresh token, auth state: unauthorized")
           }
           return
@@ -99,6 +100,7 @@ final class AuthState {
   /// Logs out the user.
   func logout() {
     authService.logout()
+    RecommendationsStore.wipePersisted()
     userState = .unauthorized
     shouldShowAuthentication = true
   }

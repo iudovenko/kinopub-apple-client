@@ -34,7 +34,7 @@ struct PlayerView: View {
       videoPlayer
         .ignoresSafeArea()
       Group {
-        backButton
+        // No own back button: AVKit's native close button (top left) already closes the player.
         topTrailingControls
       }
       // Using our controls counts as activity too (taps on them do not reach the video view).
@@ -173,34 +173,14 @@ struct PlayerView: View {
     }
   }
 
-  var backButton: some View {
-    HStack(alignment: .top) {
-      Button(action: { dismiss() }, label: {
-        // A glass circle keeps the glyph readable over bright video; shown and hidden with the other controls.
-        Image(systemName: "chevron.backward")
-          .font(.title3.weight(.semibold))
-          .frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
-          .contentShape(Circle())
-      })
-      .accessibilityLabel("Player_Back")
-      .accessibilityIdentifier("player.back")
-      .buttonStyle(.plain)
-      // Clear of AVKit's own top-left buttons (close / Picture in Picture), which it lays out from the same corner.
-      .padding(.leading, 128)
-      .padding(.top, 12)
-      Spacer()
-    }
-    .fixedSize(horizontal: false, vertical: true)
-  }
-  
-  /// Quality menu and autoplay switch. Audio / subtitle menus stay native.
+  /// Autoplay switch, sleep timer and quality menu. Audio / subtitle menus stay native.
   var topTrailingControls: some View {
     GlassEffectContainer(spacing: 12) {
       HStack(spacing: 12) {
+        // Autoplay sits leftmost: on the right it ran into AVKit's own buttons.
+        autoplayButton
         sleepTimerMenu
         qualityMenu
-        autoplayButton
       }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -212,7 +192,7 @@ struct PlayerView: View {
   /// Sleep timer: fixed durations, "until the end of the episode / movie" and off.
   var sleepTimerMenu: some View {
     Menu {
-      ForEach([15, 30, 60], id: \.self) { minutes in
+      ForEach([10, 15, 20, 30, 60], id: \.self) { minutes in
         Button { playerManager.setSleepTimer(.minutes(minutes)) } label: {
           Text("Player_SleepTimer_Minutes \(minutes)")
         }

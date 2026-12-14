@@ -11,8 +11,8 @@ import OSLog
 
 
 /// One personalised shelf; the "why" line is derived from `kind`.
-struct RecommendationShelf: Identifiable, Equatable {
-  enum Kind: Equatable {
+struct RecommendationShelf: Identifiable, Equatable, Codable {
+  enum Kind: Equatable, Codable {
     /// `/v1/items/similar` of a watched title ("Because you watched X").
     case similar(sourceTitle: String)
     /// On-device genre taste profile turned into a `/v1/items` query.
@@ -31,6 +31,26 @@ struct RecommendationShelf: Identifiable, Equatable {
       return Text("Reco_Taste_Why \(ListFormatter.localizedString(byJoining: genres))")
     }
   }
+}
+
+/// Random id of the current login (not derived from the account). The saved recommendations carry it, so another
+/// account, or the same one after a sign-out, never sees them.
+enum RecoAccountEpoch {
+  private static let key = "recoAccountEpoch"
+  static func current() -> String {
+    if let existing = UserDefaults.standard.string(forKey: key) { return existing }
+    let new = UUID().uuidString
+    UserDefaults.standard.set(new, forKey: key)
+    return new
+  }
+  static func renew() { UserDefaults.standard.set(UUID().uuidString, forKey: key) }
+  static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+}
+
+/// Writes snapshots in order, off the main actor.
+private actor RecoCacheWriter {
+  func write(_ data: Data, to storage: RecommendationsCacheStorage) { try? storage.write(data) }
+  func clear(_ storage: RecommendationsCacheStorage) { storage.remove() }
 }
 
 /// Where the shelves are shown: the Search browse feed shows all of them, Main a single "You might like" row.
@@ -55,6 +75,12 @@ final class RecommendationsStore {
   /// Extra titles per kind for the Main switch when the session shelves have too few of that kind.
   private(set) var topUps: [ContentKind: [MediaItem]] = [:]
   private var tasteProfile: TasteProfile?
+  /// The top-up needs the taste profile, which a cached start does not have until the recomputation finishes.
+  var hasTasteProfile: Bool { tasteProfile != nil }
+  private let cacheStorage: RecommendationsCacheStorage = FileRecommendationsCacheStorage()
+  private let cacheWriter = RecoCacheWriter()
+  /// Set when the disk snapshot was read for the current login; nil before and after a sign-out.
+  private var accountKey: String?
   private var watchedIds: Set<Int> = []
   /// First computation in progress for a user with history: show a skeleton row.
   private(set) var showsPlaceholder = false
@@ -83,10 +109,38 @@ final class RecommendationsStore {
   }
 
   func load(content: VideoContentService) async {
+    hydrateFromDisk()
     guard !loaded else { return }
     if let retryAfter, Date() < retryAfter { return }
     await run(content: content, force: false)
   }
+
+  /// First authorised call of a launch: show the last saved shelves at once. A snapshot younger than two hours also
+  /// skips the recomputation; an older one is shown and recomputed in the background without a skeleton.
+  private func hydrateFromDisk() {
+    guard accountKey == nil else { return }
+    let key = RecoAccountEpoch.current()
+    accountKey = key
+    guard shelves.isEmpty,
+          let snapshot = RecommendationsCache<RecommendationShelf>(storage: cacheStorage).load(accountKey: key),
+          !snapshot.shelves.isEmpty else { return }
+    shelves = snapshot.shelves
+    if !RecommendationsCachePolicy.needsRecompute(savedAt: snapshot.savedAt) {
+      loaded = true
+    }
+    Logger.app.info("Recommendations: \(snapshot.shelves.count, privacy: .public) shelves from the saved snapshot")
+  }
+
+  /// Removes the saved snapshot and forgets the login id (sign-out).
+  nonisolated static func wipePersisted() {
+    FileRecommendationsCacheStorage().remove()
+    RecoAccountEpoch.forget()
+  }
+
+  #if DEBUG
+  /// `-clearRecoCache YES`: drops only the file so UI tests start repeatably; the login stays.
+  nonisolated static func wipeDiskCache() { FileRecommendationsCacheStorage().remove() }
+  #endif
 
   /// Pull-to-refresh. The current shelves stay until the new ones are ready.
   func refresh(content: VideoContentService) async {
@@ -112,6 +166,7 @@ final class RecommendationsStore {
     showsPlaceholder = false
     loaded = false
     retryAfter = nil
+    accountKey = nil
   }
 
   /// Everything the session shelves hold, narrowed to `kind` (plus the top-up when it was needed).
@@ -225,6 +280,18 @@ final class RecommendationsStore {
     showsPlaceholder = false
     loaded = true
     retryAfter = nil
+    persist(shelves)
+  }
+
+  /// Saves the result for the next launch (an empty result removes the snapshot).
+  private func persist(_ shelves: [RecommendationShelf]) {
+    guard let key = accountKey else { return }
+    let storage = cacheStorage
+    if shelves.isEmpty {
+      Task { await cacheWriter.clear(storage) }
+    } else if let data = RecommendationsCache<RecommendationShelf>.encode(shelves, accountKey: key) {
+      Task { await cacheWriter.write(data, to: storage) }
+    }
   }
 
   private func fail(generation: Int) {

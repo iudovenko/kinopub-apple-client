@@ -1269,6 +1269,23 @@
         }
       }
     },
+    "NewEpisodes_Hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше не показывать"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't show again"
+          }
+        }
+      }
+    },
     "Continue_Hide" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1292,13 +1309,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показать скрытые в «Продолжить»"
+            "value" : "Показать скрытые на главной"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show hidden in Continue Watching"
+            "value" : "Show hidden titles on Home"
           }
         }
       }
@@ -1309,13 +1326,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Скрытые карточки вернутся сами, если вы продолжите просмотр"
+            "value" : "Скрытые из «Продолжить» вернутся сами, если вы продолжите просмотр. Скрытые из «Новых серий» — только после сброса."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hidden titles come back automatically when you keep watching"
+            "value" : "Titles hidden from Continue Watching come back when you keep watching; those hidden from New Episodes only after a reset."
           }
         }
       }

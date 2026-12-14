@@ -72,6 +72,7 @@ class AuthModel {
     Logger.app.debug("request token...")
     do {
       try await authService.fetchToken(by: response)
+      RecoAccountEpoch.renew()
       authState.userState = .authorized
       authState.shouldShowAuthentication = false
       Logger.app.debug("token requested")

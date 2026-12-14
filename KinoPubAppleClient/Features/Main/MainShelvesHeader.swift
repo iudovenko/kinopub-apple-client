@@ -12,14 +12,15 @@ struct MainShelvesHeader: View {
   let content: VideoContentService
   let actions: UserActionsService
   let reloadToken: Int
-  let onContinue: (ContinueItem) -> Void
+  let onContinue: (ContinueItem) async -> Void
 
   var body: some View {
     ContinueWatchingView(model: continueModel, content: content, actions: actions, reloadToken: reloadToken, onOpen: onContinue)
-    TonightCard(content: content)
     NewEpisodesShelf(content: content, actions: actions, reloadToken: reloadToken,
                      hiddenIds: Set(continueModel.items.map(\.id)))
     // "You might like": one shelf from the shared session cache, with the All / Movies / Series switch.
     RecommendedForYouShelf(content: content)
+    // Rarely useful, so it sits last, right above the catalog.
+    TonightCard(content: content)
   }
 }

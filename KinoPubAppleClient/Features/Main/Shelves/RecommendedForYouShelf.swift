@@ -25,7 +25,7 @@ struct RecommendedForYouShelf: View {
         .task(id: isAuthorized) {
           if isAuthorized { await store.load(content: content) } else { store.reset() }
         }
-        .task(id: TopUpKey(kind: kind, ready: !store.shelves.isEmpty)) {
+        .task(id: TopUpKey(kind: kind, ready: !store.shelves.isEmpty, hasProfile: store.hasTasteProfile)) {
           await store.topUp(kind: kind, content: content)
         }
       if store.showsPlaceholder {
@@ -69,5 +69,6 @@ struct RecommendedForYouShelf: View {
   private struct TopUpKey: Hashable {
     let kind: ContentKind
     let ready: Bool
+    let hasProfile: Bool
   }
 }

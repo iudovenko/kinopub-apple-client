@@ -61,3 +61,23 @@ public enum NewEpisodesResolver {
     return updatedAt > lastSeen
   }
 }
+
+/// Shows the user removed from «Новые серии». Permanent until a manual reset: a dropped show keeps getting new
+/// episodes, so anything that brought it back on its own would return it every week. Local only; the store is the
+/// same class as the «Продолжить» one but with its own key, so the two shelves stay independent.
+public enum NewEpisodesHidden {
+  public static let key = "newEpisodesHidden.v1"
+
+  public static func store(_ defaults: UserDefaults = .standard) -> ContinueHiddenStore {
+    UserDefaultsContinueHiddenStore(defaults: defaults, key: key)
+  }
+
+  public static func mark(now: Date) -> ContinueHiddenMark {
+    ContinueHiddenMark(lastSeen: nil, time: nil, season: nil, episode: nil, hiddenAt: now)
+  }
+
+  /// Drops hidden ids (order kept) and then takes `max`, so hidden shows do not use up candidate slots.
+  public static func candidates(order: [Int], hidden: Set<Int>, max: Int) -> [Int] {
+    Array(order.filter { !hidden.contains($0) }.prefix(max))
+  }
+}

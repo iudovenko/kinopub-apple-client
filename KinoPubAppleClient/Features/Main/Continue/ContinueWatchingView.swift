@@ -27,8 +27,32 @@ struct ContinueItem: Identifiable, Hashable {
 }
 
 extension Notification.Name {
-  /// Posted when the hidden «Продолжить» cards were reset, so the strip reloads.
+  /// Posted when the hidden titles on Home were reset, so «Продолжить» and «Новые серии» reload.
   static let continueHiddenChanged = Notification.Name("continueHiddenChanged")
+}
+
+/// Title details of the first «Продолжить» cards, loaded in the background so a tap starts the player at once
+/// instead of waiting for `/items/{id}` (slow on a flaky backend). In memory only; short-lived.
+@MainActor
+final class ContinueDetailsCache {
+  static let shared = ContinueDetailsCache()
+  private var entries: [Int: (item: MediaItem, at: Date)] = [:]
+  private static let lifetime: TimeInterval = 15 * 60
+
+  func item(for id: Int) -> MediaItem? {
+    guard let entry = entries[id], Date().timeIntervalSince(entry.at) < Self.lifetime else { return nil }
+    return entry.item
+  }
+
+  func store(_ item: MediaItem) { entries[item.id] = (item, Date()) }
+
+  /// The first few cards, one at a time (the backend answers 502/504 under bursts); already cached ones are skipped.
+  func prefetch(_ items: [ContinueItem], content: VideoContentService, limit: Int = 4) async {
+    for entry in items.prefix(limit) where self.item(for: entry.id) == nil {
+      if Task.isCancelled { return }
+      if let loaded = try? await content.fetchDetails(for: "\(entry.id)").item { store(loaded) }
+    }
+  }
 }
 
 /// What forces the row to reload: a pull to refresh, or the full screen player closing (positions changed).
@@ -46,10 +70,21 @@ final class ContinueWatchingModel {
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false
   private var loadedToken = ContinueReloadKey()
+  /// The card being opened (details are loading): shows a spinner and ignores further taps.
+  private(set) var openingId: Int?
+  private var prefetchTask: Task<Void, Never>?
   private let hidden: ContinueHiddenStore
 
   init(hidden: ContinueHiddenStore = UserDefaultsContinueHiddenStore()) {
     self.hidden = hidden
+  }
+
+  /// Runs `open` while marking the card busy; a second tap during that time does nothing.
+  func opening(_ item: ContinueItem, _ open: (ContinueItem) async -> Void) async {
+    guard openingId == nil else { return }
+    openingId = item.id
+    defer { openingId = nil }
+    await open(item)
   }
 
   /// Hides a card on this device only (the server history is untouched). It returns by itself once the user
@@ -97,6 +132,11 @@ final class ContinueWatchingModel {
     hidden.unhide(revived)
     let unique = visible.prefix(12)
     items = unique.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }
+    // Start loading the details of the first cards now, next to the slower per-show checks below, so a tap on a
+    // card finds them ready.
+    let firstCards = Array(items)
+    prefetchTask?.cancel()
+    prefetchTask = Task { await ContinueDetailsCache.shared.prefetch(firstCards, content: content) }
 
     // Series: if the last episode is finished, offer the next one.
     for entry in unique where entry.isSeries {
@@ -107,6 +147,8 @@ final class ContinueWatchingModel {
     }
     if Task.isCancelled { return }
     await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions)
+    if Task.isCancelled { return }
+    await ContinueDetailsCache.shared.prefetch(items, content: content)
   }
 
   /// Movies: hide the finished ones among the shown, then add started movies from `/watching/movies` that the
@@ -179,7 +221,7 @@ struct ContinueWatchingView: View {
   let actions: UserActionsService
   /// Changes when the parent screen is pulled to refresh.
   var reloadToken: Int = 0
-  let onOpen: (ContinueItem) -> Void
+  let onOpen: (ContinueItem) async -> Void
 
   private var reloadKey: ContinueReloadKey {
     ContinueReloadKey(refresh: reloadToken, playerDismissals: navigationState.playerDismissals)
@@ -228,7 +270,7 @@ struct ContinueWatchingView: View {
   }
 
   private func card(_ item: ContinueItem) -> some View {
-    Button { onOpen(item) } label: {
+    Button { Task { await model.opening(item, onOpen) } } label: {
       VStack(alignment: .leading, spacing: 6) {
         Color(uiColor: .secondarySystemFill)
           .aspectRatio(16.0 / 9.0, contentMode: .fit)
@@ -242,10 +284,15 @@ struct ContinueWatchingView: View {
             }
           }
           .overlay {
-            Image(systemName: "play.fill")
-              .font(.title3)
-              .padding(14)
-              .background(.ultraThinMaterial, in: Circle())
+            Group {
+              if model.openingId == item.id {
+                ProgressView()
+              } else {
+                Image(systemName: "play.fill").font(.title3)
+              }
+            }
+            .padding(14)
+            .background(.ultraThinMaterial, in: Circle())
           }
           .overlay(alignment: .bottom) {
             if let progress = item.progress, progress > 0 {

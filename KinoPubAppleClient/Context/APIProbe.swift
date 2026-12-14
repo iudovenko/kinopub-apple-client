@@ -64,9 +64,18 @@ enum APIProbe {
           return nil
         }
       }
-      let movies = await call("watching movies", "/v1/watching/movies")
-      for m in movies?["items"]?.array ?? [] {
-        if case .number(let n)? = m["id"] { _ = await call("watch mark", "/v1/watching", ["id": "\(Int(n))"]) }
+      func timed(_ title: String, _ path: String, _ query: [String: Any] = [:]) async -> JSON? {
+        let t0 = Date()
+        let r = try? await client.performRequest(with: Get(path: path, query: query), decodingType: JSON.self)
+        out += String(format: "TIMING %@ %@ -> %.2fs %@\n", title, path, Date().timeIntervalSince(t0), r == nil ? "FAILED" : "ok")
+        return r
+      }
+      let hist = await timed("history", "/v1/history", ["perpage": "40"])
+      var ids: [Int] = []
+      for h in hist?["history"]?.array ?? [] { if let id = h["item"]?["id"]?.int, !ids.contains(id) { ids.append(id) } }
+      for id in ids.prefix(4) {
+        _ = await timed("details", "/v1/items/\(id)", [:])
+        _ = await timed("watch mark", "/v1/watching", ["id": "\(id)"])
       }
       let url = URL.documentsDirectory.appending(path: "api-probe.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8)

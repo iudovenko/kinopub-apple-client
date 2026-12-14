@@ -44,12 +44,21 @@ public class APIClient {
   /// with a short exponential backoff. The backend is known to return 5xx HTML pages and to be slow at times.
   private func send(_ request: URLRequest, isIdempotent: Bool) async throws -> (Data, URLResponse) {
     var attempt = 0
+    var retriedUnauthorized = false
     while true {
       do {
         let result = try await session.data(for: request)
-        if isIdempotent, attempt < maxRetries, Self.isTransient(statusCode: (result.1 as? HTTPURLResponse)?.statusCode) {
+        let status = (result.1 as? HTTPURLResponse)?.statusCode
+        if isIdempotent, attempt < maxRetries, Self.isTransient(statusCode: status) {
           attempt += 1
           try await Task.sleep(nanoseconds: UInt64(attempt) * 1_000_000_000)
+          continue
+        }
+        // The server sometimes answers a single call with 401 "unauthorized" on a perfectly valid token (the next
+        // identical call succeeds). One retry for reads; a truly rejected token still fails after about a second.
+        if isIdempotent, status == 401, !retriedUnauthorized, !Task.isCancelled {
+          retriedUnauthorized = true
+          try await Task.sleep(nanoseconds: 1_000_000_000)
           continue
         }
         return result

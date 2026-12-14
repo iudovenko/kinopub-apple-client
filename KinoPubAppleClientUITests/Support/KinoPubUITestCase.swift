@@ -29,16 +29,32 @@ class KinoPubUITestCase: XCTestCase {
     return app
   }
 
-  /// Sidebar cell on a landscape iPad, tab bar button otherwise.
+  /// Sidebar cell on a landscape iPad, tab bar button otherwise. The system remembers whether the sidebar was left
+  /// collapsed (tabs then sit in the top capsule and «Загрузки» / «Закладки» only appear under the sidebar toggle),
+  /// so a tab that is not visible is looked for after opening the sidebar.
   func openTab(_ title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-    let cell = app.cells[title].firstMatch
-    if cell.waitForExistence(timeout: uiTimeout) {
-      cell.tap()
-      return
+    func tryOpen(timeout: TimeInterval) -> Bool {
+      let cell = app.cells[title].firstMatch
+      if cell.waitForExistence(timeout: timeout) { cell.tap(); return true }
+      let button = app.buttons[title].firstMatch
+      if button.waitForExistence(timeout: 1) { button.tap(); return true }
+      return false
     }
-    let button = app.buttons[title].firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: uiTimeout), "Нет вкладки «\(title)»", file: file, line: line)
-    button.tap()
+    if tryOpen(timeout: 3) { return }
+    let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'панел' OR label CONTAINS[c] 'sidebar' OR identifier CONTAINS[c] 'sidebar'")).firstMatch
+    if toggle.waitForExistence(timeout: 3) {
+      toggle.tap()
+      for query in [app.cells, app.buttons, app.staticTexts] {
+        let match = query.matching(NSPredicate(format: "label == %@ OR identifier == %@", title, title)).firstMatch
+        if match.waitForExistence(timeout: 3) {
+          match.tap()
+          // Close the sidebar again so the content is visible.
+          if toggle.exists { toggle.tap() }
+          return
+        }
+      }
+    }
+    XCTFail("Нет вкладки «\(title)»", file: file, line: line)
   }
 
   func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

@@ -429,6 +429,18 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertLessThan(back, forward - 5, "Двойной тап слева не перемотал назад: \(forward) → \(back)")
   }
 
+  /// The native AVKit close button (top left) closes the player and returns to the screen it was opened from.
+  func testNativeCloseButtonClosesPlayer() throws {
+    let app = launchApp(["-simulateOffline", "YES"])
+    let player = try openDownloadedParksEpisode(in: app)
+    revealControls(player: player, in: app)
+    let close = app.buttons["Закрыть"].firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: uiTimeout), "Нет нативной кнопки «Закрыть»")
+    close.tap()
+    XCTAssertTrue(waitUntil(timeout: 20) { !player.exists }, "Плеер не закрылся нативным крестиком")
+    XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
+  }
+
   /// The sleep timer (scaled to 1 s per minute) pauses playback.
   func testSleepTimerPausesPlayback() throws {
     let app = launchApp(["-simulateOffline", "YES", "-sleepTimerSecondsPerMinute", "1"])
@@ -437,6 +449,9 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let menu = element("player.sleepTimer", in: app)
     XCTAssertTrue(menu.waitForExistence(timeout: uiTimeout), "Нет кнопки таймера сна")
     menu.tap()
+    for minutes in [10, 15, 20, 30, 60] {
+      XCTAssertTrue(app.buttons["\(minutes) мин"].firstMatch.waitForExistence(timeout: uiTimeout), "Нет пункта «\(minutes) мин» в таймере сна")
+    }
     let option = app.buttons["15 мин"].firstMatch
     XCTAssertTrue(option.waitForExistence(timeout: uiTimeout), "Нет пункта «15 мин»")
     option.tap()
@@ -517,6 +532,86 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let empty = app.staticTexts["main.reco.empty"].firstMatch
     XCTAssertTrue(waitUntil(timeout: networkTimeout) { shelf.exists || empty.exists },
                   "После переключения на «Сериалы» нет ни полки, ни сообщения «пусто»")
+  }
+
+  /// Scrolling the Main feed down and back up must not replace a loaded «Вам может понравиться» shelf with skeletons.
+  func testRecommendationsSurviveScrollingAway() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let shelf = app.descendants(matching: .any).matching(identifier: "main.reco.shelf").firstMatch
+    let picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
+    guard picker.waitForExistence(timeout: networkTimeout) || scrollMainUntil(picker, in: app) else {
+      throw XCTSkip("Нет рекомендаций (пустая история или бэкенд недоступен)")
+    }
+    XCTAssertTrue(shelf.waitForExistence(timeout: uiTimeout), "Полка не показана до прокрутки")
+    for _ in 0..<6 { app.swipeUp() }
+    for _ in 0..<10 { app.swipeDown() }
+    // The shelf is below the strip: scroll a little until it is on screen again.
+    XCTAssertTrue(picker.exists || scrollMainUntil(picker, in: app), "Переключатель рекомендаций пропал после прокрутки")
+    XCTAssertTrue(shelf.waitForExistence(timeout: 3), "После прокрутки вниз-вверх полка заменилась скелетами")
+  }
+
+  /// The recommendations computation takes a minute or more; after one successful launch the shelf must show up
+  /// from the saved snapshot within seconds of the next launch.
+  func testRecommendationsShownFromCacheOnRelaunch() throws {
+    var app = launchApp(["-clearRecoCache", "YES"])
+    openTab("Главная", in: app)
+    var picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
+    guard picker.waitForExistence(timeout: 150) || scrollMainUntil(picker, in: app) else {
+      throw XCTSkip("Рекомендации не посчитались (пустая история или бэкенд недоступен)")
+    }
+    Thread.sleep(forTimeInterval: 3) // the snapshot is written right after publishing
+
+    app.terminate()
+    app = launchApp()
+    openTab("Главная", in: app)
+    picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
+    XCTAssertTrue(picker.waitForExistence(timeout: 10) || scrollMainUntil(picker, in: app),
+                  "Рекомендации не показались из сохранённого снимка при втором запуске")
+
+    // The flag clears the snapshot: the shelf is then not there at once (it has to be computed again).
+    app.terminate()
+    app = launchApp(["-clearRecoCache", "YES"])
+    openTab("Главная", in: app)
+    picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
+    XCTAssertFalse(picker.waitForExistence(timeout: 5), "-clearRecoCache не очистил снимок")
+  }
+
+  /// A show can be removed from «Новые серии» (local only); it stays removed after a relaunch and returns after the
+  /// reset in Profile.
+  func testHideNewEpisodesCardPersistsAndCanBeReset() throws {
+    var app = launchApp(["-resetContinueHidden", "YES"])
+    openTab("Главная", in: app)
+    var cards = app.descendants(matching: .any).matching(identifier: "main.newEpisodes.card")
+    guard cards.firstMatch.waitForExistence(timeout: networkTimeout) || scrollMainUntil(cards.firstMatch, in: app) else {
+      throw XCTSkip("«Новые серии» не загрузились (нет начатых сериалов или бэкенд недоступен)")
+    }
+    // The label ends with a changing "+N" counter: match by the title before the first comma.
+    let title = cards.firstMatch.label.components(separatedBy: ",")[0]
+    func card() -> XCUIElement { cards.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+    card().press(forDuration: 1.2)
+    let hide = element("newEpisodes.hide", in: app)
+    XCTAssertTrue(hide.waitForExistence(timeout: uiTimeout), "Нет пункта «Больше не показывать»")
+    hide.tap()
+    XCTAssertTrue(waitUntil(timeout: 5) { !card().exists }, "Карточка «\(title)» осталась после скрытия")
+
+    app.terminate()
+    app = launchApp()
+    openTab("Главная", in: app)
+    cards = app.descendants(matching: .any).matching(identifier: "main.newEpisodes.card")
+    // The shelf loads after a short delay and then makes several requests: give it time.
+    _ = cards.firstMatch.waitForExistence(timeout: networkTimeout)
+    Thread.sleep(forTimeInterval: 6)
+    XCTAssertFalse(card().exists, "Скрытый сериал вернулся после перезапуска")
+
+    openTab("Профиль", in: app)
+    let reset = element("profile.resetContinueHidden", in: app)
+    XCTAssertTrue(reset.waitForExistence(timeout: uiTimeout), "Нет строки «Показать скрытые»")
+    XCTAssertTrue(reset.isEnabled, "Сброс неактивен, хотя есть скрытый сериал")
+    reset.tap()
+    openTab("Главная", in: app)
+    XCTAssertTrue(waitUntil(timeout: networkTimeout) { card().exists || self.scrollMainUntil(card(), in: app) },
+                  "Сериал не вернулся после сброса")
   }
 
   /// "What to watch tonight" opens a sheet with a title; "Another one" changes it when the folder has several.

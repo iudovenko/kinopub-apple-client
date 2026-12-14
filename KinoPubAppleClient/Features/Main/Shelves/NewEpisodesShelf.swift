@@ -24,13 +24,24 @@ final class NewEpisodesModel {
 
   private(set) var entries: [NewEpisodesEntry] = []
   private var loadedToken: ContinueReloadKey?
+  private let hidden: ContinueHiddenStore
+
+  init(hidden: ContinueHiddenStore = NewEpisodesHidden.store()) {
+    self.hidden = hidden
+  }
+
+  /// Removes a show from this shelf on this device only; it comes back only through the reset in Profile.
+  func hide(_ entry: NewEpisodesEntry) {
+    hidden.hide(entry.id, NewEpisodesHidden.mark(now: .now))
+    withAnimation(.snappy) { entries.removeAll { $0.id == entry.id } }
+  }
 
   private static let maxCandidates = 10
   private static let maxFolders = 3
   private static let concurrency = 3
 
-  func load(content: VideoContentService, actions: UserActionsService, token: ContinueReloadKey) async {
-    guard loadedToken != token else { return }
+  func load(content: VideoContentService, actions: UserActionsService, token: ContinueReloadKey, force: Bool = false) async {
+    guard force || loadedToken != token else { return }
     // Let "Continue watching" finish first (it asks for the history too).
     try? await Task.sleep(for: .seconds(2))
     guard !Task.isCancelled else { return }
@@ -60,7 +71,7 @@ final class NewEpisodesModel {
     }
     guard !Task.isCancelled else { return }
 
-    let ids = Array(order.prefix(Self.maxCandidates))
+    let ids = NewEpisodesHidden.candidates(order: order, hidden: Set(hidden.marks().keys), max: Self.maxCandidates)
     var result: [NewEpisodesEntry] = []
     await withTaskGroup(of: NewEpisodesEntry?.self) { group in
       var pending = ids[...]
@@ -132,6 +143,9 @@ struct NewEpisodesShelf: View {
         .padding(.bottom, 12)
       }
     }
+    .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
+      Task { await model.load(content: content, actions: actions, token: key, force: true) }
+    }
   }
 
   private func card(_ entry: NewEpisodesEntry) -> some View {
@@ -161,5 +175,10 @@ struct NewEpisodesShelf: View {
       + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))
     .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier("main.newEpisodes.card")
+    .contextMenu {
+      Button(role: .destructive) { model.hide(entry) } label: { Label("NewEpisodes_Hide", systemImage: "eye.slash") }
+        .accessibilityIdentifier("newEpisodes.hide")
+    }
+    .accessibilityAction(named: Text("NewEpisodes_Hide")) { model.hide(entry) }
   }
 }

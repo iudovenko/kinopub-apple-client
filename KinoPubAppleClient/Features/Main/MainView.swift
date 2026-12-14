@@ -109,7 +109,7 @@ struct MainView: View {
         MainShelvesHeader(content: appContext.contentService,
                           actions: appContext.actionsService,
                           reloadToken: continueReloadToken) { item in
-          openContinue(item)
+          await openContinue(item)
         }
       }
     })
@@ -119,22 +119,32 @@ struct MainView: View {
   }
 
   /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved
-  /// position. Falls back to the title page when the item cannot be loaded or the episode is missing.
-  private func openContinue(_ item: ContinueItem) {
+  /// position. The backend is flaky, so loading the title is retried a few times (the card shows a spinner) before
+  /// falling back to the title page, which would otherwise open as an empty skeleton.
+  private func openContinue(_ item: ContinueItem) async {
     guard navigationState.player == nil else { return }
-    Task {
-      do {
-        let loaded = try await appContext.contentService.fetchDetails(for: "\(item.id)").item
-        if let key = item.episode {
-          let target = ContinueTarget.episode(in: loaded, key: key)
-          guard let episode = target else { throw CocoaError(.fileNoSuchFile) }
-          navigationState.player = PlayerPresentation(item: episode, watchMode: .media)
-        } else {
-          navigationState.player = PlayerPresentation(item: loaded, watchMode: .media)
-        }
-      } catch {
-        navigationState.mainRoutes.append(.detailsById(item.id))
+    var loaded: MediaItem? = ContinueDetailsCache.shared.item(for: item.id)
+    for attempt in 1...3 where loaded == nil {
+      if let result = try? await appContext.contentService.fetchDetails(for: "\(item.id)").item {
+        ContinueDetailsCache.shared.store(result)
+        loaded = result
+        break
       }
+      if attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
+      if Task.isCancelled { return }
+    }
+    guard let loaded else {
+      navigationState.mainRoutes.append(.detailsById(item.id))
+      return
+    }
+    if let key = item.episode {
+      guard let episode = ContinueTarget.episode(in: loaded, key: key) else {
+        navigationState.mainRoutes.append(.details(loaded))
+        return
+      }
+      navigationState.player = PlayerPresentation(item: episode, watchMode: .media)
+    } else {
+      navigationState.player = PlayerPresentation(item: loaded, watchMode: .media)
     }
   }
   
