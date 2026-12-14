@@ -148,7 +148,7 @@ final class ShowcaseTests: KinoPubUITestCase {
     guard channels.firstMatch.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("нет каналов") }
     shot("10-tv-grid", app)
     channels.firstMatch.tap()
-    _ = app.buttons["tv.player.close"].firstMatch.waitForExistence(timeout: uiTimeout)
+    _ = element("tv.player", in: app).waitForExistence(timeout: uiTimeout)
     Thread.sleep(forTimeInterval: 4)
     shot("11-tv-live-player", app)
   }

@@ -43,11 +43,16 @@ final class ApiFeatureTests: KinoPubUITestCase {
     }
 
     channels.firstMatch.tap()
-    let close = app.buttons["tv.player.close"].firstMatch
-    XCTAssertTrue(close.waitForExistence(timeout: uiTimeout), "Плеер ТВ не открылся")
+    let player = element("tv.player", in: app)
+    XCTAssertTrue(player.waitForExistence(timeout: uiTimeout), "Плеер ТВ не открылся")
     Thread.sleep(forTimeInterval: 4)
+    // The native controls fade out: a tap on the video brings back the close button.
+    let close = app.buttons["Закрыть"].firstMatch
+    if !close.exists { player.tap() }
+    XCTAssertTrue(close.waitForExistence(timeout: uiTimeout), "Нет нативной кнопки «Закрыть» в плеере ТВ")
     attachScreenshot("tv-live-player", of: app)
     close.tap()
+    XCTAssertTrue(waitUntil(timeout: 15) { !player.exists }, "Плеер ТВ не закрылся нативным крестиком")
     XCTAssertTrue(channels.firstMatch.waitForExistence(timeout: uiTimeout), "После закрытия плеера нет списка каналов")
   }
 

@@ -1864,6 +1864,23 @@
         }
       }
     },
+    "TV_StreamFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Канал не открылся"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The channel did not open"
+          }
+        }
+      }
+    },
     "TV_Empty" : {
       "extractionState" : "manual",
       "localizations" : {
