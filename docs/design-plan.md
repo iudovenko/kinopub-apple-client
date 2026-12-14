@@ -611,11 +611,14 @@ R-1…R-6 (@Observable, синглтоны, дробление файлов)
 
 ## 8.0 Статус выполнения (2026-12-14)
 
-Сделано и протестировано (пакеты `swift test`, 21 UI-тест на iPad-симуляторе, ручной скриншот Главной):
-I-1…I-9; фичи 1, 2, 6, 7, 8, 9, 10; R-3 (разрезан `DiscoverShelves.swift`).
-Баг пользователя: карточка «Продолжить» теперь сразу запускает серию.
-Не сделано (низкий приоритет, не меняет поведение): R-1/R-2/R-4/R-5 (`@Observable`, уход от синглтонов, разрезание `MediaItemModel`), R-6 (папки `Features/*`).
-Отступления от плана: `KinoPubPlayer` лежит как второй таргет в пакете KinoPubUI (запасной вариант §2.1); разведка API (актёры, `/watching/serials`) не делалась, фичи 9 и 10 работают по запасным схемам.
+Выполнен весь план. Финальный прогон: `swift test` во всех пакетах (Backend 86, Kit 75, UI+Player 35+12) и 21 UI-тест на iPad-симуляторе, все зелёные.
+- I-1…I-9; фичи 1, 2, 6, 7, 8, 9, 10; баг «Продолжить» (карточка сразу запускает серию).
+- R-1/R-4: `@Observable` для простых моделей, `ErrorHandler`, `AuthState`, `NavigationState`, `NetworkMonitor`, `RecommendationsStore`.
+- R-2: `@Observable` для `MediaCatalog`, `SearchModel`, `CollectionsModel`, `BookmarksCatalog`, `DownloadsCatalog`, `MediaItemModel`. Подписки на собственные `$property` заменены на `didSet` + отложенный запуск/debounce, `AuthState` отдаёт `userStatePublisher` для оставшегося Combine.
+- Ловушка №1 решена `LazyModel`: модель с побочными эффектами в `init` создаётся один раз.
+- R-3, R-5 (разрезание в extension-файлы), R-6 (`Views` → `Features`).
+Не переводились по плану (волна 0): `PlayerManager`, `WindowSettings`, `Download<Meta>` в KinoPubKit.
+Отступления: `KinoPubPlayer` лежит вторым таргетом в пакете KinoPubUI; разведка API (актёры, `/watching/serials`) не делалась, фичи 9 и 10 работают по запасным схемам.
 
 ---
 
