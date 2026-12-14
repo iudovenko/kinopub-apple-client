@@ -37,6 +37,7 @@ extension Notification.Name {
 final class ContinueDetailsCache {
   static let shared = ContinueDetailsCache()
   private var entries: [Int: (item: MediaItem, at: Date)] = [:]
+  private var inFlight: [Int: Task<MediaItem?, Never>] = [:]
   private static let lifetime: TimeInterval = 15 * 60
 
   func item(for id: Int) -> MediaItem? {
@@ -46,11 +47,24 @@ final class ContinueDetailsCache {
 
   func store(_ item: MediaItem) { entries[item.id] = (item, Date()) }
 
+  /// The details of a title: from memory, or from the request already running for it (a tap during the prefetch
+  /// waits for that one instead of sending a second), or from a new request. nil when the request failed.
+  func details(for id: Int, content: VideoContentService) async -> MediaItem? {
+    if let cached = item(for: id) { return cached }
+    if let running = inFlight[id] { return await running.value }
+    let task = Task<MediaItem?, Never> { try? await content.fetchDetails(for: "\(id)").item }
+    inFlight[id] = task
+    let loaded = await task.value
+    inFlight[id] = nil
+    if let loaded { store(loaded) }
+    return loaded
+  }
+
   /// The first few cards, one at a time (the backend answers 502/504 under bursts); already cached ones are skipped.
   func prefetch(_ items: [ContinueItem], content: VideoContentService, limit: Int = 4) async {
     for entry in items.prefix(limit) where self.item(for: entry.id) == nil {
       if Task.isCancelled { return }
-      if let loaded = try? await content.fetchDetails(for: "\(entry.id)").item { store(loaded) }
+      _ = await details(for: entry.id, content: content)
     }
   }
 }
@@ -110,7 +124,7 @@ final class ContinueWatchingModel {
     var fetched: [HistoryEntry]?
     for attempt in 1...4 {
       do {
-        fetched = try await content.fetchHistory()
+        fetched = try await SharedHistory.fetch(content: content, fresh: force)
         break
       } catch {
         Logger.app.error("History attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
@@ -138,23 +152,33 @@ final class ContinueWatchingModel {
     prefetchTask?.cancel()
     prefetchTask = Task { await ContinueDetailsCache.shared.prefetch(firstCards, content: content) }
 
-    // Series: if the last episode is finished, offer the next one.
-    for entry in unique where entry.isSeries {
-      guard let watch = try? await actions.fetchWatchMark(id: entry.item.id, video: nil, season: nil),
-            let resolved = Self.resolve(entry: entry, watch: watch),
-            let index = items.firstIndex(where: { $0.id == entry.item.id }) else { continue }
-      items[index] = resolved
+    // Series: if the last episode is finished, offer the next one. Only episodes that may be finished need the
+    // (slow) watch mark request; the history row already says where the others stand. Three at a time.
+    let checks = unique.filter { $0.isSeries && ContinueWatchMarkPolicy.needsCheck($0) }
+    await withTaskGroup(of: (Int, WatchData?).self) { group in
+      var pending = checks[...]
+      func startNext() {
+        guard let entry = pending.popFirst() else { return }
+        group.addTask { (entry.item.id, try? await actions.fetchWatchMark(id: entry.item.id, video: nil, season: nil)) }
+      }
+      for _ in 0..<3 { startNext() }
+      for await (id, watch) in group {
+        if let watch, let entry = checks.first(where: { $0.item.id == id }),
+           let resolved = Self.resolve(entry: entry, watch: watch),
+           let index = items.firstIndex(where: { $0.id == id }) {
+          items[index] = resolved
+        }
+        startNext()
+      }
     }
     if Task.isCancelled { return }
     await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions)
-    if Task.isCancelled { return }
-    await ContinueDetailsCache.shared.prefetch(items, content: content)
   }
 
   /// Movies: hide the finished ones among the shown, then add started movies from `/watching/movies` that the
   /// history's newest titles do not cover. Optional extra: any failure leaves the strip as it is.
   private func mergeMovies(history: [HistoryEntry], shown: Set<Int>, actions: UserActionsService) async {
-    for item in items where !item.entry.isSeries {
+    for item in items where !item.entry.isSeries && ContinueWatchMarkPolicy.needsCheck(item.entry) {
       guard !Task.isCancelled, let watch = try? await actions.fetchWatchMark(id: item.id, video: nil, season: nil) else { continue }
       if ContinueMovies.progress(watch: watch, fallback: item.entry) == .drop {
         items.removeAll { $0.id == item.id }

@@ -123,14 +123,10 @@ struct MainView: View {
   /// falling back to the title page, which would otherwise open as an empty skeleton.
   private func openContinue(_ item: ContinueItem) async {
     guard navigationState.player == nil else { return }
-    var loaded: MediaItem? = ContinueDetailsCache.shared.item(for: item.id)
+    var loaded: MediaItem?
     for attempt in 1...3 where loaded == nil {
-      if let result = try? await appContext.contentService.fetchDetails(for: "\(item.id)").item {
-        ContinueDetailsCache.shared.store(result)
-        loaded = result
-        break
-      }
-      if attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
+      loaded = await ContinueDetailsCache.shared.details(for: item.id, content: appContext.contentService)
+      if loaded == nil, attempt < 3 { try? await Task.sleep(for: .seconds(1)) }
       if Task.isCancelled { return }
     }
     guard let loaded else {

@@ -135,6 +135,7 @@ final class RecommendationsStore {
   nonisolated static func wipePersisted() {
     FileRecommendationsCacheStorage().remove()
     RecoAccountEpoch.forget()
+    Task { await SharedHistory.forget() }
   }
 
   #if DEBUG
@@ -216,7 +217,7 @@ final class RecommendationsStore {
 
   private func compute(content: VideoContentService, generation: Int) async {
     let pageSize = Self.historyPageSize
-    guard let firstPage = await retry("history", attempts: 3, { try await content.fetchHistory(page: 1, perPage: pageSize) }) else {
+    guard let firstPage = await retry("history", attempts: 3, { try await SharedHistory.fetch(content: content) }) else {
       fail(generation: generation)
       return
     }

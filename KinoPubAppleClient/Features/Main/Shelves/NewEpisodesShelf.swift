@@ -42,8 +42,10 @@ final class NewEpisodesModel {
 
   func load(content: VideoContentService, actions: UserActionsService, token: ContinueReloadKey, force: Bool = false) async {
     guard force || loadedToken != token else { return }
-    // Let "Continue watching" finish first (it asks for the history too).
-    try? await Task.sleep(for: .seconds(2))
+    // After the player closed, "Continue watching" refetches the history a moment later: wait for that one. Otherwise
+    // the history is shared with it, so there is nothing to wait for.
+    let afterPlayer = loadedToken != nil && token.playerDismissals != loadedToken?.playerDismissals
+    if afterPlayer { try? await Task.sleep(for: .seconds(2)) }
     guard !Task.isCancelled else { return }
 
     var candidates: [Int: (item: MediaItem?, lastSeen: Int?)] = [:]
@@ -54,7 +56,7 @@ final class NewEpisodesModel {
     }
 
     var seenAt: [Int: Int] = [:]
-    for entry in (try? await content.fetchHistory()) ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+    for entry in (try? await SharedHistory.fetch(content: content, fresh: force)) ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
     // The server already knows which started shows have unwatched episodes: one request, and shows outside the
     // history are found too.
     if let serials = try? await actions.fetchWatchingSerials() {

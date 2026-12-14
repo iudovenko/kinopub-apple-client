@@ -25,7 +25,8 @@ public class APIClient {
       throw APIClientError.invalidUrlParams
     }
 
-    let preparedRequest = plugins.reduce(request) { $1.prepare(request) }
+    // Each plugin prepares the result of the previous one (it used to start again from the bare request).
+    let preparedRequest = plugins.reduce(request) { $1.prepare($0) }
     // Notify plugins
     plugins.forEach { $0.willSend(preparedRequest) }
 
