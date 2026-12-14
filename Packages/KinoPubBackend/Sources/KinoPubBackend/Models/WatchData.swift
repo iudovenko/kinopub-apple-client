@@ -27,6 +27,8 @@ public struct WatchData: Codable, Hashable {
     public var title: String
     public var time: TimeInterval
     public var status: Int
+    /// Not always sent; the movie resume bar falls back to the history entry.
+    public var duration: TimeInterval?
   }
   
   public var item: WatchDataItem

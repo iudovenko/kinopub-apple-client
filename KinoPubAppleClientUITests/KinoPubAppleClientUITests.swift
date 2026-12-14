@@ -156,6 +156,24 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(player.waitForExistence(timeout: networkTimeout), "Плеер не открылся с карточки «Продолжить»")
   }
 
+  /// Movies merged in from `/watching/movies` must not duplicate history cards, and the strip stays capped.
+  /// Read-only: only GET requests; the account's started movie «Одиссея» is also in history, so it must show once.
+  func testContinueStripHasNoDuplicateTitles() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    guard cards.firstMatch.waitForExistence(timeout: networkTimeout) else {
+      throw XCTSkip("«Продолжить просмотр» не загрузилось (бэкенд 502/504 или пустая история)")
+    }
+    // The movie merge arrives after the history row: give its extra requests time to land.
+    Thread.sleep(forTimeInterval: 8)
+    let labels = (0..<cards.count).map { cards.element(boundBy: $0).label }
+    XCTAssertFalse(labels.isEmpty)
+    XCTAssertEqual(labels.count, Set(labels).count, "Дубликаты в «Продолжить»: \(labels)")
+    XCTAssertLessThanOrEqual(labels.count, 18)
+    XCTAssertLessThanOrEqual(labels.filter { $0.contains("Одиссея") }.count, 1)
+  }
+
   // MARK: - 5. Downloads: play a local file and scrub
 
   func testDownloadedEpisodePlaysAndScrubs() throws {

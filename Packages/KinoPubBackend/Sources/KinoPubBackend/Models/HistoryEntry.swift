@@ -15,6 +15,10 @@ public struct HistoryEntry: Codable, Hashable {
     public let type: String?
     public let year: Int?
     public let posters: Posters?
+
+    public init(id: Int, title: String?, type: String?, year: Int?, posters: Posters?) {
+      self.id = id; self.title = title; self.type = type; self.year = year; self.posters = posters
+    }
   }
 
   public struct Media: Codable, Hashable {
@@ -32,6 +36,10 @@ public struct HistoryEntry: Codable, Hashable {
   public let lastSeen: Int?
   public let item: Item
   public let media: Media?
+
+  public init(time: Double?, counter: Int?, lastSeen: Int?, item: Item, media: Media?) {
+    self.time = time; self.counter = counter; self.lastSeen = lastSeen; self.item = item; self.media = media
+  }
 
   private enum CodingKeys: String, CodingKey {
     case time, counter, item, media

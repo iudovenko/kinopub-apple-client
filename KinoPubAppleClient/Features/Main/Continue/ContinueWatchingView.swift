@@ -85,7 +85,36 @@ final class ContinueWatchingModel {
             let index = items.firstIndex(where: { $0.id == entry.item.id }) else { continue }
       items[index] = resolved
     }
+    if Task.isCancelled { return }
+    await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions)
   }
+
+  /// Movies: hide the finished ones among the shown, then add started movies from `/watching/movies` that the
+  /// history's newest titles do not cover. Optional extra: any failure leaves the strip as it is.
+  private func mergeMovies(history: [HistoryEntry], shown: Set<Int>, actions: UserActionsService) async {
+    for item in items where !item.entry.isSeries {
+      guard !Task.isCancelled, let watch = try? await actions.fetchWatchMark(id: item.id, video: nil, season: nil) else { continue }
+      if ContinueMovies.progress(watch: watch, fallback: item.entry) == .drop {
+        items.removeAll { $0.id == item.id }
+      }
+    }
+    guard let started = try? await actions.fetchWatchingMovies() else { return }
+    var deeper: [Int: HistoryEntry] = [:]
+    for entry in history where deeper[entry.item.id] == nil { deeper[entry.item.id] = entry }
+    let candidates = ContinueMovies.candidates(shown: shown, watching: started, limit: Self.extraMoviesLimit)
+    for movie in candidates {
+      guard !Task.isCancelled, let watch = try? await actions.fetchWatchMark(id: movie.id, video: nil, season: nil) else { continue }
+      let fallback = deeper[movie.id]
+      guard case .show(let fraction) = ContinueMovies.progress(watch: watch, fallback: fallback) else { continue }
+      let time = watch.item.videos?.first?.time
+      let entry = fallback ?? ContinueMovies.entry(for: movie, time: time)
+      items.append(ContinueItem(entry: entry, episode: nil, progress: fraction))
+    }
+    if items.count > Self.maxItems { items.removeLast(items.count - Self.maxItems) }
+  }
+
+  private static let extraMoviesLimit = 6
+  private static let maxItems = 18
 
   private static func episode(for entry: HistoryEntry) -> EpisodeKey? {
     guard let media = entry.media, let number = media.number else { return nil }

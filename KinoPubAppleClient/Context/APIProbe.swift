@@ -64,29 +64,10 @@ enum APIProbe {
           return nil
         }
       }
-      if let tv = await call("tv", "/v1/tv"), case .object(let o)? = tv["channels"]?.array.first {
-        out += "TV first channel: \(JSON.object(o).shape(2))\n"
+      let movies = await call("watching movies", "/v1/watching/movies")
+      for m in movies?["items"]?.array ?? [] {
+        if case .number(let n)? = m["id"] { _ = await call("watch mark", "/v1/watching", ["id": "\(Int(n))"]) }
       }
-      if let tv = try? await client.performRequest(with: Get(path: "/v1/tv"), decodingType: JSON.self) {
-        for channel in tv["channels"]?.array.prefix(4) ?? [] {
-          guard case .string(let stream)? = channel["stream"], let url = URL(string: stream) else { continue }
-          var request = URLRequest(url: url); request.timeoutInterval = 10
-          let result = try? await URLSession.shared.data(for: request)
-          let http = result?.1 as? HTTPURLResponse
-          let head = String(data: (result?.0 ?? Data()).prefix(200), encoding: .utf8) ?? "<binary>"
-          out += "STREAM \(stream) -> \(http?.statusCode ?? -1) \(http?.value(forHTTPHeaderField: "Content-Type") ?? "") \(head.replacingOccurrences(of: "\n", with: " | "))\n"
-        }
-      }
-      // togglewatchlist twice on a subscribed show: the second call restores the state.
-      let id = 86284
-      let before = await call("before", "/v1/items/\(id)", ["nolinks": "1"])
-      out += "in_watchlist before: \(String(describing: before?["item"]?["in_watchlist"]?.shape()))\n"
-      _ = await call("toggle 1", "/v1/watching/togglewatchlist", ["id": "\(id)"])
-      let mid = await call("mid", "/v1/items/\(id)", ["nolinks": "1"])
-      out += "in_watchlist mid: \(String(describing: mid?["item"]?["in_watchlist"]?.shape()))\n"
-      _ = await call("toggle 2", "/v1/watching/togglewatchlist", ["id": "\(id)"])
-      let after = await call("after", "/v1/items/\(id)", ["nolinks": "1"])
-      out += "in_watchlist after: \(String(describing: after?["item"]?["in_watchlist"]?.shape()))\n"
       let url = URL.documentsDirectory.appending(path: "api-probe.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8)
       print("API-PROBE-DONE \(url.path)")

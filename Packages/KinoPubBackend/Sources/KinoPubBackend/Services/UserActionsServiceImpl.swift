@@ -41,6 +41,10 @@ public final class UserActionsServiceImpl: UserActionsService {
     try await apiClient.performRequest(with: WatchingSerialsRequest(), decodingType: WatchingSerialsResponse.self).items
   }
 
+  public func fetchWatchingMovies() async throws -> [WatchingMovie] {
+    try await apiClient.performRequest(with: WatchingMoviesRequest(), decodingType: WatchingMoviesResponse.self).items
+  }
+
   public func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
     guard !isWriteBlocked() else { return }
     let request = ToggleWatchingRequest(id: id, video: video, season: season)
