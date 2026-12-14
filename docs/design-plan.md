@@ -611,8 +611,8 @@ R-1…R-6 (@Observable, синглтоны, дробление файлов)
 
 ## 8.0 Статус выполнения (2026-12-14)
 
-Выполнен весь план. Финальный прогон: `swift test` во всех пакетах (Backend 86, Kit 75, UI+Player 35+12) и 21 UI-тест на iPad-симуляторе, все зелёные.
-- I-1…I-9; фичи 1, 2, 6, 7, 8, 9, 10; баг «Продолжить» (карточка сразу запускает серию).
+Выполнен весь план. Финальный прогон: `swift test` во всех пакетах (Backend 86, Kit 75, UI+Player 35+12) и 25 UI-тестов на iPad-симуляторе, все зелёные.
+- I-1…I-9; фичи 1, 2, 6, 7, 8, 9, 10, 13 (`VisualAssertions`, `VisualSmokeTests`: вкладки в светлой и тёмной теме, кнопки страницы тайтла и оверлея плеера; без эталонных снимков); баг «Продолжить» (карточка сразу запускает серию).
 - R-1/R-4: `@Observable` для простых моделей, `ErrorHandler`, `AuthState`, `NavigationState`, `NetworkMonitor`, `RecommendationsStore`.
 - R-2: `@Observable` для `MediaCatalog`, `SearchModel`, `CollectionsModel`, `BookmarksCatalog`, `DownloadsCatalog`, `MediaItemModel`. Подписки на собственные `$property` заменены на `didSet` + отложенный запуск/debounce, `AuthState` отдаёт `userStatePublisher` для оставшегося Combine.
 - Ловушка №1 решена `LazyModel`: модель с побочными эффектами в `init` создаётся один раз.
