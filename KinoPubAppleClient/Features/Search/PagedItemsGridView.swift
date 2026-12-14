@@ -26,7 +26,12 @@ final class PagedItemsModel {
   private var generation = 0
   private var started = false
 
-  init(fetch: @escaping Fetch) {
+  /// `emptyIsFailure`: the list can not be empty (collection content, a genre), so an empty first page means a
+  /// sick server and shows Retry instead of "nothing found".
+  private let emptyIsFailure: Bool
+
+  init(emptyIsFailure: Bool = false, fetch: @escaping Fetch) {
+    self.emptyIsFailure = emptyIsFailure
     self.fetch = fetch
   }
 
@@ -47,6 +52,7 @@ final class PagedItemsModel {
     do {
       let result = try await fetch(nil)
       guard generation == self.generation else { return }
+      if emptyIsFailure, result.items.isEmpty { throw URLError(.badServerResponse) }
       items = result.items
       page = 1
       hasMore = Self.hasMore(result, receivedNew: !result.items.isEmpty)

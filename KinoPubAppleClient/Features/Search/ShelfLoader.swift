@@ -23,7 +23,12 @@ enum SharedGenres {
 
   static func fetch(using content: VideoContentService) async throws -> [DiscoverGenre] {
     if let task { return try await task.value }
-    let task = Task { try await content.fetchGenres() }
+    let task = Task {
+      let genres = try await content.fetchGenres()
+      // An empty list is a sick server: do not keep it for the whole session.
+      if genres.isEmpty { throw URLError(.badServerResponse) }
+      return genres
+    }
     self.task = task
     do {
       return try await task.value
@@ -41,6 +46,8 @@ enum SharedGenres {
 final class ShelfLoader<Value: Codable> {
 
   private(set) var value: Value?
+  /// Every attempt failed (or answered with nothing) and there is nothing to show: the shelf offers Retry.
+  private(set) var failed = false
   private var loaded = false
   private var isLoading = false
   private var loadedToken = 0
@@ -75,8 +82,11 @@ final class ShelfLoader<Value: Codable> {
     for attempt in 1...attempts {
       do {
         let fetched = try await fetch()
+        // An empty answer is not an update: it must not erase a good shelf (or its snapshot on disk).
+        if let collection = fetched as? any Collection, collection.isEmpty { throw URLError(.badServerResponse) }
         value = fetched
         loaded = true
+        failed = false
         if let fetched, let snapshot {
           snapshot.save(fetched, accountKey: RecoAccountEpoch.current())
           savedAt = .now
@@ -89,6 +99,7 @@ final class ShelfLoader<Value: Codable> {
         if Task.isCancelled { return }
       }
     }
+    failed = value == nil
   }
 }
 

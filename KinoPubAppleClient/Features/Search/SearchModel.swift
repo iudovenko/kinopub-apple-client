@@ -342,6 +342,12 @@ final class SearchModel {
       do {
         let result = try await load(key, safe: safe, page: page)
         guard generation == self.generation else { return }
+        // A type + sort list can not be empty: the server answered with nothing, so treat it as a failure (Retry).
+        if key.mode == .browse,
+           EmptyResultPolicy.isSuspicious(itemsEmpty: result.items.isEmpty, page: page,
+                                          query: safe ? filter.safeDiscoverQuery : key.discover, searchText: nil) {
+          throw URLError(.badServerResponse)
+        }
         var seen = Set(results.map(\.id))
         let fresh = result.items.filter { seen.insert($0.id).inserted }
         results += fresh

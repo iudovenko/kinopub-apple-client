@@ -24,7 +24,7 @@ struct CollectionDetailView: View {
   init(collection: MediaCollection, content: VideoContentService) {
     let info = CollectionInfo(collection)
     _info = State(wrappedValue: info)
-    _paged = State(wrappedValue: PagedItemsModel { page in
+    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: true) { page in
       let view = try await content.fetchCollection(id: collection.id, page: page)
       if let loaded = view.collection {
         await MainActor.run { info.collection = loaded }
@@ -114,7 +114,7 @@ private struct GenreItemsGrid: View {
   @State private var paged: PagedItemsModel
 
   init(genreIds: [Int], sort: ItemsSort, content: VideoContentService) {
-    _paged = State(wrappedValue: PagedItemsModel { page in
+    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: true) { page in
       try await content.discoverItems(type: nil, genreIds: genreIds, countryIds: [], year: nil,
                                       sort: sort, descending: sort != .title, page: page)
     })

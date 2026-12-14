@@ -110,6 +110,9 @@ final class CollectionsModel {
                                                         descending: key.descending,
                                                         page: page == 1 ? nil : page)
         guard key == self.key else { return }
+        if EmptyResultPolicy.isSuspiciousCollections(itemsEmpty: result.items.isEmpty, page: page == 1 ? nil : page, title: key.title) {
+          throw URLError(.badServerResponse)
+        }
         var snapshot = cache[key] ?? Snapshot(items: [], page: 0, hasMore: false)
         var seen = Set(snapshot.items.map(\.id))
         let fresh = result.items.filter { seen.insert($0.id).inserted }
