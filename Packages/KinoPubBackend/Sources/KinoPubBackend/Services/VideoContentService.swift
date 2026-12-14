@@ -106,3 +106,22 @@ public struct VideoContentServiceMock: VideoContentService {
   public func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool? { nil }
 
 }
+
+public extension VideoContentService {
+  /// Titles of a person. The API has no actor / director filter that is known to work, so this searches by name
+  /// and keeps the titles whose cast / director lists that exact name; a few pages are read until enough match.
+  func fetchFilmography(_ query: PersonQuery, minCount: Int = 12, maxPages: Int = 3) async throws -> [MediaItem] {
+    var found: [MediaItem] = []
+    var seen = Set<Int>()
+    var page = 1
+    while page <= maxPages {
+      let result = try await searchItems(query: query.name, type: nil, page: page)
+      found += result.items.filter { seen.insert($0.id).inserted }
+      let matching = PersonFilmography.filter(found, for: query)
+      let hasMore = result.pagination.map { $0.current < $0.total } ?? false
+      if matching.count >= minCount || !hasMore || result.items.isEmpty { return matching }
+      page += 1
+    }
+    return PersonFilmography.filter(found, for: query)
+  }
+}

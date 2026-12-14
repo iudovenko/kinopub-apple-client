@@ -403,6 +403,39 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(player.exists, "Плеер пропал после долгого нажатия")
   }
 
+  // MARK: - 14. People
+
+  /// A cast / director pill on the title page opens that person's titles.
+  func testPersonPillOpensFilmography() throws {
+    let app = launchApp(["-searchSort", "relevance"])
+    openTab("Поиск", in: app)
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Нет поля поиска")
+    field.tap()
+    _ = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+    field.typeText("Тед")
+    let firstResult = app.buttons.matching(identifier: "search.result").firstMatch
+    guard firstResult.waitForExistence(timeout: networkTimeout) else {
+      throw XCTSkip("Результаты поиска не загрузились (бэкенд 502/504?)")
+    }
+    firstResult.tap()
+
+    let pill = app.buttons.matching(identifier: "title.person").firstMatch
+    // The info card sits below the fold: scroll until a pill is there.
+    var tries = 0
+    while !pill.waitForExistence(timeout: 3) && tries < 6 {
+      app.swipeUp()
+      tries += 1
+    }
+    guard pill.exists else { throw XCTSkip("На странице тайтла нет имён актёров / режиссёра") }
+    let name = pill.label
+    pill.tap()
+
+    XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: uiTimeout), "Нет экрана с именем «\(name)»")
+    let poster = app.descendants(matching: .any).matching(identifier: "person.grid").firstMatch
+    XCTAssertTrue(poster.waitForExistence(timeout: networkTimeout), "Нет сетки фильмографии")
+  }
+
   // MARK: - 11. Server-side catalog filters from launch arguments
 
   func testServerFiltersFromLaunchArguments() throws {

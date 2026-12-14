@@ -30,6 +30,14 @@ struct MediaItemFieldsCard: View {
       .filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
   }
 
+  private func personRole(for key: String) -> PersonQuery.Role? {
+    switch key {
+    case "MediaItem_Director": return .director
+    case "MediaItem_Cast": return .actor
+    default: return nil
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("MediaItem_Info")
@@ -49,10 +57,15 @@ struct MediaItemFieldsCard: View {
             Text(NSLocalizedString(row.key, comment: ""))
               .foregroundStyle(Color.KinoPub.subtitle)
               .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
-            Text(row.value)
-              .foregroundStyle(Color.KinoPub.text)
-              .multilineTextAlignment(.leading)
-              .frame(maxWidth: .infinity, alignment: .leading)
+            if let role = personRole(for: row.key), !isSkeleton {
+              PeoplePills(names: PeopleParser.names(from: row.value), role: role)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+              Text(row.value)
+                .foregroundStyle(Color.KinoPub.text)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
           }
           .font(.callout)
           .padding(.horizontal, 16)
@@ -61,6 +74,44 @@ struct MediaItemFieldsCard: View {
         }
       }
       .background(Color.KinoPub.selectionBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+  }
+}
+
+/// Names as tappable pills; a long cast shows the first few and a "more" pill.
+private struct PeoplePills: View {
+  let names: [String]
+  let role: PersonQuery.Role
+  @State private var expanded = false
+  private let collapsedCount = 8
+
+  var body: some View {
+    let visible = expanded ? names : Array(names.prefix(collapsedCount))
+    ChipFlow(spacing: 8) {
+      ForEach(visible, id: \.self) { name in
+        NavigationLink(value: AppRoute.person(PersonQuery(name: name, role: role))) {
+          Text(name)
+            .font(.subheadline)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color.KinoPub.accent.opacity(0.15), in: Capsule())
+            .foregroundStyle(Color.KinoPub.text)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("title.person")
+      }
+      if names.count > collapsedCount {
+        Button { withAnimation { expanded.toggle() } } label: {
+          Group {
+            if expanded { Text("Person_Less") } else { Text("Person_More \(names.count - collapsedCount)") }
+          }
+          .font(.subheadline)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 6)
+          .foregroundStyle(Color.KinoPub.subtitle)
+        }
+        .buttonStyle(.plain)
+      }
     }
   }
 }

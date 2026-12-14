@@ -28,6 +28,7 @@ enum AppRoute: Hashable {
   /// Items of a genre; the same title can carry several ids (one per content type).
   case genre(title: String, ids: [Int])
   case history
+  case person(PersonQuery)
 
   static func player(_ item: any PlayableItem) -> AppRoute { .player(PlayerTarget(item: item)) }
   static func trailerPlayer(_ item: any PlayableItem) -> AppRoute { .trailerPlayer(PlayerTarget(item: item)) }
@@ -40,6 +41,7 @@ enum AppRoute: Hashable {
     case let (.trailerPlayer(a), .trailerPlayer(b)): a == b
     case let (.bookmark(a), .bookmark(b)): a == b
     case (.collections, .collections), (.history, .history): true
+    case let (.person(a), .person(b)): a == b
     case let (.collection(a), .collection(b)): a == b
     case let (.genre(t1, i1), .genre(t2, i2)): t1 == t2 && i1 == i2
     default: false
@@ -57,6 +59,7 @@ enum AppRoute: Hashable {
     case .collection(let collection): hasher.combine("collection"); hasher.combine(collection)
     case .genre(let title, let ids): hasher.combine("genre"); hasher.combine(title); hasher.combine(ids)
     case .history: hasher.combine("history")
+    case .person(let query): hasher.combine("person"); hasher.combine(query)
     }
   }
 

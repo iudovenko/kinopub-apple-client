@@ -149,7 +149,7 @@ struct FilterView: View {
 }
 
 /// Wraps its children onto as many rows as needed.
-private struct ChipFlow: Layout {
+struct ChipFlow: Layout {
   var spacing: CGFloat = 8
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

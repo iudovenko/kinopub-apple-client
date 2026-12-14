@@ -65,6 +65,8 @@ extension View {
         GenreItemsView(title: title, genreIds: ids, content: appContext.contentService)
       case .history:
         HistoryView()
+      case .person(let query):
+        PersonFilmographyView(query: query, content: appContext.contentService)
       }
     }
   }
