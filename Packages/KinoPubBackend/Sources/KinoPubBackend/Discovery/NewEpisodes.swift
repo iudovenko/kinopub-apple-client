@@ -9,7 +9,7 @@ public struct EpisodeRef: Hashable, Sendable {
   }
 }
 
-public struct NewEpisodesSummary: Equatable, Sendable {
+public struct NewEpisodesSummary: Hashable, Sendable {
   public let showId: Int
   /// Episodes after the furthest watched one that are not watched.
   public let unwatched: Int

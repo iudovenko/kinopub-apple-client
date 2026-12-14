@@ -1,0 +1,157 @@
+//
+//  NewEpisodesShelf.swift
+//  KinoPubAppleClient
+//
+
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+import KinoPubLogging
+import OSLog
+
+/// One show with unwatched episodes after the one the user stopped at.
+struct NewEpisodesEntry: Identifiable, Hashable {
+  let item: MediaItem
+  let summary: NewEpisodesSummary
+  var id: Int { item.id }
+}
+
+/// Shows from the history and the newest bookmark folders that have episodes after the furthest watched one.
+/// Kept light for a flaky backend: bounded candidates, three requests at a time, nothing retried.
+@MainActor
+final class NewEpisodesModel: ObservableObject {
+
+  @Published private(set) var entries: [NewEpisodesEntry] = []
+  private var loadedToken: ContinueReloadKey?
+
+  private static let maxCandidates = 10
+  private static let maxFolders = 3
+  private static let concurrency = 3
+
+  func load(content: VideoContentService, actions: UserActionsService, token: ContinueReloadKey) async {
+    guard loadedToken != token else { return }
+    // Let "Continue watching" finish first (it asks for the history too).
+    try? await Task.sleep(for: .seconds(2))
+    guard !Task.isCancelled else { return }
+
+    var candidates: [Int: (item: MediaItem?, lastSeen: Int?)] = [:]
+    var order: [Int] = []
+    func add(_ id: Int, item: MediaItem?, lastSeen: Int?) {
+      if candidates[id] == nil { order.append(id); candidates[id] = (item, lastSeen) }
+      else if candidates[id]?.item == nil, let item { candidates[id] = (item, candidates[id]?.lastSeen) }
+    }
+
+    if let history = try? await content.fetchHistory() {
+      for entry in history where entry.isSeries { add(entry.item.id, item: nil, lastSeen: entry.lastSeen) }
+    }
+    if let folders = try? await content.fetchBookmarks().items {
+      for folder in folders.sorted(by: { $0.updated > $1.updated }).prefix(Self.maxFolders) {
+        guard let items = try? await content.fetchBookmarkItems(id: "\(folder.id)").items else { continue }
+        for item in items where MediaType(rawValue: item.type)?.kind == .series { add(item.id, item: item, lastSeen: nil) }
+      }
+    }
+    guard !Task.isCancelled else { return }
+
+    let ids = Array(order.prefix(Self.maxCandidates))
+    var result: [NewEpisodesEntry] = []
+    await withTaskGroup(of: NewEpisodesEntry?.self) { group in
+      var pending = ids[...]
+      func startNext() {
+        guard let id = pending.popFirst() else { return }
+        let seed = candidates[id]
+        group.addTask {
+          guard let watch = try? await actions.fetchWatchMark(id: id, video: nil, season: nil),
+                var summary = NewEpisodesResolver.summary(showId: id, watch: watch) else { return nil }
+          let item: MediaItem
+          if let known = seed?.item { item = known }
+          else if let loaded = try? await content.fetchDetails(for: "\(id)").item { item = loaded }
+          else { return nil }
+          summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
+          return NewEpisodesEntry(item: item, summary: summary)
+        }
+      }
+      for _ in 0..<Self.concurrency { startNext() }
+      for await entry in group {
+        if let entry { result.append(entry) }
+        startNext()
+      }
+    }
+    guard !Task.isCancelled else { return }
+    // Fresh updates first, then by how many episodes are waiting.
+    entries = result.sorted {
+      if $0.summary.isFresh != $1.summary.isFresh { return $0.summary.isFresh }
+      return $0.summary.unwatched > $1.summary.unwatched
+    }
+    loadedToken = token
+    Logger.app.info("New episodes: \(result.count, privacy: .public) shows")
+  }
+}
+
+struct NewEpisodesShelf: View {
+
+  @StateObject private var model = NewEpisodesModel()
+  @EnvironmentObject private var navigationState: NavigationState
+  @Environment(\.horizontalSizeClass) private var sizeClass
+  let content: VideoContentService
+  let actions: UserActionsService
+  var reloadToken: Int = 0
+  /// Shows already offered by "Continue watching" are not repeated here.
+  var hiddenIds: Set<Int> = []
+
+  private var key: ContinueReloadKey {
+    ContinueReloadKey(refresh: reloadToken, playerDismissals: navigationState.playerDismissals)
+  }
+
+  private var visible: [NewEpisodesEntry] { model.entries.filter { !hiddenIds.contains($0.id) || $0.summary.isFresh } }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Color.clear.frame(height: 0)
+        .task(id: key) { await model.load(content: content, actions: actions, token: key) }
+      if !visible.isEmpty {
+        ShelfHeader(title: "NewEpisodes_Title")
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(alignment: .top, spacing: 14) {
+            ForEach(visible) { entry in
+              NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
+                .buttonStyle(.plain)
+            }
+          }
+          .padding(.horizontal, 16)
+        }
+        .scrollClipDisabled()
+        .accessibilityIdentifier("main.newEpisodes")
+        .padding(.bottom, 12)
+      }
+    }
+  }
+
+  private func card(_ entry: NewEpisodesEntry) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      ContentItemView(mediaItem: entry.item)
+        .overlay(alignment: .topTrailing) {
+          Text("+\(entry.summary.unwatched)")
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.KinoPub.accent, in: Capsule())
+            .foregroundStyle(.white)
+            .padding(6)
+        }
+      Text(entry.summary.isFresh
+           ? String(localized: "NewEpisodes_Fresh")
+           : EpisodeLabel.short(season: entry.summary.next.season, episode: entry.summary.next.episode))
+        .font(.caption)
+        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+        .lineLimit(1)
+    }
+    .containerRelativeFrame(.horizontal) { length, _ in
+      min(max(length / (sizeClass == .compact ? 2.8 : 6.5), 120), 200)
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
+      + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))
+    .accessibilityAddTraits(.isButton)
+    .accessibilityIdentifier("main.newEpisodes.card")
+  }
+}

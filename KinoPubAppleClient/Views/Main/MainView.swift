@@ -102,13 +102,11 @@ struct MainView: View {
     }, header: {
       // Scrolls away with the posters, so it does not take a fixed strip of the screen.
       if !catalog.filter.isActive {
-        ContinueWatchingView(content: appContext.contentService,
-                             actions: appContext.actionsService,
-                             reloadToken: continueReloadToken) { item in
+        MainShelvesHeader(content: appContext.contentService,
+                          actions: appContext.actionsService,
+                          reloadToken: continueReloadToken) { item in
           openContinue(item)
         }
-        // "You might like": one shelf from the shared session cache, no extra requests.
-        RecommendationShelvesView(placement: .main, content: appContext.contentService) { AppRoute.details($0) }
       }
     })
     .standardPosterContextActions(contentService: appContext.contentService) { item in

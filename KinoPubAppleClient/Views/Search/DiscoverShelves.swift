@@ -47,13 +47,13 @@ struct ItemsShelfView: View {
 /// different route types). `isPlaceholder` shows skeleton posters that cannot be tapped.
 struct PosterShelf<Route: Hashable>: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
-  let title: LocalizedStringKey
+  let title: LocalizedStringKey?
   var subtitle: Text?
   let items: [MediaItem]
   var isPlaceholder = false
   let route: (MediaItem) -> Route
 
-  init(title: LocalizedStringKey, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
+  init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
        route: @escaping (MediaItem) -> Route) {
     self.title = title
     self.subtitle = subtitle
@@ -64,7 +64,7 @@ struct PosterShelf<Route: Hashable>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      ShelfHeader(title: title, subtitle: subtitle)
+      if let title { ShelfHeader(title: title, subtitle: subtitle) }
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(alignment: .top, spacing: 14) {
           ForEach(items) { item in
@@ -136,6 +136,10 @@ final class RecommendationsStore: ObservableObject {
 
   /// Search order: first "Because you watched", the taste shelf, then the second "Because you watched".
   @Published private(set) var shelves: [RecommendationShelf] = []
+  /// Extra titles per kind for the Main switch when the session shelves have too few of that kind.
+  @Published private(set) var topUps: [ContentKind: [MediaItem]] = [:]
+  private var tasteProfile: TasteProfile?
+  private var watchedIds: Set<Int> = []
   /// First computation in progress for a user with history: show a skeleton row.
   @Published private(set) var showsPlaceholder = false
 
@@ -186,9 +190,40 @@ final class RecommendationsStore: ObservableObject {
     task?.cancel()
     task = nil
     shelves = []
+    topUps = [:]
+    tasteProfile = nil
+    watchedIds = []
     showsPlaceholder = false
     loaded = false
     retryAfter = nil
+  }
+
+  /// Everything the session shelves hold, narrowed to `kind` (plus the top-up when it was needed).
+  func items(kind: ContentKind) -> [MediaItem] {
+    let base = MainShelfFilter.items(from: shelves.map(\.items), kind: kind)
+    guard MainShelfFilter.needsTopUp(base, kind: kind) else { return base }
+    return MainShelfFilter.items(from: [base, topUps[kind] ?? []], kind: kind)
+  }
+
+  /// One taste query chain forced to movies / series, for a switch position the shelves cannot fill. Cached.
+  func topUp(kind: ContentKind, content: VideoContentService) async {
+    guard topUps[kind] == nil, let profile = tasteProfile, profile.isUsable,
+          let type = MediaType.forcedType(for: kind) else { return }
+    var pool: [MediaItem] = []
+    var ranked: [MediaItem] = []
+    var failed = false
+    for query in profile.queries(currentYear: CatalogFilter.maxYear) {
+      let page = await retry("top-up \(kind.rawValue)", attempts: 2, {
+        try await content.discoverItems(type: type, genreIds: query.genreIds, countryIds: [], year: query.year,
+                                        sort: .rating, descending: true, page: nil)
+      })
+      if page == nil { failed = true }
+      pool += page?.items ?? []
+      ranked = Recommendations.rankByTaste(pool, profile: profile, excluding: watchedIds)
+      if ranked.count >= Self.tasteTarget || Task.isCancelled { break }
+    }
+    // A failed run is not cached, so the next appearance tries again.
+    if !failed || !ranked.isEmpty { topUps[kind] = ranked }
   }
 
   private func run(content: VideoContentService, force: Bool) async {
@@ -235,6 +270,8 @@ final class RecommendationsStore: ObservableObject {
     let lists = await similarLists
     let (features, featuresFailed) = await featureMap
     let profile = TasteProfile.build(signals: signals, features: features, now: now)
+    tasteProfile = profile
+    watchedIds = watched
     let (tasteItems, tasteFailed) = profile.isUsable
       ? await taste(profile, excluding: watched, content: content)
       : ([], false)

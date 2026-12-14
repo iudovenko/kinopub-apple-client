@@ -436,6 +436,65 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(poster.waitForExistence(timeout: networkTimeout), "Нет сетки фильмографии")
   }
 
+  // MARK: - 15. Main shelves
+
+  private func scrollMainUntil(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8) -> Bool {
+    var swipes = 0
+    while !element.exists && swipes < maxSwipes {
+      app.swipeUp()
+      swipes += 1
+    }
+    return element.exists
+  }
+
+  /// The "You might like" switch narrows the shelf; the shelf never ends up neither filled nor explained.
+  func testRecommendationsKindSwitch() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
+    guard picker.waitForExistence(timeout: networkTimeout) || scrollMainUntil(picker, in: app) else {
+      throw XCTSkip("Нет рекомендаций (пустая история или бэкенд недоступен)")
+    }
+    let series = picker.buttons["Сериалы"].firstMatch
+    XCTAssertTrue(series.waitForExistence(timeout: uiTimeout), "Нет сегмента «Сериалы»")
+    series.tap()
+    let shelf = app.descendants(matching: .any).matching(identifier: "main.reco.shelf").firstMatch
+    let empty = app.staticTexts["main.reco.empty"].firstMatch
+    XCTAssertTrue(waitUntil(timeout: networkTimeout) { shelf.exists || empty.exists },
+                  "После переключения на «Сериалы» нет ни полки, ни сообщения «пусто»")
+  }
+
+  /// "What to watch tonight" opens a sheet with a title; "Another one" changes it when the folder has several.
+  func testTonightSheetPicksTitle() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let card = app.buttons["main.tonight"].firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: networkTimeout), "Нет карточки «Что посмотреть сегодня?»")
+    card.tap()
+    let title = app.staticTexts["tonight.title"].firstMatch
+    guard title.waitForExistence(timeout: networkTimeout) else {
+      throw XCTSkip("Папка закладок пуста или не загрузилась")
+    }
+    XCTAssertFalse(title.label.isEmpty, "Пустое название")
+    let another = app.buttons["tonight.another"].firstMatch
+    guard another.isEnabled else { throw XCTSkip("В папке один тайтл") }
+    let before = title.label
+    another.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { title.label != before }, "«Другой» не сменил тайтл")
+  }
+
+  /// The new-episodes shelf is either absent or has cards with a "+N" badge.
+  func testNewEpisodesShelfHasCards() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let card = app.descendants(matching: .any).matching(identifier: "main.newEpisodes.card").firstMatch
+    guard card.waitForExistence(timeout: networkTimeout) || scrollMainUntil(card, in: app, maxSwipes: 2) else {
+      throw XCTSkip("Нет сериалов с непросмотренными сериями")
+    }
+    // The card is one accessibility element: the badge text is part of its label.
+    XCTAssertTrue(card.label.contains("+"), "У карточки нет бейджа «+N»: \(card.label)")
+  }
+
   // MARK: - 11. Server-side catalog filters from launch arguments
 
   func testServerFiltersFromLaunchArguments() throws {

@@ -119,7 +119,7 @@ final class ContinueWatchingModel: ObservableObject {
 
 struct ContinueWatchingView: View {
 
-  @StateObject private var model = ContinueWatchingModel()
+  @ObservedObject var model: ContinueWatchingModel
   @EnvironmentObject private var navigationState: NavigationState
   @Environment(\.horizontalSizeClass) private var sizeClass
   let content: VideoContentService
