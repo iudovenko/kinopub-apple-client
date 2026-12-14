@@ -104,8 +104,8 @@ public extension CatalogFilter {
 // MARK: - Bar
 
 /// Horizontally scrolling filter chips: type, genres, year, countries, minimum rating, quality, sort and a
-/// trailing reset chip with the number of active criteria. Each chip opens a menu or a sheet; changes apply
-/// immediately to the bound filter.
+/// trailing reset chip with the number of active criteria. Each chip opens a menu or a sheet; menu changes apply
+/// immediately to the bound filter, sheet changes when the sheet closes (see `MultiSelectSheet`).
 @available(iOS 17.0, macOS 14.0, *)
 public struct CatalogFilterBar: View {
 
@@ -154,7 +154,7 @@ public struct CatalogFilterBar: View {
                            .init(id: group.id, title: group.title,
                                  isSelected: { $0.contains(group) }, toggle: { $0.toggle(group) })
                          },
-                         clear: { $0.genreIds = [] })
+                         field: \.genreIds)
       case .countries:
         MultiSelectSheet(title: "Filter_Countries", searchPrompt: "Filter_FindCountry", filter: $filter,
                          options: countries.map { country in
@@ -162,7 +162,7 @@ public struct CatalogFilterBar: View {
                                  isSelected: { $0.countryIds.contains(country.id) },
                                  toggle: { $0.toggleCountry(country.id) })
                          },
-                         clear: { $0.countryIds = [] })
+                         field: \.countryIds)
       case .years:
         YearRangeSheet(filter: $filter)
       }
@@ -330,7 +330,9 @@ public struct CatalogFilterBar: View {
 
 // MARK: - Multi-select sheet
 
-/// Searchable list with checkmarks, for genres and countries. Changes apply immediately.
+/// Searchable list with checkmarks, for genres and countries. The picks are collected in a draft and applied
+/// to the bound filter on "Done" or when the sheet is swiped away: applying every toggle right away reloads the
+/// screen under the sheet (shelves → catalog), which re-creates the bar and closes the sheet after the first pick.
 @available(iOS 17.0, macOS 14.0, *)
 struct MultiSelectSheet: View {
 
@@ -346,14 +348,26 @@ struct MultiSelectSheet: View {
   let searchPrompt: LocalizedStringKey
   @Binding var filter: CatalogFilter
   let options: [Option]
-  let clear: (inout CatalogFilter) -> Void
+  /// The criterion this sheet edits: only it is copied back, so nothing else changed meanwhile is overwritten.
+  let field: WritableKeyPath<CatalogFilter, Set<Int>>
   @State private var text = ""
+  @State private var draft: CatalogFilter
+
+  init(title: LocalizedStringKey, searchPrompt: LocalizedStringKey, filter: Binding<CatalogFilter>,
+       options: [Option], field: WritableKeyPath<CatalogFilter, Set<Int>>) {
+    self.title = title
+    self.searchPrompt = searchPrompt
+    _filter = filter
+    self.options = options
+    self.field = field
+    _draft = State(initialValue: filter.wrappedValue)
+  }
 
   private var visible: [Option] {
     let query = text.trimmingCharacters(in: .whitespaces)
     let matching = query.isEmpty ? options : options.filter { $0.title.localizedCaseInsensitiveContains(query) }
     // Selected first, so the current choice is visible without scrolling.
-    return matching.filter { $0.isSelected(filter) } + matching.filter { !$0.isSelected(filter) }
+    return matching.filter { $0.isSelected(draft) } + matching.filter { !$0.isSelected(draft) }
   }
 
   var body: some View {
@@ -368,9 +382,9 @@ struct MultiSelectSheet: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
           List(visible) { option in
-            let selected = option.isSelected(filter)
+            let selected = option.isSelected(draft)
             Button {
-              option.toggle(&filter)
+              option.toggle(&draft)
             } label: {
               HStack {
                 Text(option.title)
@@ -396,15 +410,23 @@ struct MultiSelectSheet: View {
       #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Search_Clear") { clear(&filter) }
-            .disabled(!options.contains { $0.isSelected(filter) })
+          Button("Search_Clear") { draft[keyPath: field] = [] }
+            .disabled(!options.contains { $0.isSelected(draft) })
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button("Filter_Done") { dismiss() }
+          Button("Filter_Done") {
+            commit()
+            dismiss()
+          }
         }
       }
     }
     .presentationDetents([.medium, .large])
+    .onDisappear(perform: commit)
+  }
+
+  private func commit() {
+    if filter[keyPath: field] != draft[keyPath: field] { filter[keyPath: field] = draft[keyPath: field] }
   }
 }
 
@@ -415,29 +437,36 @@ struct YearRangeSheet: View {
 
   @Environment(\.dismiss) private var dismiss
   @Binding var filter: CatalogFilter
+  /// Applied on "Done" or dismissal, like `MultiSelectSheet`.
+  @State private var draft: CatalogFilter
+
+  init(filter: Binding<CatalogFilter>) {
+    _filter = filter
+    _draft = State(initialValue: filter.wrappedValue)
+  }
 
   private var years: [Int] { Array((CatalogFilter.minYear...CatalogFilter.maxYear).reversed()) }
 
   var body: some View {
     NavigationStack {
       Form {
-        Picker("Filter_From", selection: Binding(get: { filter.yearFrom }, set: { value in
-          filter.yearFrom = value
-          if let value, let to = filter.yearTo, to < value { filter.yearTo = value }
+        Picker("Filter_From", selection: Binding(get: { draft.yearFrom }, set: { value in
+          draft.yearFrom = value
+          if let value, let to = draft.yearTo, to < value { draft.yearTo = value }
         })) {
           Text("Filter_Any").tag(Int?.none)
           ForEach(years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
         }
-        Picker("Filter_To", selection: Binding(get: { filter.yearTo }, set: { value in
-          filter.yearTo = value
-          if let value, let from = filter.yearFrom, from > value { filter.yearFrom = value }
+        Picker("Filter_To", selection: Binding(get: { draft.yearTo }, set: { value in
+          draft.yearTo = value
+          if let value, let from = draft.yearFrom, from > value { draft.yearFrom = value }
         })) {
           Text("Filter_Any").tag(Int?.none)
           ForEach(years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
         }
         Section {
-          Button("Filter_Reset", role: .destructive) { filter.setYear(nil) }
-            .disabled(!filter.yearActive)
+          Button("Filter_Reset", role: .destructive) { draft.setYear(nil) }
+            .disabled(!draft.yearActive)
         }
       }
       .navigationTitle("Filter_Year")
@@ -446,10 +475,22 @@ struct YearRangeSheet: View {
       #endif
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
-          Button("Filter_Done") { dismiss() }
+          Button("Filter_Done") {
+            commit()
+            dismiss()
+          }
         }
       }
     }
     .presentationDetents([.medium])
+    .onDisappear(perform: commit)
+  }
+
+  private func commit() {
+    guard filter.yearFrom != draft.yearFrom || filter.yearTo != draft.yearTo else { return }
+    var updated = filter   // one write, so the catalog reloads once
+    updated.yearFrom = draft.yearFrom
+    updated.yearTo = draft.yearTo
+    filter = updated
   }
 }

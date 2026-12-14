@@ -123,28 +123,46 @@ final class KinoPubAppleClientUITests: XCTestCase {
     XCTAssertTrue(sheetBar.waitForExistence(timeout: uiTimeout), "Список жанров не открылся")
     // Genres come from the backend; the sheet shows a spinner until they arrive.
     // The screen under the sheet stays in the tree, so only rows inside the sheet's width count.
-    var genre: XCUIElement?
-    _ = waitUntil(timeout: networkTimeout) {
+    func unselectedRow(excluding taken: [String]) -> XCUIElement? {
       let bar = sheetBar.frame
       guard let list = app.collectionViews.allElementsBoundByIndex.first(where: {
         $0.frame.minX >= bar.minX - 1 && $0.frame.maxX <= bar.maxX + 1
-      }) else { return false }
-      let row = list.cells.buttons.matching(NSPredicate(format: "selected == NO AND label != ''")).firstMatch
-      if row.exists { genre = row }
-      return row.exists
+      }) else { return nil }
+      let row = list.cells.buttons.matching(NSPredicate(format: "selected == NO AND label != '' AND NOT (label IN %@)", taken)).firstMatch
+      return row.exists ? row : nil
     }
-    guard let genre else {
+    var first: XCUIElement?
+    _ = waitUntil(timeout: networkTimeout) {
+      first = unselectedRow(excluding: [])
+      return first != nil
+    }
+    guard let first else {
       app.buttons["Готово"].firstMatch.tap()
       throw XCTSkip("Жанры не загрузились за \(Int(networkTimeout)) с (бэкенд 502/504?)")
     }
-    let genreTitle = genre.label
-    genre.tap()
-    // The sheet may already be gone after the pick (the screen switches from shelves to the catalog).
-    let done = app.buttons["Готово"].firstMatch
-    if done.waitForExistence(timeout: 2) { done.tap() }
+    let firstTitle = first.label
+    first.tap()
 
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { chip.value as? String == genreTitle },
-                  "Чип не показывает выбранный жанр «\(genreTitle)»: \(String(describing: chip.value))")
+    // Multi-select: the sheet stays open after the first pick, the row gets its checkmark.
+    XCTAssertTrue(sheetBar.waitForExistence(timeout: 2), "Список жанров закрылся после первого выбора")
+    var second: XCUIElement?
+    _ = waitUntil(timeout: uiTimeout) {
+      second = unselectedRow(excluding: [firstTitle])
+      return second != nil
+    }
+    guard let second else { return XCTFail("Нет второго жанра для выбора") }
+    let secondTitle = second.label
+    second.tap()
+    XCTAssertTrue(sheetBar.exists, "Список жанров закрылся после второго выбора")
+    XCTAssertEqual(chip.value as? String, "Любой", "Выбор применился до «Готово»")
+
+    app.buttons["Готово"].firstMatch.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !sheetBar.exists }, "Список жанров не закрылся по «Готово»")
+
+    // "Comedy +1": the first of the two in the catalog's genre order, plus one more.
+    let expected = ["\(firstTitle) +1", "\(secondTitle) +1"]
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { expected.contains(chip.value as? String ?? "") },
+                  "Чип не показывает оба жанра «\(firstTitle)», «\(secondTitle)»: \(String(describing: chip.value))")
 
     let summary = element("search.summary", in: app)
     guard summary.waitForExistence(timeout: networkTimeout) else {

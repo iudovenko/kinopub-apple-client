@@ -76,6 +76,8 @@ class PlayerManager: ObservableObject {
 
   // Start / resume
   private var started = false
+  /// Audio session setup, started in `init` off the main thread; the first `play()` waits for it.
+  private let audioSessionReady: Task<Void, Never>
   /// `true` between `start()` (or an episode switch) and the first `play()`, which waits for the watch mark.
   private var awaitingFirstPlay = false
   /// Applied once the current item is ready: seeking earlier is not allowed by AVFoundation.
@@ -158,7 +160,7 @@ class PlayerManager: ObservableObject {
        downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
        actionsService: UserActionsService,
        contentService: VideoContentService = AppContext.shared.contentService) {
-    Self.activatePlaybackAudioSession()
+    audioSessionReady = Self.activatePlaybackAudioSession()
     self.playItem = playItem
     self.watchMode = watchMode
     self.actionsService = actionsService
@@ -219,7 +221,12 @@ class PlayerManager: ObservableObject {
       return
     }
     started = true
-    beginPlayback()
+    // The category must be set before the first `play()`; the setup itself runs off the main thread.
+    let sessionReady = audioSessionReady
+    Task { @MainActor [weak self] in
+      await sessionReady.value
+      self?.beginPlayback()
+    }
   }
 
   /// Called when the screen goes away: stores the position and stops the sound.
@@ -412,16 +419,20 @@ class PlayerManager: ObservableObject {
 
   /// `.playback` + the `audio` background mode keep playback (and AirPlay, Picture in Picture) alive when the
   /// device is locked or the app is in the background, and make sound ignore the silent switch like any video app.
-  private static func activatePlaybackAudioSession() {
-    #if os(iOS)
-    let session = AVAudioSession.sharedInstance()
-    do {
-      try session.setCategory(.playback, mode: .moviePlayback)
-      try session.setActive(true)
-    } catch {
-      Logger.app.error("Audio session setup failed: \(error.localizedDescription, privacy: .public)")
+  /// Runs on a background task: `setActive(true)` blocks while the media server reconfigures the session,
+  /// which would stall the UI on the main thread.
+  private static func activatePlaybackAudioSession() -> Task<Void, Never> {
+    Task.detached(priority: .userInitiated) {
+      #if os(iOS)
+      let session = AVAudioSession.sharedInstance()
+      do {
+        try session.setCategory(.playback, mode: .moviePlayback)
+        try session.setActive(true)
+      } catch {
+        Logger.app.error("Audio session setup failed: \(error.localizedDescription, privacy: .public)")
+      }
+      #endif
     }
-    #endif
   }
 
   // MARK: - Item, buffering & recovery
