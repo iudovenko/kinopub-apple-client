@@ -209,6 +209,7 @@ struct MediaItemDescriptionCard: View {
                     systemImage: isMovieDownloaded ? "arrow.down.circle.fill" : "arrow.down.circle")
       }
       .help(Text("Download"))
+      .accessibilityIdentifier("title.download")
       .disabled(isSkeleton)
       if !model.hasSeasons {
         Button {
@@ -233,6 +234,7 @@ struct MediaItemDescriptionCard: View {
           actionLabel("Trailer", systemImage: "film")
         }
         .help(Text("Trailer"))
+        .accessibilityIdentifier("title.trailer")
         .disabled(isSkeleton)
       }
     }

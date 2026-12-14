@@ -184,6 +184,7 @@ struct PlayerView: View {
           .contentShape(Circle())
       })
       .accessibilityLabel("Player_Back")
+      .accessibilityIdentifier("player.back")
       .buttonStyle(.plain)
       // Clear of AVKit's own top-left buttons (close / Picture in Picture), which it lays out from the same corner.
       .padding(.leading, 128)
@@ -267,6 +268,7 @@ struct PlayerView: View {
           .padding(.vertical, 8)
           .glassEffect(.regular.interactive(), in: .capsule)
       }
+      .accessibilityIdentifier("player.quality")
     }
   }
 
@@ -292,6 +294,7 @@ struct PlayerView: View {
             .glassEffect(.regular.interactive(), in: .capsule)
         }
         .tint(autoplayNext ? Color.KinoPub.accent : .white)
+        .accessibilityIdentifier("player.autoplay")
       }
     }
   }

@@ -37,7 +37,12 @@ extension XCTestCase {
   /// A blank, single-colour or failed-to-render element has almost no brightness variation.
   func assertNotBlank(_ element: XCUIElement, minStdDev: Double = 12, name: String,
                       file: StaticString = #filePath, line: UInt = #line) {
-    let deviation = stdDev(brightness(of: element.screenshot().image))
+    assertNotBlank(element.screenshot().image, minStdDev: minStdDev, name: name, file: file, line: line)
+  }
+
+  func assertNotBlank(_ image: UIImage, minStdDev: Double = 12, name: String,
+                      file: StaticString = #filePath, line: UInt = #line) {
+    let deviation = stdDev(brightness(of: image))
     XCTAssertGreaterThanOrEqual(deviation, minStdDev, "«\(name)» выглядит пустым (σ яркости \(Int(deviation)))", file: file, line: line)
   }
 

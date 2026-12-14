@@ -54,8 +54,12 @@ final class VisualSmokeTests: KinoPubUITestCase {
     guard primary.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Страница тайтла не загрузилась") }
     _ = waitUntil(timeout: networkTimeout) { primary.isEnabled }
     assertVisibleControl(primary, name: "Смотреть / Продолжить")
-    let bookmarks = app.buttons["mediaItem.bookmarks"].firstMatch
-    if bookmarks.waitForExistence(timeout: uiTimeout) { assertVisibleControl(bookmarks, name: "Закладки") }
+    for (id, name) in [("mediaItem.bookmarks", "Закладки"), ("title.download", "Скачать"), ("title.trailer", "Трейлер")] {
+      let control = app.buttons[id].firstMatch
+      // The trailer only exists for titles that have one.
+      if control.waitForExistence(timeout: id == "title.trailer" ? 3 : uiTimeout) { assertVisibleControl(control, name: name) }
+      else if id != "title.trailer" { XCTFail("Нет кнопки «\(name)»") }
+    }
     attachScreenshot("title-page", of: app)
   }
 
@@ -68,8 +72,55 @@ final class VisualSmokeTests: KinoPubUITestCase {
     let sleep = element("player.sleepTimer", in: app)
     XCTAssertTrue(sleep.waitForExistence(timeout: uiTimeout), "Нет кнопки таймера сна")
     assertVisibleControl(sleep, minContrast: 25, name: "Таймер сна")
-    let back = app.buttons.matching(NSPredicate(format: "identifier == 'player.back' OR label == 'Назад'")).firstMatch
-    if back.waitForExistence(timeout: 3) { assertVisibleControl(back, minContrast: 25, name: "Назад") }
+    let back = app.buttons["player.back"].firstMatch
+    XCTAssertTrue(back.waitForExistence(timeout: uiTimeout), "Нет кнопки «Назад»")
+    assertVisibleControl(back, minContrast: 25, name: "Назад")
+    // Quality and autoplay only exist for streams / when a next episode is known: check them when present.
+    for (id, name) in [("player.quality", "Качество"), ("player.autoplay", "Автоплей")] {
+      let control = app.descendants(matching: .any).matching(identifier: id).firstMatch
+      if control.exists { assertVisibleControl(control, minContrast: 25, name: name) }
+    }
     attachScreenshot("player-overlay", of: app)
+  }
+}
+
+// MARK: - The assertions themselves
+
+/// The invariant checks must be able to fail: a flat screen and an invisible control are reported.
+@MainActor
+final class VisualAssertionSelfTests: KinoPubUITestCase {
+
+  private func image(_ draw: (CGContext, CGSize) -> Void) -> UIImage {
+    let size = CGSize(width: 200, height: 200)
+    return UIGraphicsImageRenderer(size: size).image { draw($0.cgContext, size) }
+  }
+
+  /// A single-colour image must be rejected, a busy one accepted.
+  func testBlankCheckRejectsFlatImageAndAcceptsContent() {
+    let flat = image { ctx, size in
+      ctx.setFillColor(UIColor.black.cgColor)
+      ctx.fill(CGRect(origin: .zero, size: size))
+    }
+    XCTExpectFailure("Залитое одним цветом изображение должно быть отвергнуто") {
+      assertNotBlank(flat, name: "flat")
+    }
+    let busy = image { ctx, size in
+      for row in 0..<10 {
+        for column in 0..<10 where (row + column) % 2 == 0 {
+          ctx.setFillColor(UIColor.white.cgColor)
+          ctx.fill(CGRect(x: CGFloat(column) * size.width / 10, y: CGFloat(row) * size.height / 10,
+                          width: size.width / 10, height: size.height / 10))
+        }
+      }
+    }
+    assertNotBlank(busy, name: "busy")
+  }
+
+  /// A control that is not on screen must fail `assertVisibleControl`.
+  func testVisibleControlFailsForMissingElement() throws {
+    let app = launchApp(["-simulateOffline", "YES"])
+    XCTExpectFailure("Несуществующий элемент должен быть отвергнут") {
+      assertVisibleControl(app.buttons["no.such.control"], name: "missing")
+    }
   }
 }
