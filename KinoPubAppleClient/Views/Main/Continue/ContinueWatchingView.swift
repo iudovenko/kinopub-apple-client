@@ -219,6 +219,7 @@ struct ContinueWatchingView: View {
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .ignore)
+    .accessibilityIdentifier("continueWatching.card")
     .accessibilityLabel(Text(verbatim: "\(title(item)), \(subtitle(item, spoken: true))"))
     .accessibilityValue(item.progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
   }
@@ -230,5 +231,23 @@ struct ContinueWatchingView: View {
   private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String {
     guard let label = spoken ? item.episodeAccessibilityLabel : item.episodeLabel else { return String(localized: "Continue_Resume") }
     return item.isNext ? String(localized: "Continue_Next") + ": " + label : label
+  }
+}
+
+/// Finds a playable episode inside freshly loaded details, chained like `MediaItemModel` does so that
+/// autoplay of the next episode (also across seasons) keeps working when the player is opened directly.
+enum ContinueTarget {
+  static func episode(in item: MediaItem, key: EpisodeKey) -> Episode? {
+    let all = (item.seasons ?? []).sorted { $0.number < $1.number }.flatMap { season in
+      season.episodes.sorted { $0.number < $1.number }.map { episode -> Episode in
+        episode.seasonNumber = season.number
+        episode.mediaId = item.id
+        return episode
+      }
+    }
+    for (index, episode) in all.enumerated() {
+      episode.nextEpisode = index + 1 < all.count ? all[index + 1] : nil
+    }
+    return all.first { $0.seasonNumber == key.season && $0.number == key.episode }
   }
 }

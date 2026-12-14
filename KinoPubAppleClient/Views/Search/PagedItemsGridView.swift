@@ -116,7 +116,7 @@ struct PagedItemsGridView<Header: View>: View {
         } else {
           LazyVGrid(columns: columns, spacing: 22) {
             ForEach(model.items) { item in
-              NavigationLink(value: SearchRoutes.details(item)) {
+              NavigationLink(value: AppRoute.details(item)) {
                 ContentItemView(mediaItem: item)
                   .onAppear { model.loadMore(after: item) }
               }

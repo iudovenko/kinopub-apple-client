@@ -143,6 +143,19 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
                   "«Продолжить просмотр» осталось на экране после прокрутки")
   }
 
+  /// A "Continue watching" card starts the episode itself instead of opening the title page.
+  func testContinueCardStartsPlayback() throws {
+    let app = launchApp()
+    openTab("Главная", in: app)
+    let card = app.descendants(matching: .any).matching(identifier: "continueWatching.card").firstMatch
+    guard card.waitForExistence(timeout: networkTimeout) else {
+      throw XCTSkip("«Продолжить просмотр» не загрузилось (бэкенд 502/504 или пустая история)")
+    }
+    card.tap()
+    let player = element("player.container", in: app)
+    XCTAssertTrue(player.waitForExistence(timeout: networkTimeout), "Плеер не открылся с карточки «Продолжить»")
+  }
+
   // MARK: - 5. Downloads: play a local file and scrub
 
   func testDownloadedEpisodePlaysAndScrubs() throws {

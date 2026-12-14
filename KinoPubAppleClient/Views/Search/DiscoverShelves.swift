@@ -26,7 +26,7 @@ struct ItemsShelfView: View {
       Color.clear.frame(height: 0)
         .task(id: reloadToken) { await load() }
       if let items = loader.value, !items.isEmpty {
-        PosterShelf(title: title, items: items) { SearchRoutes.details($0) }
+        PosterShelf(title: title, items: items) { AppRoute.details($0) }
       }
     }
   }
@@ -428,7 +428,7 @@ struct CollectionsShelfView: View {
         }
       if let collections = loader.value, !collections.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          NavigationLink(value: SearchRoutes.collections) {
+          NavigationLink(value: AppRoute.collections) {
             HStack(spacing: 6) {
               Text("Shelf_Collections").font(.title3.weight(.semibold))
               Spacer()
@@ -442,7 +442,7 @@ struct CollectionsShelfView: View {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
               ForEach(collections) { collection in
-                NavigationLink(value: SearchRoutes.collection(collection)) {
+                NavigationLink(value: AppRoute.collection(collection)) {
                   CollectionCard(collection: collection)
                     .containerRelativeFrame(.horizontal) { length, _ in
                       min(max(length / (sizeClass == .compact ? 1.6 : 3.5), 220), 340)
@@ -484,7 +484,7 @@ struct GenresShelfView: View {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHGrid(rows: rows, spacing: 10) {
               ForEach(groups) { group in
-                NavigationLink(value: SearchRoutes.genre(title: group.title, ids: group.ids)) {
+                NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
                   Text(group.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.KinoPub.text)

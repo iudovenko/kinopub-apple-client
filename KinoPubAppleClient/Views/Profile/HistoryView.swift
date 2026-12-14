@@ -41,7 +41,7 @@ struct HistoryView: View {
       ForEach(model.entries.indices, id: \.self) { index in
         let entry = model.entries[index]
         // Opens inside the Profile stack; the title page loads the item by id itself.
-        NavigationLink(value: ProfileRoutes.detailsById(entry.item.id)) { row(entry) }
+        NavigationLink(value: AppRoute.detailsById(entry.item.id)) { row(entry) }
       }
     }
     .scrollContentBackground(.hidden)

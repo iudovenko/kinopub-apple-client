@@ -50,7 +50,7 @@ struct BookmarkView: View {
     }, onRefresh: {
       await model.refresh()
     }, navigationLinkProvider: { item in
-      BookmarksRoutesLinkProvider().link(for: item)
+      AppRoute.details(item)
     })
     .standardPosterContextActions(contentService: appContext.contentService,
                                   onBookmarksChanged: { Task { await model.fetchItems() } }) { item in

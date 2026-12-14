@@ -62,7 +62,6 @@ class MediaItemModel: ObservableObject {
   private var downloadManager: DownloadManager<DownloadMeta>
   private var errorHandler: ErrorHandler
   private var downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>?
-  public var linkProvider: NavigationLinkProvider
   public var mediaItemId: Int
   
   @Published public var mediaItem: MediaItem = MediaItem.mock()
@@ -103,13 +102,11 @@ class MediaItemModel: ObservableObject {
   init(mediaItemId: Int,
        itemsService: VideoContentService,
        downloadManager: DownloadManager<DownloadMeta>,
-       linkProvider: NavigationLinkProvider,
        errorHandler: ErrorHandler,
        downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>? = nil) {
     self.downloadedFilesDatabase = downloadedFilesDatabase
     self.itemsService = itemsService
     self.mediaItemId = mediaItemId
-    self.linkProvider = linkProvider
     self.errorHandler = errorHandler
     self.downloadManager = downloadManager
     // Badges follow downloads started / finished / cancelled anywhere in the app.

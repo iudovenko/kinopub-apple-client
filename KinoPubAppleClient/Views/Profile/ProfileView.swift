@@ -59,7 +59,7 @@ struct ProfileView: View {
         }
 
         Section {
-          NavigationLink(value: ProfileRoutes.history) {
+          NavigationLink(value: AppRoute.history) {
             Label("History_Title", systemImage: "clock.arrow.circlepath")
           }
         }
@@ -89,22 +89,7 @@ struct ProfileView: View {
       .frame(maxWidth: .infinity)
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
-      .navigationDestination(for: ProfileRoutes.self) { route in
-        switch route {
-        case .history:
-          HistoryView()
-        case .details(let item):
-          RouteDestinations.mediaItem(id: item.id, linkProvider: ProfileRoutesLinkProvider(),
-                                      appContext: appContext, errorHandler: errorHandler)
-        case .detailsById(let id):
-          RouteDestinations.mediaItem(id: id, linkProvider: ProfileRoutesLinkProvider(),
-                                      appContext: appContext, errorHandler: errorHandler)
-        case .player(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
-        case .trailerPlayer(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
-        }
-      }
+      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
       .refreshable { await model.reload() }

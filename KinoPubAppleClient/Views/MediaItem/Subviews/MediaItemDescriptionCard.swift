@@ -111,7 +111,7 @@ struct MediaItemDescriptionCard: View {
     VStack(alignment: .leading, spacing: 8) {
       Group {
         if let target {
-          PlayerLink(item: target.item, route: model.linkProvider.player(for: target.item)) {
+          PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
             primaryLabel(for: target)
           }
           .contextMenu {
@@ -229,7 +229,7 @@ struct MediaItemDescriptionCard: View {
         .disabled(isSkeleton)
       }
       if hasTrailer || isSkeleton {
-        PlayerLink(item: mediaItem, watchMode: .trailer, route: model.linkProvider.trailerPlayer(for: mediaItem)) {
+        PlayerLink(item: mediaItem, watchMode: .trailer, route: AppRoute.trailerPlayer(mediaItem)) {
           actionLabel("Trailer", systemImage: "film")
         }
         .help(Text("Trailer"))
@@ -396,7 +396,6 @@ struct MediaItemDescriptionCard_Previews: PreviewProvider {
                                                      itemsService: VideoContentServiceMock(),
                                                      downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
                                                                                                  database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
-                                                     linkProvider: MainRoutesLinkProvider(),
                                                      errorHandler: ErrorHandler()),
                                onDownload: {},
                                onPlayFromStart: { _ in })

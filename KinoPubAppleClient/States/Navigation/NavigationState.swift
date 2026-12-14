@@ -41,22 +41,17 @@ struct PlayerLink<Label: View>: View {
   }
 }
 
-/// Routes that may carry a player push.
-protocol PlayerRoute {
-  var playerPresentation: PlayerPresentation? { get }
-}
-
 class NavigationState: ObservableObject {
   @Published var columnVisibility = NavigationSplitViewVisibility.automatic
   @Published var selectedTab: NavigationTabs = .main
   // On iOS a pushed player would sit inside the tab / sidebar layout and squeeze the video: players are opened with
   // `PlayerLink` (sets `player`). As a fallback, player routes still appended by a `NavigationLink(value:)` are turned
   // into `player` (presented full screen) instead of being pushed.
-  @Published var mainRoutes: [MainRoutes] = [] { didSet { divertPlayer(\.mainRoutes) } }
-  @Published var searchRoutes: [SearchRoutes] = [] { didSet { divertPlayer(\.searchRoutes) } }
-  @Published var bookmarksRoutes: [BookmarksRoutes] = [] { didSet { divertPlayer(\.bookmarksRoutes) } }
-  @Published var downloadsRoutes: [DownloadsRoutes] = [] { didSet { divertPlayer(\.downloadsRoutes) } }
-  @Published var profileRoutes: [ProfileRoutes] = [] { didSet { divertPlayer(\.profileRoutes) } }
+  @Published var mainRoutes: [AppRoute] = [] { didSet { divertPlayer(\.mainRoutes) } }
+  @Published var searchRoutes: [AppRoute] = [] { didSet { divertPlayer(\.searchRoutes) } }
+  @Published var bookmarksRoutes: [AppRoute] = [] { didSet { divertPlayer(\.bookmarksRoutes) } }
+  @Published var downloadsRoutes: [AppRoute] = [] { didSet { divertPlayer(\.downloadsRoutes) } }
+  @Published var profileRoutes: [AppRoute] = [] { didSet { divertPlayer(\.profileRoutes) } }
   /// The player on screen (iOS).
   @Published var player: PlayerPresentation?
   /// Bumped every time the full screen player closes: screens under it refresh watch marks / downloads
@@ -67,61 +62,12 @@ class NavigationState: ObservableObject {
     playerDismissals += 1
   }
 
-  private func divertPlayer<Route: PlayerRoute>(_ keyPath: ReferenceWritableKeyPath<NavigationState, [Route]>) {
+  private func divertPlayer(_ keyPath: ReferenceWritableKeyPath<NavigationState, [AppRoute]>) {
 #if os(iOS)
     // Re-entrant safe: after the removal the last route is no longer a player.
     guard let presentation = self[keyPath: keyPath].last?.playerPresentation else { return }
     self[keyPath: keyPath].removeLast()
     player = presentation
 #endif
-  }
-}
-
-extension MainRoutes: PlayerRoute {
-  var playerPresentation: PlayerPresentation? {
-    switch self {
-    case .player(let item): PlayerPresentation(item: item, watchMode: .media)
-    case .trailerPlayer(let item): PlayerPresentation(item: item, watchMode: .trailer)
-    case .details, .detailsById: nil
-    }
-  }
-}
-
-extension SearchRoutes: PlayerRoute {
-  var playerPresentation: PlayerPresentation? {
-    switch self {
-    case .player(let item): PlayerPresentation(item: item, watchMode: .media)
-    case .trailerPlayer(let item): PlayerPresentation(item: item, watchMode: .trailer)
-    case .details, .collections, .collection, .genre: nil
-    }
-  }
-}
-
-extension BookmarksRoutes: PlayerRoute {
-  var playerPresentation: PlayerPresentation? {
-    switch self {
-    case .player(let item): PlayerPresentation(item: item, watchMode: .media)
-    case .trailerPlayer(let item): PlayerPresentation(item: item, watchMode: .trailer)
-    case .bookmark, .details: nil
-    }
-  }
-}
-
-extension DownloadsRoutes: PlayerRoute {
-  var playerPresentation: PlayerPresentation? {
-    switch self {
-    case .player(let item): PlayerPresentation(item: item, watchMode: .media)
-    case .trailerPlayer(let item): PlayerPresentation(item: item, watchMode: .trailer)
-    }
-  }
-}
-
-extension ProfileRoutes: PlayerRoute {
-  var playerPresentation: PlayerPresentation? {
-    switch self {
-    case .player(let item): PlayerPresentation(item: item, watchMode: .media)
-    case .trailerPlayer(let item): PlayerPresentation(item: item, watchMode: .trailer)
-    case .history, .details, .detailsById: nil
-    }
   }
 }

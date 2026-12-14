@@ -11,13 +11,11 @@ import KinoPubBackend
 enum RouteDestinations {
 
   static func mediaItem(id: Int,
-                        linkProvider: NavigationLinkProvider,
                         appContext: AppContextProtocol,
                         errorHandler: ErrorHandler) -> MediaItemView {
     MediaItemView(model: MediaItemModel(mediaItemId: id,
                                         itemsService: appContext.contentService,
                                         downloadManager: appContext.downloadManager,
-                                        linkProvider: linkProvider,
                                         errorHandler: errorHandler,
                                         downloadedFilesDatabase: appContext.downloadedFilesDatabase))
   }
@@ -39,5 +37,35 @@ enum RouteDestinations {
 #else
     player(item, watchMode: watchMode, appContext: appContext)
 #endif
+  }
+}
+
+extension View {
+  /// Registers every `AppRoute` destination; replaces the per-tab copies of the same `switch`.
+  func appRouteDestinations(appContext: AppContextProtocol, errorHandler: ErrorHandler) -> some View {
+    navigationDestination(for: AppRoute.self) { route in
+      switch route {
+      case .details(let item):
+        RouteDestinations.mediaItem(id: item.id, appContext: appContext, errorHandler: errorHandler)
+      case .detailsById(let id):
+        RouteDestinations.mediaItem(id: id, appContext: appContext, errorHandler: errorHandler)
+      case .player(let target):
+        RouteDestinations.pushedPlayer(target.item, watchMode: .media, appContext: appContext)
+      case .trailerPlayer(let target):
+        RouteDestinations.pushedPlayer(target.item, watchMode: .trailer, appContext: appContext)
+      case .bookmark(let bookmark):
+        BookmarkView(model: BookmarkModel(bookmark: bookmark,
+                                          itemsService: appContext.contentService,
+                                          errorHandler: errorHandler))
+      case .collections:
+        CollectionsView(model: CollectionsModel(content: appContext.contentService))
+      case .collection(let collection):
+        CollectionDetailView(collection: collection, content: appContext.contentService)
+      case .genre(let title, let ids):
+        GenreItemsView(title: title, genreIds: ids, content: appContext.contentService)
+      case .history:
+        HistoryView()
+      }
+    }
   }
 }

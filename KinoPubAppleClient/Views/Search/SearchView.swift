@@ -63,7 +63,7 @@ struct SearchView: View {
       .alert("Search_Random_Nothing", isPresented: $pickFailed) {
         Button("Filter_Done", role: .cancel) {}
       }
-      .navigationDestination(for: SearchRoutes.self) { destination(for: $0) }
+      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       // Remember the query once a result is actually opened (keeps the link's own tap highlight intact).
       .onChange(of: navigationState.searchRoutes) { _, routes in
         if case .details = routes.last { model.commitQuery() }
@@ -150,7 +150,7 @@ struct SearchView: View {
       LazyVStack(alignment: .leading, spacing: 8) {
         RecentSearchesView(model: model)
         // Personalised first; computed once per session (see `RecommendationsStore`).
-        RecommendationShelvesView(placement: .search, content: appContext.contentService) { SearchRoutes.details($0) }
+        RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
         ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
                        reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
@@ -195,7 +195,7 @@ struct SearchView: View {
     List {
       Section {
         ForEach(model.visible) { item in
-          NavigationLink(value: SearchRoutes.details(item)) {
+          NavigationLink(value: AppRoute.details(item)) {
             SearchResultRow(item: item)
           }
           .accessibilityIdentifier("search.result")
@@ -227,7 +227,7 @@ struct SearchView: View {
         .padding(.top, 8)
       LazyVGrid(columns: gridColumns, spacing: 22) {
         ForEach(model.visible) { item in
-          NavigationLink(value: SearchRoutes.details(item)) {
+          NavigationLink(value: AppRoute.details(item)) {
             ContentItemView(mediaItem: item)
           }
           .buttonStyle(.plain)
@@ -305,27 +305,6 @@ struct SearchView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-  }
-
-  // MARK: Navigation
-
-  @ViewBuilder
-  private func destination(for route: SearchRoutes) -> some View {
-    switch route {
-    case .details(let item):
-      RouteDestinations.mediaItem(id: item.id, linkProvider: SearchRoutesLinkProvider(),
-                                  appContext: appContext, errorHandler: errorHandler)
-    case .player(let item):
-      RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
-    case .trailerPlayer(let item):
-      RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
-    case .collections:
-      CollectionsView(model: CollectionsModel(content: appContext.contentService))
-    case .collection(let collection):
-      CollectionDetailView(collection: collection, content: appContext.contentService)
-    case .genre(let title, let ids):
-      GenreItemsView(title: title, genreIds: ids, content: appContext.contentService)
-    }
   }
 }
 

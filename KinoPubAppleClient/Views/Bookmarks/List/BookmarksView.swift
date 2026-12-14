@@ -39,21 +39,7 @@ struct BookmarksView: View {
       .task {
         await catalog.fetchItems()
       }
-      .navigationDestination(for: BookmarksRoutes.self) { route in
-        switch route {
-        case .details(let item):
-          RouteDestinations.mediaItem(id: item.id, linkProvider: BookmarksRoutesLinkProvider(),
-                                      appContext: appContext, errorHandler: errorHandler)
-        case .bookmark(let bookmark):
-          BookmarkView(model: BookmarkModel(bookmark: bookmark,
-                                            itemsService: appContext.contentService,
-                                            errorHandler: errorHandler))
-        case .player(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
-        case .trailerPlayer(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
-        }
-      }
+      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
     }
     
@@ -71,7 +57,7 @@ struct BookmarksView: View {
     ScrollView {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
         ForEach(catalog.items) { bookmark in
-          NavigationLink(value: BookmarksRoutes.bookmark(bookmark)) {
+          NavigationLink(value: AppRoute.bookmark(bookmark)) {
             BookmarkFolderCard(bookmark: bookmark)
           }
           .buttonStyle(.plain)

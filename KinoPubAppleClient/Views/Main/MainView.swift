@@ -78,20 +78,7 @@ struct MainView: View {
                    resultCount: catalog.filteredItems.count)
           .presentationDetents([.medium, .large])
       })
-      .navigationDestination(for: MainRoutes.self) { route in
-        switch route {
-        case .details(let item):
-          RouteDestinations.mediaItem(id: item.id, linkProvider: MainRoutesLinkProvider(),
-                                      appContext: appContext, errorHandler: errorHandler)
-        case .detailsById(let id):
-          RouteDestinations.mediaItem(id: id, linkProvider: MainRoutesLinkProvider(),
-                                      appContext: appContext, errorHandler: errorHandler)
-        case .player(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
-        case .trailerPlayer(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
-        }
-      }
+      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task {
         // Idempotent: only the first page, and only when it is not loaded yet.
@@ -111,22 +98,41 @@ struct MainView: View {
       let content = appContext.contentService
       Task { @MainActor in await RecommendationsStore.shared.refresh(content: content) }
     }, navigationLinkProvider: { item in
-      MainRoutesLinkProvider().link(for: item)
+      AppRoute.details(item)
     }, header: {
       // Scrolls away with the posters, so it does not take a fixed strip of the screen.
       if !catalog.filter.isActive {
         ContinueWatchingView(content: appContext.contentService,
                              actions: appContext.actionsService,
                              reloadToken: continueReloadToken) { item in
-          // The details screen loads the title by id itself, so no pre-fetch (and no silent wait) is needed.
-          navigationState.mainRoutes.append(.detailsById(item.id))
+          openContinue(item)
         }
         // "You might like": one shelf from the shared session cache, no extra requests.
-        RecommendationShelvesView(placement: .main, content: appContext.contentService) { MainRoutes.details($0) }
+        RecommendationShelvesView(placement: .main, content: appContext.contentService) { AppRoute.details($0) }
       }
     })
     .standardPosterContextActions(contentService: appContext.contentService) { item in
       navigationState.mainRoutes.append(.details(item))
+    }
+  }
+
+  /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved
+  /// position. Falls back to the title page when the item cannot be loaded or the episode is missing.
+  private func openContinue(_ item: ContinueItem) {
+    guard navigationState.player == nil else { return }
+    Task {
+      do {
+        let loaded = try await appContext.contentService.fetchDetails(for: "\(item.id)").item
+        if let key = item.episode {
+          let target = ContinueTarget.episode(in: loaded, key: key)
+          guard let episode = target else { throw CocoaError(.fileNoSuchFile) }
+          navigationState.player = PlayerPresentation(item: episode, watchMode: .media)
+        } else {
+          navigationState.player = PlayerPresentation(item: loaded, watchMode: .media)
+        }
+      } catch {
+        navigationState.mainRoutes.append(.detailsById(item.id))
+      }
     }
   }
   

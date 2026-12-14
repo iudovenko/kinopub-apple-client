@@ -54,7 +54,7 @@ struct CollectionsView: View {
           }
         } else {
           ForEach(model.visibleItems) { collection in
-            NavigationLink(value: SearchRoutes.collection(collection)) {
+            NavigationLink(value: AppRoute.collection(collection)) {
               CollectionCard(collection: collection)
                 .onAppear { model.loadMore(after: collection) }
             }

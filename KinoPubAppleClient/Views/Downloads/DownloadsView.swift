@@ -49,14 +49,7 @@ struct DownloadsView: View {
       .navigationTitle("Downloads")
       .background(Color.KinoPub.background)
       .toolbar { toolbarContent }
-      .navigationDestination(for: DownloadsRoutes.self) { route in
-        switch route {
-        case .player(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
-        case .trailerPlayer(let item):
-          RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
-        }
-      }
+      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .sensoryFeedback(.success, trigger: catalog.completedCount)
       .confirmationDialog(pendingDelete?.title ?? "",
                           isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -192,7 +185,7 @@ struct DownloadsView: View {
   }
 
   private func singleRow(_ fileInfo: DownloadedFileInfo<DownloadMeta>) -> some View {
-    PlayerLink(item: fileInfo.metadata, route: DownloadsRoutes.player(fileInfo.metadata)) {
+    PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
       DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
     }
     .accessibilityIdentifier("downloads.single")
@@ -209,7 +202,7 @@ struct DownloadsView: View {
     DisclosureGroup(isExpanded: Binding(get: { expandedShows.contains(group.groupID) },
                                         set: { if $0 { expandedShows.insert(group.groupID) } else { expandedShows.remove(group.groupID) } })) {
       ForEach(group.episodes, id: \.localFilename) { fileInfo in
-        PlayerLink(item: fileInfo.metadata, route: DownloadsRoutes.player(fileInfo.metadata)) {
+        PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
           DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
         }
         .accessibilityIdentifier("downloads.episode")
