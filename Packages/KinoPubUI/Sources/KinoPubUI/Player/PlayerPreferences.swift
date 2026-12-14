@@ -170,6 +170,31 @@ public enum ResumePolicy {
   }
 }
 
+// MARK: - Closing the player
+
+/// What the player stores when it is closed.
+public enum PlayerClosePolicy {
+  /// Closing past this fraction of the video counts as having watched it.
+  public static let finishedFraction: Double = 0.95
+  /// Earlier positions are not stored on close (an accidental open must not overwrite a real position).
+  public static let minimumSavedPosition: TimeInterval = 60
+
+  /// `true` when closing counts as having watched the item to its end: the "next episode" countdown is on screen
+  /// or the playhead is in the last 5 %.
+  public static func isFinished(position: TimeInterval, duration: TimeInterval?, countdownVisible: Bool) -> Bool {
+    if countdownVisible { return true }
+    guard position.isFinite, let duration, duration.isFinite, duration > 0 else { return false }
+    return position >= duration * finishedFraction
+  }
+
+  /// Whether `position` is stored on close. After "start over" every position is stored, 0 included,
+  /// so the server forgets the old one.
+  public static func shouldSavePosition(_ position: TimeInterval, startedOver: Bool) -> Bool {
+    guard position.isFinite, position >= 0 else { return false }
+    return startedOver || position > minimumSavedPosition
+  }
+}
+
 // MARK: - Next episode card
 
 /// When the "next episode" card is visible: during the last `leadTime` seconds of an episode.

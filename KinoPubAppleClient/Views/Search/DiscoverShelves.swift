@@ -173,10 +173,11 @@ final class RecommendationsStore: ObservableObject {
     await run(content: content, force: true)
   }
 
-  /// Network came back after a failed run.
+  /// Network came back after a failed run. Several shelves (Main, Search) call this at once: it joins the running
+  /// computation instead of restarting it, and respects the retry cooldown.
   func retryIfFailed(content: VideoContentService) {
     guard !loaded, retryAfter != nil else { return }
-    Task { await refresh(content: content) }
+    Task { await load(content: content) }
   }
 
   /// Signed out: forget the previous user's shelves.
@@ -475,7 +476,7 @@ struct GenresShelfView: View {
     VStack(spacing: 0) {
       Color.clear.frame(height: 0)
         .task {
-          await loader.load(label: "genres") { GenreGroup.group(try await content.fetchGenres()) }
+          await loader.load(label: "genres") { GenreGroup.group(try await SharedGenres.fetch(using: content)) }
         }
       if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {

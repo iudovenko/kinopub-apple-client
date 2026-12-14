@@ -87,9 +87,9 @@ struct MainView: View {
           RouteDestinations.mediaItem(id: id, linkProvider: MainRoutesLinkProvider(),
                                       appContext: appContext, errorHandler: errorHandler)
         case .player(let item):
-          RouteDestinations.player(item, watchMode: .media, appContext: appContext)
+          RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
         case .trailerPlayer(let item):
-          RouteDestinations.player(item, watchMode: .trailer, appContext: appContext)
+          RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
         }
       }
       .handleError(state: $errorHandler.state)

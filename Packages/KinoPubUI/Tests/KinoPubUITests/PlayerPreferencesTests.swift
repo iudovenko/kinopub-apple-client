@@ -92,6 +92,25 @@ final class PlayerPreferencesTests: XCTestCase {
     XCTAssertNil(ResumePolicy.resumeTime(saved: 2900, duration: 3000))
   }
 
+  // MARK: Closing the player
+
+  func testCloseCountsAsFinished() {
+    XCTAssertTrue(PlayerClosePolicy.isFinished(position: 100, duration: 3000, countdownVisible: true))
+    XCTAssertTrue(PlayerClosePolicy.isFinished(position: 2850, duration: 3000, countdownVisible: false))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2849, duration: 3000, countdownVisible: false))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2900, duration: nil, countdownVisible: false))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: .nan, duration: 3000, countdownVisible: false))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 10, duration: 0, countdownVisible: false))
+  }
+
+  func testCloseSavesPosition() {
+    XCTAssertFalse(PlayerClosePolicy.shouldSavePosition(30, startedOver: false))
+    XCTAssertTrue(PlayerClosePolicy.shouldSavePosition(61, startedOver: false))
+    XCTAssertTrue(PlayerClosePolicy.shouldSavePosition(0, startedOver: true))
+    XCTAssertTrue(PlayerClosePolicy.shouldSavePosition(30, startedOver: true))
+    XCTAssertFalse(PlayerClosePolicy.shouldSavePosition(.nan, startedOver: true))
+  }
+
   // MARK: Next episode countdown
 
   func testCountdownWindow() {

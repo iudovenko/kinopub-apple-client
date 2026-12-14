@@ -26,6 +26,12 @@ struct ContinueItem: Identifiable, Hashable {
   var episodeAccessibilityLabel: String? { episode.map { EpisodeLabel.full(season: $0.season, episode: $0.episode) } }
 }
 
+/// What forces the row to reload: a pull to refresh, or the full screen player closing (positions changed).
+struct ContinueReloadKey: Hashable {
+  var refresh = 0
+  var playerDismissals = 0
+}
+
 @MainActor
 final class ContinueWatchingModel: ObservableObject {
 
@@ -33,10 +39,16 @@ final class ContinueWatchingModel: ObservableObject {
   private var loaded = false
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false
-  private var loadedToken = 0
+  private var loadedToken = ContinueReloadKey()
 
-  /// `token` changes on pull-to-refresh; `.task(id:)` re-runs on every appearance, so only a new token forces.
-  func load(content: VideoContentService, actions: UserActionsService, token: Int = 0, force: Bool = false) async {
+  /// `token` changes on pull-to-refresh / player close; `.task(id:)` re-runs on every appearance, so only a new
+  /// token forces.
+  func load(content: VideoContentService, actions: UserActionsService, token: ContinueReloadKey = .init(), force: Bool = false) async {
+    if loaded, token.playerDismissals != loadedToken.playerDismissals {
+      // The player stores its final position without waiting: give the request a moment to land.
+      try? await Task.sleep(for: .seconds(1.5))
+      if Task.isCancelled { return }
+    }
     let force = force || token != loadedToken
     loadedToken = token
     guard force || (!loaded && !gaveUp) else { return }
@@ -108,6 +120,7 @@ final class ContinueWatchingModel: ObservableObject {
 struct ContinueWatchingView: View {
 
   @StateObject private var model = ContinueWatchingModel()
+  @EnvironmentObject private var navigationState: NavigationState
   @Environment(\.horizontalSizeClass) private var sizeClass
   let content: VideoContentService
   let actions: UserActionsService
@@ -115,12 +128,16 @@ struct ContinueWatchingView: View {
   var reloadToken: Int = 0
   let onOpen: (ContinueItem) -> Void
 
+  private var reloadKey: ContinueReloadKey {
+    ContinueReloadKey(refresh: reloadToken, playerDismissals: navigationState.playerDismissals)
+  }
+
   var body: some View {
     VStack(spacing: 0) {
       // Always-present anchor: `.task` never fires on a view that renders nothing.
       Color.clear.frame(height: 0)
-        .task(id: reloadToken) {
-          await model.load(content: content, actions: actions, token: reloadToken)
+        .task(id: reloadKey) {
+          await model.load(content: content, actions: actions, token: reloadKey)
         }
       if !model.items.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
@@ -150,7 +167,7 @@ struct ContinueWatchingView: View {
     }
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       guard model.items.isEmpty else { return }
-      Task { await model.load(content: content, actions: actions, token: reloadToken, force: true) }
+      Task { await model.load(content: content, actions: actions, token: reloadKey, force: true) }
     }
   }
 

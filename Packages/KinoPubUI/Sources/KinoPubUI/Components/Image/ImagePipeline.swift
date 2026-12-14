@@ -10,6 +10,9 @@ import Foundation
 import CryptoKit
 import ImageIO
 import CoreGraphics
+#if canImport(UIKit)
+import UIKit
+#endif
 
 public final class ImagePipeline: @unchecked Sendable {
 
@@ -28,11 +31,17 @@ public final class ImagePipeline: @unchecked Sendable {
   /// The browsing cache is trimmed to `trimTargetBytes` once it grows past `maxDiskBytes`.
   private let maxDiskBytes: Int
   private let trimTargetBytes: Int
+  /// The browsing cache is also trimmed after every `trimEveryWrites` new files (and when the app goes to the background).
+  private let trimEveryWrites: Int
+  private let writesLock = NSLock()
+  private var writesSinceTrim = 0
+  private var backgroundObserver: NSObjectProtocol?
 
   public init(directoryName: String = "KinoPubImages",
               session: URLSession = .shared,
               maxDiskBytes: Int = 300 * 1024 * 1024,
-              memoryCostLimit: Int = 120 * 1024 * 1024) {
+              memoryCostLimit: Int = 120 * 1024 * 1024,
+              trimEveryWrites: Int = 100) {
     let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     cacheDirectory = caches.appendingPathComponent(directoryName, isDirectory: true)
@@ -40,6 +49,7 @@ public final class ImagePipeline: @unchecked Sendable {
     self.session = session
     self.maxDiskBytes = maxDiskBytes
     self.trimTargetBytes = maxDiskBytes * 2 / 3
+    self.trimEveryWrites = max(1, trimEveryWrites)
     memory.totalCostLimit = memoryCostLimit
     try? fileManager.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
     if !fileManager.fileExists(atPath: pinnedDirectory.path) {
@@ -49,6 +59,21 @@ public final class ImagePipeline: @unchecked Sendable {
       values.isExcludedFromBackup = true
       try? pinned.setResourceValues(values)
     }
+    trimDiskCache()
+#if canImport(UIKit) && !os(watchOS)
+    backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                                                object: nil, queue: nil) { [weak self] _ in
+      self?.trimDiskCache()
+    }
+#endif
+  }
+
+  deinit {
+    if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver) }
+  }
+
+  /// Trims the browsing cache in the background (oldest files first, by last use).
+  public func trimDiskCache() {
     let directory = cacheDirectory
     let maxBytes = maxDiskBytes
     let target = trimTargetBytes
@@ -91,6 +116,17 @@ public final class ImagePipeline: @unchecked Sendable {
     try? fileManager.removeItem(at: pinnedFile(for: url))
   }
 
+  /// Unpins a poster in every size: offline, the Downloads tab may have pinned a medium / big copy instead.
+  public func unpinPoster(_ url: URL) {
+    unpin(url)
+    PosterURLVariants.variants(of: url).forEach(unpin)
+  }
+
+  /// `true` when the image is in permanent storage.
+  public func isPinned(_ url: URL) -> Bool {
+    fileManager.fileExists(atPath: pinnedFile(for: url).path)
+  }
+
   /// `true` when the image is on disk (either store), i.e. it can be shown offline.
   public func isOnDisk(_ url: URL) -> Bool {
     fileManager.fileExists(atPath: pinnedFile(for: url).path) || fileManager.fileExists(atPath: cacheFile(for: url).path)
@@ -113,7 +149,10 @@ public final class ImagePipeline: @unchecked Sendable {
 
   private func diskData(for url: URL, pinned: Bool) -> Data? {
     if let data = try? Data(contentsOf: pinnedFile(for: url)) { return data }
-    guard let data = try? Data(contentsOf: cacheFile(for: url)) else { return nil }
+    let cached = cacheFile(for: url)
+    guard let data = try? Data(contentsOf: cached) else { return nil }
+    // Trimming removes the least recently used files: a read counts as a use.
+    try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: cached.path)
     if pinned { try? data.write(to: pinnedFile(for: url), options: .atomic) }
     return data
   }
@@ -137,6 +176,17 @@ public final class ImagePipeline: @unchecked Sendable {
   private func write(_ data: Data, for url: URL, pinned: Bool) {
     try? data.write(to: cacheFile(for: url), options: .atomic)
     if pinned { try? data.write(to: pinnedFile(for: url), options: .atomic) }
+    if countWriteAndCheckTrim() { trimDiskCache() }
+  }
+
+  /// Counts a new file in the browsing cache; `true` every `trimEveryWrites` writes.
+  private func countWriteAndCheckTrim() -> Bool {
+    writesLock.lock()
+    defer { writesLock.unlock() }
+    writesSinceTrim += 1
+    guard writesSinceTrim >= trimEveryWrites else { return false }
+    writesSinceTrim = 0
+    return true
   }
 
   private func store(_ image: CGImage, for url: URL) {
@@ -186,6 +236,12 @@ public enum PosterURLVariants {
       builder.path = parts.dropFirst().reduce("") { $0 + "/" + $1 }
       return builder.url
     }
+  }
+
+  /// Poster URLs of `removed` (non-empty) that no entry of `remaining` uses, e.g. the posters to unpin after
+  /// deleting downloads while other episodes of the same show stay.
+  public static func orphaned(removed: [String], remaining: [String]) -> Set<String> {
+    Set(removed.filter { !$0.isEmpty }).subtracting(remaining)
   }
 }
 

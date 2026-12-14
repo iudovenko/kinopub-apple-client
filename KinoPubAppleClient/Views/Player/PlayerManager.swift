@@ -76,6 +76,12 @@ class PlayerManager: ObservableObject {
 
   // Start / resume
   private var started = false
+  /// Set by `stop()` (the screen closed): nothing may start playback any more, late async work included.
+  private var stopped = false
+  /// The audio session reference taken in `init` was handed back (`stop()` outside Picture in Picture, or `deinit`).
+  private var audioSessionReleased = false
+  /// "Start over" was used: the position is stored on close however early it is (0 included).
+  private var startedOver = false
   /// Audio session setup, started in `init` off the main thread; the first `play()` waits for it.
   private let audioSessionReady: Task<Void, Never>
   /// `true` between `start()` (or an episode switch) and the first `play()`, which waits for the watch mark.
@@ -160,7 +166,7 @@ class PlayerManager: ObservableObject {
        downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>,
        actionsService: UserActionsService,
        contentService: VideoContentService = AppContext.shared.contentService) {
-    audioSessionReady = Self.activatePlaybackAudioSession()
+    audioSessionReady = PlaybackAudioSession.acquire()
     self.playItem = playItem
     self.watchMode = watchMode
     self.actionsService = actionsService
@@ -209,12 +215,15 @@ class PlayerManager: ObservableObject {
     rateObservation?.invalidate()
     defaultRateObservation?.invalidate()
     player.pause()
+    if !audioSessionReleased { PlaybackAudioSession.release(after: audioSessionReady) }
   }
 
   // MARK: - Start / stop
 
   /// Called when the screen appears: waits briefly for the saved position, resumes there and starts playback.
   func start() {
+    // Closed: the screen may still be on the way out (or back on macOS), the sound must not come back.
+    guard !stopped else { return }
     guard !started else {
       // Back on screen (e.g. after a sheet): just keep playing.
       player.play()
@@ -229,14 +238,42 @@ class PlayerManager: ObservableObject {
     }
   }
 
-  /// Called when the screen goes away: stores the position and stops the sound.
+  /// Called when the screen goes away: stores the position (or marks the item watched near its end), stops the
+  /// sound for good and cancels every pending start / retry / episode switch.
   func stop() {
+    guard !stopped else { return }
+    if watchMode == .media {
+      let position = player.currentTime().seconds
+      let duration = currentDuration ?? (playItem as? Episode).map { TimeInterval($0.duration) }
+      if PlayerClosePolicy.isFinished(position: position, duration: duration, countdownVisible: nextEpisodeOffer != nil) {
+        markFinished(playItem, duration: currentDuration)
+      } else {
+        saveCurrentPosition()
+      }
+    }
+    stopped = true
+    awaitingFirstPlay = false
+    pendingSeek = nil
+    // Late watch-mark answers, delayed first plays and recovery retries check the generation.
+    itemGeneration += 1
+    player.pause()
+    // Picture in Picture may still own the sound: the session is then handed back in `deinit`.
+    if !isPictureInPictureActive, !audioSessionReleased {
+      audioSessionReleased = true
+      PlaybackAudioSession.release(after: audioSessionReady)
+    }
+  }
+
+  /// The screen is covered but not closed: stores the position and pauses; `start()` resumes.
+  func pause() {
+    guard !stopped else { return }
     saveCurrentPosition()
     player.pause()
   }
 
   /// Plays the current item once its watch mark is known, or after 2 s at the latest (offline the request just fails).
   private func beginPlayback() {
+    guard !stopped else { return }
     guard watchMode == .media else {
       player.play()
       return
@@ -276,7 +313,7 @@ class PlayerManager: ObservableObject {
   }
 
   private func playIfAwaiting() {
-    guard awaitingFirstPlay else { return }
+    guard awaitingFirstPlay, !stopped else { return }
     awaitingFirstPlay = false
     player.play()
   }
@@ -287,7 +324,11 @@ class PlayerManager: ObservableObject {
   func startOver() {
     resumedFrom = nil
     pendingSeek = nil
+    startedOver = true
+    lastSavedPosition = 0
     seekWhenReady(to: 0)
+    // The server must forget the old position right away, even if the screen is closed within the first minute.
+    saveWatchMark(time: 0)
     player.play()
   }
 
@@ -417,24 +458,6 @@ class PlayerManager: ObservableObject {
     player.play()
   }
 
-  /// `.playback` + the `audio` background mode keep playback (and AirPlay, Picture in Picture) alive when the
-  /// device is locked or the app is in the background, and make sound ignore the silent switch like any video app.
-  /// Runs on a background task: `setActive(true)` blocks while the media server reconfigures the session,
-  /// which would stall the UI on the main thread.
-  private static func activatePlaybackAudioSession() -> Task<Void, Never> {
-    Task.detached(priority: .userInitiated) {
-      #if os(iOS)
-      let session = AVAudioSession.sharedInstance()
-      do {
-        try session.setCategory(.playback, mode: .moviePlayback)
-        try session.setActive(true)
-      } catch {
-        Logger.app.error("Audio session setup failed: \(error.localizedDescription, privacy: .public)")
-      }
-      #endif
-    }
-  }
-
   // MARK: - Item, buffering & recovery
 
   private func makeItem(url: URL) -> AVPlayerItem {
@@ -479,7 +502,8 @@ class PlayerManager: ObservableObject {
     }
     stallObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemPlaybackStalled, object: item, queue: .main) { [weak self] _ in
       Logger.app.error("Playback stalled")
-      self?.player.play()
+      guard let self, !self.stopped else { return }
+      self.player.play()
     }
     endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
       self?.handlePlaybackEnded()
@@ -491,6 +515,7 @@ class PlayerManager: ObservableObject {
 
   /// Rebuilds the item at the same position, with growing delays; after 3 attempts asks the user to retry.
   private func recover() {
+    guard !stopped else { return }
     guard retryCount < 3, currentURL != nil else {
       playbackFailed = true
       return
@@ -501,7 +526,7 @@ class PlayerManager: ObservableObject {
     let generation = itemGeneration
     Task { @MainActor [weak self] in
       try? await Task.sleep(nanoseconds: delay)
-      guard let self, generation == self.itemGeneration else { return }
+      guard let self, generation == self.itemGeneration, !self.stopped else { return }
       // Recomputed: the loopback server of an offline copy may be listening on another port after a restart.
       let url = self.fileURL
       self.currentURL = url
@@ -609,9 +634,21 @@ class PlayerManager: ObservableObject {
     playbackEnded = true
   }
 
-  /// "Watch now" / "Next episode" on the card.
-  func playNextEpisode() {
-    guard watchMode == .media, let next = upNext else { return }
+  /// "Watch now" / "Next episode" on the countdown card. A second tap (the card is already gone after the switch)
+  /// is ignored, so it can never skip an episode.
+  func watchNextEpisodeNow() {
+    guard nextEpisodeOffer != nil else { return }
+    playNextEpisode()
+  }
+
+  /// "Next episode" on the end card (shown after the countdown was cancelled).
+  func playNextEpisodeFromEndCard() {
+    guard playbackEnded else { return }
+    playNextEpisode()
+  }
+
+  private func playNextEpisode() {
+    guard watchMode == .media, !stopped, let next = upNext else { return }
     markFinished(playItem, duration: currentDuration)
     advance(to: next.item)
   }
@@ -644,6 +681,7 @@ class PlayerManager: ObservableObject {
 
   /// Continues with `next` in the same player (Picture in Picture and AirPlay keep running).
   private func advance(to next: any PlayableItem) {
+    guard !stopped else { return }
     itemGeneration += 1
     playItem = next
     retryCount = 0
@@ -654,6 +692,7 @@ class PlayerManager: ObservableObject {
     nextOfferDismissed = false
     setNextEpisodeOffer(nil)
     lastSavedPosition = 0
+    startedOver = false
     let url = fileURL
     currentURL = url
     replaceItem(url: url, resumeAt: nil)
@@ -825,7 +864,7 @@ class PlayerManager: ObservableObject {
 
   private func saveCurrentPosition() {
     let position = player.currentTime().seconds
-    guard position.isFinite, position > 60 else { return }
+    guard PlayerClosePolicy.shouldSavePosition(position, startedOver: startedOver) else { return }
     saveWatchMark(time: position)
   }
 
@@ -837,5 +876,55 @@ class PlayerManager: ObservableObject {
     }
     let videos = data.item.videos
     return videos?.first { $0.number == meta.video } ?? videos?.first
+  }
+}
+
+/// The shared `.playback` audio session, reference counted across player screens: the session is deactivated
+/// (other apps' audio resumes) only when the last player hands it back. All calls are serialized by the actor and
+/// run off the main thread: `setActive` blocks while the media server reconfigures the session.
+private actor PlaybackAudioSession {
+  private static let shared = PlaybackAudioSession()
+  private var users = 0
+
+  /// `.playback` + the `audio` background mode keep playback (and AirPlay, Picture in Picture) alive when the
+  /// device is locked or the app is in the background, and make sound ignore the silent switch like any video app.
+  /// The returned task finishes once the session is active; the first `play()` waits for it.
+  static func acquire() -> Task<Void, Never> {
+    Task.detached(priority: .userInitiated) {
+      await shared.activate()
+    }
+  }
+
+  /// Hands the session back once `acquired` finished (so a quick close never runs before the activation).
+  static func release(after acquired: Task<Void, Never>) {
+    Task.detached(priority: .utility) {
+      await acquired.value
+      await shared.deactivate()
+    }
+  }
+
+  private func activate() {
+    users += 1
+    #if os(iOS)
+    let session = AVAudioSession.sharedInstance()
+    do {
+      try session.setCategory(.playback, mode: .moviePlayback)
+      try session.setActive(true)
+    } catch {
+      Logger.app.error("Audio session setup failed: \(error.localizedDescription, privacy: .public)")
+    }
+    #endif
+  }
+
+  private func deactivate() {
+    users = max(0, users - 1)
+    guard users == 0 else { return }
+    #if os(iOS)
+    do {
+      try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    } catch {
+      Logger.app.error("Audio session deactivation failed: \(error.localizedDescription, privacy: .public)")
+    }
+    #endif
   }
 }

@@ -64,6 +64,7 @@ public struct ContentItemsListView<Header: View>: View {
               }
           }
           .buttonStyle(.plain)
+          .accessibilityIdentifier((item.skeleton ?? false) ? "catalog.skeleton" : "catalog.poster")
         }
       })
       .padding(.horizontal, 16)

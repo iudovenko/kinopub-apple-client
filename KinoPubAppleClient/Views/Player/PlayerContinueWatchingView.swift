@@ -121,6 +121,8 @@ struct PlayerNextEpisodeCard: View {
 struct PlayerEndCard: View {
 
   var isEpisode: Bool
+  /// Shown as "Next episode" when the show continues (the countdown card was cancelled).
+  var onNextEpisode: (() -> Void)?
   var onReplay: () -> Void
   var onClose: () -> Void
 
@@ -133,13 +135,29 @@ struct PlayerEndCard: View {
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($focused)
       HStack(spacing: 10) {
-        Button(action: onReplay) {
-          Label("Player_WatchAgain", systemImage: "arrow.counterclockwise")
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 6)
+        if let onNextEpisode {
+          Button(action: onNextEpisode) {
+            Label("Player_NextEpisode", systemImage: "forward.end.fill")
+              .font(.subheadline.weight(.semibold))
+              .padding(.horizontal, 6)
+          }
+          .buttonStyle(.glassProminent)
+          .tint(Color.KinoPub.accent)
+          Button(action: onReplay) {
+            Label("Player_WatchAgain", systemImage: "arrow.counterclockwise")
+              .labelStyle(.iconOnly)
+              .font(.subheadline.weight(.semibold))
+          }
+          .buttonStyle(.glass)
+        } else {
+          Button(action: onReplay) {
+            Label("Player_WatchAgain", systemImage: "arrow.counterclockwise")
+              .font(.subheadline.weight(.semibold))
+              .padding(.horizontal, 6)
+          }
+          .buttonStyle(.glassProminent)
+          .tint(Color.KinoPub.accent)
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color.KinoPub.accent)
         Button(action: onClose) {
           Text("Player_Close")
             .font(.subheadline.weight(.semibold))

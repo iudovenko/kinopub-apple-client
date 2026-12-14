@@ -42,12 +42,19 @@ struct TabsNavigationView: View {
       }
     }
 #if os(iOS)
-    .fullScreenCover(item: $navigationState.player, onDismiss: { navigationState.playerDidDismiss() }) { presentation in
+    .fullScreenCover(item: $navigationState.player, onDismiss: {
+      errorHandler.isSuppressed = false
+      navigationState.playerDidDismiss()
+    }) { presentation in
       RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, appContext: appContext)
         .id(presentation.id)
         .environmentObject(navigationState)
         .environmentObject(errorHandler)
         .environmentObject(network)
+    }
+    // No error toasts (or their announcement / haptic) from the screens underneath while the video plays.
+    .onChange(of: navigationState.player != nil) { _, presented in
+      if presented { errorHandler.isSuppressed = true }
     }
 #endif
     .onChange(of: network.isOnline) { _, isOnline in

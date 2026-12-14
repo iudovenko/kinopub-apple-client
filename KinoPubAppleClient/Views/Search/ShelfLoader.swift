@@ -5,6 +5,7 @@
 
 import SwiftUI
 import KinoPubLogging
+import KinoPubBackend
 import OSLog
 
 /// Loading state shared by the Search / Discover screens.
@@ -12,6 +13,25 @@ enum LoadPhase: Equatable {
   case loading
   case loaded
   case failed
+}
+
+/// One `/v1/genres` request for the Search tab: the filter facets (`SearchModel`) and the genres shelf ask at the
+/// same moment. A running request is joined, a result is kept for the session, a failure is not.
+@MainActor
+enum SharedGenres {
+  private static var task: Task<[DiscoverGenre], Error>?
+
+  static func fetch(using content: VideoContentService) async throws -> [DiscoverGenre] {
+    if let task { return try await task.value }
+    let task = Task { try await content.fetchGenres() }
+    self.task = task
+    do {
+      return try await task.value
+    } catch {
+      if self.task == task { self.task = nil }
+      throw error
+    }
+  }
 }
 
 /// Loads the content of one independent shelf. The backend is flaky, so it retries a few times and then gives up

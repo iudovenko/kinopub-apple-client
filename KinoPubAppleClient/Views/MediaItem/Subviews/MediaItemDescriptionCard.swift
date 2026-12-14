@@ -82,6 +82,7 @@ struct MediaItemDescriptionCard: View {
       .font(.subheadline)
       .foregroundStyle(Color.KinoPub.subtitle)
       .fixedSize(horizontal: false, vertical: true)
+      .accessibilityIdentifier("mediaItem.meta")
   }
 
   @ViewBuilder
@@ -109,7 +110,7 @@ struct MediaItemDescriptionCard: View {
     VStack(alignment: .leading, spacing: 8) {
       Group {
         if let target {
-          NavigationLink(value: model.linkProvider.player(for: target.item)) {
+          PlayerLink(item: target.item, route: model.linkProvider.player(for: target.item)) {
             primaryLabel(for: target)
           }
           .contextMenu {
@@ -227,7 +228,7 @@ struct MediaItemDescriptionCard: View {
         .disabled(isSkeleton)
       }
       if hasTrailer || isSkeleton {
-        NavigationLink(value: model.linkProvider.trailerPlayer(for: mediaItem)) {
+        PlayerLink(item: mediaItem, watchMode: .trailer, route: model.linkProvider.trailerPlayer(for: mediaItem)) {
           actionLabel("Trailer", systemImage: "film")
         }
         .help(Text("Trailer"))
@@ -288,6 +289,7 @@ struct MediaItemDescriptionCard: View {
     .accessibilityLabel(Text("Bookmark_Accessibility_Label"))
     .accessibilityValue(memberCount > 0 ? Text("Bookmark_InFoldersCount \(memberCount)") : Text("Bookmark_NotInFolders"))
     .accessibilityHint(Text("Bookmark_Accessibility_Hint"))
+    .accessibilityIdentifier("mediaItem.bookmarks")
     .sensoryFeedback(.selection, trigger: bookmarkTapCount)
   }
 

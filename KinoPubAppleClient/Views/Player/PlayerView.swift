@@ -53,6 +53,10 @@ struct PlayerView: View {
       playerManager.handleNetworkRestored()
     }
     .onChange(of: playerManager.isPlaying) { _, isPlaying in
+#if os(iOS)
+      // Paused or ended playback lets the screen lock as usual.
+      UIApplication.shared.isIdleTimerDisabled = isPlaying
+#endif
       if isPlaying {
         controlsActivity += 1
       } else {
@@ -75,7 +79,7 @@ struct PlayerView: View {
     .navigationBarHidden(true)
     .toolbar(.hidden, for: .tabBar)
     .onAppear(perform: {
-      UIApplication.shared.isIdleTimerDisabled = true
+      UIApplication.shared.isIdleTimerDisabled = playerManager.isPlaying
       // iPad (and Mac) windows rotate freely and may be split: forcing landscape only makes sense on a phone.
       if isPhone {
         AppDelegate.orientationLock = .landscape
@@ -83,7 +87,13 @@ struct PlayerView: View {
       }
     })
     .onDisappear(perform: {
-      playerManager.stop()
+      // Closing clears `player` before the cover goes away: then stop for good. Anything else covering the
+      // player only pauses, and `start()` resumes on the way back.
+      if navigationState.player == nil {
+        playerManager.stop()
+      } else {
+        playerManager.pause()
+      }
       UIApplication.shared.isIdleTimerDisabled = false
       if isPhone {
         AppDelegate.orientationLock = .all
@@ -251,12 +261,13 @@ struct PlayerView: View {
       Spacer(minLength: 0)
       if showsEndCard {
         PlayerEndCard(isEpisode: playerManager.isPlayingEpisode,
+                      onNextEpisode: playerManager.hasNextEpisode ? { playerManager.playNextEpisodeFromEndCard() } : nil,
                       onReplay: { playerManager.replay() },
                       onClose: { dismiss() })
           .transition(.move(edge: .trailing).combined(with: .opacity))
       } else if let offer = playerManager.nextEpisodeOffer {
         PlayerNextEpisodeCard(offer: offer,
-                              onWatchNow: { playerManager.playNextEpisode() },
+                              onWatchNow: { playerManager.watchNextEpisodeNow() },
                               onCancel: { playerManager.dismissNextEpisodeOffer() })
           .transition(.move(edge: .trailing).combined(with: .opacity))
       } else if let resumedFrom = playerManager.resumedFrom {

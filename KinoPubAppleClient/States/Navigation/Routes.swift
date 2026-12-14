@@ -18,12 +18,16 @@ enum MainRoutes: Hashable {
   func hash(into hasher: inout Hasher) {
     switch self {
     case .details(let item):
+      hasher.combine("details")
       hasher.combine(item)
     case .detailsById(let id):
+      hasher.combine("id")
       hasher.combine(id)
     case .player(let item):
+      hasher.combine("player")
       hasher.combine(item.id)
     case .trailerPlayer(let item):
+      hasher.combine("trailer")
       hasher.combine(item.id)
     }
   }
@@ -42,12 +46,16 @@ enum BookmarksRoutes: Hashable {
   func hash(into hasher: inout Hasher) {
     switch self {
     case .bookmark(let bookmark):
+      hasher.combine("bookmark")
       hasher.combine(bookmark)
     case .details(let item):
+      hasher.combine("details")
       hasher.combine(item)
     case .player(let item):
+      hasher.combine("player")
       hasher.combine(item.id)
     case .trailerPlayer(let item):
+      hasher.combine("trailer")
       hasher.combine(item.id)
     }
   }
@@ -64,8 +72,10 @@ enum DownloadsRoutes: Hashable {
   func hash(into hasher: inout Hasher) {
     switch self {
     case .player(let item):
+      hasher.combine("player")
       hasher.combine(item.id)
     case .trailerPlayer(let item):
+      hasher.combine("trailer")
       hasher.combine(item.id)
     }
   }

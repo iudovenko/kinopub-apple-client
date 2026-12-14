@@ -95,7 +95,9 @@ class MediaCatalog: ObservableObject {
   /// Pull to refresh: the current items stay until the new first page arrives; returns when it did (or failed),
   /// so the refresh spinner lasts as long as the request.
   func refresh() async {
-    errorHandler.reset()
+    autoLoadedPages = 0
+    // Only our own toast: the handler is shared with the other screens.
+    errorHandler.reset(owner: self)
     Logger.app.debug("refetch items")
     await startLoad(page: nil)?.value
   }
@@ -106,7 +108,7 @@ class MediaCatalog: ObservableObject {
     pagination = nil
     loadFailed = false
     autoLoadedPages = 0
-    errorHandler.reset()
+    errorHandler.reset(owner: self)
     startLoad(page: nil)
   }
 
@@ -134,8 +136,10 @@ class MediaCatalog: ObservableObject {
         if page == nil, showsSkeleton {
           items = []
           loadFailed = true
+          // The failed view already explains it and offers a retry: no toast on top.
+          return
         }
-        errorHandler.setError(error)
+        errorHandler.setError(error, owner: self)
       }
     }
     loadTask = task

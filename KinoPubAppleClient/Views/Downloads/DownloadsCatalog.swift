@@ -11,6 +11,7 @@ import KinoPubLogging
 import KinoPubKit
 import OSLog
 import Combine
+import KinoPubUI
 
 @MainActor
 class DownloadsCatalog: ObservableObject {
@@ -118,10 +119,13 @@ class DownloadsCatalog: ObservableObject {
       availableBytes = capacity.available
       totalCapacity = capacity.total
       if !broken.isEmpty {
+        var purged: [DownloadMeta] = []
         for info in downloadsDatabase.readData() ?? [] where broken.contains(info.localFilename) {
           Logger.app.info("[DOWNLOAD] purging broken entry \(info.localFilename)")
           downloadsDatabase.remove(fileInfo: info)
+          purged.append(info.metadata)
         }
+        unpinPosters(of: purged)
         downloadedItems = downloadsDatabase.readData() ?? []
       }
       usedBytes = total
@@ -162,24 +166,30 @@ class DownloadsCatalog: ObservableObject {
   /// Deletes a finished download (its whole directory, or the legacy mp4 file).
   func delete(_ item: DownloadedFileInfo<DownloadMeta>) {
     downloadsDatabase.remove(fileInfo: item)
+    unpinPosters(of: [item.metadata])
     refresh()
   }
 
   /// Deletes finished downloads and cancels active ones by id (finished: `localFilename` or a "show:<id>" group;
   /// active: the download id). Used by the multi-select edit mode.
   func delete(selection ids: Set<String>) {
+    var removed: [DownloadMeta] = []
     for download in activeDownloads where ids.contains(download.id) {
       downloadManager.removeDownload(id: download.id)
+      removed.append(download.metadata)
     }
     for item in DownloadLibrary.items(for: ids, in: libraryEntries) {
       downloadsDatabase.remove(fileInfo: item)
+      removed.append(item.metadata)
     }
+    unpinPosters(of: removed)
     refresh()
   }
 
   /// Deletes all downloaded episodes of a show.
   func delete(group: DownloadShowGroup<DownloadMeta>) {
     group.episodes.forEach { downloadsDatabase.remove(fileInfo: $0) }
+    unpinPosters(of: group.episodes.map(\.metadata))
     refresh()
   }
 
@@ -202,9 +212,11 @@ class DownloadsCatalog: ObservableObject {
   }
 
   func deleteActiveDownload(at indexSet: IndexSet) {
-    for index in indexSet {
-      downloadManager.removeDownload(id: activeDownloads[index].id)
+    let removed = indexSet.map { activeDownloads[$0] }
+    for download in removed {
+      downloadManager.removeDownload(id: download.id)
     }
+    unpinPosters(of: removed.map(\.metadata))
   }
 
   func toggle(download: Download<DownloadMeta>) {
@@ -216,5 +228,19 @@ class DownloadsCatalog: ObservableObject {
 
   func cancel(download: Download<DownloadMeta>) {
     downloadManager.removeDownload(id: download.id)
+    unpinPosters(of: [download.metadata])
+  }
+
+  // MARK: - Pinned posters
+
+  /// Posters no download (finished or running) uses any more leave permanent storage, in every size.
+  /// Episodes of a show share the poster: it stays while one of them is still on the device.
+  private func unpinPosters(of removed: [DownloadMeta]) {
+    guard !removed.isEmpty else { return }
+    let remaining = (downloadsDatabase.readData() ?? []).map(\.metadata.imageUrl)
+      + downloadManager.activeDownloads.values.map(\.metadata.imageUrl)
+    for poster in PosterURLVariants.orphaned(removed: removed.map(\.imageUrl), remaining: remaining) {
+      if let url = URL(string: poster) { ImagePipeline.shared.unpinPoster(url) }
+    }
   }
 }

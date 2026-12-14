@@ -52,15 +52,9 @@ struct DownloadsView: View {
       .navigationDestination(for: DownloadsRoutes.self) { route in
         switch route {
         case .player(let item):
-          PlayerView(manager: PlayerManager(playItem: item,
-                                            watchMode: .media,
-                                            downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                            actionsService: appContext.actionsService))
+          RouteDestinations.pushedPlayer(item, watchMode: .media, appContext: appContext)
         case .trailerPlayer(let item):
-          PlayerView(manager: PlayerManager(playItem: item,
-                                            watchMode: .trailer,
-                                            downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                            actionsService: appContext.actionsService))
+          RouteDestinations.pushedPlayer(item, watchMode: .trailer, appContext: appContext)
         }
       }
       .sensoryFeedback(.success, trigger: catalog.completedCount)
@@ -198,7 +192,7 @@ struct DownloadsView: View {
   }
 
   private func singleRow(_ fileInfo: DownloadedFileInfo<DownloadMeta>) -> some View {
-    NavigationLink(value: DownloadsRoutes.player(fileInfo.metadata)) {
+    PlayerLink(item: fileInfo.metadata, route: DownloadsRoutes.player(fileInfo.metadata)) {
       DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
     }
     .accessibilityIdentifier("downloads.single")
@@ -215,7 +209,7 @@ struct DownloadsView: View {
     DisclosureGroup(isExpanded: Binding(get: { expandedShows.contains(group.groupID) },
                                         set: { if $0 { expandedShows.insert(group.groupID) } else { expandedShows.remove(group.groupID) } })) {
       ForEach(group.episodes, id: \.localFilename) { fileInfo in
-        NavigationLink(value: DownloadsRoutes.player(fileInfo.metadata)) {
+        PlayerLink(item: fileInfo.metadata, route: DownloadsRoutes.player(fileInfo.metadata)) {
           DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
         }
         .accessibilityIdentifier("downloads.episode")

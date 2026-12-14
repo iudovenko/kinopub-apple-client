@@ -16,6 +16,31 @@ struct PlayerPresentation: Identifiable {
   let watchMode: WatchMode
 }
 
+/// Opens the player. On iOS it sets `NavigationState.player` directly (full screen cover, never pushed);
+/// on macOS it pushes `route` into the current navigation stack.
+struct PlayerLink<Label: View>: View {
+  @EnvironmentObject private var navigationState: NavigationState
+  let item: any PlayableItem
+  var watchMode: WatchMode = .media
+  /// The route pushed on macOS.
+  let route: any Hashable
+  @ViewBuilder let label: () -> Label
+
+  var body: some View {
+#if os(iOS)
+    Button {
+      // A double tap must not replace the player that is already being presented.
+      guard navigationState.player == nil else { return }
+      navigationState.player = PlayerPresentation(item: item, watchMode: watchMode)
+    } label: {
+      label()
+    }
+#else
+    NavigationLink(value: route, label: label)
+#endif
+  }
+}
+
 /// Routes that may carry a player push.
 protocol PlayerRoute {
   var playerPresentation: PlayerPresentation? { get }
@@ -24,8 +49,9 @@ protocol PlayerRoute {
 class NavigationState: ObservableObject {
   @Published var columnVisibility = NavigationSplitViewVisibility.automatic
   @Published var selectedTab: NavigationTabs = .main
-  // On iOS a pushed player would sit inside the tab / sidebar layout and squeeze the video: player routes appended
-  // by any `NavigationLink(value:)` are turned into `player` (presented full screen) instead of being pushed.
+  // On iOS a pushed player would sit inside the tab / sidebar layout and squeeze the video: players are opened with
+  // `PlayerLink` (sets `player`). As a fallback, player routes still appended by a `NavigationLink(value:)` are turned
+  // into `player` (presented full screen) instead of being pushed.
   @Published var mainRoutes: [MainRoutes] = [] { didSet { divertPlayer(\.mainRoutes) } }
   @Published var searchRoutes: [SearchRoutes] = [] { didSet { divertPlayer(\.searchRoutes) } }
   @Published var bookmarksRoutes: [BookmarksRoutes] = [] { didSet { divertPlayer(\.bookmarksRoutes) } }

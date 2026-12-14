@@ -176,6 +176,54 @@ final class ImagePipelineTests: XCTestCase {
     XCTAssertTrue(PosterURLVariants.variants(of: URL(string: "https://cdn.example.com/a/123.jpg")!).isEmpty)
   }
 
+  func testOrphanedPosters() {
+    XCTAssertEqual(PosterURLVariants.orphaned(removed: ["a", "b", "", "a"], remaining: ["b", "c"]), ["a"])
+    XCTAssertTrue(PosterURLVariants.orphaned(removed: [], remaining: ["a"]).isEmpty)
+  }
+
+  func testUnpinPosterRemovesEverySize() throws {
+    let name = "KinoPubImagesTests-\(UUID().uuidString)"
+    let pipeline = ImagePipeline(directoryName: name)
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent(name)
+    let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+    defer {
+      try? FileManager.default.removeItem(at: caches)
+      try? FileManager.default.removeItem(at: support)
+    }
+    let small = URL(string: "https://cdn.example.com/poster/item/small/123.jpg")!
+    let big = URL(string: "https://cdn.example.com/poster/item/big/123.jpg")!
+    let other = URL(string: "https://cdn.example.com/poster/item/small/124.jpg")!
+    for url in [small, big, other] {
+      try Data([1]).write(to: support.appendingPathComponent(ImagePipeline.fileName(for: url)))
+    }
+    pipeline.unpinPoster(small)
+    XCTAssertFalse(pipeline.isPinned(small))
+    XCTAssertFalse(pipeline.isPinned(big))
+    XCTAssertTrue(pipeline.isPinned(other))
+  }
+
+  func testDiskReadRefreshesModificationDate() async throws {
+    let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
+    let name = "KinoPubImagesTests-\(UUID().uuidString)"
+    let pipeline = ImagePipeline(directoryName: name)
+    let url = URL(string: "https://invalid.invalid/old.png")!
+    let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent(name)
+    defer {
+      try? FileManager.default.removeItem(at: caches)
+      try? FileManager.default.removeItem(at: support)
+    }
+    let file = caches.appendingPathComponent(ImagePipeline.fileName(for: url))
+    try png.write(to: file)
+    let old = Date(timeIntervalSince1970: 1000)
+    try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: file.path)
+    _ = try await pipeline.image(for: url)
+    let date = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
+    XCTAssertGreaterThan(date ?? old, Date(timeIntervalSinceNow: -60))
+  }
+
   func testDecodeRejectsGarbage() {
     XCTAssertNil(ImagePipeline.decode(Data("not an image".utf8)))
   }

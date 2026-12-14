@@ -28,4 +28,16 @@ enum RouteDestinations {
                                       downloadedFilesDatabase: appContext.downloadedFilesDatabase,
                                       actionsService: appContext.actionsService))
   }
+
+  /// Destination of a pushed `.player` / `.trailerPlayer` route. On iOS players are opened with `PlayerLink`
+  /// (full screen cover) and a pushed route is diverted by `NavigationState`, so nothing is built here: a second
+  /// `PlayerManager` would start playing behind the cover.
+  @ViewBuilder
+  static func pushedPlayer(_ item: any PlayableItem, watchMode: WatchMode, appContext: AppContextProtocol) -> some View {
+#if os(iOS)
+    EmptyView()
+#else
+    player(item, watchMode: watchMode, appContext: appContext)
+#endif
+  }
 }

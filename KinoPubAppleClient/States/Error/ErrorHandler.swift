@@ -23,35 +23,52 @@ final class ErrorHandler: ObservableObject {
     var systemImage: String = "exclamationmark.triangle.fill"
     /// Optional "Retry" action, only offered for errors where trying again can help.
     var retry: (() -> Void)?
+    /// The object that reported the error: only it may clear it with `reset(owner:)`.
+    var owner: ObjectIdentifier?
   }
 
   /// The current state of the ErrorHandler.
   @Published var state: State = State(error: nil, showError: false)
 
+  /// `true` while the full screen player is on top: errors from the screens underneath are dropped (no toast,
+  /// announcement or haptic over the video); they are stale by the time the player closes.
+  var isSuppressed = false {
+    didSet {
+      if isSuppressed, state.showError { state.showError = false }
+    }
+  }
+
   /// Shows a human message for `error`. Cancellations are ignored.
   /// - Parameters:
   ///   - error: The error to show.
   ///   - retry: Offered as a "Retry" button when the error is transient (offline, timeout, server).
-  func setError(_ error: Error, retry: (() -> Void)? = nil) {
+  ///   - owner: The reporting object, so its own `reset(owner:)` does not clear errors of other screens.
+  func setError(_ error: Error, retry: (() -> Void)? = nil, owner: AnyObject? = nil) {
     guard let userFacing = Self.userFacingError(for: error) else { return }
-    show(userFacing, retry: retry)
+    show(userFacing, retry: retry, owner: owner)
   }
 
   /// Shows an already mapped error (e.g. `UserFacingError(kind: .noStream)`).
-  func show(_ userFacing: UserFacingError, retry: (() -> Void)? = nil) {
-    let message = userFacing.message
-    state = State(error: message,
+  /// The announcement and the haptic come from the visible screen's `handleError(state:)`.
+  func show(_ userFacing: UserFacingError, retry: (() -> Void)? = nil, owner: AnyObject? = nil) {
+    guard !isSuppressed else { return }
+    state = State(error: userFacing.message,
                   showError: true,
                   id: UUID(),
                   systemImage: userFacing.systemImage,
-                  retry: userFacing.isRetryable ? retry : nil)
-    // Posted once here: `handleError(state:)` is attached to several screens that share this handler.
-    AccessibilityNotification.Announcement(message).post()
+                  retry: userFacing.isRetryable ? retry : nil,
+                  owner: owner.map(ObjectIdentifier.init))
   }
 
   /// Resets the error state.
   func reset() {
     state = State(error: nil, showError: false)
+  }
+
+  /// Clears the error only if `owner` reported it (the handler is shared by every screen).
+  func reset(owner: AnyObject) {
+    guard state.owner == ObjectIdentifier(owner) else { return }
+    reset()
   }
 
   /// The package mapping plus app-only error types (KinoPubKit is not a dependency of KinoPubUI).

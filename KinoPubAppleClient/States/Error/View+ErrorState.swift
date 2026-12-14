@@ -21,14 +21,30 @@ extension View {
 
 }
 
+@MainActor
+private enum ErrorAnnouncements {
+  static var lastID: UUID?
+}
+
 private struct ErrorToastModifier: ViewModifier {
   @Binding var state: ErrorHandler.State
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// The modifier sits on several screens at once (every tab, pushed screens): only the one on screen shows,
+  /// announces and plays the haptic.
+  @State private var isVisible = false
 
   func body(content: Content) -> some View {
     content
+      .onAppear { isVisible = true }
+      .onDisappear { isVisible = false }
+      .onChange(of: state.id) {
+        // Two screens may be visible at once (a sheet over a tab): announce each error once.
+        guard isVisible, state.showError, let message = state.error, ErrorAnnouncements.lastID != state.id else { return }
+        ErrorAnnouncements.lastID = state.id
+        AccessibilityNotification.Announcement(message).post()
+      }
       .overlay(alignment: .top) {
-        if state.showError {
+        if state.showError && isVisible {
           ToastContentView(text: state.error ?? "",
                            systemImage: state.systemImage,
                            actionTitle: state.retry == nil ? nil : "Error_Retry",
@@ -38,6 +54,7 @@ private struct ErrorToastModifier: ViewModifier {
                                retry()
                              }
                            })
+            .accessibilityIdentifier("errorToast")
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
@@ -45,13 +62,15 @@ private struct ErrorToastModifier: ViewModifier {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { state.showError = false }
             .accessibilityHint(Text("Error_Toast_DismissHint"))
-            .task(id: state.id) {
-              try? await Task.sleep(for: .seconds(5))
-              if !Task.isCancelled { state.showError = false }
-            }
         }
       }
+      // Outside the overlay: the toast also expires while no screen showing it is visible.
+      .task(id: state.id) {
+        guard state.showError else { return }
+        try? await Task.sleep(for: .seconds(5))
+        if !Task.isCancelled { state.showError = false }
+      }
       .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35), value: state.showError)
-      .sensoryFeedback(.error, trigger: state.id) { _, _ in state.showError }
+      .sensoryFeedback(.error, trigger: state.id) { _, _ in state.showError && isVisible }
   }
 }

@@ -143,7 +143,7 @@ final class SearchModel: ObservableObject {
   func loadFacets() async {
     guard !facetsLoaded else { return }
     facetsLoaded = true
-    async let genres = Self.retry { try await self.content.fetchGenres() }
+    async let genres = Self.retry { try await SharedGenres.fetch(using: self.content) }
     async let countries = Self.retry { try await self.content.fetchCountries() }
     let (loadedGenres, loadedCountries) = await (genres, countries)
     self.genres = GenreGroup.group(loadedGenres ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
@@ -240,7 +240,7 @@ final class SearchModel: ObservableObject {
     $filter
       .dropFirst()
       .removeDuplicates()
-      .receive(on: RunLoop.main)
+      .receive(on: DispatchQueue.main)
       .sink { [weak self] filter in
         guard let self else { return }
         if persistsFilter { filterStore.save(filter) }
