@@ -36,4 +36,30 @@ final class WriteGuardTests: XCTestCase {
 
     XCTAssertEqual(session.requests.count, 1)
   }
+
+  func testBlockedWatchlistToggleNeverTouchesTheNetwork() async throws {
+    let session = RecordingSession()
+    let actions = UserActionsServiceImpl(apiClient: APIClient(baseUrl: "https://example.com", session: session), isWriteBlocked: { true })
+    let result = try await actions.toggleWatchlist(id: 5)
+    XCTAssertNil(result)
+    XCTAssertTrue(session.requests.isEmpty)
+  }
+
+  func testWatchlistToggleSendsOneGetAndReturnsNewState() async throws {
+    final class Session: URLSessionProtocol, @unchecked Sendable {
+      var requests: [URLRequest] = []
+      func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        requests.append(request)
+        return (Data("{\"status\":200,\"watching\":true}".utf8),
+                HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+      }
+    }
+    let session = Session()
+    let actions = UserActionsServiceImpl(apiClient: APIClient(baseUrl: "https://example.com", session: session))
+    let result = try await actions.toggleWatchlist(id: 5)
+    XCTAssertEqual(result, true)
+    XCTAssertEqual(session.requests.count, 1)
+    XCTAssertEqual(session.requests.first?.url?.path, "/v1/watching/togglewatchlist")
+    XCTAssertTrue(session.requests.first?.url?.query?.contains("id=5") ?? false)
+  }
 }

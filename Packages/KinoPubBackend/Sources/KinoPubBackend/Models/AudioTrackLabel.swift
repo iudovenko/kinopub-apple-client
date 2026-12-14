@@ -1,0 +1,67 @@
+//
+//  AudioTrackLabel.swift
+//  KinoPubBackend
+//
+
+import Foundation
+
+/// What the API says about one audio track, independent of the episode / video model it came from.
+public struct AudioTrackDescriptor: Hashable, Sendable {
+  public let index: Int
+  public let typeTitle: String?
+  public let authorTitle: String?
+  public let lang: String
+  public let channels: Int
+
+  public init(index: Int, typeTitle: String?, authorTitle: String?, lang: String, channels: Int) {
+    self.index = index
+    self.typeTitle = typeTitle
+    self.authorTitle = authorTitle
+    self.lang = lang
+    self.channels = channels
+  }
+
+  public init(_ audio: EpisodeAudio) {
+    self.init(index: audio.index, typeTitle: audio.type?.title, authorTitle: audio.author?.title, lang: audio.lang, channels: audio.channels)
+  }
+
+  public init(_ audio: VideoAudio) {
+    self.init(index: audio.index, typeTitle: audio.type?.title, authorTitle: audio.author?.title, lang: audio.lang, channels: audio.channels)
+  }
+}
+
+public enum AudioTrackLabel {
+
+  /// «Многоголосый · Дохалов (rus, 5.1)»; missing parts are left out.
+  public static func text(_ track: AudioTrackDescriptor) -> String {
+    let parts = [track.typeTitle, track.authorTitle].compactMap { $0 }.filter { !$0.isEmpty }
+    var details = [String]()
+    if !track.lang.isEmpty { details.append(track.lang) }
+    if let layout = channelLayout(track.channels) { details.append(layout) }
+    let main = parts.joined(separator: " · ")
+    let tail = details.isEmpty ? "" : "(\(details.joined(separator: ", ")))"
+    return [main, tail].filter { !$0.isEmpty }.joined(separator: " ")
+  }
+
+  static func channelLayout(_ channels: Int) -> String? {
+    switch channels {
+    case ..<1: return nil
+    case 1: return "1.0"
+    case 2: return "2.0"
+    case 6: return "5.1"
+    case 8: return "7.1"
+    default: return "\(channels)ch"
+    }
+  }
+
+  /// Finds the track a stream rendition ("01. Многоголосый, закадровый (RUS)") belongs to: by its leading number when
+  /// that equals a track index, otherwise by position when both lists are equally long; nil when neither applies.
+  public static func match(renditionName: String, position: Int, of total: Int, in tracks: [AudioTrackDescriptor]) -> AudioTrackDescriptor? {
+    let digits = renditionName.trimmingCharacters(in: .whitespaces).prefix { $0.isNumber }
+    if !digits.isEmpty, let number = Int(digits), renditionName.dropFirst(digits.count).hasPrefix("."),
+       let byIndex = tracks.first(where: { $0.index == number }) {
+      return byIndex
+    }
+    return total == tracks.count && tracks.indices.contains(position) ? tracks[position] : nil
+  }
+}

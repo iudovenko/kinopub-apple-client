@@ -23,7 +23,7 @@ final class VisualSmokeTests: KinoPubUITestCase {
   private func checkEveryTabRendersContent(appearance: XCUIDevice.Appearance) throws {
     setAppearance(appearance)
     let app = launchApp()
-    for tab in ["Главная", "Поиск", "Закладки", "Загрузки", "Профиль"] {
+    for tab in ["Главная", "ТВ", "Поиск", "Закладки", "Загрузки", "Профиль"] {
       openTab(tab, in: app)
       // A navigation bar title is the minimum a rendered tab has; then the whole content must not be flat.
       XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: uiTimeout), "\(tab): нет навигационной панели")

@@ -31,6 +31,12 @@ public final class UserActionsServiceImpl: UserActionsService {
     return try await apiClient.performRequest(with: request, decodingType: WatchData.self)
   }
   
+  @discardableResult
+  public func toggleWatchlist(id: Int) async throws -> Bool? {
+    guard !isWriteBlocked() else { return nil }
+    return try await apiClient.performRequest(with: ToggleWatchlistRequest(id: id), decodingType: ToggleWatchlistResponse.self).watching
+  }
+
   public func fetchWatchingSerials() async throws -> [WatchingSerial] {
     try await apiClient.performRequest(with: WatchingSerialsRequest(), decodingType: WatchingSerialsResponse.self).items
   }

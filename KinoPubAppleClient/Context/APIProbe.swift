@@ -64,14 +64,29 @@ enum APIProbe {
           return nil
         }
       }
-      _ = await call("actor ru", "/v1/items", ["actor": "Брэд Питт", "perpage": "3"])
-      _ = await call("actor ru2", "/v1/items", ["actor": "Педро Паскаль", "perpage": "3"])
-      _ = await call("search field=cast", "/v1/items/search", ["q": "Педро Паскаль", "field": "cast", "perpage": "3"])
-      _ = await call("search field=cast en", "/v1/items/search", ["q": "Pedro Pascal", "field": "cast", "perpage": "3"])
-      _ = await call("director ru", "/v1/items", ["director": "Кристофер Нолан", "perpage": "3"])
-      _ = await call("voiceover-type", "/v1/references/voiceover-type")
-      _ = await call("device settings", "/v1/device/info")
-      _ = await call("fresh serial", "/v1/items/fresh", ["type": "serial", "perpage": "3"])
+      if let tv = await call("tv", "/v1/tv"), case .object(let o)? = tv["channels"]?.array.first {
+        out += "TV first channel: \(JSON.object(o).shape(2))\n"
+      }
+      if let tv = try? await client.performRequest(with: Get(path: "/v1/tv"), decodingType: JSON.self) {
+        for channel in tv["channels"]?.array.prefix(4) ?? [] {
+          guard case .string(let stream)? = channel["stream"], let url = URL(string: stream) else { continue }
+          var request = URLRequest(url: url); request.timeoutInterval = 10
+          let result = try? await URLSession.shared.data(for: request)
+          let http = result?.1 as? HTTPURLResponse
+          let head = String(data: (result?.0 ?? Data()).prefix(200), encoding: .utf8) ?? "<binary>"
+          out += "STREAM \(stream) -> \(http?.statusCode ?? -1) \(http?.value(forHTTPHeaderField: "Content-Type") ?? "") \(head.replacingOccurrences(of: "\n", with: " | "))\n"
+        }
+      }
+      // togglewatchlist twice on a subscribed show: the second call restores the state.
+      let id = 86284
+      let before = await call("before", "/v1/items/\(id)", ["nolinks": "1"])
+      out += "in_watchlist before: \(String(describing: before?["item"]?["in_watchlist"]?.shape()))\n"
+      _ = await call("toggle 1", "/v1/watching/togglewatchlist", ["id": "\(id)"])
+      let mid = await call("mid", "/v1/items/\(id)", ["nolinks": "1"])
+      out += "in_watchlist mid: \(String(describing: mid?["item"]?["in_watchlist"]?.shape()))\n"
+      _ = await call("toggle 2", "/v1/watching/togglewatchlist", ["id": "\(id)"])
+      let after = await call("after", "/v1/items/\(id)", ["nolinks": "1"])
+      out += "in_watchlist after: \(String(describing: after?["item"]?["in_watchlist"]?.shape()))\n"
       let url = URL.documentsDirectory.appending(path: "api-probe.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8)
       print("API-PROBE-DONE \(url.path)")

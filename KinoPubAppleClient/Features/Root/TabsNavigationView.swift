@@ -24,6 +24,7 @@ struct TabsNavigationView: View {
     @Bindable var navigationState = navigationState
     TabView(selection: $navigationState.selectedTab) {
       mainTab
+      tvTab
       TabSection("Library") {
         bookmarksTab
         downloadsTab
@@ -95,6 +96,13 @@ struct TabsNavigationView: View {
       MainView(catalog: MediaCatalog(itemsService: appContext.contentService,
                                      authState: authState,
                                      errorHandler: errorHandler))
+    }
+  }
+
+  @TabContentBuilder<NavigationTabs>
+  var tvTab: some TabContent<NavigationTabs> {
+    Tab("Tab_TV", systemImage: "tv", value: NavigationTabs.tv) {
+      TVChannelsView(model: TVChannelsModel(content: appContext.contentService))
     }
   }
 

@@ -67,6 +67,8 @@ class MediaItemModel {
   public var mediaItemId: Int
   
   public var mediaItem: MediaItem = MediaItem.mock()
+  var inWatchlist = false
+  var watchlistToggleInFlight = false
   public var itemLoaded: Bool = false
   public var loadFailed: Bool = false
   /// Watch mark of a single-video item (movie); series use `episodeStates`.
@@ -145,6 +147,7 @@ class MediaItemModel {
       let mediaId = loaded.id
       loaded.seasons = loaded.seasons?.map({ $0.mediaId = mediaId; return $0 })
       mediaItem = loaded
+      if !watchlistToggleInFlight { inWatchlist = loaded.inWatchlist ?? loaded.subscribed ?? false }
       // Chain the episodes so the player can autoplay the next one (also across seasons).
       let allEpisodes = (mediaItem.seasons ?? []).sorted { $0.number < $1.number }.flatMap { season in
         season.episodes.sorted { $0.number < $1.number }.map { episode -> Episode in
@@ -200,6 +203,28 @@ class MediaItemModel {
         if let serverState { setBookmark(folderId: folderId, isMember: serverState) }
       } catch {
         setBookmark(folderId: folderId, isMember: wasMember)
+        errorHandler.setError(error)
+      }
+    }
+  }
+
+  // MARK: Watchlist ("Буду смотреть")
+
+  var supportsWatchlist: Bool { ["serial", "docuserial", "tvshow"].contains(mediaItem.type) }
+
+  /// Subscribes to / unsubscribes from the show: flips at once, restored when the request fails.
+  func toggleWatchlist(using actions: UserActionsService) {
+    guard !watchlistToggleInFlight else { return }
+    let previous = inWatchlist
+    inWatchlist = !previous
+    watchlistToggleInFlight = true
+    Task {
+      defer { watchlistToggleInFlight = false }
+      do {
+        // nil: the server did not say (or writes are blocked): keep what the user sees.
+        if let state = try await actions.toggleWatchlist(id: mediaItemId) { inWatchlist = state }
+      } catch {
+        inWatchlist = previous
         errorHandler.setError(error)
       }
     }

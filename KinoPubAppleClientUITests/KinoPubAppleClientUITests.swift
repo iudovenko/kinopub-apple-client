@@ -20,7 +20,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let titledBar = app.navigationBars.matching(NSPredicate(format: "identifier != ''")).firstMatch
     XCTAssertTrue(titledBar.waitForExistence(timeout: uiTimeout), "Главная: нет заголовка")
 
-    for title in ["Поиск", "Профиль", "Закладки", "Загрузки"] {
+    for title in ["ТВ", "Поиск", "Профиль", "Закладки", "Загрузки"] {
       openTab(title, in: app)
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(title): нет заголовка")
     }

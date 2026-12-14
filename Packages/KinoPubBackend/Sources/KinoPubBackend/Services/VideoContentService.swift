@@ -36,6 +36,7 @@ public protocol VideoContentService {
   func fetchSimilar(to id: Int) async throws -> [MediaItem]
   func fetchGenres() async throws -> [DiscoverGenre]
   func fetchCountries() async throws -> [Country]
+  func fetchTVChannels() async throws -> [TVChannel]
 }
 
 extension VideoContentService {
@@ -64,6 +65,8 @@ public struct VideoContentServiceMock: VideoContentService {
                      sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage {
     ItemsPage(items: [], pagination: nil)
   }
+
+  public func fetchTVChannels() async throws -> [TVChannel] { [] }
 
   public func fetchPersonItems(_ person: PersonQuery, page: Int?) async throws -> ItemsPage {
     ItemsPage(items: [], pagination: nil)

@@ -100,6 +100,10 @@ public final class VideoContentServiceImpl: VideoContentService {
     } isEmpty: { $0.items.isEmpty && (page ?? 1) == 1 }
   }
 
+  public func fetchTVChannels() async throws -> [TVChannel] {
+    try await apiClient.performRequest(with: TVChannelsRequest(), decodingType: TVChannelsResponse.self).channels
+  }
+
   public func fetchPersonItems(_ person: PersonQuery, page: Int?) async throws -> ItemsPage {
     let request = DiscoverItemsRequest(sort: "year-", page: page, perPage: 40,
                                        actor: person.role == .actor ? person.name : nil,

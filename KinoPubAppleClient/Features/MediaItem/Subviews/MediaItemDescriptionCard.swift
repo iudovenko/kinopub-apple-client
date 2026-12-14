@@ -204,6 +204,21 @@ struct MediaItemDescriptionCard: View {
   var actionsRow: some View {
     HStack(spacing: 12) {
       bookmarkMenu
+      if model.supportsWatchlist {
+        Button {
+          model.toggleWatchlist(using: appContext.actionsService)
+        } label: {
+          actionLabel(model.inWatchlist ? "Watchlist_Remove" : "Watchlist_Add",
+                      systemImage: model.inWatchlist ? "eye.fill" : "eye")
+        }
+        .help(Text(model.inWatchlist ? "Watchlist_Remove" : "Watchlist_Add"))
+        .accessibilityLabel("Watchlist_Accessibility_Label")
+        .accessibilityValue(Text(model.inWatchlist ? "Watchlist_InList" : "Watchlist_NotInList"))
+        .accessibilityAddTraits(model.inWatchlist ? .isSelected : [])
+        .accessibilityIdentifier("title.watchlist")
+        .sensoryFeedback(.selection, trigger: model.inWatchlist)
+        .disabled(isSkeleton)
+      }
       Button(action: onDownload) {
         actionLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
                     systemImage: isMovieDownloaded ? "arrow.down.circle.fill" : "arrow.down.circle")

@@ -34,6 +34,24 @@ struct EpisodesDownloadSheet: View {
   private var seasons: [Season] { mediaItem.seasons ?? [] }
   private var isSeries: Bool { !seasons.isEmpty }
 
+  /// Audio tracks the API lists for the first episode / video; the stream's own names are cryptic.
+  private var audioDescriptors: [AudioTrackDescriptor] {
+    if let video = mediaItem.videos?.first { return video.audios.map(AudioTrackDescriptor.init) }
+    if let episode = seasons.sorted(by: { $0.number < $1.number }).first?.episodes.min(by: { $0.number < $1.number }) {
+      return episode.audios.map(AudioTrackDescriptor.init)
+    }
+    return []
+  }
+
+  /// «Многоголосый · Дохалов (rus, 5.1)» when the stream track can be matched to an API track, else the stream name.
+  private func audioLabel(for track: HLSTrackInfo, at position: Int, of total: Int) -> String {
+    guard let match = AudioTrackLabel.match(renditionName: track.name, position: position, of: total, in: audioDescriptors) else {
+      return track.name
+    }
+    let text = AudioTrackLabel.text(match)
+    return text.isEmpty ? track.name : text
+  }
+
   private func items(in season: Season) -> [DownloadableMediaItem] {
     items.filter { $0.watchingMetadata.season == season.number }
   }
@@ -114,11 +132,12 @@ struct EpisodesDownloadSheet: View {
 
       if !info.audioTracks.isEmpty {
         Section {
-          ForEach(info.audioTracks, id: \.name) { track in
-            checkRow(track.name, isOn: audio.contains(track.name)) {
+          ForEach(Array(info.audioTracks.enumerated()), id: \.element.name) { position, track in
+            checkRow(audioLabel(for: track, at: position, of: info.audioTracks.count), isOn: audio.contains(track.name)) {
               // At least one audio track must stay selected.
               if audio.contains(track.name) { if audio.count > 1 { audio.remove(track.name) } } else { audio.insert(track.name) }
             }
+            .accessibilityIdentifier("download.audioRow")
           }
         } header: {
           Text("Download_Audio")
