@@ -22,6 +22,7 @@ struct ProfileView: View {
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
+  @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
   @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
@@ -158,6 +159,11 @@ struct ProfileView: View {
       }
       .tint(Color.KinoPub.accent)
       .accessibilityIdentifier("profile.showTV")
+      Toggle(isOn: $showNewEpisodes) {
+        Label("Profile_ShowNewEpisodes", systemImage: "sparkles.tv")
+      }
+      .tint(Color.KinoPub.accent)
+      .accessibilityIdentifier("profile.showNewEpisodes")
 #if os(iOS)
       // The app language is a per-app system setting since iOS 16: open Settings instead of restarting the app.
       Button {

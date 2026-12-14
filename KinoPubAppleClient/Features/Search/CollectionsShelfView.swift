@@ -25,16 +25,7 @@ struct CollectionsShelfView: View {
       Color.clear.frame(height: 0)
         .task(id: token) {
           await loader.load(label: "collections", token: token) {
-            var list = try await content.fetchCollections(title: nil, sort: .views, descending: true, page: nil).items
-            // The collection of the season may not be among the most viewed: look it up by title.
-            if let theme = SeasonalTheme.current(.now), theme.pick(from: list) == nil {
-              var found: [MediaCollection] = []
-              for keyword in theme.keywords.prefix(2) {
-                found += (try? await content.fetchCollections(title: keyword, sort: .views, descending: true, page: nil).items) ?? []
-              }
-              if !found.isEmpty { list = DiscoverFeed.merge(seasonal: found, into: list) }
-            }
-            return list
+            try await content.fetchCollections(title: nil, sort: .views, descending: true, page: nil).items
           }
         }
       if loader.failed {
@@ -42,10 +33,6 @@ struct CollectionsShelfView: View {
       } else if loader.value == nil, loader.isLoading {
         ShelfPlaceholder(identifier: "discover.collections.loading", height: 150)
       } else if let collections = loader.value, !collections.isEmpty {
-        if let hero = DiscoverFeed.hero(from: collections) {
-          SeasonalHeroView(collection: hero.collection, theme: hero.theme)
-            .padding(.bottom, 14)
-        }
         VStack(alignment: .leading, spacing: 10) {
           NavigationLink(value: AppRoute.collections) {
             HStack(spacing: 6) {

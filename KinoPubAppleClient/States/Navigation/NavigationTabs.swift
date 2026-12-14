@@ -10,6 +10,8 @@ import Foundation
 /// Switches for unfinished parts of the app. Launch arguments land in UserDefaults too (`-showTVTab YES`).
 enum AppFeatureFlags {
   static let showTVTabKey = "showTVTab"
+  /// «New episodes» on Home: on by default; off means the shelf is not even created, so it costs no requests.
+  static let showNewEpisodesKey = "home.showNewEpisodes"
 }
 
 enum NavigationTabs {
