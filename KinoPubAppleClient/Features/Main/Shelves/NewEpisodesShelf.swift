@@ -141,30 +141,12 @@ struct NewEpisodesShelf: View {
       Color.clear.frame(height: 0)
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
-        HStack {
-          ShelfHeader(title: "NewEpisodes_Title")
-          Spacer()
-          // Visible way to the same actions as the long press: nothing on the card hints at it.
-          Menu {
-            hideShelfButton
-          } label: {
-            Image(systemName: "ellipsis.circle")
-              .font(.title3)
-              .frame(width: 44, height: 44)
-              .contentShape(Rectangle())
-          }
-          .padding(.trailing, 6)
-          .accessibilityLabel(Text("NewEpisodes_More"))
-          .accessibilityIdentifier("newEpisodes.menu")
-        }
+        ShelfHeader(title: "NewEpisodes_Title")
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(alignment: .top, spacing: 14) {
             ForEach(visible) { entry in
-              ZStack(alignment: .topLeading) {
-                NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
-                  .buttonStyle(.plain)
-                cardMenu(entry)
-              }
+              NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
+                .buttonStyle(.plain)
             }
           }
           .padding(.horizontal, 16)
@@ -226,20 +208,5 @@ struct NewEpisodesShelf: View {
   /// Turns the whole shelf off (a Profile switch brings it back).
   private func hideShelf() {
     withAnimation { UserDefaults.standard.set(false, forKey: AppFeatureFlags.showNewEpisodesKey) }
-  }
-
-  /// A button on the card itself (outside the link, so it taps on its own and VoiceOver sees it).
-  private func cardMenu(_ entry: NewEpisodesEntry) -> some View {
-    Menu { cardActions(entry) } label: {
-      Image(systemName: "ellipsis")
-        .font(.subheadline.weight(.bold))
-        .foregroundStyle(.white)
-        .frame(width: 30, height: 30)
-        .background(.black.opacity(0.45), in: Circle())
-        .frame(width: 44, height: 44)
-        .contentShape(Rectangle())
-    }
-    .accessibilityLabel(Text("NewEpisodes_More"))
-    .accessibilityIdentifier("newEpisodes.card.more")
   }
 }

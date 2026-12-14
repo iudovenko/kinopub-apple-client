@@ -56,20 +56,18 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     openTab("Главная", in: app)
     Thread.sleep(forTimeInterval: 3)
     XCTAssertFalse(element("main.newEpisodes", in: app).exists, "Полка «Новые серии» видна при выключенном переключателе")
-    XCTAssertFalse(element("newEpisodes.menu", in: app).exists)
-  }
+      }
 
-  /// The card and the shelf header have a visible menu (the long press is not discoverable).
-  func testNewEpisodesVisibleMenuOffersHideActions() throws {
+  /// The long-press menu of a card offers hiding the series and hiding the whole shelf.
+  func testNewEpisodesLongPressMenuOffersHideActions() throws {
     let app = launchApp()
     openTab("Главная", in: app)
-    let more = element("newEpisodes.card.more", in: app)
-    guard more.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Нет карточек «Новые серии» (бэкенд или нет новых серий)") }
-    more.tap()
+    let card = element("main.newEpisodes.card", in: app)
+    guard card.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Нет карточек «Новые серии» (бэкенд или нет новых серий)") }
+    card.press(forDuration: 1.2)
     XCTAssertTrue(element("newEpisodes.hide", in: app).waitForExistence(timeout: uiTimeout), "В меню карточки нет «Больше не показывать»")
     XCTAssertTrue(element("newEpisodes.hideShelf", in: app).exists, "В меню карточки нет «Скрыть «Новые серии»»")
     app.tap() // closes the menu without choosing anything
-    XCTAssertTrue(element("newEpisodes.menu", in: app).exists, "В шапке полки нет меню")
   }
 
   /// A tap in the middle of a Form row hits the label; the switch itself is at the trailing edge.
