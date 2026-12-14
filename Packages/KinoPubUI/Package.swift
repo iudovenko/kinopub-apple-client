@@ -9,7 +9,7 @@ let package = Package(
   products: [
     .library(
       name: "KinoPubUI",
-      targets: ["KinoPubUI"])
+      targets: ["KinoPubUI", "KinoPubPlayer"])
   ],
   dependencies: [
     .package(name: "KinoPubBackend", path: "../KinoPubBackend"),
@@ -20,8 +20,13 @@ let package = Package(
       dependencies: [
         .product(name: "KinoPubBackend", package: "KinoPubBackend"),
       ]),
+    // Foundation-only player policies (sleep timer, intro skip, gesture math); tested with `swift test`.
+    .target(name: "KinoPubPlayer"),
     .testTarget(
       name: "KinoPubUITests",
-      dependencies: ["KinoPubUI"])
+      dependencies: ["KinoPubUI"]),
+    .testTarget(
+      name: "KinoPubPlayerTests",
+      dependencies: ["KinoPubPlayer"])
   ]
 )
