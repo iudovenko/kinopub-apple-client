@@ -1269,6 +1269,57 @@
         }
       }
     },
+    "Continue_Hide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
+          }
+        }
+      }
+    },
+    "Continue_ResetHidden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать скрытые в «Продолжить»"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show hidden in Continue Watching"
+          }
+        }
+      }
+    },
+    "Continue_ResetHidden_Footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрытые карточки вернутся сами, если вы продолжите просмотр"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden titles come back automatically when you keep watching"
+          }
+        }
+      }
+    },
     "Continue_Next" : {
       "extractionState" : "manual",
       "localizations" : {

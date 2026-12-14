@@ -17,6 +17,8 @@ struct ProfileView: View {
   @State private var modelHolder: LazyModel<ProfileModel>
   private var model: ProfileModel { modelHolder.value }
   @State private var showLogoutAlert: Bool = false
+  /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero.
+  @State private var hiddenCount = UserDefaultsContinueHiddenStore().marks().count
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
@@ -95,6 +97,7 @@ struct ProfileView: View {
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
+      .onAppear { hiddenCount = UserDefaultsContinueHiddenStore().marks().count }
       .refreshable { await model.reload() }
     }
   }
@@ -169,8 +172,23 @@ struct ProfileView: View {
         }
       }
 #endif
+      Button {
+        UserDefaultsContinueHiddenStore().reset()
+        hiddenCount = 0
+        NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
+      } label: {
+        Label {
+          Text("Continue_ResetHidden").foregroundStyle(Color.KinoPub.text)
+        } icon: {
+          Image(systemName: "eye")
+        }
+      }
+      .disabled(hiddenCount == 0)
+      .accessibilityIdentifier("profile.resetContinueHidden")
     } header: {
       Text("Profile_Settings")
+    } footer: {
+      Text("Continue_ResetHidden_Footer")
     }
   }
 }

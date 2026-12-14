@@ -26,6 +26,11 @@ struct ContinueItem: Identifiable, Hashable {
   var episodeAccessibilityLabel: String? { episode.map { EpisodeLabel.full(season: $0.season, episode: $0.episode) } }
 }
 
+extension Notification.Name {
+  /// Posted when the hidden «Продолжить» cards were reset, so the strip reloads.
+  static let continueHiddenChanged = Notification.Name("continueHiddenChanged")
+}
+
 /// What forces the row to reload: a pull to refresh, or the full screen player closing (positions changed).
 struct ContinueReloadKey: Hashable {
   var refresh = 0
@@ -41,6 +46,18 @@ final class ContinueWatchingModel {
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false
   private var loadedToken = ContinueReloadKey()
+  private let hidden: ContinueHiddenStore
+
+  init(hidden: ContinueHiddenStore = UserDefaultsContinueHiddenStore()) {
+    self.hidden = hidden
+  }
+
+  /// Hides a card on this device only (the server history is untouched). It returns by itself once the user
+  /// really watches more of the title.
+  func hide(_ item: ContinueItem) {
+    hidden.hide(item.id, ContinueHidden.mark(for: item.entry, now: .now))
+    withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+  }
 
   /// `token` changes on pull-to-refresh / player close; `.task(id:)` re-runs on every appearance, so only a new
   /// token forces.
@@ -75,7 +92,10 @@ final class ContinueWatchingModel {
 
     // Newest entry per title only.
     var seen = Set<Int>()
-    let unique = history.filter { seen.insert($0.item.id).inserted }.prefix(12)
+    let newest = history.filter { seen.insert($0.item.id).inserted }
+    let (visible, revived) = ContinueHidden.filter(newest, marks: hidden.marks())
+    hidden.unhide(revived)
+    let unique = visible.prefix(12)
     items = unique.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }
 
     // Series: if the last episode is finished, offer the next one.
@@ -108,6 +128,9 @@ final class ContinueWatchingModel {
       guard case .show(let fraction) = ContinueMovies.progress(watch: watch, fallback: fallback) else { continue }
       let time = watch.item.videos?.first?.time
       let entry = fallback ?? ContinueMovies.entry(for: movie, time: time)
+      let (visible, revived) = ContinueHidden.filter([entry], marks: hidden.marks())
+      hidden.unhide(revived)
+      guard !visible.isEmpty else { continue }
       items.append(ContinueItem(entry: entry, episode: nil, progress: fraction))
     }
     if items.count > Self.maxItems { items.removeLast(items.count - Self.maxItems) }
@@ -195,6 +218,9 @@ struct ContinueWatchingView: View {
         .padding(.bottom, 12)
       }
     }
+    .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
+      Task { await model.load(content: content, actions: actions, token: reloadKey, force: true) }
+    }
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       guard model.items.isEmpty else { return }
       Task { await model.load(content: content, actions: actions, token: reloadKey, force: true) }
@@ -252,6 +278,11 @@ struct ContinueWatchingView: View {
     .accessibilityIdentifier("continueWatching.card")
     .accessibilityLabel(Text(verbatim: "\(title(item)), \(subtitle(item, spoken: true))"))
     .accessibilityValue(item.progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
+    .contextMenu {
+      Button(role: .destructive) { model.hide(item) } label: { Label("Continue_Hide", systemImage: "eye.slash") }
+        .accessibilityIdentifier("continueWatching.hide")
+    }
+    .accessibilityAction(named: Text("Continue_Hide")) { model.hide(item) }
   }
 
   private func title(_ item: ContinueItem) -> String {

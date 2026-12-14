@@ -174,6 +174,43 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertLessThanOrEqual(labels.filter { $0.contains("Одиссея") }.count, 1)
   }
 
+  /// A card can be hidden from «Продолжить» (local only, the server history is untouched); the choice survives a
+  /// relaunch, and the Profile row brings the card back.
+  func testHideContinueCardPersistsAndCanBeReset() throws {
+    var app = launchApp(["-resetContinueHidden", "YES"])
+    openTab("Главная", in: app)
+    var cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    guard cards.firstMatch.waitForExistence(timeout: networkTimeout) else {
+      throw XCTSkip("«Продолжить просмотр» не загрузилось (бэкенд 502/504 или пустая история)")
+    }
+    let label = cards.firstMatch.label
+    cards.firstMatch.press(forDuration: 1.2)
+    let hide = element("continueWatching.hide", in: app)
+    XCTAssertTrue(hide.waitForExistence(timeout: uiTimeout), "Нет пункта «Скрыть» в меню карточки")
+    hide.tap()
+    XCTAssertTrue(waitUntil(timeout: 5) { !cards.matching(NSPredicate(format: "label == %@", label)).firstMatch.exists },
+                  "Карточка «\(label)» осталась после скрытия")
+
+    // Persistence: a fresh launch without the reset flag keeps it hidden.
+    app.terminate()
+    app = launchApp()
+    openTab("Главная", in: app)
+    cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    guard cards.firstMatch.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("«Продолжить» не загрузилось после перезапуска") }
+    Thread.sleep(forTimeInterval: 6)
+    XCTAssertFalse(cards.matching(NSPredicate(format: "label == %@", label)).firstMatch.exists, "Скрытая карточка вернулась после перезапуска")
+
+    // Reset from Profile brings it back.
+    openTab("Профиль", in: app)
+    let reset = element("profile.resetContinueHidden", in: app)
+    XCTAssertTrue(reset.waitForExistence(timeout: uiTimeout), "Нет строки «Показать скрытые»")
+    XCTAssertTrue(reset.isEnabled, "Строка сброса неактивна, хотя есть скрытая карточка")
+    reset.tap()
+    openTab("Главная", in: app)
+    XCTAssertTrue(cards.matching(NSPredicate(format: "label == %@", label)).firstMatch.waitForExistence(timeout: networkTimeout),
+                  "Карточка не вернулась после сброса")
+  }
+
   // MARK: - 5. Downloads: play a local file and scrub
 
   func testDownloadedEpisodePlaysAndScrubs() throws {

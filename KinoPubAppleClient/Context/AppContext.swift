@@ -66,6 +66,7 @@ struct AppContext: AppContextProtocol {
     
     #if DEBUG
     APIProbe.runIfRequested(apiClient)
+    if UserDefaults.standard.bool(forKey: "resetContinueHidden") { UserDefaultsContinueHiddenStore().reset() }
     #endif
     let authService = AuthorizationServiceImpl(apiClient: apiClient,
                                                configuration: configuration,
