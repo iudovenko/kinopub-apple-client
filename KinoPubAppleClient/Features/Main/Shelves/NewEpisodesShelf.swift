@@ -42,13 +42,20 @@ final class NewEpisodesModel {
       else if candidates[id]?.item == nil, let item { candidates[id] = (item, candidates[id]?.lastSeen) }
     }
 
-    if let history = try? await content.fetchHistory() {
-      for entry in history where entry.isSeries { add(entry.item.id, item: nil, lastSeen: entry.lastSeen) }
-    }
-    if let folders = try? await content.fetchBookmarks().items {
-      for folder in folders.sorted(by: { $0.updated > $1.updated }).prefix(Self.maxFolders) {
-        guard let items = try? await content.fetchBookmarkItems(id: "\(folder.id)").items else { continue }
-        for item in items where MediaType(rawValue: item.type)?.kind == .series { add(item.id, item: item, lastSeen: nil) }
+    var seenAt: [Int: Int] = [:]
+    for entry in (try? await content.fetchHistory()) ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+    // The server already knows which started shows have unwatched episodes: one request, and shows outside the
+    // history are found too.
+    if let serials = try? await actions.fetchWatchingSerials() {
+      for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
+    } else {
+      // Older server / request failed: history, then the newest bookmark folders.
+      for (id, lastSeen) in seenAt.sorted(by: { $0.value > $1.value }) { add(id, item: nil, lastSeen: lastSeen) }
+      if let folders = try? await content.fetchBookmarks().items {
+        for folder in folders.sorted(by: { $0.updated > $1.updated }).prefix(Self.maxFolders) {
+          guard let items = try? await content.fetchBookmarkItems(id: "\(folder.id)").items else { continue }
+          for item in items where MediaType(rawValue: item.type)?.kind == .series { add(item.id, item: item, lastSeen: seenAt[item.id]) }
+        }
       }
     }
     guard !Task.isCancelled else { return }

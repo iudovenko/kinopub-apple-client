@@ -29,6 +29,8 @@ public protocol VideoContentService {
   func fetchShelf(shortcut: MediaShortcut, type: MediaType?) async throws -> ItemsPage
   func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
                      sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage
+  /// Server-side filter by exact person name (`/v1/items?actor=` / `director=`); verified on the live API.
+  func fetchPersonItems(_ person: PersonQuery, page: Int?) async throws -> ItemsPage
   func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage
   func fetchCollection(id: Int, page: Int?) async throws -> CollectionView
   func fetchSimilar(to id: Int) async throws -> [MediaItem]
@@ -60,6 +62,10 @@ public struct VideoContentServiceMock: VideoContentService {
 
   public func discoverItems(type: MediaType?, genreIds: [Int], countryIds: [Int], year: String?,
                      sort: ItemsSort?, descending: Bool, page: Int?) async throws -> ItemsPage {
+    ItemsPage(items: [], pagination: nil)
+  }
+
+  public func fetchPersonItems(_ person: PersonQuery, page: Int?) async throws -> ItemsPage {
     ItemsPage(items: [], pagination: nil)
   }
 
@@ -108,9 +114,20 @@ public struct VideoContentServiceMock: VideoContentService {
 }
 
 public extension VideoContentService {
-  /// Titles of a person. The API has no actor / director filter that is known to work, so this searches by name
-  /// and keeps the titles whose cast / director lists that exact name; a few pages are read until enough match.
+  /// Titles of a person: the server-side `actor` / `director` filter first; when it finds nothing (a Latin name,
+  /// an older server) it falls back to a name search that keeps the titles whose cast / director lists that exact
+  /// name, reading a few pages until enough match.
   func fetchFilmography(_ query: PersonQuery, minCount: Int = 12, maxPages: Int = 3) async throws -> [MediaItem] {
+    if let direct = try? await fetchPersonItems(query, page: 1), !direct.items.isEmpty {
+      var items = direct.items
+      var page = 1
+      while items.count < minCount, page < maxPages, let pagination = direct.pagination, page < pagination.total {
+        page += 1
+        guard let more = try? await fetchPersonItems(query, page: page), !more.items.isEmpty else { break }
+        items += more.items
+      }
+      return PersonFilmography.filter(items, for: query).isEmpty ? items : PersonFilmography.filter(items, for: query)
+    }
     var found: [MediaItem] = []
     var seen = Set<Int>()
     var page = 1

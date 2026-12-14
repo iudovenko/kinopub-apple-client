@@ -12,5 +12,11 @@ public protocol UserActionsService {
   func markWatch(id: Int, time: Int, video: Int?, season: Int?) async throws
   func toggleWatching(id: Int, video: Int?, season: Int?) async throws
   func fetchWatchMark(id: Int, video: Int?, season: Int?) async throws -> WatchData
+  /// Shows the user has started, with the number of unwatched episodes (`/v1/watching/serials`).
+  func fetchWatchingSerials() async throws -> [WatchingSerial]
+}
+
+public extension UserActionsService {
+  func fetchWatchingSerials() async throws -> [WatchingSerial] { [] }
 }
 

@@ -17,6 +17,9 @@ public struct DiscoverItemsRequest: Endpoint {
   private let sort: String?
   private let page: Int?
   private let perPage: Int?
+  /// Exact person name as in the item's cast / director field (the server matches Russian names only).
+  private let actor: String?
+  private let director: String?
 
   public init(type: MediaType? = nil,
               title: String? = nil,
@@ -25,7 +28,11 @@ public struct DiscoverItemsRequest: Endpoint {
               year: String? = nil,
               sort: String? = nil,
               page: Int? = nil,
-              perPage: Int? = nil) {
+              perPage: Int? = nil,
+              actor: String? = nil,
+              director: String? = nil) {
+    self.actor = actor
+    self.director = director
     self.type = type
     self.title = title
     self.genreIds = genreIds
@@ -49,6 +56,8 @@ public struct DiscoverItemsRequest: Endpoint {
     if let sort { params["sort"] = sort }
     if let page { params["page"] = "\(page)" }
     if let perPage { params["perpage"] = "\(perPage)" }
+    if let actor { params["actor"] = actor }
+    if let director { params["director"] = director }
     return params
   }
 

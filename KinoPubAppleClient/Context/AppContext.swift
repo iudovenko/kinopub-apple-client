@@ -64,6 +64,9 @@ struct AppContext: AppContextProtocol {
     // Api Client
     let apiClient = makeApiClient(with: configuration.baseURL, accessTokenService: accessTokenService)
     
+    #if DEBUG
+    APIProbe.runIfRequested(apiClient)
+    #endif
     let authService = AuthorizationServiceImpl(apiClient: apiClient,
                                                configuration: configuration,
                                                accessTokenService: accessTokenService)

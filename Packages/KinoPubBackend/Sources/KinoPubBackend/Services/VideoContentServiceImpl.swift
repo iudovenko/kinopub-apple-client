@@ -100,6 +100,13 @@ public final class VideoContentServiceImpl: VideoContentService {
     } isEmpty: { $0.items.isEmpty && (page ?? 1) == 1 }
   }
 
+  public func fetchPersonItems(_ person: PersonQuery, page: Int?) async throws -> ItemsPage {
+    let request = DiscoverItemsRequest(sort: "year-", page: page, perPage: 40,
+                                       actor: person.role == .actor ? person.name : nil,
+                                       director: person.role == .director ? person.name : nil)
+    return try await apiClient.performRequest(with: request, decodingType: ItemsPage.self)
+  }
+
   public func fetchCollections(title: String?, sort: CollectionSort, descending: Bool, page: Int?) async throws -> CollectionsPage {
     try await withSortFallback(sort: sort.rawValue, descending: descending) { sortValue in
       let request = CollectionsRequest(title: title, sort: sortValue, page: page)
