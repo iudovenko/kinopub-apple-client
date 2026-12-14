@@ -86,6 +86,11 @@ public struct ToggleBookmarkResponse: Decodable {
 }
 
 extension Lossy {
+  /// Same check straight from a decoder (an array body has no keyed container and passes).
+  static func rejectErrorStatus(in decoder: Decoder) throws {
+    if let c = try? decoder.container(keyedBy: AnyKey.self) { try rejectErrorStatus(c) }
+  }
+
   /// Lenient decoders accept almost any object, so an error payload (`{"status":404,...}`) would pass as success.
   /// Fail instead: the API client then surfaces it as a backend / decoding error.
   static func rejectErrorStatus(_ c: KeyedDecodingContainer<AnyKey>) throws {

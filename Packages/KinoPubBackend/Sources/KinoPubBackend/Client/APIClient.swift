@@ -57,6 +57,16 @@ public class APIClient {
     // Notify plugins
     plugins.forEach { $0.didReceive(response, data: data) }
 
+    // A rejected call (401 "unauthorized", a 5xx with a JSON body) must not reach the lenient decoders: they accept
+    // almost any object and turned such a body into an empty page, which screens showed as "nothing found".
+    if let status = (response as? HTTPURLResponse)?.statusCode, status >= 400 {
+      if let backendError = try? JSONDecoder().decode(BackendError.self, from: data) {
+        throw APIClientError.networkError(backendError)
+      }
+      throw APIClientError.decodingError(DecodingError.dataCorrupted(
+        .init(codingPath: [], debugDescription: "Error status \(status).")))
+    }
+
     return try decode(T.self, from: data, throwDecodingErrorImmediately: false)
   }
 

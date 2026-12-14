@@ -66,6 +66,7 @@ public struct CollectionsPage: Decodable {
   private enum CodingKeys: String, CodingKey { case items, pagination }
 
   public init(from decoder: Decoder) throws {
+    try Lossy.rejectErrorStatus(in: decoder)
     let c = try decoder.container(keyedBy: CodingKeys.self)
     items = Lossy.array(MediaCollection.self, in: c, forKey: .items)
     pagination = try? c.decodeIfPresent(Pagination.self, forKey: .pagination)
@@ -81,6 +82,7 @@ public struct CollectionView: Decodable {
   private enum CodingKeys: String, CodingKey { case collection, items, pagination }
 
   public init(from decoder: Decoder) throws {
+    try Lossy.rejectErrorStatus(in: decoder)
     let c = try decoder.container(keyedBy: CodingKeys.self)
     collection = try? c.decodeIfPresent(MediaCollection.self, forKey: .collection)
     items = Lossy.array(MediaItem.self, in: c, forKey: .items)

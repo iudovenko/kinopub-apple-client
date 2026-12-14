@@ -70,6 +70,7 @@ public struct ItemsPage: Decodable {
       pagination = nil
       return
     }
+    try Lossy.rejectErrorStatus(in: decoder)
     let c = try decoder.container(keyedBy: AnyKey.self)
     var found: [MediaItem] = []
     for name in ["items", "similar", "data"] {

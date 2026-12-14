@@ -35,6 +35,7 @@ public struct GenresResponse: Decodable {
       items = Lossy.elements(DiscoverGenre.self, from: &bare)
       return
     }
+    try Lossy.rejectErrorStatus(in: decoder)
     let c = try decoder.container(keyedBy: CodingKeys.self)
     items = Lossy.array(DiscoverGenre.self, in: c, forKey: .items)
   }
