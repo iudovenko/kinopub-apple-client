@@ -181,7 +181,8 @@ struct PlayerView: View {
       })
       .accessibilityLabel("Player_Back")
       .buttonStyle(.plain)
-      .padding(.leading, 16)
+      // Clear of AVKit's own top-left buttons (close / Picture in Picture), which it lays out from the same corner.
+      .padding(.leading, 128)
       .padding(.top, 12)
       Spacer()
     }
