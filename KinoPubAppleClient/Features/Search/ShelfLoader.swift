@@ -152,8 +152,36 @@ struct ShelfRetryRow: View {
 struct ShelfHeader: View {
   let title: LocalizedStringKey
   var subtitle: Text?
+  /// Where «All ›» leads: the full list of this shelf. Without it the header is plain text.
+  var seeAll: AppRoute?
+  var seeAllIdentifier: String?
 
   var body: some View {
+    if let seeAll {
+      NavigationLink(value: seeAll) {
+        HStack(alignment: .firstTextBaseline) {
+          titles
+          Spacer(minLength: 12)
+          HStack(spacing: 4) {
+            Text("Shelf_All")
+            Image(systemName: "chevron.right").imageScale(.small)
+          }
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color.KinoPub.accent)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .padding(.horizontal, 16)
+      .accessibilityHint(Text("Shelf_All_Hint"))
+      .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")
+    } else {
+      titles.padding(.horizontal, 16)
+    }
+  }
+
+  private var titles: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title)
         .font(.title3.weight(.semibold))
@@ -166,6 +194,5 @@ struct ShelfHeader: View {
           .lineLimit(1)
       }
     }
-    .padding(.horizontal, 16)
   }
 }

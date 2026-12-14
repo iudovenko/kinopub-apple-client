@@ -19,9 +19,13 @@ struct PosterShelf<Route: Hashable>: View {
   let items: [MediaItem]
   var isPlaceholder = false
   let route: (MediaItem) -> Route
+  var seeAll: AppRoute?
+  var seeAllIdentifier: String?
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
-       route: @escaping (MediaItem) -> Route) {
+       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, route: @escaping (MediaItem) -> Route) {
+    self.seeAll = seeAll
+    self.seeAllIdentifier = seeAllIdentifier
     self.title = title
     self.subtitle = subtitle
     self.items = items
@@ -31,7 +35,7 @@ struct PosterShelf<Route: Hashable>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      if let title { ShelfHeader(title: title, subtitle: subtitle) }
+      if let title { ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier) }
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(alignment: .top, spacing: 14) {
           ForEach(items) { item in

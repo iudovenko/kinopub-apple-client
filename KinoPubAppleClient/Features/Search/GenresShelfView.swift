@@ -35,7 +35,7 @@ struct GenresShelfView: View {
         ShelfPlaceholder(identifier: "discover.genres.loading", height: 80)
       } else if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          ShelfHeader(title: "Shelf_Genres")
+          ShelfHeader(title: "Shelf_Genres", seeAll: .genres, seeAllIdentifier: "discover.genres.all")
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHGrid(rows: rows, spacing: 10) {
               ForEach(groups) { group in

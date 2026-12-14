@@ -63,6 +63,10 @@ extension View {
         CollectionDetailView(collection: collection, content: appContext.contentService)
       case .genre(let title, let ids):
         GenreItemsView(title: title, genreIds: ids, content: appContext.contentService)
+      case .shelf(let shortcut):
+        ShelfListView(shortcut: shortcut, content: appContext.contentService)
+      case .genres:
+        GenresListView()
       case .history:
         HistoryView()
       case .person(let query):

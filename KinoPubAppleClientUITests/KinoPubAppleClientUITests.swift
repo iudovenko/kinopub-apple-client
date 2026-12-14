@@ -75,9 +75,24 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
   }
 
-  private func scrollMainUntilExists(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8) {
+  @discardableResult
+  private func scrollMainUntilExists(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8) -> Bool {
     var swipes = 0
     while !element.exists && swipes < maxSwipes { app.swipeUp(); swipes += 1 }
+    return element.exists
+  }
+
+  /// «All ›» in a shelf header opens the full paged list of that shelf, with a Movies / Series switch.
+  func testShelfSeeAllOpensTheFullList() throws {
+    let app = launchApp(["-searchSort", "relevance"])
+    openTab("Обзор", in: app)
+    let all = element("discover.shelf.hot.all", in: app)
+    guard all.waitForExistence(timeout: networkTimeout) || scrollMainUntilExists(all, in: app, maxSwipes: 12) else {
+      throw XCTSkip("Полка «Сейчас смотрят» не загрузилась (бэкенд или вход)")
+    }
+    all.tap()
+    XCTAssertTrue(element("shelfList.hot", in: app).waitForExistence(timeout: uiTimeout), "«Все ›» не открыл список")
+    XCTAssertTrue(element("shelfList.type", in: app).exists, "В списке нет переключателя Фильмы / Сериалы")
   }
 
   /// Discover offers the collections (most viewed first) and a tile per kind of content; a tile opens that catalog.
