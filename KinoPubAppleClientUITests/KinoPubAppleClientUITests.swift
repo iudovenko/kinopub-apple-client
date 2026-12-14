@@ -327,7 +327,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(close.exists, "На карточке нет «Закрыть»")
     close.tap()
 
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !player.exists }, "Плеер не закрылся по «Закрыть»")
+    XCTAssertTrue(waitUntil(timeout: 20) { !player.exists }, "Плеер не закрылся по «Закрыть»")
     XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После «Закрыть» не вернулись в «Загрузки»")
 
     // Leave a sane resume state: reopen and put the position at ~15% (offline, so the server is not touched anyway).

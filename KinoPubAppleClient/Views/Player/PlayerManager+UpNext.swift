@@ -1,0 +1,258 @@
+//
+//  PlayerManager+UpNext.swift
+//  KinoPubAppleClient
+//
+//  Next episode: switching, lookup and the end card.
+//
+
+import Foundation
+import SwiftUI
+import Combine
+import KinoPubBackend
+import KinoPubKit
+import KinoPubUI
+import AVFoundation
+import KinoPubPlayer
+import KinoPubLogging
+import OSLog
+
+extension PlayerManager {
+  // MARK: - Next episode
+
+  var autoplayEnabled: Bool {
+    UserDefaults.standard.object(forKey: Self.autoplayDefaultsKey) as? Bool ?? true
+  }
+
+  /// End of the item: mark it watched and, if autoplay is on and the card was not cancelled, continue with the
+  /// next episode. Otherwise the last frame stays and the end card is offered.
+  func handlePlaybackEnded() {
+    if watchMode == .media {
+      // The episode is still marked watched when the "end of episode" timer stops playback: that is the
+      // normal result of finishing it.
+      markFinished(playItem, duration: currentDuration)
+      if sleepTimer.blocksAutoplay {
+        sleepTimer.clear()
+      } else if autoplayEnabled, !nextOfferDismissed, let next = upNext {
+        advance(to: next.item)
+        return
+      }
+    }
+    let position = player.currentTime().seconds
+    endedAt = position.isFinite ? position : currentDuration
+    playbackEnded = true
+  }
+
+  /// "Watch now" / "Next episode" on the countdown card. A second tap (the card is already gone after the switch)
+  /// is ignored, so it can never skip an episode.
+  func watchNextEpisodeNow() {
+    guard nextEpisodeOffer != nil else { return }
+    playNextEpisode()
+  }
+
+  /// "Next episode" on the end card (shown after the countdown was cancelled).
+  func playNextEpisodeFromEndCard() {
+    guard playbackEnded else { return }
+    playNextEpisode()
+  }
+
+  func playNextEpisode() {
+    guard watchMode == .media, !stopped, let next = upNext else { return }
+    markFinished(playItem, duration: currentDuration)
+    advance(to: next.item)
+  }
+
+  /// "Cancel" on the card: hides it and suppresses the automatic switch for this episode.
+  func dismissNextEpisodeOffer() {
+    nextOfferDismissed = true
+    setNextEpisodeOffer(nil)
+  }
+
+  /// "Watch again" on the end card.
+  func replay() {
+    playbackEnded = false
+    nextOfferDismissed = false
+    resumedFrom = nil
+    seekWhenReady(to: 0)
+    player.play()
+  }
+
+  /// The connection is back: retry a failed stream and the catalog lookup of the next episode.
+  func handleNetworkRestored() {
+    if playbackFailed { retryPlayback() }
+    if catalogEpisodes == nil { resolveUpNext() }
+  }
+
+  /// `true` while a series episode is playing (the end card names it accordingly).
+  var isPlayingEpisode: Bool {
+    watchMode == .media && (playItem is Episode || (playItem as? DownloadMeta)?.isEpisode == true)
+  }
+
+  /// Continues with `next` in the same player (Picture in Picture and AirPlay keep running).
+  func advance(to next: any PlayableItem) {
+    guard !stopped else { return }
+    itemGeneration += 1
+    playItem = next
+    retryCount = 0
+    playbackFailed = false
+    playbackEnded = false
+    resumedFrom = nil
+    watchMark = nil
+    nextOfferDismissed = false
+    introSkipped = false
+    introSkipOffered = false
+    resumedFromAtStart = nil
+    setNextEpisodeOffer(nil)
+    lastSavedPosition = 0
+    startedOver = false
+    let url = fileURL
+    currentURL = url
+    replaceItem(url: url, resumeAt: nil)
+    refreshQualities()
+    resolveUpNext()
+    beginPlayback()
+  }
+
+  // MARK: - Next episode lookup
+
+  /// What plays after the current item and what the card shows about it.
+  struct UpNext {
+    let item: any PlayableItem
+    let title: String
+    let season: Int?
+    let episode: Int
+    /// Played from disk, so it does not need a connection.
+    let isLocal: Bool
+  }
+
+  /// The catalog successor while it is playable (downloaded, or streamable because we are online),
+  /// otherwise the next downloaded episode.
+  var upNext: UpNext? {
+    if let catalogNext, catalogNext.isLocal || isOnline { return catalogNext }
+    return downloadedNext
+  }
+
+  var isOnline: Bool {
+    MainActor.assumeIsolated { NetworkMonitor.shared.isOnline }
+  }
+
+  /// Recomputes the successor of the current item. When the catalog order is unknown (a downloaded episode, or an
+  /// episode opened without its siblings) the show is fetched once in the background and this runs again.
+  func resolveUpNext() {
+    downloadedNext = nil
+    catalogNext = nil
+    defer { hasNextEpisode = watchMode == .media && upNext != nil }
+    guard watchMode == .media, let current = Self.showPosition(of: playItem) else { return }
+
+    let downloads = availableDownloads()
+    if let file = NextDownloadedEpisode.find(after: current.position, inShow: current.show, among: downloads) {
+      downloadedNext = Self.upNext(for: file.metadata, fallbackTitle: nil)
+    }
+
+    let chained = (playItem as? Episode)?.nextEpisode
+    guard let successor = chained ?? catalogSuccessor(of: current) else {
+      if chained == nil { loadCatalogIfNeeded(show: current.show) }
+      return
+    }
+    guard let season = successor.seasonNumber else { return }
+    let position = EpisodePosition(season: season, episode: successor.number)
+    if let copy = NextDownloadedEpisode.entry(at: position, inShow: current.show, among: downloads) {
+      catalogNext = Self.upNext(for: copy.metadata, fallbackTitle: successor.title)
+    } else {
+      catalogNext = UpNext(item: successor, title: successor.title, season: season, episode: successor.number, isLocal: false)
+    }
+  }
+
+  /// Finished downloads whose files are still on disk.
+  func availableDownloads() -> [DownloadedFileInfo<DownloadMeta>] {
+    (downloadedFilesDatabase.readData() ?? []).filter { FileManager.default.fileExists(atPath: $0.localFileURL.path) }
+  }
+
+  func catalogSuccessor(of current: (show: Int, position: EpisodePosition)) -> Episode? {
+    catalogEpisodes?.first { $0.seasonNumber == current.position.season && $0.number == current.position.episode }?.nextEpisode
+  }
+
+  func loadCatalogIfNeeded(show: Int) {
+    guard catalogEpisodes == nil, !catalogRequested else { return }
+    catalogRequested = true
+    let service = contentService
+    Task { @MainActor [weak self] in
+      do {
+        let item = try await service.fetchDetails(for: "\(show)").item
+        guard let self else { return }
+        self.catalogEpisodes = Self.chainedEpisodes(of: item)
+        self.resolveUpNext()
+      } catch {
+        // Offline or a server hiccup: tried again on the next episode switch or when the connection is back.
+        Logger.app.error("Failed to load the show for the next episode: \(error)")
+        self?.catalogRequested = false
+      }
+    }
+  }
+
+  /// All episodes of `item` in playback order (across seasons), linked through `nextEpisode`.
+  static func chainedEpisodes(of item: MediaItem) -> [Episode] {
+    let mediaId = item.id
+    let episodes = (item.seasons ?? []).sorted { $0.number < $1.number }.flatMap { season in
+      season.episodes.sorted { $0.number < $1.number }.map { episode -> Episode in
+        episode.seasonNumber = season.number
+        episode.mediaId = mediaId
+        return episode
+      }
+    }
+    for (index, episode) in episodes.enumerated() {
+      episode.nextEpisode = index + 1 < episodes.count ? episodes[index + 1] : nil
+    }
+    return episodes
+  }
+
+  static func upNext(for meta: DownloadMeta, fallbackTitle: String?) -> UpNext {
+    UpNext(item: meta,
+           title: meta.episodeTitle ?? fallbackTitle ?? "",
+           season: meta.metadata.season,
+           episode: meta.metadata.video ?? 0,
+           isLocal: true)
+  }
+
+  /// Show id and season / episode of a series episode; `nil` for movies and trailers.
+  static func showPosition(of item: any PlayableItem) -> (show: Int, position: EpisodePosition)? {
+    if let meta = item as? DownloadMeta {
+      guard let position = meta.episodePosition else { return nil }
+      return (meta.groupID, position)
+    }
+    if let episode = item as? Episode, let season = episode.seasonNumber, let show = episode.mediaId {
+      return (show, EpisodePosition(season: season, episode: episode.number))
+    }
+    return nil
+  }
+
+  /// Metadata for the watch-mark API (item id + episode number + season). Downloaded episodes store the episode id
+  /// in `metadata.id`; the API and the audio / subtitle memory need the show id, like a streamed episode sends.
+  static func watchMetadata(of item: any PlayableItem) -> WatchingMetadata {
+    if let meta = item as? DownloadMeta, meta.isEpisode {
+      return WatchingMetadata(id: meta.id, video: meta.metadata.video, season: meta.metadata.season)
+    }
+    return item.metadata
+  }
+
+  /// Stores the final position of a finished item and makes sure it is marked as watched.
+  /// `toggleWatching` flips the state, so it is only called when the server reports the item as not watched yet.
+  func markFinished(_ item: any PlayableItem, duration: TimeInterval?) {
+    let meta = Self.watchMetadata(of: item)
+    guard finishedItems.insert(meta).inserted else { return }
+    let service = actionsService
+    let end = duration ?? (item as? Episode).map { TimeInterval($0.duration) } ?? 0
+    Task {
+      do {
+        if end > 0 {
+          try await service.markWatch(id: meta.id, time: Int(end), video: meta.video, season: meta.season)
+        }
+        let data = try await service.fetchWatchMark(id: meta.id, video: meta.video, season: meta.season)
+        if let entry = Self.entry(in: data, for: meta), entry.status != 1 {
+          try await service.toggleWatching(id: meta.id, video: meta.video, season: meta.season)
+        }
+      } catch {
+        Logger.app.error("Failed to mark item as watched: \(error)")
+      }
+    }
+  }
+}
