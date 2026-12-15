@@ -18,9 +18,9 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let app = launchApp(seeded)
     openTab("Обзор", in: app)
     XCTAssertTrue(element("discover.shelf.hot", in: app).waitForExistence(timeout: uiTimeout), "Полка из снимка не показалась")
-    let watched = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS[c] %@", "Просмотрено")).firstMatch
+    let watched = app.buttons.matching(NSPredicate(format: "value CONTAINS[c] %@", "Просмотрено")).firstMatch
     XCTAssertTrue(watched.waitForExistence(timeout: uiTimeout), "Ни одна карточка не сказала «Просмотрено»")
-    let episodes = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS[c] %@", "из 10 серий")).firstMatch
+    let episodes = app.buttons.matching(NSPredicate(format: "value CONTAINS[c] %@", "из 10 серий")).firstMatch
     XCTAssertTrue(episodes.exists, "Нет карточки с «5 из 10»")
   }
 

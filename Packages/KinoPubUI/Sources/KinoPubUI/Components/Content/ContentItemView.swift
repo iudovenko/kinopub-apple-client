@@ -85,10 +85,17 @@ public struct ContentItemView: View {
   /// "Watched 40%"); without marks the original title when it differs, else the year.
   var subtitle: some View {
     subtitleText
+      // The status already reaches VoiceOver as the card's value: do not read it twice.
+      .accessibilityHidden(showsStatusLine)
       .lineLimit(1)
       .font(.caption)
       .foregroundStyle(Color.KinoPub.subtitle)
       .skeleton(enabled: isSkeleton)
+  }
+
+  private var showsStatusLine: Bool {
+    guard let status else { return false }
+    return status.watched || status.episodesTotal != nil || status.progress != nil
   }
 
   private var subtitleText: Text {

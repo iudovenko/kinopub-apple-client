@@ -13,8 +13,20 @@ import KinoPubBackend
 
 enum DesignFixtures {
 
+  /// Set while the on-disk snapshots hold made-up titles.
+  private static let seededKey = "designFixtures.seeded"
+
   static func seedIfRequested() {
-    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return }
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else {
+      // A normal launch after a fixture run: the made-up shelves and marks must not pass for real data (a sick
+      // server would otherwise keep them, since an unreachable server never replaces a snapshot).
+      if UserDefaults.standard.bool(forKey: seededKey) {
+        SnapshotCache<[String]>.clearAll()
+        UserDefaults.standard.removeObject(forKey: seededKey)
+      }
+      return
+    }
+    UserDefaults.standard.set(true, forKey: seededKey)
     let account = RecoAccountEpoch.current()
     let items = makeItems()
     let week: TimeInterval = 7 * 24 * 3600
