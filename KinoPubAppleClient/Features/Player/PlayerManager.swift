@@ -185,6 +185,11 @@ class PlayerManager: ObservableObject {
     self.actionsService = actionsService
     self.contentService = contentService
     self.downloadedFilesDatabase = downloadedFilesDatabase
+    // The quality chosen in the profile; offline copies ignore it (`fileURL` prefers them).
+    if watchMode == .media {
+      selectedQuality = StreamQualityPreference.pick(preferred: StreamQualityPreference.storedHeight(),
+                                                     from: playItem.files.map(\.quality))
+    }
     rateObservation = player.observe(\.rate, options: [.new]) { [weak self] player, _ in
       DispatchQueue.main.async {
         guard let self else { return }
@@ -437,6 +442,7 @@ class PlayerManager: ObservableObject {
   func selectQuality(_ quality: String?) {
     guard quality != selectedQuality else { return }
     selectedQuality = quality
+    StreamQualityPreference.save(label: quality)
     let position = player.currentTime().seconds
     let url = fileURL
     currentURL = url

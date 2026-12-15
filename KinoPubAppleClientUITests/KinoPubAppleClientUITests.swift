@@ -22,6 +22,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
     for title in ["Обзор", "Профиль", "Закладки", "Загрузки"] {
       openTab(title, in: app)
+      try skipIfSignedOut(app) // signed out, the account tabs show the sign-in screen instead
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(title): нет заголовка")
     }
   }

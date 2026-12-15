@@ -4821,6 +4821,40 @@
         }
       }
     },
+    "Profile_StreamQuality" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playback quality"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Качество просмотра"
+          }
+        }
+      }
+    },
+    "Profile_StreamQuality_Footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Auto» lets the device and the network decide; otherwise the best stream up to the chosen one. Downloads use their own quality."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Авто» — по устройству и сети; иначе лучший поток не выше выбранного. У загрузок своё качество."
+          }
+        }
+      }
+    },
     "Shelf_All" : {
       "extractionState" : "manual",
       "localizations" : {

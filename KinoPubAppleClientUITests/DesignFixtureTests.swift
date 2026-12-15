@@ -171,4 +171,22 @@ final class DesignFixtureTests: KinoPubUITestCase {
       XCTAssertFalse(bar.exists)
     }
   }
+
+  /// Profile: playback quality as a segmented control (Auto / 4K / 1080p / 720p); the choice sticks.
+  func testStreamQualityIsASegmentedChoiceInProfile() throws {
+    let app = launchApp(seeded)
+    openTab("Профиль", in: app)
+    let control = app.segmentedControls["profile.streamQuality"]
+    for _ in 0..<6 where !control.waitForExistence(timeout: 2) { app.swipeUp() }
+    XCTAssertTrue(control.exists, "В Профиле нет выбора качества просмотра")
+    XCTAssertEqual(control.buttons.count, 4)
+    let auto = control.buttons["Авто"], hd = control.buttons["1080p"]
+    defer { if auto.exists { auto.tap() } }
+    hd.tap()
+    XCTAssertTrue(hd.isSelected, "1080p не выбралось")
+    openTab("Главная", in: app)
+    openTab("Профиль", in: app)
+    XCTAssertTrue(control.waitForExistence(timeout: uiTimeout))
+    XCTAssertTrue(control.buttons["1080p"].isSelected, "Выбор качества не сохранился")
+  }
 }

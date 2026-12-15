@@ -64,3 +64,41 @@ public enum DownloadQualityPreference {
     height >= 2160 ? "4K" : "\(height)p"
   }
 }
+
+/// Preferred streaming quality, chosen in the profile (and remembered from the player's quality menu).
+/// `0` is automatic: the device and network decide, as before.
+public enum StreamQualityPreference {
+  /// UserDefaults key; the value is an `Int` height (0 = automatic).
+  public static let defaultsKey = "player.streamQuality"
+  public static let automatic = 0
+  /// Offered in the profile, automatic first.
+  public static let options = [automatic, 2160, 1080, 720]
+
+  public static func storedHeight(in defaults: UserDefaults = .standard) -> Int {
+    let value = defaults.integer(forKey: defaultsKey)
+    return options.contains(value) ? value : automatic
+  }
+
+  /// Remembers a quality picked in the player (`nil` = automatic); labels it cannot read are ignored.
+  public static func save(label: String?, to defaults: UserDefaults = .standard) {
+    guard let label else { defaults.set(automatic, forKey: defaultsKey); return }
+    guard let height = height(of: label) else { return }
+    defaults.set(options.filter { $0 != automatic }.min { abs($0 - height) < abs($1 - height) } ?? automatic, forKey: defaultsKey)
+  }
+
+  /// The vertical resolution in a stream label: "1080p" → 1080, "4K" / "2160p" → 2160.
+  public static func height(of label: String) -> Int? {
+    let text = label.lowercased().trimmingCharacters(in: .whitespaces)
+    if text == "4k" || text == "uhd" { return 2160 }
+    return Int(text.filter(\.isNumber))
+  }
+
+  /// The stream to start with: the best one not above the preferred height, else the smallest offered.
+  /// `nil` for automatic, or when no label can be read.
+  public static func pick(preferred: Int, from labels: [String]) -> String? {
+    guard preferred != automatic else { return nil }
+    let known = labels.compactMap { label in height(of: label).map { (label, $0) } }
+    let fitting = known.filter { $0.1 <= preferred }
+    return (fitting.max { $0.1 < $1.1 } ?? known.min { $0.1 < $1.1 })?.0
+  }
+}

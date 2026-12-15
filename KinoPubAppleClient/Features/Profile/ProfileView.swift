@@ -20,6 +20,7 @@ struct ProfileView: View {
   /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero.
   @State private var hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
+  @AppStorage(StreamQualityPreference.defaultsKey) private var streamQuality = StreamQualityPreference.automatic
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
@@ -75,6 +76,8 @@ struct ProfileView: View {
           }
         }
 
+        streamQualitySection
+
         downloadQualitySection
         settingsSection
 
@@ -129,6 +132,29 @@ struct ProfileView: View {
     let code = Bundle.main.preferredLocalizations.first ?? Locale.current.language.languageCode?.identifier ?? "en"
     let name = Locale(identifier: code).localizedString(forLanguageCode: code) ?? code
     return name.prefix(1).uppercased() + name.dropFirst()
+  }
+
+  private var streamQualitySection: some View {
+    Section {
+      VStack(alignment: .leading, spacing: 10) {
+        Label("Profile_StreamQuality", systemImage: "play.rectangle")
+        Picker("Profile_StreamQuality", selection: $streamQuality) {
+          ForEach(StreamQualityPreference.options, id: \.self) { height in
+            if height == StreamQualityPreference.automatic {
+              Text("Quality_Auto").tag(height)
+            } else {
+              Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
+            }
+          }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("profile.streamQuality")
+      }
+      .padding(.vertical, 4)
+    } footer: {
+      Text("Profile_StreamQuality_Footer")
+    }
   }
 
   private var downloadQualitySection: some View {
