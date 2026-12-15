@@ -23,6 +23,7 @@ struct ProfileView: View {
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
+  @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
   @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
@@ -164,6 +165,20 @@ struct ProfileView: View {
       }
       .tint(Color.KinoPub.accent)
       .accessibilityIdentifier("profile.showNewEpisodes")
+      Toggle(isOn: $showWatchStatus) {
+        Label {
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Profile_ShowWatchStatus")
+            Text("Profile_ShowWatchStatus_Footer")
+              .font(.footnote)
+              .foregroundStyle(Color.KinoPub.subtitle)
+          }
+        } icon: {
+          Image(systemName: "checkmark.circle")
+        }
+      }
+      .tint(Color.KinoPub.accent)
+      .accessibilityIdentifier("profile.showWatchStatus")
 #if os(iOS)
       // The app language is a per-app system setting since iOS 16: open Settings instead of restarting the app.
       Button {

@@ -166,10 +166,13 @@ struct ShelfHeader: View {
             Text("Shelf_All")
             Image(systemName: "chevron.right").imageScale(.small)
           }
-          .font(.subheadline.weight(.semibold))
+          .font(.subheadline.weight(.bold))
           .foregroundStyle(Color.KinoPub.accent)
+          .padding(.horizontal, 16)
+          .frame(minHeight: 44)
+          .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 48)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -184,7 +187,7 @@ struct ShelfHeader: View {
   private var titles: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title)
-        .font(.title3.weight(.semibold))
+        .font(.system(.title2, weight: .heavy))
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityAddTraits(.isHeader)
       if let subtitle {

@@ -19,36 +19,46 @@ struct TypeTilesView: View {
 
   @Environment(\.horizontalSizeClass) private var sizeClass
 
+  private static let tints: [Color] = [
+    Color(red: 0.17, green: 0.48, blue: 0.42), Color(red: 0.18, green: 0.29, blue: 0.54),
+    Color(red: 0.25, green: 0.49, blue: 0.23), Color(red: 0.11, green: 0.44, blue: 0.54),
+    Color(red: 0.36, green: 0.23, blue: 0.54), Color(red: 0.66, green: 0.38, blue: 0.16),
+    Color(red: 0.29, green: 0.35, blue: 0.16)
+  ]
+
+  /// A grid of tiles, four to a row on the iPad and two on the iPhone: a big target, a coloured disc, the name.
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 10) {
-        ForEach(Self.tiles, id: \.type) { tile in
-          Button { onSelect(tile.type) } label: {
-            VStack(spacing: 6) {
-              Image(systemName: tile.symbol)
-                .font(.title3)
-                .foregroundStyle(Color.KinoPub.accent)
-              Text(tile.type.title.localized)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.KinoPub.text)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.center)
-                .frame(height: 34, alignment: .top) // the icons line up whatever the name length
-            }
-            .padding(.horizontal, 8)
-            .frame(width: sizeClass == .compact ? 96 : 124, height: 84)
-            .background(Color.KinoPub.skeleton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: sizeClass == .compact ? 2 : 4),
+              spacing: 10) {
+      ForEach(Array(Self.tiles.enumerated()), id: \.element.type) { index, tile in
+        Button { onSelect(tile.type) } label: {
+          HStack(spacing: 10) {
+            Image(systemName: tile.symbol)
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(.white)
+              .frame(width: 32, height: 32)
+              .background(Self.tints[index % Self.tints.count].gradient, in: Circle())
+            Text(tile.type.title.localized)
+              .font(.callout.weight(.bold))
+              .foregroundStyle(Color.KinoPub.text)
+              .lineLimit(2)
+              .minimumScaleFactor(0.8)
+              .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text(tile.type.title.localized))
-          .accessibilityIdentifier("discover.type.\(tile.type.rawValue)")
+          .padding(.horizontal, 12)
+          .frame(minHeight: 60)
+          .background(Color.KinoPub.skeleton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))
+          .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(tile.type.title.localized))
+        .accessibilityIdentifier("discover.type.\(tile.type.rawValue)")
       }
-      .padding(.horizontal, 16)
     }
-    .scrollClipDisabled()
+    .padding(.horizontal, 16)
     .padding(.bottom, 12)
     .accessibilityIdentifier("discover.types")
   }

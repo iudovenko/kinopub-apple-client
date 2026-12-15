@@ -185,7 +185,10 @@ final class ContinueWatchingModel {
     } }
     if Task.isCancelled { return }
     await RequestPriority.runInBackground { await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions) }
-    if !Task.isCancelled { snapshot.save(items, accountKey: RecoAccountEpoch.current()) }
+    if !Task.isCancelled {
+      snapshot.save(items, accountKey: RecoAccountEpoch.current())
+      NotificationCenter.default.post(name: .watchStatusSourcesChanged, object: nil)
+    }
   }
 
   /// Movies: hide the finished ones among the shown, then add started movies from `/watching/movies` that the

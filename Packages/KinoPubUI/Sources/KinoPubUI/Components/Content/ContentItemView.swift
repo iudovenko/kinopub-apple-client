@@ -12,12 +12,14 @@ import KinoPubBackend
 public struct ContentItemView: View {
 
   private var mediaItem: MediaItem
+  @Environment(\.watchStatus) private var watchStatus
 
   public init(mediaItem: MediaItem) {
     self.mediaItem = mediaItem
   }
 
   private var isSkeleton: Bool { mediaItem.skeleton ?? false }
+  private var status: WatchStatus? { isSkeleton ? nil : watchStatus(mediaItem.id) }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -29,6 +31,7 @@ public struct ContentItemView: View {
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+    .accessibilityValue(status.flatMap(CardStatusOverlay.accessibilityValue) ?? Text(""))
     .posterContextMenu(for: mediaItem, isEnabled: !isSkeleton)
   }
 
@@ -55,11 +58,15 @@ public struct ContentItemView: View {
           ContentItemRatingView(imdbScore: mediaItem.imdbRating,
                                 kinopoiskScore: mediaItem.kinopoiskRating)
             .padding(8)
+            .padding(.bottom, status?.progress == nil ? 0 : 4)
         }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay {
+        if let status { CardStatusOverlay(status: status) }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
           .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
       )
       .skeleton(enabled: isSkeleton,

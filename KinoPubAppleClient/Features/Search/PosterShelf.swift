@@ -59,7 +59,7 @@ struct PosterShelf<Route: Hashable>: View {
   private func poster(_ item: MediaItem) -> some View {
     ContentItemView(mediaItem: item)
       .containerRelativeFrame(.horizontal) { length, _ in
-        min(max(length / (sizeClass == .compact ? 2.8 : 6.5), 120), 200)
+        min(max(length / (sizeClass == .compact ? 2.8 : 5.2), 130), 220)
       }
   }
 }

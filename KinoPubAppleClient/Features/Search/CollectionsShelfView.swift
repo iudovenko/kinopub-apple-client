@@ -34,17 +34,7 @@ struct CollectionsShelfView: View {
         ShelfPlaceholder(identifier: "discover.collections.loading", height: 150)
       } else if let collections = loader.value, !collections.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          NavigationLink(value: AppRoute.collections) {
-            HStack(spacing: 6) {
-              Text("Shelf_Collections").font(.title3.weight(.semibold))
-              Spacer()
-              Text("Collections_All").font(.subheadline)
-              Image(systemName: "chevron.right").font(.subheadline.weight(.semibold))
-            }
-            .foregroundStyle(Color.KinoPub.text)
-            .padding(.horizontal, 16)
-          }
-          .buttonStyle(.plain)
+          ShelfHeader(title: "Shelf_Collections", seeAll: .collections, seeAllIdentifier: "discover.collections.all")
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
               ForEach(collections) { collection in

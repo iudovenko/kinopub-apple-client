@@ -60,6 +60,7 @@ extension MediaItemModel {
       let state = WatchState(status: video.status, time: video.time)
       if state != movieState { movieState = state }
     }
+    recordWatchFact()
   }
 
   /// Marks one episode watched / unwatched right away; rolled back when the request fails, re-synced otherwise.
@@ -176,5 +177,22 @@ extension MediaItemModel {
   static func remaining(time: TimeInterval, duration: Int) -> TimeInterval? {
     guard duration > 0 else { return nil }
     return max(Double(duration) - time, 0)
+  }
+}
+
+extension MediaItemModel {
+  /// Hands what the page now knows about the whole title to the poster marks (no extra request).
+  func recordWatchFact() {
+    let id = mediaItem.id
+    if hasSeasons {
+      let all = (mediaItem.seasons ?? []).flatMap { season in season.episodes.map { EpisodeKey(season: season.number, episode: $0.number) } }
+      guard !all.isEmpty else { return }
+      let watched = all.filter { episodeStates[$0]?.isWatched == true }.count
+      let fact = TitleWatchFact(watchedEpisodes: watched, totalEpisodes: all.count, watched: watched == all.count)
+      Task { @MainActor in WatchStatusStore.shared.record(id: id, fact: fact) }
+    } else {
+      let fact = TitleWatchFact(watchedEpisodes: 0, totalEpisodes: 0, watched: movieState.isWatched)
+      Task { @MainActor in WatchStatusStore.shared.record(id: id, fact: fact) }
+    }
   }
 }

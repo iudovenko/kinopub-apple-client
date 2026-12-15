@@ -21,6 +21,8 @@ struct TabsNavigationView: View {
   /// The TV tab is hidden until it works reliably; Profile has the switch.
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
 
+  @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
+
   var body: some View {
     @Bindable var authState = authState
     @Bindable var navigationState = navigationState
@@ -40,6 +42,12 @@ struct TabsNavigationView: View {
     }
     .tint(Color.KinoPub.accent)
     .tabBarMinimizeBehavior(.onScrollDown)
+    // Poster marks (✓, progress, "5 of 10", ↓) for every grid and shelf, from data already on the device.
+    .environment(\.watchStatus, showWatchStatus ? { WatchStatusStore.shared.status(for: $0) } : { _ in nil })
+    .task {
+      WatchStatusStore.shared.downloadsDatabase = appContext.downloadedFilesDatabase
+      WatchStatusStore.shared.reload()
+    }
     // A floating capsule at the bottom: a strip across the top covered the iPad tab bar / sidebar toggle and the
     // navigation bar buttons. It takes no touches, so nothing under it is blocked.
     .overlay(alignment: .bottom) {
