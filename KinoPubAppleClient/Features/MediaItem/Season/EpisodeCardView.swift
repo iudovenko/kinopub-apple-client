@@ -17,6 +17,8 @@ struct EpisodeCardView: View {
   let episode: Episode
   let state: WatchState
   let isDownloaded: Bool
+  /// iPad, design A: a row ("4. Title" over "52 min · 24 min left", thumbnail on the left) instead of a card.
+  var isRow = false
 
   private var progress: Double? {
     guard state.inProgress else { return nil }
@@ -45,7 +47,47 @@ struct EpisodeCardView: View {
     return [number, durationText, leftText].compactMap { $0 }.joined(separator: " · ")
   }
 
+  /// "52 min · 24 min left" under the row title.
+  private var rowCaption: String {
+    [durationText, leftText].compactMap { $0 }.joined(separator: " · ")
+  }
+
   var body: some View {
+    Group {
+      if isRow { row } else { card }
+    }
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: [numberText, episode.title.isEmpty ? nil : episode.title, durationText]
+      .compactMap { $0 }.joined(separator: ", ")))
+    .accessibilityValue(accessibilityValue)
+    .accessibilityIdentifier("episode.card")
+  }
+
+  private var row: some View {
+    HStack(alignment: .center, spacing: 14) {
+      thumbnail.frame(width: 140)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(verbatim: episode.title.isEmpty ? MediaItemDescriptionCard.title(of: episode)
+                                             : "\(episode.number). \(episode.title)")
+          .font(.headline)
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(2)
+          .multilineTextAlignment(.leading)
+        if !rowCaption.isEmpty {
+          Text(rowCaption)
+            .font(.subheadline)
+            .foregroundStyle(state.inProgress ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+            .lineLimit(2)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(10)
+    .background(Color.KinoPub.skeleton.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+  }
+
+  private var card: some View {
     VStack(alignment: .leading, spacing: 6) {
       thumbnail
       VStack(alignment: .leading, spacing: 2) {
@@ -63,12 +105,6 @@ struct EpisodeCardView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .contentShape(Rectangle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: [numberText, episode.title.isEmpty ? nil : episode.title, durationText]
-      .compactMap { $0 }.joined(separator: ", ")))
-    .accessibilityValue(accessibilityValue)
-    .accessibilityIdentifier("episode.card")
   }
 
   private var accessibilityValue: Text {

@@ -10,7 +10,8 @@ import SwiftUI
 import KinoPubUI
 import KinoPubBackend
 
-/// Episodes of a series right on the title page: season picker + a horizontal shelf of episode cards.
+/// Episodes of a series right on the title page: glass season tabs, then a horizontal shelf of episode cards
+/// (phone) or rows two to a line (iPad).
 /// Tap plays the episode (resuming where it was left), long press offers play from start / watched / download.
 struct MediaItemEpisodesShelf: View {
 
@@ -36,26 +37,85 @@ struct MediaItemEpisodesShelf: View {
     VStack(alignment: .leading, spacing: 12) {
       header
         .padding(.horizontal, horizontalInset)
-      ScrollViewReader { proxy in
-        ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(alignment: .top, spacing: 16) {
-            ForEach(episodes) { episode in
-              card(episode)
-                .id(episode.id)
-                .containerRelativeFrame(.horizontal) { length, _ in
-                  // About 1.3 cards on a phone, 3.3 on an iPad, never tiny or huge.
-                  let visible: CGFloat = sizeClass == .compact ? 1.35 : 3.3
-                  return min(max((length - horizontalInset) / visible - 16, 220), 380)
-                }
-            }
-          }
-          .scrollTargetLayout()
-        }
-        .contentMargins(.horizontal, horizontalInset, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .onAppear { scrollToUpNext(proxy, animated: false) }
-        .onChange(of: model.selectedSeason) { scrollToUpNext(proxy, animated: true) }
+      if model.sortedSeasons.count > 1 {
+        seasonTabs
       }
+      if sizeClass == .regular {
+        rows
+      } else {
+        cards
+      }
+    }
+  }
+
+  /// Phone: a horizontal shelf of cards that starts at the up-next episode.
+  private var cards: some View {
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        LazyHStack(alignment: .top, spacing: 16) {
+          ForEach(episodes) { episode in
+            card(episode)
+              .id(episode.id)
+              .containerRelativeFrame(.horizontal) { length, _ in
+                // About 1.35 cards on a phone, never tiny or huge.
+                min(max((length - horizontalInset) / 1.35 - 16, 220), 380)
+              }
+          }
+        }
+        .scrollTargetLayout()
+      }
+      .contentMargins(.horizontal, horizontalInset, for: .scrollContent)
+      .scrollTargetBehavior(.viewAligned)
+      .onAppear { scrollToUpNext(proxy, animated: false) }
+      .onChange(of: model.selectedSeason) { scrollToUpNext(proxy, animated: true) }
+    }
+  }
+
+  /// iPad, design A: the season's episodes as rows, two to a line.
+  private var rows: some View {
+    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 12) {
+      ForEach(episodes) { episode in
+        card(episode, isRow: true)
+      }
+    }
+    .padding(.horizontal, horizontalInset)
+  }
+
+  /// Design A: the seasons as glass tabs, the shown one tinted with the accent.
+  private var seasonTabs: some View {
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(model.sortedSeasons) { season in
+            let selected = season.number == model.selectedSeason
+            Button {
+              model.selectedSeason = season.number
+            } label: {
+              HStack(spacing: 6) {
+                Text("MediaItem_Season \(season.number)")
+                if model.isSeasonWatched(season) {
+                  Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true)
+                }
+              }
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(selected ? Color.black : Color.KinoPub.text)
+              .padding(.horizontal, 16)
+              .frame(minHeight: 40)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(selected ? .regular.tint(Color.KinoPub.accent).interactive() : .regular.interactive(),
+                         in: Capsule())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("mediaItem.seasonTab")
+            .id(season.number)
+          }
+        }
+        .padding(.vertical, 2)
+      }
+      .contentMargins(.horizontal, horizontalInset, for: .scrollContent)
+      .scrollClipDisabled()
+      .sensoryFeedback(.selection, trigger: model.selectedSeason)
+      .onAppear { proxy.scrollTo(model.selectedSeason, anchor: .center) }
     }
   }
 
@@ -63,47 +123,10 @@ struct MediaItemEpisodesShelf: View {
 
   private var header: some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Menu {
-        if model.sortedSeasons.count > 1 {
-          Picker(selection: $model.selectedSeason) {
-            ForEach(model.sortedSeasons) { season in
-              Text("MediaItem_Season \(season.number)").tag(season.number)
-            }
-          } label: {
-            Text("MediaItem_Season \(model.selectedSeason)")
-          }
-          .pickerStyle(.inline)
-        }
-        if let season {
-          Section {
-            Button {
-              model.toggleWatched(season: season, using: appContext.actionsService)
-            } label: {
-              Label(model.isSeasonWatched(season) ? "Mark_Season_Unwatched" : "Mark_Season_Watched",
-                    systemImage: model.isSeasonWatched(season) ? "eye.slash" : "eye")
-            }
-          }
-        }
-      } label: {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-          Group {
-            if model.sortedSeasons.count > 1 {
-              Text("MediaItem_Season \(season?.number ?? 1)")
-            } else {
-              Text("MediaItem_Episodes")
-            }
-          }
-          .font(.title2.weight(.bold))
-          Image(systemName: "chevron.down")
-            .font(.subheadline.weight(.bold))
-            .accessibilityHidden(true)
-        }
+      Text("MediaItem_Episodes")
+        .font(.title2.weight(.heavy))
         .foregroundStyle(Color.KinoPub.text)
-        .contentShape(Rectangle())
-      }
-      .menuStyle(.button)
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(.isHeader)
+        .accessibilityAddTraits(.isHeader)
 
       Spacer(minLength: 0)
 
@@ -115,17 +138,36 @@ struct MediaItemEpisodesShelf: View {
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(1)
         }
+        Menu {
+          Button {
+            model.toggleWatched(season: season, using: appContext.actionsService)
+          } label: {
+            Label(model.isSeasonWatched(season) ? "Mark_Season_Unwatched" : "Mark_Season_Watched",
+                  systemImage: model.isSeasonWatched(season) ? "eye.slash" : "eye")
+          }
+        } label: {
+          Image(systemName: "ellipsis")
+            .font(.body.weight(.semibold))
+            .frame(width: 24, height: 24)
+            .contentShape(Circle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .tint(Color.KinoPub.text)
+        .accessibilityLabel(Text("MediaItem_SeasonActions"))
+        .accessibilityIdentifier("mediaItem.seasonMenu")
       }
     }
   }
 
   // MARK: - Card
 
-  private func card(_ episode: Episode) -> some View {
+  private func card(_ episode: Episode, isRow: Bool = false) -> some View {
     let state = model.state(of: episode)
     let downloaded = model.isDownloaded(episode: episode)
     return PlayerLink(item: episode, route: AppRoute.player(episode)) {
-      EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded)
+      EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: isRow)
     }
     .buttonStyle(.plain)
     .contextMenu {

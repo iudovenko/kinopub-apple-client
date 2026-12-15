@@ -22,6 +22,14 @@ class KinoPubUITestCase: XCTestCase {
 
   // MARK: - Helpers
 
+  /// Tests that need an account skip on a simulator that is not signed in (the sign-in sheet is up): that is a
+  /// missing precondition, not a failure of the screen under test.
+  func skipIfSignedOut(_ app: XCUIApplication) throws {
+    if app.descendants(matching: .any).matching(identifier: "auth.screen").firstMatch.waitForExistence(timeout: 4) {
+      throw XCTSkip("Симулятор не вошёл в аккаунт: открыт экран входа")
+    }
+  }
+
   func launchApp(_ extraArguments: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-searchLayout", "list", "-readOnlyAccount", "YES"] + extraArguments

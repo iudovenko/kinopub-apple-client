@@ -111,4 +111,40 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertEqual(chips.matching(NSPredicate(format: "isSelected == true")).count, 1, "Отмечена не одна папка")
     XCTAssertTrue(chips.matching(NSPredicate(format: "label CONTAINS %@", "Смотрю")).firstMatch.isSelected)
   }
+
+  /// The seasons are glass tabs: the up-next season is selected, a tap on the other one switches the episodes
+  /// (switching a season changes nothing on the account).
+  func testSeasonTabsSwitchTheEpisodes() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+    card.tap()
+    let tabs = app.descendants(matching: .any).matching(identifier: "mediaItem.seasonTab")
+    var swipes = 0
+    while !tabs.firstMatch.isHittable && swipes < 4 { app.swipeUp(); swipes += 1 }
+    XCTAssertEqual(tabs.count, 2, "Нет двух вкладок сезонов")
+    let second = tabs.matching(NSPredicate(format: "label CONTAINS %@", "2")).firstMatch
+    let first = tabs.matching(NSPredicate(format: "label CONTAINS %@", "1")).firstMatch
+    XCTAssertTrue(second.isSelected, "Выбран не сезон с продолжением")
+    first.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { first.isSelected }, "Вкладка не переключилась")
+    let episode = app.descendants(matching: .any).matching(identifier: "episode.card")
+      .matching(NSPredicate(format: "label CONTAINS %@", "Прибытие")).firstMatch
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Серии первого сезона не показались")
+  }
+
+  /// On a sick server Home keeps the saved shelves and shows the server error with Retry under them, never
+  /// «session expired» (runs without an account, so it also covers a signed-out iPhone simulator).
+  func testHomeKeepsShelvesAndShowsServerErrorBelow() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout), "Полки пропали")
+    let error = element("home.error", in: app)
+    var swipes = 0
+    while !error.exists && swipes < 8 { app.swipeUp(); swipes += 1 }
+    XCTAssertTrue(error.waitForExistence(timeout: networkTimeout), "Главная: нет ошибки сервера под полками")
+    XCTAssertTrue(element("home.error.retry", in: app).exists, "Нет «Повторить»")
+    XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера «Сессия истекла»")
+  }
 }

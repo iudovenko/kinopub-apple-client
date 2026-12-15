@@ -3599,6 +3599,23 @@
         }
       }
     },
+    "MediaItem_SeasonActions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Season actions"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия с сезоном"
+          }
+        }
+      }
+    },
     "MediaItem_SeasonsCount %lld" : {
       "extractionState" : "manual",
       "localizations" : {

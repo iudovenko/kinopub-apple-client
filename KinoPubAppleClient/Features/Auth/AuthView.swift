@@ -30,6 +30,7 @@ struct AuthView: View {
       .padding(EdgeInsets.init(top: 0, leading: 16, bottom: 0, trailing: 16))
     }
     .interactiveDismissDisabled(true)
+    .accessibilityIdentifier("auth.screen")
     .task {
       model.fetchDeviceCode()
     }

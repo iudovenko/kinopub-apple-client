@@ -24,6 +24,7 @@ final class FlakyServerTests: KinoPubUITestCase {
 
   func testDiscoverShelvesOfferRetryInsteadOfVanishing() throws {
     let app = launchApp(sick)
+    try skipIfSignedOut(app)
     openTab("Обзор", in: app)
     let retry = element("discover.collections.error.retry", in: app)
     XCTAssertTrue(retry.waitForExistence(timeout: networkTimeout) || scrollMainUntil(retry, in: app), "Подборки: после сбоя нет кнопки «Повторить»")
@@ -31,6 +32,7 @@ final class FlakyServerTests: KinoPubUITestCase {
 
   func testTypeTileOnASickServerShowsErrorNotNothingFound() throws {
     let app = launchApp(sick)
+    try skipIfSignedOut(app)
     openTab("Обзор", in: app)
     let tile = element("discover.type.serial", in: app)
     XCTAssertTrue(tile.waitForExistence(timeout: uiTimeout) || scrollMainUntil(tile, in: app), "Нет плитки «Сериалы»")
@@ -43,6 +45,7 @@ final class FlakyServerTests: KinoPubUITestCase {
 
   func testProfileShowsInlineErrorWithoutEndlessSkeleton() throws {
     let app = launchApp(sick)
+    try skipIfSignedOut(app)
     openTab("Профиль", in: app)
     XCTAssertTrue(element("profile.loadFailed", in: app).waitForExistence(timeout: networkTimeout), "Профиль: нет строки ошибки")
     XCTAssertTrue(element("profile.loadFailed.retry", in: app).exists)
@@ -51,8 +54,12 @@ final class FlakyServerTests: KinoPubUITestCase {
   /// The home error says «server», and never «session expired» next to it while the session is fine.
   func testHomeShowsServerErrorWithoutSessionExpiredBanner() throws {
     let app = launchApp(sick)
+    try skipIfSignedOut(app)
     openTab("Главная", in: app)
-    XCTAssertTrue(element("home.error", in: app).waitForExistence(timeout: networkTimeout), "Главная: нет ошибки при сбое сервера")
+    // The error sits under the shelves (they stay usable): on a phone it may be below the first screen.
+    let error = element("home.error", in: app)
+    XCTAssertTrue(error.waitForExistence(timeout: networkTimeout) || scrollMainUntil(error, in: app),
+                  "Главная: нет ошибки при сбое сервера")
     XCTAssertTrue(element("home.error.retry", in: app).exists)
     XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера висит «Сессия истекла»")
   }
