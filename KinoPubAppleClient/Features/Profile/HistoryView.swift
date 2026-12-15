@@ -54,7 +54,9 @@ struct HistoryView: View {
       } else if model.failed {
         VStack(spacing: 10) {
           Text("Error_Server").foregroundStyle(Color.KinoPub.subtitle)
-          Button("Error_Retry") { Task { await model.load(content: appContext.contentService) } }
+          Button { Task { await model.load(content: appContext.contentService) } } label: {
+            Text("Error_Retry").foregroundStyle(Color.black)
+          }
             .buttonStyle(.borderedProminent)
             .tint(Color.KinoPub.accent)
         }

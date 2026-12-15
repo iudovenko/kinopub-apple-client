@@ -262,6 +262,7 @@ struct DownloadsView: View {
         navigationState.selectedTab = .search
       } label: {
         Label("Downloads_FindSomething", systemImage: "magnifyingglass")
+          .foregroundStyle(Color.black)
       }
       .buttonStyle(.borderedProminent)
       .tint(Color.KinoPub.accent)

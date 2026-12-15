@@ -148,7 +148,7 @@ struct TonightView: View {
           }
           .buttonStyle(.bordered)
           Button { Task { await watch(item) } } label: {
-            Label("Tonight_Watch", systemImage: "play.fill").frame(maxWidth: .infinity)
+            Label("Tonight_Watch", systemImage: "play.fill").foregroundStyle(Color.black).frame(maxWidth: .infinity)
           }
           .buttonStyle(.borderedProminent)
           .disabled(isStarting)

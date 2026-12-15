@@ -39,17 +39,9 @@ struct ProfileView: View {
         Section {
           if model.loadFailed {
             // Inline, so the form does not jump and the card is not left as a skeleton forever.
-            HStack {
-              Label("Error_Server", systemImage: "wifi.exclamationmark")
-                .foregroundStyle(Color.KinoPub.subtitle)
-              Spacer()
-              Button("Error_Retry") { model.fetch() }
-                .buttonStyle(.bordered)
-                .tint(Color.KinoPub.accent)
-                .accessibilityIdentifier("profile.loadFailed.retry")
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("profile.loadFailed")
+            InlineErrorCard(message: "Error_Profile_Hint", identifier: "profile.loadFailed") { model.fetch() }
+              .listRowInsets(EdgeInsets())
+              .listRowBackground(Color.clear)
           } else {
           HStack(spacing: 16) {
             Image(systemName: "person.crop.circle.fill")
@@ -98,9 +90,8 @@ struct ProfileView: View {
         }
       }
       .scrollContentBackground(.hidden)
-      // Readable width on iPad: a 640 pt column centered in the screen.
-      .frame(maxWidth: 640)
-      .frame(maxWidth: .infinity)
+      // Full width: the form keeps its own readable margins, so the large title and the cards share one edge
+      // (a narrowed form left the title 160 pt to the left of the cards on the iPad).
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)

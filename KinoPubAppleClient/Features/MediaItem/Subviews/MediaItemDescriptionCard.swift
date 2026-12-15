@@ -170,6 +170,8 @@ struct MediaItemDescriptionCard: View {
       Image(systemName: "play.fill")
     }
     .font(.headline)
+    // Black on the light green accent: white reads at about 2:1.
+    .foregroundStyle(Color.black)
     .frame(minWidth: 220)
     // VoiceOver reads "Season 1, episode 6" instead of the abbreviated "S1 · E6".
     .accessibilityLabel(Text(Self.primaryTitle(for: target, spoken: true)))
@@ -546,6 +548,7 @@ struct MediaItemResumeBar: View {
       PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
         Image(systemName: "play.fill")
           .font(.title3)
+          .foregroundStyle(Color.black)
           .frame(width: 30, height: 30)
       }
       .buttonStyle(.glassProminent)

@@ -15,10 +15,8 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   func testLaunchShowsEveryTab() throws {
     let app = launchApp()
-    // The Main title is the selected content type ("Фильмы", ...), so any titled navigation bar will do.
     openTab("Главная", in: app)
-    let titledBar = app.navigationBars.matching(NSPredicate(format: "identifier != ''")).firstMatch
-    XCTAssertTrue(titledBar.waitForExistence(timeout: uiTimeout), "Главная: нет заголовка")
+    XCTAssertTrue(app.navigationBars["Главная"].waitForExistence(timeout: uiTimeout), "Главная: нет заголовка")
 
     for title in ["Обзор", "Профиль", "Закладки", "Загрузки"] {
       openTab(title, in: app)

@@ -2209,6 +2209,40 @@
         }
       }
     },
+    "Error_Offline_Hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloaded videos still play."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачанные видео по-прежнему доступны."
+          }
+        }
+      }
+    },
+    "Error_Offline_Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет подключения к интернету"
+          }
+        }
+      }
+    },
     "Error_OpenDownloads" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2222,6 +2256,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть загрузки"
+          }
+        }
+      }
+    },
+    "Error_Profile_Hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account details will be back with the server."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные аккаунта появятся, когда сервер ответит."
           }
         }
       }
@@ -2256,6 +2307,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сервер временно недоступен. Попробуйте позже."
+          }
+        }
+      }
+    },
+    "Error_Server_Hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The rest of the app keeps working."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остальные разделы работают."
+          }
+        }
+      }
+    },
+    "Error_Server_Title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server isn't responding"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер не отвечает"
           }
         }
       }
@@ -3433,7 +3518,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Продолжительность"
+            "value" : "Длительность"
           }
         }
       }

@@ -6,6 +6,7 @@
 import SwiftUI
 import KinoPubLogging
 import KinoPubBackend
+import KinoPubUI
 import OSLog
 
 /// Loading state shared by the Search / Discover screens.
@@ -128,28 +129,21 @@ struct ShelfRetryRow: View {
   let action: () -> Void
 
   var body: some View {
-    HStack {
+    // The shelf keeps its title; the card takes the place of its row.
+    VStack(alignment: .leading, spacing: 10) {
       Text(title)
-        .font(.title3.weight(.semibold))
+        .font(.system(.title2, weight: .heavy))
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityAddTraits(.isHeader)
-      Spacer()
-      Button(action: action) {
-        Label("Error_Retry", systemImage: "arrow.clockwise")
-      }
-      .buttonStyle(.bordered)
-      .tint(Color.KinoPub.accent)
-      .accessibilityIdentifier("\(identifier).retry")
+      InlineErrorCard(identifier: identifier, action: action)
     }
     .padding(.horizontal, 16)
     .padding(.bottom, 12)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier(identifier)
   }
 }
 
-/// Section header of every shelf (design C): a heavy title, an optional "why" line, and «All ›» as a bordered pill
-/// that opens the full list. The title stays its own element (tests and VoiceOver find it by `titleIdentifier`).
+/// Section header of every shelf (design C): a heavy title, an optional "why" line, and «All ›» as an accent text
+/// link that opens the full list. The title stays its own element (tests and VoiceOver find it by `titleIdentifier`).
 struct ShelfHeader: View {
   let title: LocalizedStringKey
   var subtitle: Text?
@@ -168,12 +162,11 @@ struct ShelfHeader: View {
             Text("Shelf_All")
             Image(systemName: "chevron.right").imageScale(.small)
           }
-          .font(.subheadline.weight(.bold))
+          .font(.body.weight(.semibold))
           .foregroundStyle(Color.KinoPub.accent)
-          .padding(.horizontal, 16)
+          .padding(.leading, 12)
           .frame(minHeight: 44)
-          .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))
-          .contentShape(Capsule())
+          .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Shelf_All"))

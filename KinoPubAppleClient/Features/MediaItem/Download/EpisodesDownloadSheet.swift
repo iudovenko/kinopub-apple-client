@@ -95,6 +95,7 @@ struct EpisodesDownloadSheet: View {
         } label: {
           Text(confirmTitle)
             .font(.headline)
+            .foregroundStyle(Color.black)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)

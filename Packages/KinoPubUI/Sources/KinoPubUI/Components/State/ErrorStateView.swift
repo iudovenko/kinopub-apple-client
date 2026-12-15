@@ -43,6 +43,7 @@ public struct ErrorStateView: View {
         .foregroundStyle(Color.KinoPub.text)
       Button(action: action) {
         Text(retryTitle)
+          .foregroundStyle(Color.black)
           .frame(minWidth: 120)
       }
       .buttonStyle(.borderedProminent)

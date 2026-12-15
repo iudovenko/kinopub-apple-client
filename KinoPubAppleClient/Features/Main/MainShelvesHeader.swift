@@ -25,7 +25,5 @@ struct MainShelvesHeader: View {
     }
     // "You might like": one shelf from the shared session cache, with the All / Movies / Series switch.
     RecommendedForYouShelf(content: content)
-    // Rarely useful, so it sits last, right above the catalog.
-    TonightCard(content: content)
   }
 }

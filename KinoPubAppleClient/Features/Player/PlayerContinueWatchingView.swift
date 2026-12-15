@@ -72,6 +72,7 @@ struct PlayerNextEpisodeCard: View {
           Button(action: onWatchNow) {
             Text(offer.autoplay ? "Player_WatchNow" : "Player_NextEpisode")
               .font(.subheadline.weight(.semibold))
+              .foregroundStyle(Color.black)
               .padding(.horizontal, 6)
           }
           .buttonStyle(.glassProminent)
@@ -139,6 +140,7 @@ struct PlayerEndCard: View {
           Button(action: onNextEpisode) {
             Label("Player_NextEpisode", systemImage: "forward.end.fill")
               .font(.subheadline.weight(.semibold))
+              .foregroundStyle(Color.black)
               .padding(.horizontal, 6)
           }
           .buttonStyle(.glassProminent)
@@ -153,6 +155,7 @@ struct PlayerEndCard: View {
           Button(action: onReplay) {
             Label("Player_WatchAgain", systemImage: "arrow.counterclockwise")
               .font(.subheadline.weight(.semibold))
+              .foregroundStyle(Color.black)
               .padding(.horizontal, 6)
           }
           .buttonStyle(.glassProminent)

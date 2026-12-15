@@ -303,7 +303,7 @@ struct SearchView: View {
       Text(model.filter.isActive ? "Filter_NoMatches" : "Search_NoResults_Hint")
     } actions: {
       if model.hasMore {
-        Button("Search_LoadMore") { model.loadMoreManually() }
+        Button { model.loadMoreManually() } label: { Text("Search_LoadMore").foregroundStyle(Color.black) }
           .buttonStyle(.borderedProminent)
           .tint(Color.KinoPub.accent)
       }

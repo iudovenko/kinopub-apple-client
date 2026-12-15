@@ -17,61 +17,40 @@ struct TypeTilesView: View {
     (.documovie, "camera.viewfinder"), (.concert, "music.mic"), (.tvshow, "sparkles.tv"), (.threeD, "view.3d")
   ]
 
-  @Environment(\.horizontalSizeClass) private var sizeClass
-
-  private static let tints: [Color] = [
-    Color(red: 0.17, green: 0.48, blue: 0.42), Color(red: 0.18, green: 0.29, blue: 0.54),
-    Color(red: 0.25, green: 0.49, blue: 0.23), Color(red: 0.11, green: 0.44, blue: 0.54),
-    Color(red: 0.36, green: 0.23, blue: 0.54), Color(red: 0.66, green: 0.38, blue: 0.16),
-    Color(red: 0.29, green: 0.35, blue: 0.16)
-  ]
-
-  /// iPad: a grid, four to a row. iPhone: one row that scrolls sideways, so the shelves start on the first screen.
-  /// Each tile: a big target, a coloured disc, the name.
+  /// One row that scrolls sideways on every size, each tile as wide as its name: no half-empty grid row and no
+  /// hyphenated names.
   var body: some View {
-    Group {
-      if sizeClass == .compact {
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 10) {
-            ForEach(Array(Self.tiles.enumerated()), id: \.element.type) { index, tile in
-              tileButton(tile, index: index).frame(width: 168)
-            }
-          }
-          .padding(.horizontal, 16)
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 10) {
+        ForEach(Self.tiles, id: \.type) { tile in
+          tileButton(tile)
         }
-        .scrollClipDisabled()
-      } else {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-          ForEach(Array(Self.tiles.enumerated()), id: \.element.type) { index, tile in
-            tileButton(tile, index: index)
-          }
-        }
-        .padding(.horizontal, 16)
       }
+      .padding(.horizontal, 16)
     }
+    .scrollClipDisabled()
     .padding(.bottom, 12)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("discover.types")
   }
 
-  private func tileButton(_ tile: (type: MediaType, symbol: String), index: Int) -> some View {
+  private func tileButton(_ tile: (type: MediaType, symbol: String)) -> some View {
     Button { onSelect(tile.type) } label: {
       HStack(spacing: 10) {
         Image(systemName: tile.symbol)
           .font(.subheadline.weight(.semibold))
-          .foregroundStyle(.white)
-          .frame(width: 32, height: 32)
-          .background(Self.tints[index % Self.tints.count].gradient, in: Circle())
+          .foregroundStyle(Color.KinoPub.text)
+          .frame(width: 30, height: 30)
+          .background(Color.primary.opacity(0.12), in: Circle())
         Text(tile.type.title.localized)
           .font(.callout.weight(.bold))
           .foregroundStyle(Color.KinoPub.text)
-          .lineLimit(2)
-          .minimumScaleFactor(0.8)
-          .multilineTextAlignment(.leading)
-        Spacer(minLength: 0)
+          .lineLimit(1)
+          .fixedSize()
       }
-      .padding(.horizontal, 12)
-      .frame(minHeight: 60)
+      .padding(.leading, 10)
+      .padding(.trailing, 16)
+      .frame(minHeight: 52)
       .background(Color.KinoPub.skeleton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
         .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))

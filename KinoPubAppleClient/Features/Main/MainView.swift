@@ -19,6 +19,7 @@ struct MainView: View {
   /// Bumped on pull-to-refresh so the "Continue watching" row reloads too.
   @State private var continueReloadToken = 0
   @State private var showFilterPicker: Bool = false
+  @State private var showTonight = false
   
   init(catalog: @autoclosure @escaping () -> MediaCatalog) {
     _catalogHolder = State(wrappedValue: LazyModel(catalog))
@@ -46,8 +47,17 @@ struct MainView: View {
           catalogView
         }
       }
-      .navigationTitle(catalog.title.localized)
+      .navigationTitle("Main")
+      // What the catalog below shows: «Фильмы · Популярное».
+      .navigationSubtitle(Text(verbatim: "\(catalog.title.localized) · \(catalog.shortcut.title.localized)"))
       .toolbar {
+        // «What to watch tonight?»: a pick from the bookmarks (the card that sat above the catalog).
+        ToolbarItem(placement: toolbarItemPlacement) {
+          Button { showTonight = true } label: {
+            Label("Tonight_Card_Title", systemImage: "dice")
+          }
+          .accessibilityIdentifier("main.tonight")
+        }
         ToolbarItem(placement: toolbarItemPlacement) {
           Menu {
             Picker("Menu_ContentType", selection: $catalog.contentType) {
@@ -62,18 +72,20 @@ struct MainView: View {
               }
             }
             .pickerStyle(.inline)
+            Section {
+              Button { showFilterPicker = true } label: {
+                Label("A11y_Filter", systemImage: catalog.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+              }
+            }
           } label: {
-            Label("A11y_SortAndType", systemImage: "arrow.up.arrow.down")
+            Label("A11y_SortAndType", systemImage: catalog.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
           }
+          .accessibilityIdentifier("main.typeMenu")
         }
-        
-        ToolbarItem(placement: toolbarItemPlacement) {
-          Button {
-            showFilterPicker = true
-          } label: {
-            Label("A11y_Filter", systemImage: catalog.filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-          }
-        }
+      }
+      .sheet(isPresented: $showTonight) {
+        TonightView(content: appContext.contentService)
+          .presentationDetents([.large])
       }
       .background(Color.KinoPub.background)
       .sheet(isPresented: $showFilterPicker, content: {
@@ -152,8 +164,7 @@ struct MainView: View {
       LazyVStack(alignment: .leading, spacing: 12) {
         if !catalog.filter.isActive { shelves }
         failedView
-          .frame(maxWidth: .infinity)
-          .frame(minHeight: 280)
+          .padding(.horizontal, 16)
       }
       .padding(.vertical, 8)
     }
@@ -165,10 +176,12 @@ struct MainView: View {
 
   var failedView: some View {
     // Offline: downloaded videos still work, so offer the way there next to "Retry".
-    ErrorStateView(message: network.isOnline ? (catalog.loadError.map { LocalizedStringKey($0.message) } ?? "Error_Server") : "Error_Offline",
-                   secondaryTitle: network.isOnline ? nil : "Error_OpenDownloads",
-                   secondaryAction: { navigationState.selectedTab = .downloads },
-                   identifier: "home.error") { catalog.reload() }
+    // A card in the catalog's place: the shelves above (mostly saved on the device) keep working.
+    InlineErrorCard(title: network.isOnline ? "Error_Server_Title" : "Error_Offline_Title",
+                    message: network.isOnline ? "Error_Server_Hint" : "Error_Offline_Hint",
+                    secondaryTitle: network.isOnline ? nil : "Error_OpenDownloads",
+                    secondaryAction: { navigationState.selectedTab = .downloads },
+                    identifier: "home.error") { catalog.reload() }
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in catalog.reload() }
   }
 

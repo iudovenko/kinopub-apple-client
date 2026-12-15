@@ -109,6 +109,17 @@ final class DesignFixtureTests: KinoPubUITestCase {
     }
     element("player.episodes.done", in: app).tap()
     XCTAssertTrue(element("player.episodes", in: app).waitForNonExistence(timeout: uiTimeout), "Панель не закрылась")
+
+    // «Series page ›» closes the player and shows the show at its episodes.
+    if !open.waitForExistence(timeout: 2) { element("player.container", in: app).tap() }
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "Кнопка «Серии» пропала после закрытия панели")
+    open.tap()
+    let showPage = element("player.episodes.showPage", in: app)
+    XCTAssertTrue(showPage.waitForExistence(timeout: uiTimeout), "Нет ссылки на страницу сериала")
+    showPage.tap()
+    XCTAssertTrue(element("player.container", in: app).waitForNonExistence(timeout: uiTimeout), "Плеер не закрылся")
+    XCTAssertTrue(element("mediaItem.seasonTab", in: app).waitForExistence(timeout: uiTimeout),
+                  "Страница сериала не открылась на сериях")
   }
 
   /// «All ›» of the personal picks on Home opens the grid of every recommended title.
@@ -196,7 +207,27 @@ final class DesignFixtureTests: KinoPubUITestCase {
     while !error.exists && swipes < 8 { app.swipeUp(); swipes += 1 }
     XCTAssertTrue(error.waitForExistence(timeout: networkTimeout), "Главная: нет ошибки сервера под полками")
     XCTAssertTrue(element("home.error.retry", in: app).exists, "Нет «Повторить»")
+    XCTAssertLessThan(error.frame.height, 200, "Ошибка — снова пустой экран, а не карточка")
     XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера «Сессия истекла»")
+  }
+
+  /// Home is titled «Главная»; what the catalog shows is the subtitle, and «What to watch tonight» is the dice.
+  func testHomeIsTitledMain() throws {
+    let app = launchApp(seeded)
+    XCTAssertTrue(app.navigationBars["Главная"].waitForExistence(timeout: uiTimeout), "Заголовок не «Главная»")
+    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Фильмы · '")).firstMatch.exists,
+                  "Нет подзаголовка с типом контента")
+    XCTAssertTrue(app.buttons["main.tonight"].exists, "Нет кубика «Что посмотреть сегодня?»")
+  }
+
+  /// The kinds of content on Discover are one row: every tile on the same line.
+  func testTypeTilesAreOneRow() throws {
+    let app = launchApp(seeded)
+    openTab("Обзор", in: app)
+    let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'discover.type.'"))
+    XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: uiTimeout), "Нет плиток типов")
+    let rows = Set(tiles.allElementsBoundByIndex.map { Int($0.frame.midY.rounded()) })
+    XCTAssertEqual(rows.count, 1, "Плитки типов не в одну строку: \(rows.sorted())")
   }
 
   /// A phone on its side (forced, since the simulator ignores the test's rotation): poster beside the details and

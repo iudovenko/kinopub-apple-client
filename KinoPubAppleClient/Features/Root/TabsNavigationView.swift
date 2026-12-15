@@ -42,6 +42,9 @@ struct TabsNavigationView: View {
     }
     .tint(Color.KinoPub.accent)
     .tabBarMinimizeBehavior(.onScrollDown)
+    // Content scrolling under the status bar, the floating tab bar or a back button fades into the black instead
+    // of showing through: the soft edge effect is lost on a black background.
+    .scrollEdgeEffectStyle(.hard, for: .top)
     // Poster marks (✓, progress, "5 of 10", ↓) for every grid and shelf, from data already on the device.
     .environment(\.watchStatus, showWatchStatus ? { WatchStatusStore.shared.status(for: $0) } : { _ in nil })
     .task {
