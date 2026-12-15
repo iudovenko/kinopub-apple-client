@@ -30,6 +30,7 @@ struct MediaItemDescriptionCard: View {
   @State private var bookmarkTapCount: Int = 0
   /// Side of the round action buttons' icon area; grows with Dynamic Type.
   @ScaledMetric(relativeTo: .title3) private var actionSide: CGFloat = 26
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private var mediaItem: MediaItem { model.mediaItem }
   private var isSkeleton: Bool { !model.itemLoaded }
@@ -208,9 +209,10 @@ struct MediaItemDescriptionCard: View {
 
   /// Uniform round glass buttons: bookmarks, download, watched (movies), share, trailer.
   var actionsRow: some View {
-    HStack(spacing: 12) {
-      bookmarkMenu
+    HStack(alignment: .top, spacing: 2) {
+      captioned("MediaItem_Caption_Bookmark") { bookmarkMenu }
       if model.supportsWatchlist {
+        captioned("MediaItem_Caption_Watchlist") {
         Button {
           model.toggleWatchlist(using: appContext.actionsService)
         } label: {
@@ -224,7 +226,9 @@ struct MediaItemDescriptionCard: View {
         .accessibilityIdentifier("title.watchlist")
         .sensoryFeedback(.selection, trigger: model.inWatchlist)
         .disabled(isSkeleton)
+        }
       }
+      captioned("MediaItem_Caption_Download") {
       Button(action: onDownload) {
         actionLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
                     systemImage: isMovieDownloaded ? "arrow.down.circle.fill" : "arrow.down.circle")
@@ -232,7 +236,9 @@ struct MediaItemDescriptionCard: View {
       .help(Text("Download"))
       .accessibilityIdentifier("title.download")
       .disabled(isSkeleton)
+      }
       if !model.hasSeasons {
+        captioned("MediaItem_Caption_Watched") {
         Button {
           model.toggleWatched(using: appContext.actionsService)
         } label: {
@@ -240,23 +246,30 @@ struct MediaItemDescriptionCard: View {
                       systemImage: model.isWatched ? "checkmark.circle.fill" : "checkmark.circle")
         }
         .help(Text(model.isWatched ? "Mark_Unwatched" : "Mark_Watched"))
+        .accessibilityIdentifier("title.watched")
         .sensoryFeedback(.selection, trigger: model.isWatched)
         .disabled(isSkeleton)
+        }
       }
       if let url = URL(string: "https://kino.pub/item/view/\(model.mediaItemId)") {
+        captioned("MediaItem_Caption_Share") {
         ShareLink(item: url) {
           actionLabel("MediaItem_Share", systemImage: "square.and.arrow.up")
         }
         .help(Text("MediaItem_Share"))
+        .accessibilityIdentifier("title.share")
         .disabled(isSkeleton)
+        }
       }
       if hasTrailer || isSkeleton {
+        captioned("MediaItem_Caption_Trailer") {
         PlayerLink(item: mediaItem, watchMode: .trailer, route: AppRoute.trailerPlayer(mediaItem)) {
           actionLabel("Trailer", systemImage: "film")
         }
         .help(Text("Trailer"))
         .accessibilityIdentifier("title.trailer")
         .disabled(isSkeleton)
+        }
       }
     }
     .buttonStyle(.glass)
@@ -266,6 +279,26 @@ struct MediaItemDescriptionCard: View {
     // Five icon-only circles must fit a phone: cap their growth, long press shows the large content viewer instead.
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .accessibilityShowsLargeContentViewer()
+  }
+
+  /// Design A: a short word under each round button. The word sits beside the button (not in its glass) and is
+  /// hidden from VoiceOver, which reads the button's own label; at accessibility sizes only the circles stay.
+  private func captioned<Content: View>(_ caption: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+    VStack(spacing: 6) {
+      content()
+      if !dynamicTypeSize.isAccessibilitySize {
+        Text(caption)
+          .font(.caption2.weight(.medium))
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
+          .minimumScaleFactor(0.8)
+          .dynamicTypeSize(...DynamicTypeSize.xLarge)
+          .accessibilityHidden(true)
+      }
+    }
+    // Five columns of 70 fit a 402-point phone (362 points between the margins).
+    .frame(width: 70)
   }
 
   private func actionLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {

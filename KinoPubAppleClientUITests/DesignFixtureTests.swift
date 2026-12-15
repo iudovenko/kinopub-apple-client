@@ -73,4 +73,28 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("recoList.card", in: app).waitForExistence(timeout: uiTimeout), "В списке нет карточек")
     XCTAssertTrue(element("recoList.kind", in: app).exists, "Нет переключателя Все / Фильмы / Сериалы")
   }
+
+  /// The round actions sit in one row inside the window, and the half-watched episode says
+  /// how much is left. Nothing is tapped on the title page.
+  func testTitleActionsFitAndEpisodeSaysTimeLeft() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+    card.tap()
+    let download = element("title.download", in: app)
+    XCTAssertTrue(download.waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+    // The words themselves are hidden from VoiceOver (the buttons say more), so the UI test cannot see them: the
+    // screenshots check them; here the row is checked to stay on one line inside the window.
+    let buttons = ["mediaItem.bookmarks", "title.watchlist", "title.download", "title.share"].map { element($0, in: app) }
+    let window = app.windows.firstMatch.frame
+    for button in buttons {
+      XCTAssertTrue(button.exists)
+      XCTAssertEqual(button.frame.midY, download.frame.midY, accuracy: 2, "Кнопки не в одном ряду")
+      XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "Кнопка вылезла за экран")
+    }
+    let inProgress = app.descendants(matching: .any).matching(identifier: "episode.card")
+      .matching(NSPredicate(format: "value CONTAINS[c] %@", "осталось 24")).firstMatch
+    XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "У начатой серии нет «осталось 24 мин»")
+  }
 }

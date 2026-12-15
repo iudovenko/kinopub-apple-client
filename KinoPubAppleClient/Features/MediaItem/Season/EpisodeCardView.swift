@@ -32,10 +32,17 @@ struct EpisodeCardView: View {
     return String(format: String(localized: "MediaItem_Minutes"), Int((Double(episode.duration) / 60).rounded()))
   }
 
-  /// "Episode 6 · 22 min", or just the duration when the title already is "Episode 6".
+  /// "24 min left" while the episode is half-watched (a minute or more to go).
+  private var leftText: String? {
+    guard state.inProgress, let remaining = MediaItemModel.remaining(time: state.time, duration: episode.duration),
+          remaining >= 60 else { return nil }
+    return String(format: String(localized: "MediaItem_TimeLeftInline"), MediaItemDescriptionCard.minutes(remaining))
+  }
+
+  /// "Episode 6 · 22 min · 24 min left", or without the number when the title already is "Episode 6".
   private var captionText: String {
     let number = episode.title.isEmpty ? nil : numberText
-    return [number, durationText].compactMap { $0 }.joined(separator: " · ")
+    return [number, durationText, leftText].compactMap { $0 }.joined(separator: " · ")
   }
 
   var body: some View {
@@ -68,6 +75,7 @@ struct EpisodeCardView: View {
     var parts: [String] = []
     if state.isWatched { parts.append(String(localized: "A11y_Watched")) }
     if let progress { parts.append(progress.formatted(.percent.precision(.fractionLength(0)))) }
+    if let leftText { parts.append(leftText) }
     if isDownloaded { parts.append(String(localized: "MediaItem_Downloaded")) }
     return Text(verbatim: parts.joined(separator: ", "))
   }
