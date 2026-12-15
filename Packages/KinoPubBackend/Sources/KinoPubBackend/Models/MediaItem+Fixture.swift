@@ -8,7 +8,7 @@ import Foundation
 public extension MediaItem {
   /// A made-up title for design fixtures and previews (DEBUG `-seedFixtures`): no network, a local poster.
   static func fixture(id: Int, title: String, year: Int, type: String, poster: String, imdb: Double?, views: Int,
-                      plot: String = "") -> MediaItem {
+                      plot: String = "", wide: String? = nil) -> MediaItem {
     MediaItem(id: id, type: type,
               subtype: "test",
               title: title,
@@ -43,7 +43,7 @@ public extension MediaItem {
               ratingPercentage: 0,
               views: views,
               comments: 0,
-              posters: Posters(small: poster, medium: poster, big: poster, wide: nil),
+              posters: Posters(small: poster, medium: poster, big: poster, wide: wide),
               trailer: nil,
               finished: true,
               advert: true,

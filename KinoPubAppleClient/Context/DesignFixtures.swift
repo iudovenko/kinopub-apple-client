@@ -2,7 +2,7 @@
 //  DesignFixtures.swift
 //  KinoPubAppleClient
 //
-//  DEBUG only. `-seedFixtures YES` fills the shelf snapshots with made-up titles and painted posters, so the loaded
+//  DEBUG only. `-seedFixtures YES` fills the shelf snapshots with real catalogue titles (posters from the CDN), so the loaded
 //  screens can be looked at (and screenshotted by UI tests) while the server is down. Combine it with
 //  `-simulateHTTPStatus 500`: the shelves then keep the seeded snapshot and never show real data mixed in.
 //
@@ -47,14 +47,14 @@ enum DesignFixtures {
     SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
   }
 
-  /// "Continue": two episodes, a movie, an episode up next; wide frames painted like the posters.
+  /// "Continue": two episodes, a movie, an episode up next; the titles' wide frames.
   private static func continueItems(_ items: [MediaItem]) -> [ContinueItem] {
     let rows: [(index: Int, season: Int?, episode: Int?, time: Double, duration: Double, next: Bool)] = [
       (1, 2, 4, 1_440, 2_880, false), (7, nil, nil, 1_860, 5_760, false), (3, 1, 7, 2_160, 2_880, false), (11, 4, 2, 0, 2_700, true)
     ]
     return rows.compactMap { row in
       let item = items[row.index]
-      let wide = posterFile(index: row.index, title: item.localizedTitle, wide: true)
+      let wide = item.posters.wide ?? item.posters.big
       var media: [String: Any] = ["id": item.id * 10, "duration": row.duration, "thumbnail": wide]
       if let season = row.season { media["snumber"] = season }
       if let episode = row.episode { media["number"] = episode }
@@ -90,12 +90,10 @@ enum DesignFixtures {
   /// watched, one half-way.
   static func details(id: Int) -> MediaItem? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), let base = makeItems().first(where: { $0.id == id }) else { return nil }
-    var item = MediaItem.fixture(id: base.id, title: base.title, year: base.year, type: base.type, poster: base.posters.medium,
-                                 imdb: base.imdbRating, views: base.views,
-                                 plot: "Рыбацкий посёлок на северном берегу живёт по правилам моря. Когда в гавань приходит корабль без экипажа, местным приходится решать, кому они доверяют.")
+    var item = base
     guard base.type == "serial" else { return item }
     let names = ["Прибытие", "Туман", "Старый маяк", "Чужие берега", "Шторм", "Возвращение"]
-    let wide = posterFile(index: (id - 990_000), title: base.localizedTitle, wide: true)
+    let wide = base.posters.wide ?? base.posters.big
     let seasons: [[String: Any]] = (1...2).map { season in
       let episodes: [[String: Any]] = names.enumerated().map { offset, name in
         let number = offset + 1
@@ -127,61 +125,28 @@ enum DesignFixtures {
     ]
   }
 
-  /// Fictional titles, each with a poster painted like the design mock-ups (a gradient, a glow, the name).
+  /// Real catalogue titles (kino.pub ids, names, plots) under local ids, so nothing reaches the server; their
+  /// posters and frames come from the image CDN, which stays up when the API is down.
   static func makeItems() -> [MediaItem] {
-    let titles: [(String, Int, String, Double)] = [
-      ("Ночная смена", 2025, "serial", 7.8), ("Тихая гавань", 2025, "serial", 8.1), ("Соль земли", 2024, "movie", 7.4),
-      ("Последний рейс", 2024, "serial", 7.9), ("Тени июля", 2023, "movie", 7.1), ("Стеклянный дом", 2025, "serial", 8.3),
-      ("Эхо в горах", 2022, "serial", 7.6), ("Северный ветер", 2024, "movie", 7.0), ("Лето у моря", 2023, "movie", 6.8),
-      ("Долгий путь домой", 2021, "serial", 8.0), ("Код «Феникс»", 2025, "movie", 7.2), ("Город без сна", 2024, "serial", 7.7)
+    let titles: [(id: Int, title: String, year: Int, type: String, imdb: Double, plot: String)] = [
+      (9169, "Бруклин 9-9", 2013, "serial", 8.4, "История о том, что происходит, когда у детектива, не воспринимающего ничего серьезно, появляется новый руководитель, который хочет, чтобы он рос и с уважением относился к своей должности."),
+      (52759, "Пацаны", 2019, "serial", 8.5, "Действие сериала разворачивается в мире, где существуют супергерои. Именно они являются настоящими звездами."),
+      (128776, "Одиссея", 2026, "movie", 8.3, "Прошло уже восемь лет после падения Трои, а царица Итаки Пенелопа всё ещё ждёт возвращения Одиссея из военного похода."),
+      (13333, "Офис", 2001, "serial", 8.5, "Действие сериала разворачивается в региональном офисе компании, торгующей бумагой… Зрителю предлагается посмотреть на жизнь офисных работников изнутри, в стиле реалити-шоу — события и происшествия комментируются их участниками."),
+      (128626, "Обитель зла", 2026, "movie", 7.4, "Медицинский курьер закончил смену и уже собирался домой к своей девушке, как вдруг подворачивается ещё один срочный заказ с двойной оплатой."),
+      (8738, "Рик и Морти", 2013, "serial", 9, "В центре сюжета - школьник по имени Морти и его дедушка Рик. Морти - самый обычный мальчик, который ничем не отличается от своих сверстников."),
+      (16083, "Задержка в развитии", 2003, "serial", 8.6, "Это история богатой семьи, потерявшей всё, и одного сына, которому ничего не оставалось, кроме как не дать этой семье развалиться. На первый взгляд, Майкл Блут – единственный нормальный в семействе чокнутых."),
+      (128746, "Сердце зверя", 2026, "movie", 7, "Спецназовец в отставке Джеймс Белмонт и его боевой пёс Один, травмированные на войне, путешествуют на небольшом самолёте по Аляске."),
+      (129349, "Плетёный муж", 2026, "movie", 7.2, "Одинокая рыбачка, живущая на окраине небольшой прибрежной деревни, всю жизнь терпит насмешки от своих соседей. Однажды, устав от одиночества, она обращается к местному корзинщику и заказывает себе мужа, сплетённого из лозы."),
+      (11113, "Американская семейка", 2009, "serial", 8.5, "Джей Притчетт познакомился со сногсшибательной колумбийкой Глорией, когда она в бикини подавала ему коктейли на вечеринке, которую он устроил в день ухода его первой жены."),
+      (128161, "Надежда", 2026, "movie", 6.5, "Что-то странное творится в тихом приграничном городке Хоуп-Харбор. Сначала обнаруживают изуродованные трупы коров, а затем и погибших жуткой смертью людей."),
+      (14461, "Вице-президент", 2012, "serial", 8.4, "Главная героиня сериала – бывший сенатор Селина Майер, которая стала вице-президентом. Как оказалось, новая должность – совсем не такая, какой её представляла Майер, хотя многие её предупреждали об этом.")
     ]
     return titles.enumerated().map { index, entry in
-      MediaItem.fixture(id: 990_000 + index, title: entry.0, year: entry.1, type: entry.2,
-                        poster: posterFile(index: index, title: entry.0, wide: false), imdb: entry.3, views: 2_000 - index * 120)
-    }
-  }
-
-  private static let palette: [(UIColor, UIColor, UIColor)] = [
-    (.init(red: 0.66, green: 0.38, blue: 0.16, alpha: 1), .init(red: 0.14, green: 0.07, blue: 0.04, alpha: 1), .init(red: 1, green: 0.85, blue: 0.6, alpha: 1)),
-    (.init(red: 0.17, green: 0.48, blue: 0.42, alpha: 1), .init(red: 0.04, green: 0.14, blue: 0.2, alpha: 1), .init(red: 0.96, green: 0.79, blue: 0.36, alpha: 1)),
-    (.init(red: 0.18, green: 0.29, blue: 0.54, alpha: 1), .init(red: 0.04, green: 0.06, blue: 0.13, alpha: 1), .init(red: 0.5, green: 0.82, blue: 1, alpha: 1)),
-    (.init(red: 0.36, green: 0.23, blue: 0.54, alpha: 1), .init(red: 0.08, green: 0.04, blue: 0.14, alpha: 1), .init(red: 1, green: 0.56, blue: 0.69, alpha: 1)),
-    (.init(red: 0.25, green: 0.49, blue: 0.23, alpha: 1), .init(red: 0.05, green: 0.12, blue: 0.07, alpha: 1), .init(red: 0.85, green: 0.95, blue: 0.48, alpha: 1)),
-    (.init(red: 0.11, green: 0.44, blue: 0.54, alpha: 1), .init(red: 0.03, green: 0.08, blue: 0.11, alpha: 1), .init(red: 0.71, green: 0.94, blue: 1, alpha: 1))
-  ]
-
-  /// A painted poster (2:3) or frame (16:9) on disk, made once; returns its file URL.
-  private static func posterFile(index: Int, title: String, wide: Bool) -> String {
-    let dir = URL.cachesDirectory.appending(path: "DesignFixtures", directoryHint: .isDirectory)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let file = dir.appending(path: "\(wide ? "wide" : "poster")-\(index).png")
-    if !FileManager.default.fileExists(atPath: file.path) {
-      let size = wide ? CGSize(width: 768, height: 432) : CGSize(width: 340, height: 510)
-      try? paintPoster(title: title, colors: palette[index % palette.count], size: size).write(to: file)
-    }
-    return file.absoluteString
-  }
-
-  private static func paintPoster(title: String, colors: (UIColor, UIColor, UIColor), size: CGSize) -> Data {
-    return UIGraphicsImageRenderer(size: size).pngData { context in
-      let cg = context.cgContext
-      let space = CGColorSpaceCreateDeviceRGB()
-      if let gradient = CGGradient(colorsSpace: space, colors: [colors.0.cgColor, colors.1.cgColor] as CFArray, locations: [0, 1]) {
-        cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width * 0.6, y: size.height), options: [])
-      }
-      let glow = colors.2.withAlphaComponent(0.8).cgColor
-      if let radial = CGGradient(colorsSpace: space, colors: [glow, colors.2.withAlphaComponent(0).cgColor] as CFArray, locations: [0, 1]) {
-        let center = CGPoint(x: size.width * 0.7, y: size.height * 0.26)
-        cg.drawRadialGradient(radial, startCenter: center, startRadius: 0, endCenter: center, endRadius: size.width * 0.45, options: [])
-      }
-      let style = NSMutableParagraphStyle()
-      style.alignment = .center
-      let attributes: [NSAttributedString.Key: Any] = [
-        .font: UIFont.systemFont(ofSize: 38, weight: .heavy),
-        .foregroundColor: UIColor.white,
-        .paragraphStyle: style
-      ]
-      title.uppercased().draw(in: CGRect(x: 24, y: size.height * 0.3, width: size.width - 48, height: 200), withAttributes: attributes)
+      MediaItem.fixture(id: 990_000 + index, title: entry.title, year: entry.year, type: entry.type,
+                        poster: "https://m.staticpop.net/poster/item/big/\(entry.id).jpg", imdb: entry.imdb,
+                        views: 2_000 - index * 120, plot: entry.plot,
+                        wide: "https://m.staticpop.net/poster/item/wide/\(entry.id).jpg")
     }
   }
 }
