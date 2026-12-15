@@ -245,4 +245,31 @@ final class CatalogFilterTests: XCTestCase {
     let without = try JSONDecoder().decode(Pagination.self, from: Data(#"{"total": 5, "current": 1, "perpage": 20}"#.utf8))
     XCTAssertNil(without.totalItems)
   }
+
+  // MARK: Discover segments
+
+  func testCriteriaCountIgnoresType() {
+    var filter = CatalogFilter(type: .serial)
+    XCTAssertEqual(filter.criteriaCount, 0)
+    filter.genreIds = [1]
+    filter.yearFrom = 2000
+    XCTAssertEqual(filter.criteriaCount, 2)
+    XCTAssertEqual(filter.activeCount, 3)
+    XCTAssertEqual(CatalogFilter(genreIds: [1]).criteriaCount, 1)
+  }
+
+  func testNormalizedForBrowsingKeepsTheFeedAndPicksMoviesForAFilterOnAll() {
+    XCTAssertEqual(CatalogFilter().normalizedForBrowsing(), CatalogFilter())
+    XCTAssertEqual(CatalogFilter(genreIds: [3]).normalizedForBrowsing().type, .movie)
+    XCTAssertEqual(CatalogFilter(sort: .rating).normalizedForBrowsing().type, .movie)
+    XCTAssertEqual(CatalogFilter(type: .serial, genreIds: [3]).normalizedForBrowsing().type, .serial)
+    XCTAssertEqual(CatalogFilter(genreIds: [3]).normalizedForBrowsing().genreIds, [3])
+  }
+
+  func testDiscoverOrderListsEveryTypeOnceMoviesFirst() {
+    XCTAssertEqual(MediaType.discoverOrder.first, .movie)
+    XCTAssertEqual(MediaType.discoverOrder[1], .serial)
+    XCTAssertEqual(Set(MediaType.discoverOrder), Set(MediaType.allCases))
+    XCTAssertEqual(MediaType.discoverOrder.count, MediaType.allCases.count)
+  }
 }

@@ -16,8 +16,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
   /// The poster marks reach VoiceOver: the card of a watched title says so, as does the one with "5 of 10".
   func testPosterMarksAreShownAndSpoken() throws {
     let app = launchApp(seeded)
-    openTab("Обзор", in: app)
-    XCTAssertTrue(element("discover.shelf.hot", in: app).waitForExistence(timeout: uiTimeout), "Полка из снимка не показалась")
+    XCTAssertTrue(element("main.shelf.hot", in: app).waitForExistence(timeout: uiTimeout), "Полка из снимка не показалась")
     let watched = app.buttons.matching(NSPredicate(format: "value CONTAINS[c] %@", "Просмотрено")).firstMatch
     XCTAssertTrue(watched.waitForExistence(timeout: uiTimeout), "Ни одна карточка не сказала «Просмотрено»")
     let episodes = app.buttons.matching(NSPredicate(format: "value CONTAINS[c] %@", "из 10 серий")).firstMatch
@@ -27,8 +26,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
   /// «All ›» opens the full list; on a sick server the list offers Retry instead of «nothing found».
   func testSeeAllOpensTheListAndASickServerOffersRetry() throws {
     let app = launchApp(seeded)
-    openTab("Обзор", in: app)
-    let all = element("discover.shelf.hot.all", in: app)
+    let all = element("main.shelf.hot.all", in: app)
     XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›» у «Сейчас смотрят»")
     all.tap()
     XCTAssertTrue(element("shelfList.hot", in: app).waitForExistence(timeout: uiTimeout), "«Все ›» не открыл список")
@@ -196,38 +194,66 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Серии первого сезона не показались")
   }
 
-  /// On a sick server Home keeps the saved shelves and shows the server error with Retry under them, never
-  /// «session expired» (runs without an account, so it also covers a signed-out iPhone simulator).
-  func testHomeKeepsShelvesAndShowsServerErrorBelow() throws {
-    XCUIDevice.shared.orientation = .portrait
+  /// On a sick server Home keeps the saved shelves («Продолжить», «Сейчас смотрят» from their snapshots) and never
+  /// says «session expired» or «nothing found» (runs without an account, so it also covers a signed-out simulator).
+  func testHomeKeepsShelvesOnASickServer() throws {
     let app = launchApp(seeded)
     XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout), "Полки пропали")
-    let error = element("home.error", in: app)
-    var swipes = 0
-    while !error.exists && swipes < 8 { app.swipeUp(); swipes += 1 }
-    XCTAssertTrue(error.waitForExistence(timeout: networkTimeout), "Главная: нет ошибки сервера под полками")
-    XCTAssertTrue(element("home.error.retry", in: app).exists, "Нет «Повторить»")
-    XCTAssertLessThan(error.frame.height, 200, "Ошибка — снова пустой экран, а не карточка")
-    XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера «Сессия истекла»")
+    XCTAssertTrue(element("main.shelf.hot", in: app).waitForExistence(timeout: uiTimeout), "Нет «Сейчас смотрят»")
+    XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "При сбое сервера «Сессия истекла»")
+    XCTAssertFalse(app.staticTexts["Ничего не найдено"].exists, "Сбой показан как «Ничего не найдено»")
   }
 
-  /// Home is titled «Главная»; what the catalog shows is the subtitle, and «What to watch tonight» is the dice.
+  /// Home has no catalog any more: the catalog of every kind is on Discover.
+  func testHomeHasNoCatalog() throws {
+    let app = launchApp(seeded)
+    XCTAssertTrue(element("main.shelf.hot", in: app).waitForExistence(timeout: uiTimeout), "Нет «Сейчас смотрят»")
+    XCTAssertFalse(app.buttons["catalog.poster"].exists, "На Главной снова каталог")
+    XCTAssertFalse(element("main.typeMenu", in: app).exists, "На Главной снова меню типа и сортировки")
+  }
+
+  /// Discover opens at «Всё»: the feed starts with the collections and has no «Сейчас смотрят» (that is on Home).
+  func testDiscoverOpensAtAllWithoutHot() throws {
+    let app = launchApp(seeded)
+    openTab("Обзор", in: app)
+    let all = element("discover.type.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Всё»")
+    XCTAssertTrue(all.isSelected, "«Всё» не выбрано при входе")
+    XCTAssertTrue(element("discover.shelf.fresh", in: app).waitForExistence(timeout: uiTimeout), "Нет «Новинок»")
+    XCTAssertFalse(element("discover.shelf.hot", in: app).exists, "«Сейчас смотрят» осталось в Обзоре")
+  }
+
+  /// A type opens its catalog (an error with Retry on a sick server, never «nothing found»); «Всё» brings the feed back.
+  func testTypeSegmentShowsCatalogAndAllReturns() throws {
+    let app = launchApp(seeded)
+    openTab("Обзор", in: app)
+    let series = element("discover.type.serial", in: app)
+    XCTAssertTrue(series.waitForExistence(timeout: uiTimeout), "Нет «Сериалы»")
+    series.tap()
+    XCTAssertTrue(waitUntil(timeout: 5) { series.isSelected }, "«Сериалы» не выбраны")
+    XCTAssertTrue(element("search.error", in: app).waitForExistence(timeout: networkTimeout), "Каталог не показал ошибку сервера")
+    XCTAssertFalse(app.staticTexts["Ничего не найдено"].exists)
+    element("discover.type.all", in: app).tap()
+    XCTAssertTrue(element("discover.shelf.fresh", in: app).waitForExistence(timeout: uiTimeout), "«Всё» не вернуло ленту")
+    XCTAssertTrue(element("discover.type.all", in: app).isSelected)
+  }
+
+  /// Home is titled «Главная», and «What to watch tonight» is the dice.
   func testHomeIsTitledMain() throws {
     let app = launchApp(seeded)
     XCTAssertTrue(app.navigationBars["Главная"].waitForExistence(timeout: uiTimeout), "Заголовок не «Главная»")
-    XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Фильмы · '")).firstMatch.exists,
-                  "Нет подзаголовка с типом контента")
     XCTAssertTrue(app.buttons["main.tonight"].exists, "Нет кубика «Что посмотреть сегодня?»")
   }
 
-  /// The kinds of content on Discover are one row: every tile on the same line.
-  func testTypeTilesAreOneRow() throws {
+  /// Discover's segments («Всё» and every kind of content) are one row.
+  func testDiscoverTypeSegmentsAreOneRow() throws {
     let app = launchApp(seeded)
     openTab("Обзор", in: app)
-    let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'discover.type.'"))
-    XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: uiTimeout), "Нет плиток типов")
-    let rows = Set(tiles.allElementsBoundByIndex.map { Int($0.frame.midY.rounded()) })
-    XCTAssertEqual(rows.count, 1, "Плитки типов не в одну строку: \(rows.sorted())")
+    let segments = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'discover.type.'"))
+    XCTAssertTrue(segments.firstMatch.waitForExistence(timeout: uiTimeout), "Нет вкладок типов")
+    XCTAssertEqual(segments.count, 8, "Ожидались «Всё» и 7 типов")
+    let rows = Set(segments.allElementsBoundByIndex.map { Int($0.frame.midY.rounded()) })
+    XCTAssertEqual(rows.count, 1, "Вкладки типов не в одну строку: \(rows.sorted())")
   }
 
   /// A phone on its side (forced, since the simulator ignores the test's rotation): poster beside the details and

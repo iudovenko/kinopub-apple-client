@@ -26,7 +26,7 @@ struct SearchView: View {
   @State private var modelHolder: LazyModel<SearchModel>
   private var model: SearchModel { modelHolder.value }
   /// `-searchLayout grid|list` launch argument overrides it (DEBUG sessions).
-  @AppStorage("searchLayout") private var layout: SearchLayout = .list
+  @AppStorage("searchLayout") private var layout: SearchLayout = .grid
   @State private var searchPresented = false
   @State private var pickFailed = false
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
@@ -49,8 +49,14 @@ struct SearchView: View {
         }
       }
       .safeAreaBar(edge: .top, spacing: 0) {
-        CatalogFilterBar(filter: $model.filter, genres: model.genres, countries: model.countries,
-                         hasQuery: model.mode == .search)
+        VStack(spacing: 8) {
+          DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
+                          onSelect: { model.select(type: $0) })
+          // The other criteria; on «Всё» (the feed) a criterion picked here opens Movies.
+          CatalogFilterBar(filter: $model.filter, genres: model.genres, countries: model.countries,
+                           hasQuery: model.mode == .search, showsTypeChip: false)
+        }
+        .padding(.top, 4)
       }
       .background(Color.KinoPub.background)
       .navigationTitle("Tab_Discover")
@@ -97,9 +103,11 @@ struct SearchView: View {
           }
         }
       } label: {
-        Label("Search_Random", systemImage: "dice")
+        // Not the dice: that is Home's «what to watch tonight»; this is a random title from the catalog.
+        Label("Search_Random", systemImage: "shuffle")
       }
       .disabled(model.isPicking)
+      .accessibilityIdentifier("discover.random")
     }
     if model.mode != .feed {
       ToolbarItem(placement: .topBarTrailing) {
@@ -152,19 +160,16 @@ struct SearchView: View {
   private var feed: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 8) {
-        // Kinds of content first: the cheapest way in. Recent searches are not here (they show up under the search
-        // field when it is focused). Then what is timely, the personal picks and what can be browsed.
-        TypeTilesView { model.apply(type: $0) }
-        ItemsShelfView(title: "Shelf_Hot", shortcut: .hot, content: appContext.contentService,
-                       reloadToken: feedReloadToken)
-        // Personalised; computed once per session (see `RecommendationsStore`).
-        RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
+        // «Всё»: collections, what is new and popular, the personal picks, then genres. What people watch right
+        // now («Сейчас смотрят») is on Home. Recent searches show up under the focused search field.
         CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
-        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
                        reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
                        reloadToken: feedReloadToken)
+        // Personalised; computed once per session (see `RecommendationsStore`).
+        RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
+        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
       }
       .padding(.vertical, 8)
     }
@@ -266,9 +271,9 @@ struct SearchView: View {
         countText
         separator
         Text(model.filter.sort.title(hasQuery: model.mode == .search))
-        if model.filter.activeCount > 0 {
+        if model.filter.criteriaCount > 0 {
           separator
-          Text("Search_ActiveFilters \(model.filter.activeCount)")
+          Text("Search_ActiveFilters \(model.filter.criteriaCount)")
         }
       }
       .font(.footnote)

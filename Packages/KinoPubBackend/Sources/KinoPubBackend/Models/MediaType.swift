@@ -16,6 +16,9 @@ public enum MediaType: String, Codable, CaseIterable, Identifiable {
   case docuserial
   case tvshow
 
+  /// The order of the type segments on Discover: the common kinds first.
+  public static let discoverOrder: [MediaType] = [.movie, .serial, .documovie, .docuserial, .concert, .tvshow, .threeD]
+
   public var id: Self {
     return self
   }

@@ -10,7 +10,7 @@ import KinoPubLogging
 import OSLog
 
 
-/// Horizontal poster shelf for `/v1/items/fresh|popular`. Renders nothing while empty or unavailable.
+/// Horizontal poster shelf for `/v1/items/hot|fresh|popular`. Renders nothing while empty or unavailable.
 struct ItemsShelfView: View {
 
   @State private var loader: ShelfLoader<[MediaItem]>
@@ -19,12 +19,16 @@ struct ItemsShelfView: View {
   let content: VideoContentService
   /// Changes on pull-to-refresh.
   var reloadToken = 0
+  /// Accessibility identifiers: `<prefix>.shelf.<shortcut>` (`main` on Home, `discover` on Discover).
+  let identifierPrefix: String
   /// Bumped by the Retry button of a failed shelf.
   @State private var retryCount = 0
   private var token: Int { reloadToken &+ retryCount &* 1000 }
 
-  init(title: LocalizedStringKey, shortcut: MediaShortcut, content: VideoContentService, reloadToken: Int = 0) {
+  init(title: LocalizedStringKey, shortcut: MediaShortcut, content: VideoContentService, reloadToken: Int = 0,
+       identifierPrefix: String = "discover") {
     self.title = title
+    self.identifierPrefix = identifierPrefix
     self.shortcut = shortcut
     self.content = content
     self.reloadToken = reloadToken
@@ -37,14 +41,14 @@ struct ItemsShelfView: View {
       Color.clear.frame(height: 0)
         .task(id: token) { await load() }
       if loader.failed {
-        ShelfRetryRow(title: title, identifier: "discover.shelf.\(shortcut.rawValue).error") { retryCount += 1 }
+        ShelfRetryRow(title: title, identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).error") { retryCount += 1 }
       } else if loader.value == nil, loader.isLoading {
-        ShelfPlaceholder(identifier: "discover.shelf.\(shortcut.rawValue).loading")
+        ShelfPlaceholder(identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).loading")
       } else if let items = loader.value, !items.isEmpty {
         PosterShelf(title: title, items: items, seeAll: .shelf(shortcut),
-                    seeAllIdentifier: "discover.shelf.\(shortcut.rawValue).all") { AppRoute.details($0) }
+                    seeAllIdentifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).all") { AppRoute.details($0) }
           .accessibilityElement(children: .contain)
-          .accessibilityIdentifier("discover.shelf.\(shortcut.rawValue)")
+          .accessibilityIdentifier("\(identifierPrefix).shelf.\(shortcut.rawValue)")
       }
     }
   }

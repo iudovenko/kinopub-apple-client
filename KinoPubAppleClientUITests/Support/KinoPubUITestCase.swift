@@ -96,12 +96,15 @@ class KinoPubUITestCase: XCTestCase {
     }
   }
 
-  /// Opens Main and returns the first fully loaded, on-screen poster of the catalog grid (scrolling past the header shelves).
+  /// Opens Discover's movie catalog and returns its first fully loaded, on-screen poster.
   func firstCatalogPoster(in app: XCUIApplication) throws -> XCUIElement {
-    openTab("Главная", in: app)
-    let posters = app.buttons.matching(identifier: "catalog.poster")
+    openTab("Обзор", in: app)
+    let movies = element("discover.type.movie", in: app)
+    guard movies.waitForExistence(timeout: uiTimeout) else { throw XCTSkip("Нет вкладки «Фильмы» в «Обзоре»") }
+    movies.tap()
+    let posters = app.buttons.matching(identifier: "search.result")
     guard posters.firstMatch.waitForExistence(timeout: networkTimeout) else {
-      throw XCTSkip("Каталог «Главной» не загрузился за \(Int(networkTimeout)) с (бэкенд 502/504?)")
+      throw XCTSkip("Каталог фильмов не загрузился за \(Int(networkTimeout)) с (бэкенд 502/504?)")
     }
     for _ in 0..<6 {
       if let poster = posters.allElementsBoundByIndex.first(where: { $0.isHittable }) {

@@ -51,16 +51,19 @@ final class FlakyServerTests: KinoPubUITestCase {
     XCTAssertTrue(element("profile.loadFailed.retry", in: app).exists)
   }
 
-  /// The home error says «server», and never «session expired» next to it while the session is fine.
+  /// A Home shelf that failed offers Retry, and never «session expired» next to it while the session is fine.
+  /// (A shelf with a saved snapshot shows the snapshot instead: then there is nothing to retry.)
   func testHomeShowsServerErrorWithoutSessionExpiredBanner() throws {
     let app = launchApp(sick)
     try skipIfSignedOut(app)
     openTab("Главная", in: app)
-    // The error sits under the shelves (they stay usable): on a phone it may be below the first screen.
-    let error = element("home.error", in: app)
-    XCTAssertTrue(error.waitForExistence(timeout: networkTimeout) || scrollMainUntil(error, in: app),
-                  "Главная: нет ошибки при сбое сервера")
-    XCTAssertTrue(element("home.error.retry", in: app).exists)
+    let shelf = element("main.shelf.hot", in: app)
+    let error = element("main.shelf.hot.error", in: app)
+    XCTAssertTrue(waitUntil(timeout: networkTimeout) { error.exists || shelf.exists } || scrollMainUntil(error, in: app),
+                  "Главная: «Сейчас смотрят» ни показалась, ни сказала об ошибке")
+    if error.exists {
+      XCTAssertTrue(element("main.shelf.hot.error.retry", in: app).exists, "Нет «Повторить»")
+    }
     XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера висит «Сессия истекла»")
   }
 }

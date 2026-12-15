@@ -6,7 +6,8 @@
 import SwiftUI
 import KinoPubBackend
 
-/// The shelves above the catalog on Main. Each shelf is its own view; this only lists them.
+/// Home: what is personal and what is on now. Each shelf is its own view; this only lists them.
+/// Continue → What people watch now → New episodes (rare, so lower) → You might like.
 struct MainShelvesHeader: View {
   @State private var continueModel = ContinueWatchingModel()
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
@@ -19,6 +20,8 @@ struct MainShelvesHeader: View {
   var body: some View {
     ContinueWatchingView(model: continueModel, content: content, actions: actions, reloadToken: reloadToken, onOpen: onContinue,
                          onChooseEpisode: onChooseEpisode)
+    ItemsShelfView(title: "Shelf_Hot", shortcut: .hot, content: content, reloadToken: reloadToken,
+                   identifierPrefix: "main")
     if showNewEpisodes {
       NewEpisodesShelf(content: content, actions: actions, reloadToken: reloadToken,
                        hiddenIds: Set(continueModel.items.map(\.id)))

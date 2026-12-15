@@ -118,19 +118,23 @@ public struct CatalogFilterBar: View {
   private let genres: [GenreGroup]
   private let countries: [Country]
   private let hasQuery: Bool
+  private let showsTypeChip: Bool
   @State private var sheet: Sheet?
 
-  public init(filter: Binding<CatalogFilter>, genres: [GenreGroup], countries: [Country], hasQuery: Bool) {
+  /// `showsTypeChip: false` when the screen picks the type elsewhere (Discover's type segments).
+  public init(filter: Binding<CatalogFilter>, genres: [GenreGroup], countries: [Country], hasQuery: Bool,
+              showsTypeChip: Bool = true) {
     _filter = filter
     self.genres = genres
     self.countries = countries
     self.hasQuery = hasQuery
+    self.showsTypeChip = showsTypeChip
   }
 
   public var body: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 8) {
-        typeChip
+        if showsTypeChip { typeChip }
         genreChip
         yearChip
         countryChip

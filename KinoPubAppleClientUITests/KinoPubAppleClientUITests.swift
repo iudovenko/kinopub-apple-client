@@ -84,8 +84,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// «All ›» in a shelf header opens the full paged list of that shelf, with a Movies / Series switch.
   func testShelfSeeAllOpensTheFullList() throws {
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Обзор", in: app)
-    let all = element("discover.shelf.hot.all", in: app)
+    let all = element("main.shelf.hot.all", in: app)
     guard all.waitForExistence(timeout: networkTimeout) || scrollMainUntilExists(all, in: app, maxSwipes: 12) else {
       throw XCTSkip("Полка «Сейчас смотрят» не загрузилась (бэкенд или вход)")
     }
@@ -94,17 +93,23 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(element("shelfList.type", in: app).exists, "В списке нет переключателя Фильмы / Сериалы")
   }
 
-  /// Discover offers the collections (most viewed first) and a tile per kind of content; a tile opens that catalog.
+  /// Discover opens at «Всё»; a type segment opens that catalog and «Всё» brings the feed back.
   func testDiscoverCollectionsAndTypeTiles() throws {
-    let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
+    let app = launchApp(["-searchSort", "relevance"])
     openTab("Обзор", in: app)
-    // The kinds of content are the first thing on the screen and need no network.
-    let tiles = element("discover.types", in: app)
-    XCTAssertTrue(tiles.waitForExistence(timeout: uiTimeout), "Плитки типов не на первом экране «Обзора»")
+    // The segments are the first thing on the screen and need no network.
+    let all = element("discover.type.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Всё» на первом экране «Обзора»")
+    XCTAssertTrue(all.isSelected, "«Обзор» открылся не на «Всё»")
     let series = element("discover.type.serial", in: app)
-    XCTAssertTrue(series.waitForExistence(timeout: uiTimeout), "Нет плитки «Сериалы»")
     series.tap()
-    XCTAssertTrue(waitUntil(timeout: 10) { !tiles.exists }, "Плитка типа не открыла каталог")
+    let catalog = [element("search.result", in: app), element("search.error", in: app), element("search.summary", in: app)]
+    XCTAssertTrue(waitUntil(timeout: networkTimeout) { catalog.contains { $0.exists } }, "«Сериалы» не открыли каталог")
+    XCTAssertTrue(series.isSelected)
+    all.tap()
+    let feed = [element("discover.collections", in: app), element("discover.shelf.fresh", in: app),
+                element("discover.shelf.fresh.loading", in: app), element("discover.shelf.fresh.error", in: app)]
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { feed.contains { $0.exists } }, "«Всё» не вернуло ленту")
   }
 
   /// «Новинки» / «Популярное» / «Сейчас смотрят» ask the API per type (it answers 400 without one): they must show.
@@ -394,7 +399,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   // MARK: - 8. Poster context menu (never chooses an action; the folder sheet is only looked at)
 
   func testPosterContextMenuAndBookmarkFolderSheet() throws {
-    let app = launchApp()
+    let app = launchApp(["-searchLayout", "grid"]) // grid posters carry the context menu
     let poster = try firstCatalogPoster(in: app)
 
     let share = app.buttons["Поделиться"].firstMatch
@@ -437,7 +442,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   // MARK: - 9. Title page: the bookmark folder menu (looked at, never toggled)
 
   func testTitlePageBookmarkMenuListsFolders() throws {
-    let app = launchApp()
+    let app = launchApp(["-searchLayout", "grid"])
     let poster = try firstCatalogPoster(in: app)
     poster.tap()
 

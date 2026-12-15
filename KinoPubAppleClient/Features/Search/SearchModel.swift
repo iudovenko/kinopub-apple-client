@@ -61,10 +61,6 @@ final class SearchModel {
 
   private let content: VideoContentService
   private let store = RecentSearches()
-  private let filterStore = CatalogFilterStore()
-  private var persistsFilter = true
-  /// A kind of content picked from the Discover tiles lasts for this visit only: the next launch opens the feed.
-  private var sessionOnlyFilter = false
   private var launchArguments: [String: String] = [:]
   private var pagination: Pagination?
   private var loadedKey: FetchKey?
@@ -81,7 +77,8 @@ final class SearchModel {
   init(content: VideoContentService) {
     self.content = content
     recents = RecentSearches().values
-    filter = filterStore.load()
+    // Discover always opens at «Всё» (the feed): a type or filter lasts for this visit only.
+    filter = CatalogFilter()
     #if DEBUG
     applyDebugLaunchArguments()
     #endif
@@ -137,20 +134,32 @@ final class SearchModel {
 
   func resetFilter() {
     filter.reset()
-    filterStore.clear()
+  }
+
+  /// The selected type segment; `nil` is «Всё». Derived from the filter, so there is one source of truth.
+  var selectedSegment: MediaType? { filter.type }
+
+  /// «Всё»: back to the feed. While searching it only widens the search to every type.
+  func selectAll() {
+    if isSearching {
+      filter.type = nil
+    } else {
+      resetFilter()
+    }
+  }
+
+  /// A type segment: that type's catalog, the most popular first unless another order is chosen.
+  /// Other criteria are kept.
+  func select(type: MediaType) {
+    var next = filter
+    next.type = type
+    if next.sort == .relevance && !isSearching { next.sort = .popular }
+    filter = next
   }
 
   /// "Genre: X" suggestion: switch to browsing that genre.
   func apply(genre: GenreGroup) {
     if !filter.contains(genre) { filter.toggle(genre) }
-    query = ""
-  }
-
-  /// «Types» tile: browse that kind of content, the most popular first.
-  func apply(type: MediaType) {
-    sessionOnlyFilter = true
-    filter.type = type
-    filter.sort = .popular
     query = ""
   }
 
@@ -174,6 +183,7 @@ final class SearchModel {
     // Genre / country launch arguments given by title can be resolved only now.
     if !launchArguments.isEmpty {
       filter.applyLaunchArguments(launchArguments, genres: self.genres, countries: self.countries)
+      normalize()
     }
     #endif
   }
@@ -258,8 +268,7 @@ final class SearchModel {
 
   /// Client-side criteria apply at once (on the next main-actor turn, so reads see the new value).
   private func filterDidChange() {
-    if sessionOnlyFilter && !filter.isActive { sessionOnlyFilter = false }
-    if persistsFilter && !sessionOnlyFilter { filterStore.save(filter) }
+    if normalize() { return }   // the normalized filter triggers this again
     autoLoadedPages = 0
     if fetchKey == loadedKey {
       refreshVisible()
@@ -268,6 +277,17 @@ final class SearchModel {
       // Chip taps are discrete: reload at once instead of flashing "no results" until the debounce fires.
       restart()
     }
+  }
+
+  /// Discover has no catalog of every type: outside a search a filter or sort chosen on «Всё» selects Movies.
+  /// Returns `true` when the filter was changed.
+  @discardableResult
+  private func normalize() -> Bool {
+    guard !isSearching else { return false }
+    let normalized = filter.normalizedForBrowsing()
+    guard normalized != filter else { return false }
+    filter = normalized
+    return true
   }
 
   /// Typing and filter changes settle for 0.4 s before the server-side request is updated.
@@ -282,6 +302,7 @@ final class SearchModel {
 
   /// Reloads when the server-side part of the request changed.
   func update() {
+    normalize()
     refreshSuggestions()
     guard fetchKey != loadedKey else { return }
     restart()
@@ -431,11 +452,10 @@ final class SearchModel {
       if let value = domain[key] { args[key] = "\(value)" }
     }
     guard !args.isEmpty else { return }
-    persistsFilter = false
     launchArguments = args
     var filter = CatalogFilter()
     filter.applyLaunchArguments(args, genres: [], countries: [])
-    self.filter = filter
+    self.filter = isSearching ? filter : filter.normalizedForBrowsing()
   }
   #endif
 }

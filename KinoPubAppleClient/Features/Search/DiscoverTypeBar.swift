@@ -1,0 +1,54 @@
+//
+//  DiscoverTypeBar.swift
+//  KinoPubAppleClient
+//
+
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+
+/// Discover's type segments: «Всё» (the feed) and one per kind of content (that kind's catalog).
+/// The selected one is white with black text; one row that scrolls sideways.
+struct DiscoverTypeBar: View {
+
+  let selected: MediaType?
+  let onSelectAll: () -> Void
+  let onSelect: (MediaType) -> Void
+
+  var body: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 2) {
+        segment(Text("Discover_All"), isSelected: selected == nil, identifier: "discover.type.all", action: onSelectAll)
+        ForEach(MediaType.discoverOrder) { type in
+          segment(Text(type.filterTitle), isSelected: selected == type, identifier: "discover.type.\(type.rawValue)") {
+            onSelect(type)
+          }
+        }
+      }
+      .padding(3)
+      .glassEffect(.regular, in: Capsule())
+      .padding(.horizontal, 16)
+    }
+    .scrollClipDisabled()
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("discover.types")
+  }
+
+  private func segment(_ title: Text, isSelected: Bool, identifier: String,
+                       action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      title
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .fixedSize()
+        .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 36)
+        .background(isSelected ? Color.white : Color.clear, in: Capsule())
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .accessibilityIdentifier(identifier)
+  }
+}

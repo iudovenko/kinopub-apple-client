@@ -109,9 +109,7 @@ struct TabsNavigationView: View {
   @TabContentBuilder<NavigationTabs>
   var mainTab: some TabContent<NavigationTabs> {
     Tab("Main", systemImage: "house", value: NavigationTabs.main) {
-      MainView(catalog: MediaCatalog(itemsService: appContext.contentService,
-                                     authState: authState,
-                                     errorHandler: errorHandler))
+      MainView()
     }
   }
 

@@ -33,9 +33,7 @@ struct SidebarNavigationDetail: View {
   }
   
   var main: some View {
-    MainView(catalog: MediaCatalog(itemsService: appContext.contentService,
-                                   authState: authState,
-                                   errorHandler: errorHandler))
+    MainView()
   }
   
   var bookmarks: some View {

@@ -78,6 +78,18 @@ public struct CatalogFilter: Codable, Equatable {
 
   public var isActive: Bool { activeCount > 0 }
 
+  /// Active criteria without the type: on Discover the type is the selected segment, not a filter.
+  public var criteriaCount: Int { activeCount - (type == nil ? 0 : 1) }
+
+  /// Discover has no catalog of "every type": a filter (or a sort) chosen on «Всё» opens Movies.
+  /// A default filter stays default (the feed), a chosen type is kept.
+  public func normalizedForBrowsing() -> CatalogFilter {
+    guard !isDefault, type == nil else { return self }
+    var copy = self
+    copy.type = .movie
+    return copy
+  }
+
   /// `true` when nothing differs from a fresh filter, sort included.
   public var isDefault: Bool { self == CatalogFilter() }
 
