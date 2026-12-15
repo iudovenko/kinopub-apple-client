@@ -276,18 +276,15 @@ struct ContinueWatchingView: View {
         }
       if !model.items.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          Text("Continue_Title")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(Color.KinoPub.text)
-            .padding(.horizontal, 16)
-            .accessibilityIdentifier("continueWatching.title")
+          ShelfHeader(title: "Continue_Title", seeAll: .history, seeAllIdentifier: "main.continue.all",
+                      titleIdentifier: "continueWatching.title")
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
               ForEach(model.items) { item in
                 card(item)
                   .containerRelativeFrame(.horizontal) { length, _ in
-                    // About 1.6 cards on a phone, 3.5 on an iPad, never tiny or huge.
-                    min(max(length / (sizeClass == .compact ? 1.6 : 3.5), 240), 380)
+                    // Big 16:9 cards (design A): about 1.2 on a phone, 2.1 on an iPad.
+                    min(max(length / (sizeClass == .compact ? 1.2 : 2.1), 260), 420)
                   }
               }
             }
@@ -309,56 +306,67 @@ struct ContinueWatchingView: View {
     }
   }
 
+  private var cornerRadius: CGFloat { sizeClass == .compact ? 20 : 26 }
+
+  /// Design A: the frame fills the card, a glass strip at the bottom carries the title, where you are and how much is
+  /// left, with a round green play button; the progress line runs along the bottom edge.
   private func card(_ item: ContinueItem) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
-      VStack(alignment: .leading, spacing: 6) {
-        Color(uiColor: .secondarySystemFill)
-          .aspectRatio(16.0 / 9.0, contentMode: .fit)
-          .overlay {
-            CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
-              if case .success(let image) = phase {
-                image.resizable().scaledToFill()
-              } else {
-                Image(systemName: "play.rectangle").font(.title).foregroundStyle(.secondary)
-              }
+      Color(uiColor: .secondarySystemFill)
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .overlay {
+          CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
+            if case .success(let image) = phase {
+              image.resizable().scaledToFill()
+            } else {
+              Image(systemName: "play.rectangle").font(.title).foregroundStyle(.secondary)
             }
           }
-          .overlay {
+        }
+        .overlay(alignment: .bottom) {
+          HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(title(item))
+                .font(.headline)
+                .foregroundStyle(Color.KinoPub.text)
+                .lineLimit(1)
+              Text(subtitle(item))
+                .font(.footnote)
+                .foregroundStyle(item.isNext ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
             Group {
               if model.openingId == item.id {
-                ProgressView()
+                ProgressView().tint(.black)
               } else {
-                Image(systemName: "play.fill").font(.title3)
+                Image(systemName: "play.fill").font(.body.weight(.bold))
               }
             }
-            .padding(14)
-            .background(.ultraThinMaterial, in: Circle())
+            .foregroundStyle(Color.black.opacity(0.85))
+            .frame(width: 40, height: 40)
+            .background(Color.KinoPub.accent, in: Circle())
           }
-          .overlay(alignment: .bottom) {
-            if let progress = item.progress, progress > 0 {
-              // Scrim keeps the bar readable over bright thumbnails.
-              ZStack(alignment: .bottom) {
-                LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
-                  .frame(height: 44)
-                ProgressView(value: progress)
-                  .tint(Color.KinoPub.accent)
-                  .padding(8)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 10)
+          .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+          .padding(.horizontal, 12)
+          .padding(.bottom, 14)
+        }
+        .overlay(alignment: .bottom) {
+          if let progress = item.progress, progress > 0 {
+            GeometryReader { proxy in
+              ZStack(alignment: .leading) {
+                Rectangle().fill(Color.white.opacity(0.35))
+                Rectangle().fill(Color.KinoPub.accent).frame(width: proxy.size.width * progress)
               }
             }
+            .frame(height: 3)
           }
-          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.08)))
-
-        Text(title(item))
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.text)
-          .lineLimit(1)
-        Text(subtitle(item))
-          .font(.caption)
-          .foregroundStyle(item.isNext ? Color.KinoPub.accent : Color.KinoPub.subtitle)
-          .lineLimit(1)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)))
+        .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .ignore)
@@ -376,9 +384,13 @@ struct ContinueWatchingView: View {
     (item.entry.item.title ?? "").components(separatedBy: " / ")[0]
   }
 
+  /// "С2 · Э4 · осталось 24 мин", "Фильм · осталось 1 ч 5 мин", "Далее: С3 · Э1".
   private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String {
-    guard let label = spoken ? item.episodeAccessibilityLabel : item.episodeLabel else { return String(localized: "Continue_Resume") }
-    return item.isNext ? String(localized: "Continue_Next") + ": " + label : label
+    let label = spoken ? item.episodeAccessibilityLabel : item.episodeLabel
+    if item.isNext, let label { return String(localized: "Continue_Next") + ": " + label }
+    var parts: [String] = [label ?? String(localized: "Continue_Movie")]
+    if let left = ContinueTimeLeft.text(time: item.entry.time, duration: item.entry.media?.duration) { parts.append(left) }
+    return parts.joined(separator: " · ")
   }
 }
 
@@ -397,5 +409,19 @@ enum ContinueTarget {
       episode.nextEpisode = index + 1 < all.count ? all[index + 1] : nil
     }
     return all.first { $0.seasonNumber == key.season && $0.number == key.episode }
+  }
+}
+
+/// "осталось 24 мин" / "1 h 5 min left": only when both the position and the length are known.
+enum ContinueTimeLeft {
+  static func text(time: Double?, duration: Double?) -> String? {
+    guard let time, let duration, duration > 0, time > 0 else { return nil }
+    let left = duration - time
+    guard left >= 60 else { return nil }
+    let formatter = DateComponentsFormatter()
+    formatter.allowedUnits = left >= 3600 ? [.hour, .minute] : [.minute]
+    formatter.unitsStyle = .short
+    guard let value = formatter.string(from: left) else { return nil }
+    return String(localized: "Continue_Left \(value)")
   }
 }

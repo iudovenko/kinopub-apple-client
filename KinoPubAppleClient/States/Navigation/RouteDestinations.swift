@@ -67,6 +67,8 @@ extension View {
         ShelfListView(shortcut: shortcut, content: appContext.contentService)
       case .genres:
         GenresListView()
+      case .newEpisodes:
+        NewEpisodesListView()
       case .history:
         HistoryView()
       case .person(let query):

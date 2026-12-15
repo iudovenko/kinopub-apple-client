@@ -46,6 +46,15 @@ final class AuthState {
   /// Checks the authentication state of the user.
   func check() async {
     Logger.app.debug("Start auth state checking...")
+    #if DEBUG
+    // Design fixtures on a simulated sick server: the screens are made of seeded snapshots, no account is needed
+    // (a fresh simulator, e.g. an iPhone, can show them without signing in). Never in release builds.
+    if UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.integer(forKey: "simulateHTTPStatus") >= 400 {
+      userState = .authorized
+      shouldShowAuthentication = false
+      return
+    }
+    #endif
     guard let _: AccessToken = accessTokenService.token() else {
       userState = .unauthorized
       shouldShowAuthentication = true

@@ -45,13 +45,13 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let toggle = app.switches["profile.showNewEpisodes"]
     if !toggle.waitForExistence(timeout: uiTimeout) { scrollMainUntilExists(toggle, in: app) }
     XCTAssertTrue(toggle.exists, "В Профиле нет переключателя «Новые серии»")
-    let wasOn = (toggle.value as? String) == "1"
     defer {
-      // Put the setting back (the switch lives in Profile, the test may be on Home by now).
+      // Leave the setting on, its default (the switch lives in Profile, the test may be on Home by now). Restoring
+      // "what it was" kept a shelf switched off by an earlier failed run off for good.
       openTab("Профиль", in: app)
-      if toggle.waitForExistence(timeout: uiTimeout), (toggle.value as? String) != (wasOn ? "1" : "0") { flip(toggle) }
+      if toggle.waitForExistence(timeout: uiTimeout), (toggle.value as? String) != "1" { flip(toggle) }
     }
-    if wasOn { flip(toggle) }
+    if (toggle.value as? String) == "1" { flip(toggle) }
     XCTAssertEqual(toggle.value as? String, "0")
     openTab("Главная", in: app)
     Thread.sleep(forTimeInterval: 3)

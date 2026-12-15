@@ -64,10 +64,16 @@ final class NewEpisodesModel {
       }
 
       var seenAt: [Int: Int] = [:]
-      for entry in (try? await SharedHistory.fetch(content: content, fresh: force)) ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+      // A sick server fails every request: then nothing is known and the saved shelf must stay as it is (an empty
+      // answer would wipe it and its snapshot).
+      var reachedServer = false
+      let history = try? await SharedHistory.fetch(content: content, fresh: force)
+      if history != nil { reachedServer = true }
+      for entry in history ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
       // The server already knows which started shows have unwatched episodes: one request, and shows outside the
       // history are found too.
       if let serials = try? await actions.fetchWatchingSerials() {
+        reachedServer = true
         for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
       } else {
         // Older server / request failed: history, then the newest bookmark folders.
@@ -79,7 +85,7 @@ final class NewEpisodesModel {
           }
         }
       }
-      guard !Task.isCancelled else { return nil }
+      guard !Task.isCancelled, reachedServer else { return nil }
 
       let ids = NewEpisodesHidden.candidates(order: order, hidden: Set(hidden.marks().keys), max: Self.maxCandidates)
       var result: [NewEpisodesEntry] = []
@@ -141,7 +147,7 @@ struct NewEpisodesShelf: View {
       Color.clear.frame(height: 0)
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
-        ShelfHeader(title: "NewEpisodes_Title")
+        ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all")
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(alignment: .top, spacing: 14) {
             ForEach(visible) { entry in
@@ -152,6 +158,7 @@ struct NewEpisodesShelf: View {
           .padding(.horizontal, 16)
         }
         .scrollClipDisabled()
+        .newEpisodesMarks()
         .accessibilityIdentifier("main.newEpisodes")
         .padding(.bottom, 12)
       }
@@ -173,15 +180,13 @@ struct NewEpisodesShelf: View {
             .foregroundStyle(.white)
             .padding(6)
         }
-      Text(entry.summary.isFresh
-           ? String(localized: "NewEpisodes_Fresh")
-           : EpisodeLabel.short(season: entry.summary.next.season, episode: entry.summary.next.episode))
-        .font(.caption)
+      Text(NewEpisodesCaption.text(entry))
+        .font(.footnote.weight(.semibold))
         .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.accent : Color.KinoPub.subtitle)
         .lineLimit(1)
     }
     .containerRelativeFrame(.horizontal) { length, _ in
-      min(max(length / (sizeClass == .compact ? 2.8 : 6.5), 120), 200)
+      min(max(length / (sizeClass == .compact ? 2.8 : 5.2), 130), 220)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
@@ -208,5 +213,73 @@ struct NewEpisodesShelf: View {
   /// Turns the whole shelf off (a Profile switch brings it back).
   private func hideShelf() {
     withAnimation { UserDefaults.standard.set(false, forKey: AppFeatureFlags.showNewEpisodesKey) }
+  }
+}
+
+enum NewEpisodesCaption {
+  /// "Далее: С3 · Э8", or "Новые серии" when the show was updated after the last view.
+  static func text(_ entry: NewEpisodesEntry) -> String {
+    entry.summary.isFresh
+      ? String(localized: "NewEpisodes_Fresh")
+      : String(localized: "NewEpisodes_NextLine \(EpisodeLabel.short(season: entry.summary.next.season, episode: entry.summary.next.episode))")
+  }
+}
+
+/// «All ›» of «New episodes»: every show of the saved shelf in a grid. Local only; long-press offers the same hide
+/// actions as the shelf (through the Profile reset they come back).
+struct NewEpisodesListView: View {
+  @State private var model = NewEpisodesModel()
+  private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)]
+
+  var body: some View {
+    ScrollView {
+      if model.entries.isEmpty {
+        ContentUnavailableView("NewEpisodes_Title", systemImage: "sparkles.tv")
+          .padding(.top, 80)
+      } else {
+        LazyVGrid(columns: columns, spacing: 18) {
+          ForEach(model.entries) { entry in
+            NavigationLink(value: AppRoute.details(entry.item)) {
+              VStack(alignment: .leading, spacing: 4) {
+                ContentItemView(mediaItem: entry.item)
+                Text(NewEpisodesCaption.text(entry))
+                  .font(.footnote.weight(.semibold))
+                  .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+                  .lineLimit(1)
+              }
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+              Button(role: .destructive) { model.hide(entry) } label: { Label("NewEpisodes_Hide", systemImage: "eye.slash") }
+            }
+            .accessibilityIdentifier("newEpisodesList.card")
+          }
+        }
+        .padding(16)
+      }
+    }
+    .newEpisodesMarks()
+    .background(Color.KinoPub.background)
+    .navigationTitle("NewEpisodes_Title")
+    .navigationBarTitleDisplayMode(.inline)
+    .accessibilityIdentifier("newEpisodesList")
+  }
+}
+
+extension View {
+  /// A show with new episodes is not "watched", whatever an older mark says: keep only progress, "N of M" and ↓
+  /// (and the "+N" badge keeps the top right corner).
+  func newEpisodesMarks() -> some View { modifier(NewEpisodesMarks()) }
+}
+
+private struct NewEpisodesMarks: ViewModifier {
+  @Environment(\.watchStatus) private var watchStatus
+  func body(content: Content) -> some View {
+    let parent = watchStatus
+    content.environment(\.watchStatus, { id in
+      guard var status = parent(id) else { return nil }
+      status.watched = false
+      return status.isEmpty ? nil : status
+    })
   }
 }

@@ -27,6 +27,67 @@ enum DesignFixtures {
     let genres = ["Драма", "Комедия", "Детектив", "Фантастика", "Триллер", "Боевик", "Мелодрама", "Ужасы", "Приключения",
                   "Семейный"].enumerated().map { GenreGroup(title: $0.element, ids: [100 + $0.offset]) }
     SnapshotCache<[GenreGroup]>(name: "discover.genres", maxAge: 14 * 24 * 3600).save(genres, accountKey: account)
+    SnapshotCache<[ContinueItem]>(name: "continue", maxAge: 3 * 24 * 3600).save(continueItems(items), accountKey: account)
+    SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
+  }
+
+  /// "Continue": two episodes, a movie, an episode up next; wide frames painted like the posters.
+  private static func continueItems(_ items: [MediaItem]) -> [ContinueItem] {
+    let rows: [(index: Int, season: Int?, episode: Int?, time: Double, duration: Double, next: Bool)] = [
+      (1, 2, 4, 1_440, 2_880, false), (7, nil, nil, 1_860, 5_760, false), (3, 1, 7, 2_160, 2_880, false), (11, 4, 2, 0, 2_700, true)
+    ]
+    return rows.compactMap { row in
+      let item = items[row.index]
+      let wide = posterFile(index: row.index, title: item.localizedTitle, wide: true)
+      var media: [String: Any] = ["id": item.id * 10, "duration": row.duration, "thumbnail": wide]
+      if let season = row.season { media["snumber"] = season }
+      if let episode = row.episode { media["number"] = episode }
+      guard let data = try? JSONSerialization.data(withJSONObject: media),
+            let decoded = try? JSONDecoder().decode(HistoryEntry.Media.self, from: data) else { return nil }
+      let entry = HistoryEntry(time: row.time, counter: 1, lastSeen: Int(Date.now.timeIntervalSince1970),
+                               item: .init(id: item.id, title: item.title, type: item.type, year: item.year, posters: item.posters),
+                               media: decoded)
+      let key = row.season.map { EpisodeKey(season: $0, episode: row.episode ?? 1) }
+      return ContinueItem(entry: entry, episode: key, isNext: row.next, progress: row.next ? nil : row.time / row.duration)
+    }
+  }
+
+  private static func newEpisodes(_ items: [MediaItem]) -> [NewEpisodesEntry] {
+    [(5, 3, 8, 3, false), (0, 2, 2, 1, true), (9, 5, 1, 2, false), (6, 3, 3, 1, false)].compactMap { index, season, episode, unwatched, fresh in
+      let json: [String: Any] = ["showId": items[index].id, "unwatched": unwatched,
+                                 "next": ["season": season, "episode": episode], "isFresh": fresh]
+      guard let data = try? JSONSerialization.data(withJSONObject: json),
+            let summary = try? JSONDecoder().decode(NewEpisodesSummary.self, from: data) else { return nil }
+      return NewEpisodesEntry(item: items[index], summary: summary)
+    }
+  }
+
+  /// The title page of a seeded title (the server is not asked): series get two seasons of episodes, some
+  /// watched, one half-way.
+  static func details(id: Int) -> MediaItem? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), let base = makeItems().first(where: { $0.id == id }) else { return nil }
+    var item = MediaItem.fixture(id: base.id, title: base.title, year: base.year, type: base.type, poster: base.posters.medium,
+                                 imdb: base.imdbRating, views: base.views,
+                                 plot: "Рыбацкий посёлок на северном берегу живёт по правилам моря. Когда в гавань приходит корабль без экипажа, местным приходится решать, кому они доверяют.")
+    guard base.type == "serial" else { return item }
+    let names = ["Прибытие", "Туман", "Старый маяк", "Чужие берега", "Шторм", "Возвращение"]
+    let wide = posterFile(index: (id - 990_000), title: base.localizedTitle, wide: true)
+    let seasons: [[String: Any]] = (1...2).map { season in
+      let episodes: [[String: Any]] = names.enumerated().map { offset, name in
+        let number = offset + 1
+        let watched = season == 1 || number < 4
+        let inProgress = season == 2 && number == 4
+        return ["id": id * 100 + season * 10 + number, "title": name, "thumbnail": wide, "duration": 2_880 + number * 60,
+                "tracks": 1, "number": number, "ac3": 0, "audios": [], "watched": watched ? 1 : 0,
+                "watching": ["status": watched ? 1 : (inProgress ? 0 : -1), "time": inProgress ? 1_700 : 0],
+                "subtitles": [], "files": []]
+      }
+      return ["id": id * 10 + season, "title": "", "number": season, "watching": ["status": season == 1 ? 1 : 0], "episodes": episodes]
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: seasons),
+          let decoded = try? JSONDecoder().decode([Season].self, from: data) else { return item }
+    item.seasons = decoded
+    return item
   }
 
   /// Marks on some of the seeded posters, one of each kind, so the overlay can be looked at.
@@ -50,28 +111,34 @@ enum DesignFixtures {
       ("Эхо в горах", 2022, "serial", 7.6), ("Северный ветер", 2024, "movie", 7.0), ("Лето у моря", 2023, "movie", 6.8),
       ("Долгий путь домой", 2021, "serial", 8.0), ("Код «Феникс»", 2025, "movie", 7.2), ("Город без сна", 2024, "serial", 7.7)
     ]
-    let palette: [(UIColor, UIColor, UIColor)] = [
-      (.init(red: 0.66, green: 0.38, blue: 0.16, alpha: 1), .init(red: 0.14, green: 0.07, blue: 0.04, alpha: 1), .init(red: 1, green: 0.85, blue: 0.6, alpha: 1)),
-      (.init(red: 0.17, green: 0.48, blue: 0.42, alpha: 1), .init(red: 0.04, green: 0.14, blue: 0.2, alpha: 1), .init(red: 0.96, green: 0.79, blue: 0.36, alpha: 1)),
-      (.init(red: 0.18, green: 0.29, blue: 0.54, alpha: 1), .init(red: 0.04, green: 0.06, blue: 0.13, alpha: 1), .init(red: 0.5, green: 0.82, blue: 1, alpha: 1)),
-      (.init(red: 0.36, green: 0.23, blue: 0.54, alpha: 1), .init(red: 0.08, green: 0.04, blue: 0.14, alpha: 1), .init(red: 1, green: 0.56, blue: 0.69, alpha: 1)),
-      (.init(red: 0.25, green: 0.49, blue: 0.23, alpha: 1), .init(red: 0.05, green: 0.12, blue: 0.07, alpha: 1), .init(red: 0.85, green: 0.95, blue: 0.48, alpha: 1)),
-      (.init(red: 0.11, green: 0.44, blue: 0.54, alpha: 1), .init(red: 0.03, green: 0.08, blue: 0.11, alpha: 1), .init(red: 0.71, green: 0.94, blue: 1, alpha: 1))
-    ]
-    let dir = URL.cachesDirectory.appending(path: "DesignFixtures", directoryHint: .isDirectory)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return titles.enumerated().map { index, entry in
-      let file = dir.appending(path: "poster-\(index).png")
-      if !FileManager.default.fileExists(atPath: file.path) {
-        try? paintPoster(title: entry.0, colors: palette[index % palette.count]).write(to: file)
-      }
-      return MediaItem.fixture(id: 990_000 + index, title: entry.0, year: entry.1, type: entry.2,
-                               poster: file.absoluteString, imdb: entry.3, views: 2_000 - index * 120)
+      MediaItem.fixture(id: 990_000 + index, title: entry.0, year: entry.1, type: entry.2,
+                        poster: posterFile(index: index, title: entry.0, wide: false), imdb: entry.3, views: 2_000 - index * 120)
     }
   }
 
-  private static func paintPoster(title: String, colors: (UIColor, UIColor, UIColor)) -> Data {
-    let size = CGSize(width: 340, height: 510)
+  private static let palette: [(UIColor, UIColor, UIColor)] = [
+    (.init(red: 0.66, green: 0.38, blue: 0.16, alpha: 1), .init(red: 0.14, green: 0.07, blue: 0.04, alpha: 1), .init(red: 1, green: 0.85, blue: 0.6, alpha: 1)),
+    (.init(red: 0.17, green: 0.48, blue: 0.42, alpha: 1), .init(red: 0.04, green: 0.14, blue: 0.2, alpha: 1), .init(red: 0.96, green: 0.79, blue: 0.36, alpha: 1)),
+    (.init(red: 0.18, green: 0.29, blue: 0.54, alpha: 1), .init(red: 0.04, green: 0.06, blue: 0.13, alpha: 1), .init(red: 0.5, green: 0.82, blue: 1, alpha: 1)),
+    (.init(red: 0.36, green: 0.23, blue: 0.54, alpha: 1), .init(red: 0.08, green: 0.04, blue: 0.14, alpha: 1), .init(red: 1, green: 0.56, blue: 0.69, alpha: 1)),
+    (.init(red: 0.25, green: 0.49, blue: 0.23, alpha: 1), .init(red: 0.05, green: 0.12, blue: 0.07, alpha: 1), .init(red: 0.85, green: 0.95, blue: 0.48, alpha: 1)),
+    (.init(red: 0.11, green: 0.44, blue: 0.54, alpha: 1), .init(red: 0.03, green: 0.08, blue: 0.11, alpha: 1), .init(red: 0.71, green: 0.94, blue: 1, alpha: 1))
+  ]
+
+  /// A painted poster (2:3) or frame (16:9) on disk, made once; returns its file URL.
+  private static func posterFile(index: Int, title: String, wide: Bool) -> String {
+    let dir = URL.cachesDirectory.appending(path: "DesignFixtures", directoryHint: .isDirectory)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let file = dir.appending(path: "\(wide ? "wide" : "poster")-\(index).png")
+    if !FileManager.default.fileExists(atPath: file.path) {
+      let size = wide ? CGSize(width: 768, height: 432) : CGSize(width: 340, height: 510)
+      try? paintPoster(title: title, colors: palette[index % palette.count], size: size).write(to: file)
+    }
+    return file.absoluteString
+  }
+
+  private static func paintPoster(title: String, colors: (UIColor, UIColor, UIColor), size: CGSize) -> Data {
     return UIGraphicsImageRenderer(size: size).pngData { context in
       let cg = context.cgContext
       let space = CGColorSpaceCreateDeviceRGB()

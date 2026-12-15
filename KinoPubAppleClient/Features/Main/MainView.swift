@@ -39,7 +39,7 @@ struct MainView: View {
     NavigationStack(path: $navigationState.mainRoutes) {
       VStack {
         if catalog.loadFailed {
-          failedView
+          failedHome
         } else if catalog.filter.isActive && catalog.filteredItems.isEmpty && !catalog.items.contains(where: { $0.skeleton ?? false }) {
           noMatchesView
         } else {
@@ -105,13 +105,7 @@ struct MainView: View {
       AppRoute.details(item)
     }, header: {
       // Scrolls away with the posters, so it does not take a fixed strip of the screen.
-      if !catalog.filter.isActive {
-        MainShelvesHeader(content: appContext.contentService,
-                          actions: appContext.actionsService,
-                          reloadToken: continueReloadToken) { item in
-          await openContinue(item)
-        }
-      }
+      if !catalog.filter.isActive { shelves }
     })
     .standardPosterContextActions(contentService: appContext.contentService) { item in
       navigationState.mainRoutes.append(.details(item))
@@ -144,6 +138,31 @@ struct MainView: View {
     }
   }
   
+  private var shelves: some View {
+    MainShelvesHeader(content: appContext.contentService,
+                      actions: appContext.actionsService,
+                      reloadToken: continueReloadToken) { item in
+      await openContinue(item)
+    }
+  }
+
+  /// The catalog failed: the shelves (mostly saved on the device) stay, the error with Retry takes the catalog's place.
+  var failedHome: some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 12) {
+        if !catalog.filter.isActive { shelves }
+        failedView
+          .frame(maxWidth: .infinity)
+          .frame(minHeight: 280)
+      }
+      .padding(.vertical, 8)
+    }
+    .refreshable {
+      continueReloadToken += 1
+      catalog.reload()
+    }
+  }
+
   var failedView: some View {
     // Offline: downloaded videos still work, so offer the way there next to "Retry".
     ErrorStateView(message: network.isOnline ? (catalog.loadError.map { LocalizedStringKey($0.message) } ?? "Error_Server") : "Error_Offline",

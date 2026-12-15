@@ -7,13 +7,14 @@ import Foundation
 
 public extension MediaItem {
   /// A made-up title for design fixtures and previews (DEBUG `-seedFixtures`): no network, a local poster.
-  static func fixture(id: Int, title: String, year: Int, type: String, poster: String, imdb: Double?, views: Int) -> MediaItem {
+  static func fixture(id: Int, title: String, year: Int, type: String, poster: String, imdb: Double?, views: Int,
+                      plot: String = "") -> MediaItem {
     MediaItem(id: id, type: type,
               subtype: "test",
               title: title,
               year: year,
-              cast: "Крис Пратт, Зои Салдана, Дэйв Батиста, Карен Гиллан, Пом Клементьефф, Вин Дизель, Брэдли Купер, Уилл Поултер, Шон Ганн, Чукуди Ивуджи, Линда Карделлини, Нэйтан Филлион, Сильвестр Сталлоне",
-              director: "Джеймс Ганн",
+              cast: "",
+              director: "",
               genres: [
                 TypeClass(id: 1, title: "Comedy", shortTitle: nil),
                 TypeClass(id: 2, title: "Action", shortTitle: nil),
@@ -30,7 +31,7 @@ public extension MediaItem {
               duration: Duration(average: 0, total: 230),
               langs: 0,
               quality: 0,
-              plot: "После финальных разборок с Таносом стражи успели прийти в себя, окрепнуть и даже разместить собственный штаб в далёкой-далёкой галактике. Стабильное настоящее, впрочем, не мешает Питеру Квиллу всё чаще возвращаться в прошлое, заливать разбитое гибелью Гаморы сердце дешёвым алкоголем и всячески страдать. Размеренные будни героев, число которых увеличилось за счёт помощника Йонду Краглина и советской собаки Космо, нарушает Адам Уорлок, наёмник некоего Верховного эволюционера. Много лет назад Эволюционер создал генетически модифицированного енота Ракету и сейчас намерен во что бы то ни стало вернуть своё творение обратно.",
+              plot: plot,
               imdb: 0,
               imdbRating: imdb,
               imdbVotes: 0,

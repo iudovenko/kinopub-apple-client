@@ -142,7 +142,14 @@ class MediaItemModel {
     defer { if !Task.isCancelled { loadTask = nil } }
     let wasLoaded = itemLoaded
     do {
-      var loaded = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
+      var loaded: MediaItem
+      #if DEBUG
+      if let fixture = DesignFixtures.details(id: mediaItemId) { loaded = fixture } else {
+        loaded = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
+      }
+      #else
+      loaded = try await itemsService.fetchDetails(for: "\(mediaItemId)").item
+      #endif
       guard !Task.isCancelled else { return }
       let mediaId = loaded.id
       loaded.seasons = loaded.seasons?.map({ $0.mediaId = mediaId; return $0 })
@@ -162,6 +169,7 @@ class MediaItemModel {
       orderedEpisodes = allEpisodes
       sortedSeasons = (mediaItem.seasons ?? []).sorted { $0.number < $1.number }
       seedWatchStates()
+      recordWatchFact()
       downloadables = makeDownloadables()
       refreshDownloaded()
       itemLoaded = true

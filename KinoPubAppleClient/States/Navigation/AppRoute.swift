@@ -32,6 +32,8 @@ enum AppRoute: Hashable {
   /// The full list of a Discover shelf («Все ›»).
   case shelf(MediaShortcut)
   case genres
+  /// The full «New episodes» list (from the saved shelf, no requests).
+  case newEpisodes
 
   static func player(_ item: any PlayableItem) -> AppRoute { .player(PlayerTarget(item: item)) }
   static func trailerPlayer(_ item: any PlayableItem) -> AppRoute { .trailerPlayer(PlayerTarget(item: item)) }
@@ -43,7 +45,7 @@ enum AppRoute: Hashable {
     case let (.player(a), .player(b)): a == b
     case let (.trailerPlayer(a), .trailerPlayer(b)): a == b
     case let (.bookmark(a), .bookmark(b)): a == b
-    case (.collections, .collections), (.history, .history), (.genres, .genres): true
+    case (.collections, .collections), (.history, .history), (.genres, .genres), (.newEpisodes, .newEpisodes): true
     case let (.shelf(a), .shelf(b)): a == b
     case let (.person(a), .person(b)): a == b
     case let (.collection(a), .collection(b)): a == b
@@ -65,6 +67,7 @@ enum AppRoute: Hashable {
     case .history: hasher.combine("history")
     case .shelf(let shortcut): hasher.combine("shelf"); hasher.combine(shortcut)
     case .genres: hasher.combine("genres")
+    case .newEpisodes: hasher.combine("newEpisodes")
     case .person(let query): hasher.combine("person"); hasher.combine(query)
     }
   }

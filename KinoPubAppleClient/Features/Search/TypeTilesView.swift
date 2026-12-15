@@ -26,40 +26,59 @@ struct TypeTilesView: View {
     Color(red: 0.29, green: 0.35, blue: 0.16)
   ]
 
-  /// A grid of tiles, four to a row on the iPad and two on the iPhone: a big target, a coloured disc, the name.
+  /// iPad: a grid, four to a row. iPhone: one row that scrolls sideways, so the shelves start on the first screen.
+  /// Each tile: a big target, a coloured disc, the name.
   var body: some View {
-    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: sizeClass == .compact ? 2 : 4),
-              spacing: 10) {
-      ForEach(Array(Self.tiles.enumerated()), id: \.element.type) { index, tile in
-        Button { onSelect(tile.type) } label: {
+    Group {
+      if sizeClass == .compact {
+        ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 10) {
-            Image(systemName: tile.symbol)
-              .font(.subheadline.weight(.semibold))
-              .foregroundStyle(.white)
-              .frame(width: 32, height: 32)
-              .background(Self.tints[index % Self.tints.count].gradient, in: Circle())
-            Text(tile.type.title.localized)
-              .font(.callout.weight(.bold))
-              .foregroundStyle(Color.KinoPub.text)
-              .lineLimit(2)
-              .minimumScaleFactor(0.8)
-              .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
+            ForEach(Array(Self.tiles.enumerated()), id: \.element.type) { index, tile in
+              tileButton(tile, index: index).frame(width: 168)
+            }
           }
-          .padding(.horizontal, 12)
-          .frame(minHeight: 60)
-          .background(Color.KinoPub.skeleton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))
-          .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .padding(.horizontal, 16)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(tile.type.title.localized))
-        .accessibilityIdentifier("discover.type.\(tile.type.rawValue)")
+        .scrollClipDisabled()
+      } else {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+          ForEach(Array(Self.tiles.enumerated()), id: \.element.type) { index, tile in
+            tileButton(tile, index: index)
+          }
+        }
+        .padding(.horizontal, 16)
       }
     }
-    .padding(.horizontal, 16)
     .padding(.bottom, 12)
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("discover.types")
+  }
+
+  private func tileButton(_ tile: (type: MediaType, symbol: String), index: Int) -> some View {
+    Button { onSelect(tile.type) } label: {
+      HStack(spacing: 10) {
+        Image(systemName: tile.symbol)
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.white)
+          .frame(width: 32, height: 32)
+          .background(Self.tints[index % Self.tints.count].gradient, in: Circle())
+        Text(tile.type.title.localized)
+          .font(.callout.weight(.bold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(2)
+          .minimumScaleFactor(0.8)
+          .multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 12)
+      .frame(minHeight: 60)
+      .background(Color.KinoPub.skeleton, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))
+      .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(tile.type.title.localized))
+    .accessibilityIdentifier("discover.type.\(tile.type.rawValue)")
   }
 }

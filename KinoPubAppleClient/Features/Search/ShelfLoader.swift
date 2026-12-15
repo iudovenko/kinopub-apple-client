@@ -148,20 +148,22 @@ struct ShelfRetryRow: View {
   }
 }
 
-/// Section header used by the Discover shelves, with an optional "why" line under the title.
+/// Section header of every shelf (design C): a heavy title, an optional "why" line, and «All ›» as a bordered pill
+/// that opens the full list. The title stays its own element (tests and VoiceOver find it by `titleIdentifier`).
 struct ShelfHeader: View {
   let title: LocalizedStringKey
   var subtitle: Text?
-  /// Where «All ›» leads: the full list of this shelf. Without it the header is plain text.
+  /// Where «All ›» leads: the full list of this shelf. Without it there is no button.
   var seeAll: AppRoute?
   var seeAllIdentifier: String?
+  var titleIdentifier: String?
 
   var body: some View {
-    if let seeAll {
-      NavigationLink(value: seeAll) {
-        HStack(alignment: .firstTextBaseline) {
-          titles
-          Spacer(minLength: 12)
+    HStack(alignment: .center, spacing: 12) {
+      titles
+      Spacer(minLength: 0)
+      if let seeAll {
+        NavigationLink(value: seeAll) {
           HStack(spacing: 4) {
             Text("Shelf_All")
             Image(systemName: "chevron.right").imageScale(.small)
@@ -171,25 +173,27 @@ struct ShelfHeader: View {
           .padding(.horizontal, 16)
           .frame(minHeight: 44)
           .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.5))
+          .contentShape(Capsule())
         }
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Shelf_All"))
+        .accessibilityHint(Text("Shelf_All_Hint"))
+        .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")
       }
-      .buttonStyle(.plain)
-      .padding(.horizontal, 16)
-      .accessibilityHint(Text("Shelf_All_Hint"))
-      .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")
-    } else {
-      titles.padding(.horizontal, 16)
     }
+    .frame(minHeight: 48)
+    .padding(.horizontal, 16)
   }
 
   private var titles: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title)
         .font(.system(.title2, weight: .heavy))
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(titleIdentifier ?? "")
       if let subtitle {
         subtitle
           .font(.subheadline)
