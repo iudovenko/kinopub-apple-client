@@ -43,10 +43,13 @@ public struct FilterChipLabel: View {
     }
     .font(.subheadline)
     .lineLimit(1)
-    .foregroundStyle(isActive ? Color.white : Color.KinoPub.text)
+    // Black on the bright accent reads better than white (contrast), as on the folder chips.
+    .foregroundStyle(isActive ? Color.black : Color.KinoPub.text)
     .padding(.horizontal, 14)
     .padding(.vertical, 8)
-    .background(isActive ? Color.KinoPub.accent : Color.KinoPub.fill, in: Capsule())
+    .frame(minHeight: 40)
+    // Design A: glass chips floating over the content, the active one tinted with the accent.
+    .glassEffect(isActive ? .regular.tint(Color.KinoPub.accent) : .regular, in: Capsule())
     .contentShape(Capsule())
   }
 }
