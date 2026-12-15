@@ -44,6 +44,12 @@ class ProfileModel {
 
     func reload() async {
         loadFailed = false
+        #if DEBUG
+        if let fixture = DesignFixtures.user() {
+            userData = fixture
+            return
+        }
+        #endif
         do {
             self.userData = try await userService.fetchUserData()
         } catch {

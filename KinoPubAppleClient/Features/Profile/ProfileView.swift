@@ -31,74 +31,235 @@ struct ProfileView: View {
     _modelHolder = State(wrappedValue: LazyModel(model))
   }
   
+  @Environment(\.horizontalSizeClass) private var sizeClass
+
   var body: some View {
     @Bindable var errorHandler = errorHandler
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.profileRoutes) {
-      Form {
-        Section {
-          if model.loadFailed {
-            // Inline, so the form does not jump and the card is not left as a skeleton forever.
-            InlineErrorCard(message: "Error_Profile_Hint", identifier: "profile.loadFailed") { model.fetch() }
-              .listRowInsets(EdgeInsets())
-              .listRowBackground(Color.clear)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 26) {
+          header
+          // As in the mockup: two columns of groups on an iPad, one on a phone.
+          if sizeClass == .regular {
+            HStack(alignment: .top, spacing: 24) {
+              VStack(alignment: .leading, spacing: 26) { watchingGroup; downloadsGroup }
+              VStack(alignment: .leading, spacing: 26) { homeGroup; appGroup }
+            }
           } else {
-          HStack(spacing: 16) {
-            Image(systemName: "person.crop.circle.fill")
-              .font(.largeTitle)
-              .imageScale(.large)
-              .foregroundStyle(Color.KinoPub.accent)
-              .accessibilityHidden(true)
-            Text(model.userData.username)
-              .font(.title3.weight(.semibold))
-          }
-          .padding(.vertical, 4)
-          .skeleton(enabled: model.userData.skeleton ?? false)
-
-          LabeledContent("Profile_Subscription", value: subscriptionText)
-            .skeleton(enabled: model.userData.skeleton ?? false)
-          LabeledContent("Registration Date", value: "\(model.userData.registrationDateFormatted)")
-            .skeleton(enabled: model.userData.skeleton ?? false)
+            VStack(alignment: .leading, spacing: 26) { watchingGroup; downloadsGroup; homeGroup; appGroup }
           }
         }
-
-        Section {
-          NavigationLink(value: AppRoute.history) {
-            Label("History_Title", systemImage: "clock.arrow.circlepath")
-          }
-        }
-
-        streamQualitySection
-
-        downloadQualitySection
-        settingsSection
-
-        Section {
-          Button("Logout", role: .destructive) {
-            showLogoutAlert = true
-          }
-          // No skeleton: logging out must work even when the profile failed to load.
-          .confirmationDialog("Are you sure?", isPresented: $showLogoutAlert, titleVisibility: .visible) {
-            Button("Logout", role: .destructive) { model.logout() }
-            Button("Cancel", role: .cancel) { }
-          }
-#if os(macOS)
-          .buttonStyle(PlainButtonStyle())
-#endif
-        } footer: {
-          Text("\(String(localized: "App version")) \(Bundle.main.appVersionLong)")
-        }
+        .padding(.horizontal, sizeClass == .regular ? 32 : 16)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+        .frame(maxWidth: 1100, alignment: .leading)
+        .frame(maxWidth: .infinity)
       }
-      .scrollContentBackground(.hidden)
-      // Full width: the form keeps its own readable margins, so the large title and the cards share one edge
-      // (a narrowed form left the title 160 pt to the left of the cards on the iPad).
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
+#if os(iOS)
+      .navigationBarTitleDisplayMode(.inline)
+#endif
+      .confirmationDialog("Are you sure?", isPresented: $showLogoutAlert, titleVisibility: .visible) {
+        Button("Logout", role: .destructive) { model.logout() }
+        Button("Cancel", role: .cancel) { }
+      }
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
       .onAppear { hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count }
       .refreshable { await model.reload() }
+    }
+  }
+
+  // MARK: - Header
+
+  /// Avatar, login and the subscription, «История просмотров» at the right; a compact error card when the server
+  /// fails (the settings below stay usable).
+  @ViewBuilder
+  private var header: some View {
+    if model.loadFailed {
+      VStack(alignment: .leading, spacing: 12) {
+        InlineErrorCard(message: "Error_Profile_Hint", identifier: "profile.loadFailed") { model.fetch() }
+        historyButton
+      }
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .center, spacing: 16) {
+          account
+          Spacer(minLength: 12)
+          historyButton
+        }
+        VStack(alignment: .leading, spacing: 14) {
+          account
+          historyButton
+        }
+      }
+    }
+  }
+
+  private var account: some View {
+    HStack(spacing: 16) {
+      Image(systemName: "person.fill")
+        .font(.title)
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: 64, height: 64)
+        .background(Color.white.opacity(0.12), in: Circle())
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(model.userData.username)
+          .font(.title.weight(.heavy))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        Text(subscriptionText)
+          .font(.subheadline)
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+    }
+    .skeleton(enabled: model.userData.skeleton ?? false)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var historyButton: some View {
+    NavigationLink(value: AppRoute.history) {
+      Text("Profile_History_Button")
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 40)
+        .glassEffect(.regular.interactive(), in: Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("profile.history")
+  }
+
+  // MARK: - Groups
+
+  private var watchingGroup: some View {
+    SettingsGroup("Profile_Section_Watching") {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Profile_Row_Quality")
+        Picker("Profile_StreamQuality", selection: $streamQuality) {
+          ForEach(StreamQualityPreference.options, id: \.self) { height in
+            if height == StreamQualityPreference.automatic {
+              Text("Quality_Auto").tag(height)
+            } else {
+              Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
+            }
+          }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("profile.streamQuality")
+        Text("Profile_Row_QualityHint")
+          .font(.footnote)
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+      .padding(.vertical, 14)
+      SettingsDivider()
+      SettingsToggle("Profile_Row_Autoplay", isOn: $autoplayNext)
+      SettingsDivider()
+      SettingsToggle("Profile_Row_Marks", isOn: $showWatchStatus)
+        .accessibilityIdentifier("profile.showWatchStatus")
+    }
+  }
+
+  private var downloadsGroup: some View {
+    SettingsGroup("Profile_Section_Downloads") {
+      HStack {
+        Text("Profile_Row_DownloadQuality")
+        Spacer(minLength: 8)
+        Picker("Profile_Row_DownloadQuality", selection: $defaultQuality) {
+          ForEach(DownloadQualityPreference.options, id: \.self) { height in
+            Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
+          }
+        }
+        .labelsHidden()
+        .tint(Color.KinoPub.subtitle)
+      }
+      .frame(minHeight: 52)
+      SettingsDivider()
+      SettingsToggle("Profile_Row_WiFi", isOn: wifiOnlyBinding)
+    }
+  }
+
+  private var homeGroup: some View {
+    SettingsGroup("Profile_Section_Home") {
+      SettingsToggle("Profile_Row_NewEpisodes", isOn: $showNewEpisodes)
+        .accessibilityIdentifier("profile.showNewEpisodes")
+      SettingsDivider()
+      SettingsToggle("Profile_Row_TV", isOn: $showTVTab)
+        .accessibilityIdentifier("profile.showTV")
+      SettingsDivider()
+      HStack {
+        Text("Profile_Row_Hidden")
+        Spacer(minLength: 8)
+        Button {
+          UserDefaultsContinueHiddenStore().reset()
+          NewEpisodesHidden.store().reset()
+          hiddenCount = 0
+          NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
+        } label: {
+          Group {
+            if hiddenCount > 0 { Text("Profile_Row_HiddenRestore \(hiddenCount)") } else { Text("Profile_Row_HiddenNone") }
+          }
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(hiddenCount > 0 ? Color.KinoPub.text : Color.KinoPub.subtitle)
+          .padding(.horizontal, 14)
+          .frame(minHeight: 32)
+          .background(Color.white.opacity(hiddenCount > 0 ? 0.12 : 0.05), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(hiddenCount == 0)
+        .accessibilityIdentifier("profile.resetContinueHidden")
+      }
+      .frame(minHeight: 52)
+    }
+  }
+
+  private var appGroup: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SettingsGroup("Profile_Section_App") {
+#if os(iOS)
+        // The app language is a per-app system setting since iOS 16: open Settings instead of restarting the app.
+        Button {
+          if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        } label: {
+          HStack {
+            Text("Language").foregroundStyle(Color.KinoPub.text)
+            Spacer(minLength: 8)
+            HStack(spacing: 4) {
+              Text(verbatim: currentLanguageName)
+              Image(systemName: "arrow.up.forward")
+                .font(.caption.weight(.semibold))
+                .accessibilityHidden(true)
+            }
+            .foregroundStyle(Color.KinoPub.subtitle)
+          }
+          .frame(minHeight: 52)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        SettingsDivider()
+#endif
+        // No skeleton: logging out must work even when the profile failed to load.
+        Button {
+          showLogoutAlert = true
+        } label: {
+          Text("Profile_Row_Logout")
+            .foregroundStyle(Color.KinoPub.accentRed)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("profile.logout")
+      }
+      Text(verbatim: "KinoPub \(Bundle.main.appVersionLong)")
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .padding(.leading, 6)
     }
   }
 
@@ -124,120 +285,55 @@ struct ProfileView: View {
     let name = Locale(identifier: code).localizedString(forLanguageCode: code) ?? code
     return name.prefix(1).uppercased() + name.dropFirst()
   }
+}
 
-  private var streamQualitySection: some View {
-    Section {
-      VStack(alignment: .leading, spacing: 10) {
-        Label("Profile_StreamQuality", systemImage: "play.rectangle")
-        Picker("Profile_StreamQuality", selection: $streamQuality) {
-          ForEach(StreamQualityPreference.options, id: \.self) { height in
-            if height == StreamQualityPreference.automatic {
-              Text("Quality_Auto").tag(height)
-            } else {
-              Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
-            }
-          }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityIdentifier("profile.streamQuality")
-      }
-      .padding(.vertical, 4)
-    } footer: {
-      Text("Profile_StreamQuality_Footer")
-    }
+/// A titled group of rows on a dark card (the mockup's «ПРОСМОТР», «ЗАГРУЗКИ», …).
+private struct SettingsGroup<Content: View>: View {
+  let title: LocalizedStringKey
+  @ViewBuilder let content: Content
+
+  init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+    self.title = title
+    self.content = content()
   }
 
-  private var downloadQualitySection: some View {
-    Section {
-      Picker(selection: $defaultQuality) {
-        ForEach(DownloadQualityPreference.options, id: \.self) { height in
-          Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
-        }
-      } label: {
-        Label("Profile_DefaultQuality", systemImage: "arrow.down.circle")
-      }
-    } footer: {
-      Text("Profile_DefaultQuality_Footer")
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(title)
+        .font(.footnote.weight(.bold))
+        .textCase(.uppercase)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .padding(.leading, 6)
+        .accessibilityAddTraits(.isHeader)
+      VStack(alignment: .leading, spacing: 0) { content }
+        .font(.body)
+        .foregroundStyle(Color.KinoPub.text)
+        .padding(.horizontal, 18)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+private struct SettingsDivider: View {
+  var body: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
+}
+
+/// A row with a switch; green is kept for switches.
+private struct SettingsToggle: View {
+  let title: LocalizedStringKey
+  @Binding var isOn: Bool
+
+  init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
+    self.title = title
+    _isOn = isOn
   }
 
-  private var settingsSection: some View {
-    Section {
-      Toggle(isOn: wifiOnlyBinding) {
-        Label("Profile_WiFiOnly", systemImage: "wifi")
-      }
+  var body: some View {
+    Toggle(title, isOn: $isOn)
       .tint(Color.KinoPub.accent)
-      Toggle(isOn: $autoplayNext) {
-        Label("Profile_AutoplayNext", systemImage: "forward.end")
-      }
-      .tint(Color.KinoPub.accent)
-      Toggle(isOn: $showTVTab) {
-        Label("Profile_ShowTV", systemImage: "tv")
-      }
-      .tint(Color.KinoPub.accent)
-      .accessibilityIdentifier("profile.showTV")
-      Toggle(isOn: $showNewEpisodes) {
-        Label("Profile_ShowNewEpisodes", systemImage: "sparkles.tv")
-      }
-      .tint(Color.KinoPub.accent)
-      .accessibilityIdentifier("profile.showNewEpisodes")
-      Toggle(isOn: $showWatchStatus) {
-        Label {
-          VStack(alignment: .leading, spacing: 2) {
-            Text("Profile_ShowWatchStatus")
-            Text("Profile_ShowWatchStatus_Footer")
-              .font(.footnote)
-              .foregroundStyle(Color.KinoPub.subtitle)
-          }
-        } icon: {
-          Image(systemName: "checkmark.circle")
-        }
-      }
-      .tint(Color.KinoPub.accent)
-      .accessibilityIdentifier("profile.showWatchStatus")
-#if os(iOS)
-      // The app language is a per-app system setting since iOS 16: open Settings instead of restarting the app.
-      Button {
-        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-      } label: {
-        LabeledContent {
-          HStack(spacing: 6) {
-            Text(verbatim: currentLanguageName)
-            Image(systemName: "arrow.up.forward.app")
-              .imageScale(.small)
-              .accessibilityHidden(true)
-          }
-          .foregroundStyle(.secondary)
-        } label: {
-          // Title in the text colour like the other rows; the button tint stays on the icon only.
-          Label {
-            Text("Language").foregroundStyle(Color.KinoPub.text)
-          } icon: {
-            Image(systemName: "globe")
-          }
-        }
-      }
-#endif
-      Button {
-        UserDefaultsContinueHiddenStore().reset()
-        NewEpisodesHidden.store().reset()
-        hiddenCount = 0
-        NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
-      } label: {
-        Label {
-          Text("Continue_ResetHidden").foregroundStyle(Color.KinoPub.text)
-        } icon: {
-          Image(systemName: "eye")
-        }
-      }
-      .disabled(hiddenCount == 0)
-      .accessibilityIdentifier("profile.resetContinueHidden")
-    } header: {
-      Text("Profile_Settings")
-    } footer: {
-      Text("Continue_ResetHidden_Footer")
-    }
+      .frame(minHeight: 52)
   }
 }
 

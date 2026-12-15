@@ -169,6 +169,18 @@ enum DesignFixtures {
             entry(wicker, size: 1_700_000_000)]
   }
 
+  /// The account on the Profile tab.
+  static func user() -> UserData? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let end = Date().addingTimeInterval(62 * 86_400).timeIntervalSince1970
+    let json: [String: Any] = ["username": "kinofan", "reg_date": 1_500_000_000,
+                               "settings": ["show_erotic": false, "show_uncertain": true],
+                               "subscription": ["active": true, "end_time": end, "days": 62.4],
+                               "profile": ["name": "kinofan", "avatar": ""]]
+    guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+    return try? JSONDecoder().decode(UserData.self, from: data)
+  }
+
   /// «Похожее» of a seeded title page: the other seeded titles.
   static func similar(id: Int) -> [MediaItem]? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), id >= 990_000 else { return nil }
