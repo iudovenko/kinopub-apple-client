@@ -4719,6 +4719,23 @@
         }
       }
     },
+    "Card_Status_EpisodesLine %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Episodes: %1$lld of %2$lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Серии: %1$lld из %2$lld"
+          }
+        }
+      }
+    },
     "Card_Status_EpisodesSpoken %lld %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4824,22 +4841,52 @@
     "Continue_Movie" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Movie" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Фильм" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фильм"
+          }
+        }
       }
     },
     "Continue_Left %@" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ left" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "осталось %@" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "осталось %@"
+          }
+        }
       }
     },
     "NewEpisodes_NextLine %@" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next: %@" } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Далее: %@" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Далее: %@"
+          }
+        }
       }
     },
     "Profile_ShowTV" : {

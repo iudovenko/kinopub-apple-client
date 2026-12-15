@@ -81,12 +81,26 @@ public struct ContentItemView: View {
       .skeleton(enabled: isSkeleton)
   }
 
+  /// Design C: the second line says where you are with the title in words ("Watched", "5 of 10 episodes watched",
+  /// "Watched 40%"); without marks the original title when it differs, else the year.
   var subtitle: some View {
-    Text(mediaItem.originalTitle)
+    subtitleText
       .lineLimit(1)
       .font(.caption)
       .foregroundStyle(Color.KinoPub.subtitle)
       .skeleton(enabled: isSkeleton)
+  }
+
+  private var subtitleText: Text {
+    if let status {
+      if status.watched { return Text("Card_Status_Watched") }
+      if let watched = status.episodesWatched, let total = status.episodesTotal {
+        return Text("Card_Status_EpisodesLine \(watched) \(total)")
+      }
+      if let progress = status.progress { return Text("Card_Status_Progress \(Int((progress * 100).rounded()))") }
+    }
+    if mediaItem.originalTitle != mediaItem.localizedTitle { return Text(mediaItem.originalTitle) }
+    return Text(mediaItem.year > 0 ? String(mediaItem.year) : " ")
   }
 
 }
