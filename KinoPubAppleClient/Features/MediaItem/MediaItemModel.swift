@@ -188,6 +188,13 @@ class MediaItemModel {
 
   /// Loads the bookmark folders; a failure only keeps the bookmark control disabled, the page itself stays usable.
   func fetchBookmarkFolders() async {
+    #if DEBUG
+    if let fixture = DesignFixtures.bookmarkFolders(id: mediaItemId) {
+      bookmarkFolders = fixture
+      bookmarkFoldersLoaded = true
+      return
+    }
+    #endif
     do {
       bookmarkFolders = try await itemsService.fetchBookmarkFolders(forItem: mediaItemId)
       bookmarkFoldersLoaded = true
@@ -202,6 +209,10 @@ class MediaItemModel {
           let index = bookmarkFolders.firstIndex(where: { $0.id == folderId }) else { return }
     let wasMember = bookmarkFolders[index].isMember
     bookmarkFolders[index].isMember = !wasMember
+    #if DEBUG
+    // Design fixtures: the folders are made up, nothing goes to the server.
+    if DesignFixtures.bookmarkFolders(id: mediaItemId) != nil { return }
+    #endif
     bookmarkTogglesInFlight.insert(folderId)
     Task {
       defer { bookmarkTogglesInFlight.remove(folderId) }

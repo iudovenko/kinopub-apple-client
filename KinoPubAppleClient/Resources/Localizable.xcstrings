@@ -366,6 +366,23 @@
         }
       }
     },
+    "Bookmark_Chips_More" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё…"
+          }
+        }
+      }
+    },
     "Bookmark_Folder_Movies" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -396,6 +413,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сериалы"
+          }
+        }
+      }
+    },
+    "Bookmark_InFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in the folder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "в папке"
           }
         }
       }
@@ -536,6 +570,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Папок закладок пока нет"
+          }
+        }
+      }
+    },
+    "Bookmark_NotInFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not in the folder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не в папке"
           }
         }
       }

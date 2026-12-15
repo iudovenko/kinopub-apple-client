@@ -97,4 +97,18 @@ final class DesignFixtureTests: KinoPubUITestCase {
       .matching(NSPredicate(format: "value CONTAINS[c] %@", "осталось 24")).firstMatch
     XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "У начатой серии нет «осталось 24 мин»")
   }
+
+  /// The bookmark folders show as chips; the folder holding the title is marked. Nothing is tapped.
+  func testFolderChipsReflectMembership() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+    card.tap()
+    let chips = app.descendants(matching: .any).matching(identifier: "mediaItem.folderChip")
+    XCTAssertTrue(chips.firstMatch.waitForExistence(timeout: uiTimeout), "Нет чипов папок")
+    XCTAssertEqual(chips.count, 3)
+    XCTAssertEqual(chips.matching(NSPredicate(format: "isSelected == true")).count, 1, "Отмечена не одна папка")
+    XCTAssertTrue(chips.matching(NSPredicate(format: "label CONTAINS %@", "Смотрю")).firstMatch.isSelected)
+  }
 }

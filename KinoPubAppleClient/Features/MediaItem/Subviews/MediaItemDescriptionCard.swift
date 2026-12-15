@@ -56,6 +56,7 @@ struct MediaItemDescriptionCard: View {
       primaryAction
         .padding(.top, 4)
       actionsRow
+      MediaItemFolderChips(model: model, limit: largeTitle ? 8 : 6)
       downloadStatus
       plot
         .padding(.top, 4)

@@ -78,6 +78,14 @@ enum DesignFixtures {
     }
   }
 
+  /// Bookmark folders of a seeded title page: the item sits in the first one.
+  static func bookmarkFolders(id: Int) -> [BookmarkFolderMembership]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), id >= 990_000 else { return nil }
+    return [BookmarkFolderMembership(id: 1, title: "Смотрю", isMember: true),
+            BookmarkFolderMembership(id: 2, title: "Избранное", isMember: false),
+            BookmarkFolderMembership(id: 3, title: "На выходные", isMember: false)]
+  }
+
   /// The title page of a seeded title (the server is not asked): series get two seasons of episodes, some
   /// watched, one half-way.
   static func details(id: Int) -> MediaItem? {
