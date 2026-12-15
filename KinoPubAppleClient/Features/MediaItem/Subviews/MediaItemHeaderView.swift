@@ -15,6 +15,7 @@ struct MediaItemPosterView: View {
 
   var mediaItem: MediaItem
   var isSkeleton: Bool
+  var cornerRadius: CGFloat = 18
 
   var body: some View {
     Color.KinoPub.skeleton
@@ -29,9 +30,9 @@ struct MediaItemPosterView: View {
           }
         }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .overlay(
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
           .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
       )
       .shadow(color: .black.opacity(0.25), radius: 16, y: 8)
@@ -83,6 +84,49 @@ struct MediaItemBackdropView: View {
                        startPoint: .top, endPoint: .bottom)
       }
       .clipped()
+      .accessibilityHidden(true)
+  }
+}
+
+/// iPad: the frame of the title, dimmed, behind the top of the page; it fades into black downwards and towards the
+/// text on the left.
+struct MediaItemAmbientBackdrop: View {
+
+  var mediaItem: MediaItem
+  var height: CGFloat
+
+  var body: some View {
+    Color.KinoPub.background
+      .frame(height: height)
+      .frame(maxWidth: .infinity)
+      .overlay {
+        CachedImage(url: URL(string: mediaItem.posters.wide.flatMap { $0.isEmpty ? nil : $0 } ?? mediaItem.posters.big),
+                   transaction: Transaction(animation: .easeIn(duration: 0.4))) { phase in
+          if case .success(let image) = phase {
+            if MediaItemBackdropView.hasWideImage(mediaItem) {
+              image.resizable().scaledToFill()
+            } else {
+              image.resizable().scaledToFill().blur(radius: 40, opaque: true)
+            }
+          } else {
+            Color.clear
+          }
+        }
+        .opacity(0.4)
+      }
+      .overlay {
+        LinearGradient(stops: [.init(color: Color.KinoPub.background.opacity(0.75), location: 0),
+                               .init(color: Color.KinoPub.background.opacity(0.1), location: 0.6)],
+                       startPoint: .leading, endPoint: .trailing)
+      }
+      .overlay {
+        LinearGradient(stops: [.init(color: Color.KinoPub.background.opacity(0), location: 0.3),
+                               .init(color: Color.KinoPub.background.opacity(0.7), location: 0.7),
+                               .init(color: Color.KinoPub.background, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+      }
+      .clipped()
+      .allowsHitTesting(false)
       .accessibilityHidden(true)
   }
 }

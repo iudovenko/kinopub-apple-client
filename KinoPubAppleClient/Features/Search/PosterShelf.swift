@@ -21,9 +21,13 @@ struct PosterShelf<Route: Hashable>: View {
   let route: (MediaItem) -> Route
   var seeAll: AppRoute?
   var seeAllIdentifier: String?
+  /// Leading / trailing inset of the header and the first poster (the title page lines them up with its text).
+  var inset: CGFloat = 16
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
-       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, route: @escaping (MediaItem) -> Route) {
+       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat = 16,
+       route: @escaping (MediaItem) -> Route) {
+    self.inset = inset
     self.seeAll = seeAll
     self.seeAllIdentifier = seeAllIdentifier
     self.title = title
@@ -35,7 +39,9 @@ struct PosterShelf<Route: Hashable>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      if let title { ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier) }
+      if let title {
+        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset)
+      }
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(alignment: .top, spacing: 14) {
           ForEach(items) { item in
@@ -47,7 +53,7 @@ struct PosterShelf<Route: Hashable>: View {
             }
           }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, inset)
       }
       .scrollClipDisabled()
       .scrollDisabled(isPlaceholder)

@@ -8,7 +8,7 @@
 //
 
 #if DEBUG
-import UIKit
+import Foundation
 import KinoPubBackend
 
 enum DesignFixtures {
@@ -119,6 +119,12 @@ enum DesignFixtures {
     return item
   }
 
+  /// «Похожее» of a seeded title page: the other seeded titles.
+  static func similar(id: Int) -> [MediaItem]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), id >= 990_000 else { return nil }
+    return makeItems().filter { $0.id != id }
+  }
+
   /// Marks on some of the seeded posters, one of each kind, so the overlay can be looked at.
   static func statuses() -> [Int: WatchStatus] {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return [:] }
@@ -149,11 +155,18 @@ enum DesignFixtures {
       (128161, "Надежда", 2026, "movie", 6.5, "Что-то странное творится в тихом приграничном городке Хоуп-Харбор. Сначала обнаруживают изуродованные трупы коров, а затем и погибших жуткой смертью людей."),
       (14461, "Вице-президент", 2012, "serial", 8.4, "Главная героиня сериала – бывший сенатор Селина Майер, которая стала вице-президентом. Как оказалось, новая должность – совсем не такая, какой её представляла Майер, хотя многие её предупреждали об этом.")
     ]
+    // Cast and crew of two titles, so the people section of a title page can be looked at.
+    let people: [Int: (cast: String, director: String)] = [
+      52759: ("Карл Урбан, Джек Куэйд, Энтони Старр, Эрин Мориарти, Доминик МакЭлиготт, Джесси Ашер, Чейс Кроуфорд, Лаз Алонсо",
+              "Филип Шпраунг, Эрик Крипке"),
+      128746: ("Джеральд Батлер, Сэм Нил, Кейт Бланшетт", "Марк Форстер")
+    ]
     return titles.enumerated().map { index, entry in
       MediaItem.fixture(id: 990_000 + index, title: entry.title, year: entry.year, type: entry.type,
                         poster: "https://m.staticpop.net/poster/item/big/\(entry.id).jpg", imdb: entry.imdb,
                         views: 2_000 - index * 120, plot: entry.plot,
-                        wide: "https://m.staticpop.net/poster/item/wide/\(entry.id).jpg")
+                        wide: "https://m.staticpop.net/poster/item/wide/\(entry.id).jpg",
+                        cast: people[entry.id]?.cast ?? "", director: people[entry.id]?.director ?? "")
     }
   }
 }

@@ -94,6 +94,8 @@ class MediaItemModel {
   /// Every bookmark folder with the item's membership; empty until `bookmarkFoldersLoaded`.
   public var bookmarkFolders: [BookmarkFolderMembership] = []
   public var bookmarkFoldersLoaded: Bool = false
+  /// «Похожее»: titles the server finds similar; empty while loading or when it has none.
+  public var similar: [MediaItem] = []
   /// Folders whose toggle request is still running: further taps on them are ignored so a rollback cannot invert state.
   var bookmarkTogglesInFlight = Set<Int>()
 
@@ -183,7 +185,21 @@ class MediaItemModel {
       loadFailed = true
       return
     }
+    async let similarLoad: Void = fetchSimilar()
     await fetchBookmarkFolders()
+    await similarLoad
+  }
+
+  /// The «Похожее» shelf; a failure leaves it hidden.
+  func fetchSimilar() async {
+    #if DEBUG
+    if let fixture = DesignFixtures.similar(id: mediaItemId) {
+      similar = fixture
+      return
+    }
+    #endif
+    guard let items = try? await itemsService.fetchSimilar(to: mediaItemId) else { return }
+    similar = Array(items.filter { $0.id != mediaItemId }.prefix(20))
   }
 
   /// Loads the bookmark folders; a failure only keeps the bookmark control disabled, the page itself stays usable.

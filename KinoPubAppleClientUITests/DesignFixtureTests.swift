@@ -144,32 +144,40 @@ final class DesignFixtureTests: KinoPubUITestCase {
     card.tap()
     let download = element("title.download", in: app)
     XCTAssertTrue(download.waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
-    // The words themselves are hidden from VoiceOver (the buttons say more), so the UI test cannot see them: the
-    // screenshots check them; here the row is checked to stay on one line inside the window.
-    let buttons = ["mediaItem.bookmarks", "title.watchlist", "title.download", "title.share"].map { element($0, in: app) }
+    // Bookmarks, download and «···» share a row inside the window; «Буду смотреть» and «Поделиться» are in «···».
+    let buttons = ["mediaItem.bookmarks", "title.download", "title.more"].map { element($0, in: app) }
     let window = app.windows.firstMatch.frame
     for button in buttons {
       XCTAssertTrue(button.exists)
       XCTAssertEqual(button.frame.midY, download.frame.midY, accuracy: 2, "Кнопки не в одном ряду")
       XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "Кнопка вылезла за экран")
     }
+    // «···» lists what used to be round buttons; the menu is closed again without picking anything.
+    element("title.more", in: app).tap()
+    XCTAssertTrue(app.buttons["Буду смотреть"].waitForExistence(timeout: uiTimeout), "В «···» нет «Буду смотреть»")
+    XCTAssertTrue(app.buttons["Поделиться"].exists, "В «···» нет «Поделиться»")
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !app.buttons["Буду смотреть"].exists }, "Меню «···» не закрылось")
     let inProgress = app.descendants(matching: .any).matching(identifier: "episode.card")
       .matching(NSPredicate(format: "value CONTAINS[c] %@", "осталось 24")).firstMatch
+    // On a phone the episodes are a list under the details.
+    var swipes = 0
+    while !inProgress.exists && swipes < 6 { app.swipeUp(); swipes += 1 }
     XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "У начатой серии нет «осталось 24 мин»")
   }
 
-  /// The bookmark folders show as chips; the folder holding the title is marked. Nothing is tapped.
-  func testFolderChipsReflectMembership() throws {
+  /// The bookmarks capsule names the folder holding the title («Смотрю ▾»). Nothing is tapped.
+  func testBookmarksCapsuleNamesTheFolder() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)
     let card = element("continueWatching.card", in: app)
     XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
     card.tap()
-    let chips = app.descendants(matching: .any).matching(identifier: "mediaItem.folderChip")
-    XCTAssertTrue(chips.firstMatch.waitForExistence(timeout: uiTimeout), "Нет чипов папок")
-    XCTAssertEqual(chips.count, 3)
-    XCTAssertEqual(chips.matching(NSPredicate(format: "isSelected == true")).count, 1, "Отмечена не одна папка")
-    XCTAssertTrue(chips.matching(NSPredicate(format: "label CONTAINS %@", "Смотрю")).firstMatch.isSelected)
+    let bookmarks = element("mediaItem.bookmarks", in: app)
+    XCTAssertTrue(bookmarks.waitForExistence(timeout: uiTimeout), "Нет кнопки закладок")
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { bookmarks.isEnabled }, "Кнопка закладок не включилась")
+    XCTAssertEqual(bookmarks.value as? String, "Смотрю", "Кнопка не называет папку")
+    XCTAssertTrue(app.staticTexts["Смотрю"].exists, "На кнопке не видно «Смотрю»")
   }
 
   /// The seasons are glass tabs: the up-next season is selected, a tap on the other one switches the episodes

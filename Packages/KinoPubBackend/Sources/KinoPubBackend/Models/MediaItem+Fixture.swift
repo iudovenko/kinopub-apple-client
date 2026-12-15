@@ -8,13 +8,13 @@ import Foundation
 public extension MediaItem {
   /// A made-up title for design fixtures and previews (DEBUG `-seedFixtures`): no network, a local poster.
   static func fixture(id: Int, title: String, year: Int, type: String, poster: String, imdb: Double?, views: Int,
-                      plot: String = "", wide: String? = nil) -> MediaItem {
+                      plot: String = "", wide: String? = nil, cast: String = "", director: String = "") -> MediaItem {
     MediaItem(id: id, type: type,
               subtype: "test",
               title: title,
               year: year,
-              cast: "",
-              director: "",
+              cast: cast,
+              director: director,
               genres: [
                 TypeClass(id: 1, title: "Comedy", shortTitle: nil),
                 TypeClass(id: 2, title: "Action", shortTitle: nil),

@@ -68,15 +68,30 @@ final class ApiFeatureTests: KinoPubUITestCase {
   func testTitlePageWatchlistTogglesLocally() throws {
     let app = launchApp()
     try openSeriesPage(in: app)
-    let button = app.buttons["title.watchlist"].firstMatch
-    guard button.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Нет кнопки «Буду смотреть» (не сериал / бэкенд?)") }
-    _ = waitUntil(timeout: networkTimeout) { button.isEnabled }
+    // «Буду смотреть» is a checkmark item of the «···» menu; the menu closes after a pick.
+    let more = app.buttons["title.more"].firstMatch
+    guard more.waitForExistence(timeout: networkTimeout), waitUntil(timeout: networkTimeout, { more.isEnabled }) else {
+      throw XCTSkip("Нет кнопки «···» (бэкенд?)")
+    }
+    func state() -> String? {
+      more.tap()
+      let item = app.buttons["Буду смотреть"].firstMatch
+      guard item.waitForExistence(timeout: uiTimeout) else { return nil }
+      return "\(item.isSelected)/\(item.value as? String ?? "")"
+    }
+    guard let original = state() else { throw XCTSkip("Нет «Буду смотреть» (не сериал?)") }
     attachScreenshot("title-watchlist", of: app)
-    let original = button.value as? String
-    button.tap()
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { (button.value as? String) != original }, "Состояние кнопки не изменилось")
-    button.tap()
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { (button.value as? String) == original }, "Состояние не вернулось")
+    app.buttons["Буду смотреть"].firstMatch.tap()
+    var changed: String?
+    _ = waitUntil(timeout: uiTimeout) {
+      changed = state()
+      if changed == original { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap() }
+      return changed != original
+    }
+    XCTAssertNotEqual(changed, original, "Состояние «Буду смотреть» не изменилось")
+    app.buttons["Буду смотреть"].firstMatch.tap()
+    XCTAssertEqual(state(), original, "Состояние не вернулось")
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
   }
 
   // MARK: Audio labels

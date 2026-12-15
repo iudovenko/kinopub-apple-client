@@ -22,6 +22,8 @@ struct TabsNavigationView: View {
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
 
   @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
+  /// iPad: the tabs are in the sidebar now (reported from inside a tab, where the placement is known).
+  @State private var tabsInSidebar = false
 
   var body: some View {
     @Bindable var authState = authState
@@ -40,8 +42,10 @@ struct TabsNavigationView: View {
     .onChange(of: showTVTab) { _, shown in
       if !shown, navigationState.selectedTab == .tv { navigationState.selectedTab = .main }
     }
-    // White for buttons, links and what is selected; green stays on progress, ✓ and toggles (set where drawn).
-    .tint(Color.KinoPub.text)
+    // The sidebar fills the selected row with the tint when it has focus and draws the label white on it: a grey
+    // fill keeps «Главная» readable; the tab bar draws the selected name in the tint, so there it stays white. Inside
+    // each tab white is the tint again.
+    .tint(tabsInSidebar ? Color(white: 0.45) : Color.KinoPub.text)
     .tabBarMinimizeBehavior(.onScrollDown)
     // Content scrolling under the status bar, the floating tab bar or a back button fades into the black instead
     // of showing through: the soft edge effect is lost on a black background.
@@ -111,6 +115,7 @@ struct TabsNavigationView: View {
   var mainTab: some TabContent<NavigationTabs> {
     Tab("Main", systemImage: "house", value: NavigationTabs.main) {
       MainView()
+        .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
 
@@ -118,6 +123,7 @@ struct TabsNavigationView: View {
   var tvTab: some TabContent<NavigationTabs> {
     Tab("Tab_TV", systemImage: "tv", value: NavigationTabs.tv) {
       TVChannelsView(model: TVChannelsModel(content: appContext.contentService))
+        .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
 
@@ -127,6 +133,7 @@ struct TabsNavigationView: View {
       BookmarksView(catalog: BookmarksCatalog(itemsService: appContext.contentService,
                                               authState: authState,
                                               errorHandler: errorHandler))
+        .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
 
@@ -134,6 +141,7 @@ struct TabsNavigationView: View {
   var downloadsTab: some TabContent<NavigationTabs> {
     Tab("Downloads", systemImage: "arrow.down.circle", value: NavigationTabs.downloads) {
       DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase, downloadManager: appContext.downloadManager))
+        .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
 
@@ -143,6 +151,7 @@ struct TabsNavigationView: View {
       ProfileView(model: ProfileModel(userService: appContext.userService,
                                       errorHandler: errorHandler,
                                       authState: authState))
+        .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
 
@@ -151,7 +160,20 @@ struct TabsNavigationView: View {
     // A regular tab named for what it offers (collections, genres, picks), not the system's search button.
     Tab("Tab_Discover", systemImage: "safari", value: NavigationTabs.search) {
       SearchView(model: SearchModel(content: appContext.contentService))
+        .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
+  }
+}
+
+/// White tint inside a tab, and tells the tab view whether its tabs are in the sidebar.
+private struct TabContentTint: ViewModifier {
+  @Binding var inSidebar: Bool
+  @Environment(\.tabBarPlacement) private var placement
+
+  func body(content: Content) -> some View {
+    content
+      .tint(Color.KinoPub.text)
+      .onChange(of: placement, initial: true) { _, placement in inSidebar = placement == .sidebar }
   }
 }
 

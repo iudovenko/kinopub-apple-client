@@ -45,6 +45,8 @@ struct MediaItemView: View {
   /// Opened to pick another episode: scroll to the episodes once loaded and highlight the up-next one.
   private let focusEpisodes: Bool
   @State private var episodesFocused = false
+  /// iPad: room for the header (the facts card goes beside the details only when there is enough).
+  @State private var headerWidth: CGFloat = 1000
 
   init(focusEpisodes: Bool = false, model: @autoclosure @escaping () -> MediaItemModel) {
     self.focusEpisodes = focusEpisodes
@@ -137,17 +139,33 @@ struct MediaItemView: View {
                                  onDownload: { episode in
             downloadRequest = DownloadRequest(preselected: Set([itemModel.downloadable(for: episode)?.id].compactMap { $0 }))
           })
-          .padding(.top, 36)
+          .padding(.top, isRegular ? 32 : 28)
           .id(Self.episodesAnchor)
         }
-        MediaItemFieldsCard(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
-          .frame(maxWidth: 900, alignment: .leading)
-          .padding(.horizontal, horizontalInset)
-          .padding(.top, 36)
+        if !isRegular {
+          MediaItemInfoCard(model: itemModel)
+            .padding(.horizontal, horizontalInset)
+            .padding(.top, 28)
+        }
+        if itemModel.itemLoaded, MediaItemPeopleSection.hasPeople(itemModel.mediaItem) {
+          MediaItemPeopleSection(mediaItem: itemModel.mediaItem, collapsedCount: isRegular ? 6 : 4)
+            .padding(.horizontal, horizontalInset)
+            .padding(.top, 32)
+        }
+        if !itemModel.similar.isEmpty {
+          PosterShelf(title: "Reco_Similar_Title", items: itemModel.similar, inset: horizontalInset) { AppRoute.details($0) }
+            .padding(.top, 28)
+        }
       }
       .padding(.bottom, 32)
       .frame(maxWidth: 1400)
       .frame(maxWidth: .infinity)
+      .background(alignment: .top) {
+        if isRegular {
+          MediaItemAmbientBackdrop(mediaItem: itemModel.mediaItem, height: 560)
+            .padding(.top, -200)
+        }
+      }
     }
     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 120 } action: { _, down in
       scrolledDown = down
@@ -172,28 +190,38 @@ struct MediaItemView: View {
     episodesFocused = true
     // Let the shelf lay out first.
     try? await Task.sleep(for: .milliseconds(350))
-    withAnimation(.snappy) { proxy.scrollTo(Self.episodesAnchor, anchor: .top) }
+    // The episode to continue, in the middle of the screen (the rows of a phone no longer start at it).
+    withAnimation(.snappy) {
+      if let next = itemModel.upNext { proxy.scrollTo(next.id, anchor: .center) } else { proxy.scrollTo(Self.episodesAnchor, anchor: .top) }
+    }
   }
 
   // MARK: - Headers
 
-  /// iPad / large windows: backdrop across the top, the poster overlapping it, details next to the poster.
-  /// Design A: the backdrop runs under a glass panel with the details; the poster sits next to it.
+  /// iPad / large windows: a small poster, the details beside it and the facts card at the right, over the dimmed
+  /// frame of the title; when the facts do not fit beside the details they go under them.
   var regularHeader: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 420)
-      HStack(alignment: .top, spacing: 28) {
-        MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
-          .frame(width: 220)
-          .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
+    // Poster 140 + details (at least 370) + facts 260 and the gaps: beside each other from about 820 points.
+    let wide = headerWidth >= 820
+    let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+                      : AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
+    return layout {
+      HStack(alignment: .top, spacing: 24) {
+        regularPoster
         details
-          .padding(28)
-          .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
       }
-      .padding(.horizontal, horizontalInset)
-      // Both lift into the backdrop.
-      .padding(.top, -200)
+      MediaItemInfoCard(model: itemModel)
+        .frame(width: wide ? 260 : nil)
+        .frame(maxWidth: wide ? nil : 640, alignment: .leading)
     }
+    .padding(.horizontal, horizontalInset)
+    .padding(.top, 12)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * horizontalInset } action: { headerWidth = $0 }
+  }
+
+  private var regularPoster: some View {
+    MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded, cornerRadius: 12)
+      .frame(width: 140)
   }
 
   /// Phone: wide backdrop when the item has one, otherwise the poster; details underneath.
@@ -228,7 +256,7 @@ struct MediaItemView: View {
                              onDownload: { downloadRequest = DownloadRequest() },
                              onPlayFromStart: { playFromStart($0) },
                              onPrimaryVisible: { primaryHidden = !$0 },
-                             largeTitle: isRegular)
+                             layout: isRegular ? .regular : .compact)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 

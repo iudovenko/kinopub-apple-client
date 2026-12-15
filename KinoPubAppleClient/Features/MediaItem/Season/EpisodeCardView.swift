@@ -22,9 +22,11 @@ struct EpisodeCardView: View {
   /// Outlined with the accent: the episode to continue, when the page was opened to pick another one.
   var isHighlighted = false
   /// Row thumbnail width (the player's «Episodes» panel is narrower than the title page).
-  var rowThumbnailWidth: CGFloat = 140
+  var rowThumbnailWidth: CGFloat = 112
   /// The player's panel: this episode is the one playing.
   var isPlaying = false
+  /// The title page: the episode to continue, outlined for good (white, like any selection).
+  var isUpNext = false
 
   private var progress: Double? {
     guard state.inProgress else { return nil }
@@ -70,31 +72,46 @@ struct EpisodeCardView: View {
     .accessibilityIdentifier("episode.card")
   }
 
+  /// Mockup: thumbnail, «4. Title» over «52 min · 24 min left», then ✓ (green) and ↓ at the trailing edge.
   private var row: some View {
-    HStack(alignment: .center, spacing: 14) {
+    HStack(alignment: .center, spacing: 12) {
       thumbnail.frame(width: rowThumbnailWidth)
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 3) {
         Text(verbatim: episode.title.isEmpty ? MediaItemDescriptionCard.title(of: episode)
                                              : "\(episode.number). \(episode.title)")
-          .font(.headline)
+          .font(.subheadline.weight(.semibold))
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
           .multilineTextAlignment(.leading)
         if !rowCaption.isEmpty {
           Text(rowCaption)
-            .font(.subheadline)
+            .font(.footnote)
             .foregroundStyle(state.inProgress || isPlaying ? Color.KinoPub.accent : Color.KinoPub.subtitle)
             .lineLimit(2)
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
+      HStack(spacing: 14) {
+        if state.isWatched {
+          Image(systemName: "checkmark")
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(Color.KinoPub.accent)
+        }
+        if isDownloaded {
+          Image(systemName: "arrow.down.to.line")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.KinoPub.subtitle)
+        }
+      }
+      .padding(.trailing, 6)
+      .accessibilityHidden(true)
     }
-    .padding(10)
-    .background(Color.KinoPub.skeleton.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .padding(8)
+    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     .overlay {
-      RoundedRectangle(cornerRadius: 18, style: .continuous)
-        .strokeBorder(Color.KinoPub.accent, lineWidth: 2)
-        .opacity(isHighlighted ? 1 : 0)
+      RoundedRectangle(cornerRadius: 14, style: .continuous)
+        .strokeBorder(Color.white, lineWidth: isHighlighted ? 2.5 : 1.5)
+        .opacity(isHighlighted || isUpNext ? 1 : 0)
     }
   }
 
@@ -155,6 +172,7 @@ struct EpisodeCardView: View {
         }
       }
       .overlay(alignment: .topTrailing) {
+        if !isRow {
         HStack(spacing: 6) {
           if isDownloaded {
             badge("arrow.down.circle.fill")
@@ -164,18 +182,19 @@ struct EpisodeCardView: View {
           }
         }
         .padding(6)
+        }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+      .clipShape(RoundedRectangle(cornerRadius: isRow ? 8 : 12, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: isRow ? 8 : 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
       .overlay {
         if !isRow {
           RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(Color.KinoPub.accent, lineWidth: 2)
+            .strokeBorder(Color.white, lineWidth: 2)
             .opacity(isHighlighted ? 1 : 0)
         }
       }
-      // Watched episodes step back a little, like in the TV app.
-      .opacity(state.isWatched ? 0.75 : 1)
+      // Cards of watched episodes step back a little, like in the TV app; rows carry a ✓ instead.
+      .opacity(state.isWatched && !isRow ? 0.75 : 1)
   }
 
   private func badge(_ systemName: String) -> some View {

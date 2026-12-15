@@ -108,12 +108,13 @@ final class ShowcaseTests: KinoPubUITestCase {
   func test04_TitlePageWatchlist() throws {
     let app = launchPortrait()
     try openSeries(app, query: "Парки и зона")
-    let button = app.buttons["title.watchlist"].firstMatch
-    guard button.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Нет кнопки") }
-    shot("05-title-page-watchlist", app)
-    button.tap()
-    shot("06-title-page-watchlist-toggled", app)
-    button.tap()
+    let more = app.buttons["title.more"].firstMatch
+    guard more.waitForExistence(timeout: networkTimeout) else { throw XCTSkip("Нет кнопки") }
+    shot("05-title-page", app)
+    more.tap()
+    _ = app.buttons["Буду смотреть"].waitForExistence(timeout: uiTimeout)
+    shot("06-title-page-more-menu", app)
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
   }
 
   func test05_DownloadSheetAudio() throws {

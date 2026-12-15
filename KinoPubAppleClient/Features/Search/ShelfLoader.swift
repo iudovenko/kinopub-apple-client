@@ -153,6 +153,7 @@ struct ShelfHeader: View {
   var titleIdentifier: String?
   /// «Все 5 ›» when the full list's size is known.
   var count: Int?
+  var inset: CGFloat = 16
 
   var body: some View {
     HStack(alignment: .center, spacing: 12) {
@@ -177,7 +178,7 @@ struct ShelfHeader: View {
       }
     }
     .frame(minHeight: 36)
-    .padding(.horizontal, 16)
+    .padding(.horizontal, inset)
   }
 
   private var titles: some View {
