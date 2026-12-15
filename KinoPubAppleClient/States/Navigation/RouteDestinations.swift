@@ -12,8 +12,9 @@ enum RouteDestinations {
 
   static func mediaItem(id: Int,
                         appContext: AppContextProtocol,
-                        errorHandler: ErrorHandler) -> MediaItemView {
-    MediaItemView(model: MediaItemModel(mediaItemId: id,
+                        errorHandler: ErrorHandler,
+                        focusEpisodes: Bool = false) -> MediaItemView {
+    MediaItemView(focusEpisodes: focusEpisodes, model: MediaItemModel(mediaItemId: id,
                                         itemsService: appContext.contentService,
                                         downloadManager: appContext.downloadManager,
                                         errorHandler: errorHandler,
@@ -49,6 +50,8 @@ extension View {
         RouteDestinations.mediaItem(id: item.id, appContext: appContext, errorHandler: errorHandler)
       case .detailsById(let id):
         RouteDestinations.mediaItem(id: id, appContext: appContext, errorHandler: errorHandler)
+      case .episodes(let id):
+        RouteDestinations.mediaItem(id: id, appContext: appContext, errorHandler: errorHandler, focusEpisodes: true)
       case .player(let target):
         RouteDestinations.pushedPlayer(target.item, watchMode: .media, appContext: appContext)
       case .trailerPlayer(let target):

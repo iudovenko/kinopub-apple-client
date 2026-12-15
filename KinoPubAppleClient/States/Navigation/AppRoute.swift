@@ -20,6 +20,8 @@ enum AppRoute: Hashable {
   case details(MediaItem)
   /// Details opened by id only (e.g. from "Continue watching"): the screen loads the item itself.
   case detailsById(Int)
+  /// Title page opened at its episodes, the up-next one highlighted («Choose another episode» on a Continue card).
+  case episodes(Int)
   case player(PlayerTarget)
   case trailerPlayer(PlayerTarget)
   case bookmark(Bookmark)
@@ -43,6 +45,7 @@ enum AppRoute: Hashable {
     switch (lhs, rhs) {
     case let (.details(a), .details(b)): a.id == b.id
     case let (.detailsById(a), .detailsById(b)): a == b
+    case let (.episodes(a), .episodes(b)): a == b
     case let (.player(a), .player(b)): a == b
     case let (.trailerPlayer(a), .trailerPlayer(b)): a == b
     case let (.bookmark(a), .bookmark(b)): a == b
@@ -60,6 +63,7 @@ enum AppRoute: Hashable {
     switch self {
     case .details(let item): hasher.combine("details"); hasher.combine(item.id)
     case .detailsById(let id): hasher.combine("detailsById"); hasher.combine(id)
+    case .episodes(let id): hasher.combine("episodes"); hasher.combine(id)
     case .player(let target): hasher.combine("player"); hasher.combine(target)
     case .trailerPlayer(let target): hasher.combine("trailer"); hasher.combine(target)
     case .bookmark(let bookmark): hasher.combine("bookmark"); hasher.combine(bookmark)

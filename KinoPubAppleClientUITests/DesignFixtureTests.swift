@@ -60,6 +60,27 @@ final class DesignFixtureTests: KinoPubUITestCase {
     }
   }
 
+  /// «…» on a Continue card offers another episode: the title page opens at its episodes with the one to
+  /// continue on screen. Only navigation is tapped, nothing is written.
+  func testContinueMoreOpensTheEpisodes() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let more = element("continueWatching.more", in: app)
+    XCTAssertTrue(more.waitForExistence(timeout: uiTimeout), "Нет «…» на карточке «Продолжить»")
+    XCTAssertGreaterThanOrEqual(more.frame.width, 44, "Кнопка «…» меньше 44 pt")
+    more.tap()
+    let choose = app.buttons["Выбрать другую серию"]
+    XCTAssertTrue(choose.waitForExistence(timeout: uiTimeout), "В меню нет «Выбрать другую серию»")
+    XCTAssertTrue(app.buttons["Скрыть"].exists, "В меню нет «Скрыть»")
+    choose.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Серии не открылись")
+    let inProgress = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == 'episode.card' AND value CONTAINS[c] 'осталось'")).firstMatch
+    XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "Нет начатой серии")
+    XCTAssertTrue(inProgress.isHittable, "Серия для продолжения не на экране")
+  }
+
   /// «All ›» of the personal picks on Home opens the grid of every recommended title.
   func testRecommendationsSeeAllOpensTheGrid() throws {
     XCUIDevice.shared.orientation = .portrait

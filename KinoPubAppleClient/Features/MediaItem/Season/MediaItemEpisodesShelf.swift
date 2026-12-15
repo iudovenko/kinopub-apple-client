@@ -21,6 +21,8 @@ struct MediaItemEpisodesShelf: View {
   @Environment(\.verticalSizeClass) private var verticalSizeClass
   /// Horizontal inset of the page, so the first card lines up with the text while the shelf scrolls edge to edge.
   var horizontalInset: CGFloat
+  /// Opened to pick another episode: outline the up-next episode for a moment.
+  var highlightUpNext = false
   var onPlayFromStart: (Episode) -> Void
   /// Opens the download sheet with this episode preselected.
   var onDownload: (Episode) -> Void
@@ -34,6 +36,8 @@ struct MediaItemEpisodesShelf: View {
     model.orderedEpisodes.filter { $0.seasonNumber == season?.number }
   }
 
+  @State private var highlighted: Episode.ID?
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       header
@@ -46,6 +50,12 @@ struct MediaItemEpisodesShelf: View {
       } else {
         cards
       }
+    }
+    .task {
+      guard highlightUpNext, let next = model.upNext else { return }
+      highlighted = next.id
+      try? await Task.sleep(for: .seconds(2))
+      withAnimation(.easeOut(duration: 0.6)) { highlighted = nil }
     }
   }
 
@@ -77,6 +87,7 @@ struct MediaItemEpisodesShelf: View {
     LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 12) {
       ForEach(episodes) { episode in
         card(episode, isRow: true)
+          .id(episode.id)
       }
     }
     .padding(.horizontal, horizontalInset)
@@ -168,7 +179,8 @@ struct MediaItemEpisodesShelf: View {
     let state = model.state(of: episode)
     let downloaded = model.isDownloaded(episode: episode)
     return PlayerLink(item: episode, route: AppRoute.player(episode)) {
-      EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: isRow)
+      EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: isRow,
+                      isHighlighted: highlighted == episode.id)
     }
     .buttonStyle(.plain)
     .contextMenu {

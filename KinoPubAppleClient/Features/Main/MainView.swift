@@ -141,9 +141,9 @@ struct MainView: View {
   private var shelves: some View {
     MainShelvesHeader(content: appContext.contentService,
                       actions: appContext.actionsService,
-                      reloadToken: continueReloadToken) { item in
-      await openContinue(item)
-    }
+                      reloadToken: continueReloadToken,
+                      onContinue: { item in await openContinue(item) },
+                      onChooseEpisode: { item in navigationState.mainRoutes.append(.episodes(item.id)) })
   }
 
   /// The catalog failed: the shelves (mostly saved on the device) stay, the error with Retry takes the catalog's place.

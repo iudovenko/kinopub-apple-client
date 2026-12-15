@@ -42,8 +42,12 @@ struct MediaItemView: View {
   @State private var primaryHidden = false
   /// The page is scrolled down (during the push the button is briefly off screen too: no bar then).
   @State private var scrolledDown = false
+  /// Opened to pick another episode: scroll to the episodes once loaded and highlight the up-next one.
+  private let focusEpisodes: Bool
+  @State private var episodesFocused = false
 
-  init(model: @autoclosure @escaping () -> MediaItemModel) {
+  init(focusEpisodes: Bool = false, model: @autoclosure @escaping () -> MediaItemModel) {
+    self.focusEpisodes = focusEpisodes
     _itemModelHolder = State(wrappedValue: LazyModel(model))
   }
 
@@ -117,6 +121,7 @@ struct MediaItemView: View {
   }
 
   var content: some View {
+    ScrollViewReader { proxy in
     ScrollView(.vertical) {
       VStack(alignment: .leading, spacing: 0) {
         if isRegular {
@@ -127,11 +132,13 @@ struct MediaItemView: View {
         if itemModel.itemLoaded, itemModel.hasSeasons {
           MediaItemEpisodesShelf(model: itemModel,
                                  horizontalInset: horizontalInset,
+                                 highlightUpNext: focusEpisodes,
                                  onPlayFromStart: { playFromStart($0) },
                                  onDownload: { episode in
             downloadRequest = DownloadRequest(preselected: Set([itemModel.downloadable(for: episode)?.id].compactMap { $0 }))
           })
           .padding(.top, 36)
+          .id(Self.episodesAnchor)
         }
         MediaItemFieldsCard(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
           .frame(maxWidth: 900, alignment: .leading)
@@ -145,6 +152,8 @@ struct MediaItemView: View {
     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 120 } action: { _, down in
       scrolledDown = down
     }
+    .task(id: itemModel.itemLoaded) { await focusEpisodesIfNeeded(proxy) }
+    }
     .safeAreaInset(edge: .bottom) {
       if !isRegular, primaryHidden, scrolledDown, itemModel.itemLoaded, let target = itemModel.playbackTarget {
         MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
@@ -152,6 +161,24 @@ struct MediaItemView: View {
       }
     }
     .animation(.snappy, value: primaryHidden && scrolledDown)
+  }
+
+  private static let episodesAnchor = "mediaItem.episodes"
+
+  /// «Choose another episode»: once the episodes are on the page, bring them up. On the iPad the up-next row
+  /// goes to the middle of the screen; on a phone the shelf (already at the up-next card) to the top.
+  private func focusEpisodesIfNeeded(_ proxy: ScrollViewProxy) async {
+    guard focusEpisodes, !episodesFocused, itemModel.itemLoaded, itemModel.hasSeasons else { return }
+    episodesFocused = true
+    // Let the shelf lay out first.
+    try? await Task.sleep(for: .milliseconds(350))
+    withAnimation(.snappy) {
+      if isRegular, !isPhoneLandscape, let next = itemModel.upNext {
+        proxy.scrollTo(next.id, anchor: .center)
+      } else {
+        proxy.scrollTo(Self.episodesAnchor, anchor: .top)
+      }
+    }
   }
 
   // MARK: - Headers

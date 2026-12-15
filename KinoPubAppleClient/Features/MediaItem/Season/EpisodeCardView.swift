@@ -19,6 +19,8 @@ struct EpisodeCardView: View {
   let isDownloaded: Bool
   /// iPad, design A: a row ("4. Title" over "52 min · 24 min left", thumbnail on the left) instead of a card.
   var isRow = false
+  /// Outlined with the accent: the episode to continue, when the page was opened to pick another one.
+  var isHighlighted = false
 
   private var progress: Double? {
     guard state.inProgress else { return nil }
@@ -85,6 +87,11 @@ struct EpisodeCardView: View {
     }
     .padding(10)
     .background(Color.KinoPub.skeleton.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 18, style: .continuous)
+        .strokeBorder(Color.KinoPub.accent, lineWidth: 2)
+        .opacity(isHighlighted ? 1 : 0)
+    }
   }
 
   private var card: some View {
@@ -156,6 +163,13 @@ struct EpisodeCardView: View {
       }
       .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+      .overlay {
+        if !isRow {
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.KinoPub.accent, lineWidth: 2)
+            .opacity(isHighlighted ? 1 : 0)
+        }
+      }
       // Watched episodes step back a little, like in the TV app.
       .opacity(state.isWatched ? 0.75 : 1)
   }

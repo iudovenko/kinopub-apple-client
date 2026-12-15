@@ -14,9 +14,11 @@ struct MainShelvesHeader: View {
   let actions: UserActionsService
   let reloadToken: Int
   let onContinue: (ContinueItem) async -> Void
+  var onChooseEpisode: (ContinueItem) -> Void = { _ in }
 
   var body: some View {
-    ContinueWatchingView(model: continueModel, content: content, actions: actions, reloadToken: reloadToken, onOpen: onContinue)
+    ContinueWatchingView(model: continueModel, content: content, actions: actions, reloadToken: reloadToken, onOpen: onContinue,
+                         onChooseEpisode: onChooseEpisode)
     if showNewEpisodes {
       NewEpisodesShelf(content: content, actions: actions, reloadToken: reloadToken,
                        hiddenIds: Set(continueModel.items.map(\.id)))

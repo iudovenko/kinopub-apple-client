@@ -262,6 +262,8 @@ struct ContinueWatchingView: View {
   /// Changes when the parent screen is pulled to refresh.
   var reloadToken: Int = 0
   let onOpen: (ContinueItem) async -> Void
+  /// «Choose another episode»: the title page at its episodes.
+  var onChooseEpisode: (ContinueItem) -> Void = { _ in }
 
   private var reloadKey: ContinueReloadKey {
     ContinueReloadKey(refresh: reloadToken, playerDismissals: navigationState.playerDismissals)
@@ -308,8 +310,8 @@ struct ContinueWatchingView: View {
 
   private var cornerRadius: CGFloat { sizeClass == .compact ? 20 : 26 }
 
-  /// Design A: the frame fills the card, a glass strip at the bottom carries the title, where you are and how much is
-  /// left, with a round green play button; the progress line runs along the bottom edge.
+  /// The frame fills the card; the title and where you are sit on a dark scrim at the bottom, the progress line runs
+  /// along the bottom edge. Tap plays; «…» (and a long press) offers another episode or hiding the card.
   private func card(_ item: ContinueItem) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
       Color(uiColor: .secondarySystemFill)
@@ -324,34 +326,28 @@ struct ContinueWatchingView: View {
           }
         }
         .overlay(alignment: .bottom) {
-          HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(title(item))
-                .font(.headline)
-                .foregroundStyle(Color.KinoPub.text)
-                .lineLimit(1)
-              Text(subtitle(item))
-                .font(.footnote)
-                .foregroundStyle(item.isNext ? Color.KinoPub.accent : Color.KinoPub.subtitle)
-                .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Group {
-              if model.openingId == item.id {
-                ProgressView().tint(.black)
-              } else {
-                Image(systemName: "play.fill").font(.body.weight(.bold))
-              }
-            }
-            .foregroundStyle(Color.black.opacity(0.85))
-            .frame(width: 40, height: 40)
-            .background(Color.KinoPub.accent, in: Circle())
+          // Keeps the caption readable over bright frames.
+          LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: .black.opacity(0.8), location: 1)],
+                         startPoint: .top, endPoint: .bottom)
+        }
+        .overlay(alignment: .bottomLeading) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(title(item))
+              .font(.headline)
+              .foregroundStyle(.white)
+              .lineLimit(1)
+            Text(subtitle(item))
+              .font(.footnote)
+              .foregroundStyle(.white.opacity(0.8))
+              .lineLimit(1)
           }
-          .padding(.horizontal, 12)
-          .padding(.vertical, 10)
-          .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-          .padding(.horizontal, 12)
-          .padding(.bottom, 14)
+          .padding(.horizontal, 16)
+          .padding(.bottom, 16)
+        }
+        .overlay {
+          if model.openingId == item.id {
+            ProgressView().tint(.white).controlSize(.large)
+          }
         }
         .overlay(alignment: .bottom) {
           if let progress = item.progress, progress > 0 {
@@ -373,11 +369,39 @@ struct ContinueWatchingView: View {
     .accessibilityIdentifier("continueWatching.card")
     .accessibilityLabel(Text(verbatim: "\(title(item)), \(subtitle(item, spoken: true))"))
     .accessibilityValue(item.progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
-    .contextMenu {
-      Button(role: .destructive) { model.hide(item) } label: { Label("Continue_Hide", systemImage: "eye.slash") }
-        .accessibilityIdentifier("continueWatching.hide")
-    }
+    .contextMenu { cardActions(item) }
+    .accessibilityAction(named: Text("Continue_ChooseEpisode")) { onChooseEpisode(item) }
     .accessibilityAction(named: Text("Continue_Hide")) { model.hide(item) }
+    // Outside the card's button, so a tap on it opens the menu instead of playing.
+    .overlay(alignment: .topTrailing) {
+      Menu { cardActions(item) } label: {
+        Image(systemName: "ellipsis")
+          .font(.subheadline.weight(.bold))
+          .foregroundStyle(.white)
+          .frame(width: 32, height: 32)
+          .glassEffect(.regular.tint(.black.opacity(0.25)), in: Circle())
+          .frame(width: 44, height: 44)
+          .contentShape(Circle())
+      }
+      .menuStyle(.button)
+      .buttonStyle(.plain)
+      .padding(6)
+      .accessibilityLabel(Text("Continue_More"))
+      .accessibilityIdentifier("continueWatching.more")
+    }
+  }
+
+  /// The same actions for «…» and the long press.
+  @ViewBuilder
+  private func cardActions(_ item: ContinueItem) -> some View {
+    if item.episode != nil {
+      Button { onChooseEpisode(item) } label: {
+        Label("Continue_ChooseEpisode", systemImage: "list.bullet")
+      }
+      .accessibilityIdentifier("continueWatching.chooseEpisode")
+    }
+    Button(role: .destructive) { model.hide(item) } label: { Label("Continue_Hide", systemImage: "eye.slash") }
+      .accessibilityIdentifier("continueWatching.hide")
   }
 
   private func title(_ item: ContinueItem) -> String {
