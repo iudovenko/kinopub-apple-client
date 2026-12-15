@@ -18,6 +18,7 @@ struct MediaItemEpisodesShelf: View {
   @Bindable var model: MediaItemModel
   @Environment(\.appContext) private var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   /// Horizontal inset of the page, so the first card lines up with the text while the shelf scrolls edge to edge.
   var horizontalInset: CGFloat
   var onPlayFromStart: (Episode) -> Void
@@ -57,8 +58,8 @@ struct MediaItemEpisodesShelf: View {
             card(episode)
               .id(episode.id)
               .containerRelativeFrame(.horizontal) { length, _ in
-                // About 1.35 cards on a phone, never tiny or huge.
-                min(max((length - horizontalInset) / 1.35 - 16, 220), 380)
+                // About 1.35 cards on an upright phone, 2.6 on its side (little height), never tiny or huge.
+                min(max((length - horizontalInset) / (verticalSizeClass == .compact ? 2.6 : 1.35) - 16, 220), 380)
               }
           }
         }

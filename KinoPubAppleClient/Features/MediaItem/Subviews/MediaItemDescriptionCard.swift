@@ -559,6 +559,8 @@ struct MediaItemResumeBar: View {
     .padding(.trailing, 8)
     .padding(.vertical, 8)
     .glassEffect(.regular, in: Capsule())
+    // A phone on its side: a bar, not a banner across the whole width.
+    .frame(maxWidth: 560)
     .padding(.horizontal, 16)
     .padding(.bottom, 4)
     .accessibilityElement(children: .contain)

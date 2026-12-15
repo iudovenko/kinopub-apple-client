@@ -17,6 +17,19 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+    #if DEBUG
+    // Landscape checks on a simulator that ignores the UI test's rotation (a headless iPhone simulator).
+    if UserDefaults.standard.bool(forKey: "forceLandscape") {
+      AppDelegate.orientationLock = .landscapeRight
+      Task { @MainActor in
+        try? await Task.sleep(for: .seconds(1))
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+          scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
+          scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
+      }
+    }
+    #endif
     return true
   }
   

@@ -147,4 +147,28 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("home.error.retry", in: app).exists, "Нет «Повторить»")
     XCTAssertFalse(app.staticTexts["Сессия истекла. Войдите снова."].exists, "Рядом с ошибкой сервера «Сессия истекла»")
   }
+
+  /// A phone on its side (forced, since the simulator ignores the test's rotation): poster beside the details and
+  /// the sticky resume bar once the primary button scrolls away. On the iPad nothing changes but the orientation.
+  func testTitlePageOnAPhoneOnItsSide() throws {
+    let app = launchApp(seeded + ["-forceLandscape", "YES"])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+    Thread.sleep(forTimeInterval: 1.5)
+    let window = app.windows.firstMatch.frame
+    XCTAssertGreaterThan(window.width, window.height, "Приложение не повернулось")
+    card.tap()
+    let primary = element("mediaItem.primary", in: app)
+    XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout))
+    XCTAssertLessThan(primary.frame.maxY, window.maxY, "Главная кнопка не на первом экране")
+    // Drag in the app's own coordinates (the test's swipes follow the device, which stays upright).
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.85))
+      .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.15)))
+    let bar = element("mediaItem.resumeBar", in: app)
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout), "Нет плашки «Продолжить» в альбомной ориентации")
+    } else {
+      XCTAssertFalse(bar.exists)
+    }
+  }
 }

@@ -49,7 +49,17 @@ struct MediaItemView: View {
 
 #if os(iOS)
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
 #endif
+
+  /// A phone on its side: little height, so the poster goes beside the details instead of above them.
+  private var isPhoneLandscape: Bool {
+#if os(iOS)
+    verticalSizeClass == .compact
+#else
+    false
+#endif
+  }
 
   private var isRegular: Bool {
 #if os(iOS)
@@ -166,8 +176,18 @@ struct MediaItemView: View {
   }
 
   /// Phone: wide backdrop when the item has one, otherwise the poster; details underneath.
+  @ViewBuilder
   var compactHeader: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    if isPhoneLandscape {
+      HStack(alignment: .top, spacing: 20) {
+        MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
+          .frame(width: 150)
+        details
+      }
+      .padding(.horizontal, horizontalInset)
+      .padding(.top, 8)
+    } else {
+      VStack(alignment: .leading, spacing: 16) {
       if MediaItemBackdropView.hasWideImage(itemModel.mediaItem) {
         MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 240)
       } else {
@@ -178,6 +198,7 @@ struct MediaItemView: View {
       }
       details
         .padding(.horizontal, horizontalInset)
+      }
     }
   }
 
