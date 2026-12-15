@@ -284,6 +284,50 @@ final class DesignFixtureTests: KinoPubUITestCase {
     }
   }
 
+  /// Bookmarks is one screen: the folders as segments over the grid of the picked one; an empty folder says so,
+  /// and the folder picked is there after a relaunch. Nothing is added to or removed from a folder.
+  func testBookmarksFolderSegmentsSwitchTheGrid() throws {
+    // Starts at the first folder (the launch argument wins over what the app remembered).
+    var app = launchApp(seeded + ["-bookmarks.selectedFolder", "1"])
+    openTab("Закладки", in: app)
+    let folders = app.buttons.matching(identifier: "bookmarks.folder")
+    XCTAssertTrue(folders.firstMatch.waitForExistence(timeout: uiTimeout), "Нет папок")
+    XCTAssertEqual(folders.count, 4)
+    XCTAssertEqual(folders.matching(NSPredicate(format: "isSelected == true")).count, 1, "Выбрана не одна папка")
+    let posters = app.buttons.matching(identifier: "bookmarks.poster")
+    XCTAssertTrue(posters.firstMatch.waitForExistence(timeout: uiTimeout), "Нет постеров папки")
+    let first = posters.count
+    let favourites = folders.matching(NSPredicate(format: "label BEGINSWITH %@", "Избранное")).firstMatch
+    favourites.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { favourites.isSelected && posters.count != first }, "Папка не переключилась")
+    folders.matching(NSPredicate(format: "label BEGINSWITH %@", "Пусто")).firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["В этой папке пусто"].waitForExistence(timeout: uiTimeout), "Нет пустого состояния")
+    app.terminate()
+    app = launchApp(seeded)
+    openTab("Закладки", in: app)
+    let empty = app.buttons.matching(identifier: "bookmarks.folder").matching(NSPredicate(format: "label BEGINSWITH %@", "Пусто")).firstMatch
+    XCTAssertTrue(empty.waitForExistence(timeout: uiTimeout))
+    XCTAssertTrue(empty.isSelected, "Папка не запомнилась")
+    app.buttons.matching(identifier: "bookmarks.folder").firstMatch.tap()
+  }
+
+  /// A bookmarked poster opens its title page; «По году» reorders the folder on the device.
+  func testBookmarksPosterOpensTitleAndSortReorders() throws {
+    let app = launchApp(seeded + ["-bookmarks.selectedFolder", "1"])
+    openTab("Закладки", in: app)
+    let posters = app.buttons.matching(identifier: "bookmarks.poster")
+    XCTAssertTrue(posters.firstMatch.waitForExistence(timeout: uiTimeout), "Нет постеров")
+    let before = posters.firstMatch.label
+    element("bookmarks.sort", in: app).tap()
+    // «Бруклин 9-9» comes first by title too; by year the 2026 titles do.
+    let byYear = app.buttons["По году"]
+    XCTAssertTrue(byYear.waitForExistence(timeout: uiTimeout), "Нет «По году»")
+    byYear.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { posters.firstMatch.label != before }, "Порядок не изменился")
+    posters.firstMatch.tap()
+    XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+  }
+
   /// Home is titled «Главная», and «What to watch tonight» is the dice.
   func testHomeIsTitledMain() throws {
     let app = launchApp(seeded)

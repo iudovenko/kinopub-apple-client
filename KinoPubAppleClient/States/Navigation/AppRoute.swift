@@ -24,7 +24,6 @@ enum AppRoute: Hashable {
   case episodes(Int)
   case player(PlayerTarget)
   case trailerPlayer(PlayerTarget)
-  case bookmark(Bookmark)
   case collections
   case collection(MediaCollection)
   /// Items of a genre; the same title can carry several ids (one per content type).
@@ -48,7 +47,6 @@ enum AppRoute: Hashable {
     case let (.episodes(a), .episodes(b)): a == b
     case let (.player(a), .player(b)): a == b
     case let (.trailerPlayer(a), .trailerPlayer(b)): a == b
-    case let (.bookmark(a), .bookmark(b)): a == b
     case (.collections, .collections), (.history, .history), (.genres, .genres), (.newEpisodes, .newEpisodes),
          (.recommendations, .recommendations): true
     case let (.shelf(a), .shelf(b)): a == b
@@ -66,7 +64,6 @@ enum AppRoute: Hashable {
     case .episodes(let id): hasher.combine("episodes"); hasher.combine(id)
     case .player(let target): hasher.combine("player"); hasher.combine(target)
     case .trailerPlayer(let target): hasher.combine("trailer"); hasher.combine(target)
-    case .bookmark(let bookmark): hasher.combine("bookmark"); hasher.combine(bookmark)
     case .collections: hasher.combine("collections")
     case .collection(let collection): hasher.combine("collection"); hasher.combine(collection)
     case .genre(let title, let ids): hasher.combine("genre"); hasher.combine(title); hasher.combine(ids)

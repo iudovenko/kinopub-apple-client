@@ -56,73 +56,131 @@ struct BookmarksView: View {
     }
   }
 
+  /// One screen as in the mockup: the folders as a segmented control, then the picked folder's titles as a grid.
   var bookmarksList: some View {
     ScrollView {
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 16) {
-        ForEach(catalog.items) { bookmark in
-          NavigationLink(value: AppRoute.bookmark(bookmark)) {
-            BookmarkFolderCard(bookmark: bookmark)
+      VStack(alignment: .leading, spacing: 14) {
+        BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId) { id in
+          Task { await catalog.select(folderId: id) }
+        }
+        .skeleton(enabled: !catalog.isLoaded)
+        folderContent
+      }
+      .padding(.vertical, 8)
+    }
+    .standardPosterContextActions(contentService: appContext.contentService,
+                                  onBookmarksChanged: { Task { await catalog.refreshAfterBookmarkChange() } }) { item in
+      navigationState.bookmarksRoutes.append(.details(item))
+    }
+  }
+
+  @ViewBuilder
+  private var folderContent: some View {
+    if catalog.folderFailed {
+      ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { Task { await catalog.fetchFolderItems() } }
+        .frame(minHeight: 320)
+    } else if catalog.folderLoaded && catalog.folderItems.isEmpty {
+      ContentUnavailableView("This folder is empty", systemImage: "folder")
+        .frame(minHeight: 320)
+    } else {
+      header
+        .padding(.horizontal, 16)
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)], spacing: 16) {
+        ForEach(catalog.sortedItems) { item in
+          if item.skeleton ?? false {
+            ContentItemView(mediaItem: item)
+          } else {
+            NavigationLink(value: AppRoute.details(item)) {
+              ContentItemView(mediaItem: item)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("bookmarks.poster")
           }
-          .buttonStyle(.plain)
         }
       }
-      .padding(16)
-    }
-  }
-}
-
-/// A bookmark folder as a card: icon, localized name and the number of titles inside.
-/// Server folder names ("Movies", "Series") come in English; known ones are localized, custom ones stay as typed.
-enum BookmarkFolderTitle {
-  static func localized(_ serverTitle: String) -> String {
-    let key = "Bookmark_Folder_\(serverTitle)"
-    let localized = NSLocalizedString(key, comment: "")
-    return localized == key ? serverTitle : localized
-  }
-}
-
-private struct BookmarkFolderCard: View {
-  let bookmark: Bookmark
-
-  private var icon: String {
-    switch bookmark.title.lowercased() {
-    case "movies": return "film"
-    case "series": return "tv"
-    default: return "folder"
+      .padding(.horizontal, 16)
     }
   }
 
-  private var title: String { BookmarkFolderTitle.localized(bookmark.title) }
-
-  /// "12 titles" with proper plural forms; falls back to the raw server string if it is not a number.
-  private var countText: Text {
-    if let count = Int(bookmark.count) { return Text("Bookmark_ItemsCount \(count)") }
-    return Text(bookmark.count)
-  }
-
-  var body: some View {
-    HStack(spacing: 14) {
-      Image(systemName: icon)
-        .font(.title2)
-        .foregroundStyle(Color.KinoPub.accent)
-        .frame(width: 48, height: 48)
-        .accessibilityHidden(true)
-        .background(Color.KinoPub.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-          .font(.headline)
-          .foregroundStyle(Color.KinoPub.text)
-        countText
+  /// «По порядку ▾  9 тайтлов»: the API has no date added, so only a local order.
+  private var header: some View {
+    @Bindable var catalog = catalog
+    return HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Menu {
+        Picker("Bookmarks_Order", selection: $catalog.order) {
+          ForEach(BookmarksCatalog.Order.allCases) { order in
+            Text(Self.title(of: order)).tag(order)
+          }
+        }
+      } label: {
+        HStack(spacing: 4) {
+          Text(Self.title(of: catalog.order))
+          Image(systemName: "chevron.down").font(.caption.weight(.bold))
+        }
+        .font(.title3.weight(.bold))
+        .foregroundStyle(Color.KinoPub.text)
+      }
+      .accessibilityIdentifier("bookmarks.sort")
+      if catalog.folderLoaded {
+        Text("Bookmark_ItemsCount \(catalog.folderItems.count)")
           .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
       }
       Spacer(minLength: 0)
-      Image(systemName: "chevron.right")
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(.tertiary)
     }
-    .padding(14)
-    .background(Color.KinoPub.selectionBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+  }
+
+  private static func title(of order: BookmarksCatalog.Order) -> LocalizedStringKey {
+    switch order {
+    case .server: return "Bookmarks_Order_Server"
+    case .title: return "Bookmarks_Order_Title"
+    case .year: return "Bookmarks_Order_Year"
+    }
+  }
+}
+
+/// Bookmark folders as a segmented control with their counts: the shown one is a white pill with black text.
+private struct BookmarkFolderSegments: View {
+  let folders: [Bookmark]
+  let selected: Int?
+  let onSelect: (Int) -> Void
+
+  var body: some View {
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 2) {
+          ForEach(folders, id: \.id) { folder in
+            let isSelected = folder.id == selected
+            Button {
+              onSelect(folder.id)
+            } label: {
+              HStack(spacing: 5) {
+                Text(verbatim: BookmarkFolderTitle.localized(folder.title))
+                  .font(.subheadline.weight(.semibold))
+                Text(verbatim: folder.count)
+                  .font(.subheadline)
+                  .foregroundStyle(isSelected ? Color.black.opacity(0.55) : Color.KinoPub.subtitle)
+              }
+              .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+              .padding(.horizontal, 14)
+              .frame(minHeight: 34)
+              .background { if isSelected { Capsule().fill(Color.white) } }
+              .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier("bookmarks.folder")
+            .id(folder.id)
+          }
+        }
+        .padding(3)
+        .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+        .padding(.horizontal, 16)
+      }
+      .scrollClipDisabled()
+      .sensoryFeedback(.selection, trigger: selected)
+      .onAppear { if let selected { proxy.scrollTo(selected, anchor: .center) } }
+    }
   }
 }
 

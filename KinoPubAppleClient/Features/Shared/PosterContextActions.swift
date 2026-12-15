@@ -1,64 +1,18 @@
 //
-//  BookmarkView.swift
+//  PosterContextActions.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 6.08.2023.
-//
 
-import Foundation
 import SwiftUI
 import KinoPubUI
 import KinoPubBackend
 
-struct BookmarkView: View {
-  @Environment(NavigationState.self) var navigationState: NavigationState
-  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
-  @Environment(NetworkMonitor.self) var network: NetworkMonitor
-  
-  @State private var modelHolder: LazyModel<BookmarkModel>
-  private var model: BookmarkModel { modelHolder.value }
-  @Environment(\.appContext) var appContext
-
-  init(model: @autoclosure @escaping () -> BookmarkModel) {
-    _modelHolder = State(wrappedValue: LazyModel(model))
-  }
-
-  var body: some View {
-    @Bindable var errorHandler = errorHandler
-    Group {
-      if model.loadFailed {
-        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { model.refresh() }
-          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.refresh() }
-      } else if model.isLoaded && model.items.isEmpty {
-        emptyView
-      } else {
-        listView
-      }
-    }
-    .navigationTitle(model.bookmark.title)
-    .background(Color.KinoPub.background)
-    .task {
-      await model.fetchItems()
-    }
-    .handleError(state: $errorHandler.state)
-  }
-
-  var emptyView: some View {
-    ContentUnavailableView("This folder is empty", systemImage: "folder")
-  }
-
-  var listView: some View {
-    @Bindable var model = model
-    return ContentItemsListView(items: $model.items, onLoadMoreContent: { _ in
-    }, onRefresh: {
-      await model.refresh()
-    }, navigationLinkProvider: { item in
-      AppRoute.details(item)
-    })
-    .standardPosterContextActions(contentService: appContext.contentService,
-                                  onBookmarksChanged: { Task { await model.fetchItems() } }) { item in
-      navigationState.bookmarksRoutes.append(.details(item))
-    }
+/// Server folder names ("Movies", "Series") come in English; known ones are localized, custom ones stay as typed.
+enum BookmarkFolderTitle {
+  static func localized(_ serverTitle: String) -> String {
+    let key = "Bookmark_Folder_\(serverTitle)"
+    let localized = NSLocalizedString(key, comment: "")
+    return localized == key ? serverTitle : localized
   }
 }
 

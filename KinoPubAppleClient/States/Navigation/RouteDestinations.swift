@@ -56,10 +56,6 @@ extension View {
         RouteDestinations.pushedPlayer(target.item, watchMode: .media, appContext: appContext)
       case .trailerPlayer(let target):
         RouteDestinations.pushedPlayer(target.item, watchMode: .trailer, appContext: appContext)
-      case .bookmark(let bookmark):
-        BookmarkView(model: BookmarkModel(bookmark: bookmark,
-                                          itemsService: appContext.contentService,
-                                          errorHandler: errorHandler))
       case .collections:
         CollectionsView(model: CollectionsModel(content: appContext.contentService))
       case .collection(let collection):

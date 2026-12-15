@@ -10,6 +10,7 @@
 #if DEBUG
 import Foundation
 import KinoPubBackend
+import KinoPubKit
 
 enum DesignFixtures {
 
@@ -117,6 +118,55 @@ enum DesignFixtures {
           let decoded = try? JSONDecoder().decode([Season].self, from: data) else { return item }
     item.seasons = decoded
     return item
+  }
+
+  /// Bookmark folders of the Bookmarks tab (the same as on a title page, and an empty one).
+  static func bookmarks() -> [Bookmark]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let folders: [(Int, String)] = [(1, "Смотрю"), (2, "Избранное"), (3, "На выходные"), (4, "Пусто")]
+    let json: [[String: Any]] = folders.map { id, title in
+      ["id": id, "title": title, "views": 0, "count": "\(bookmarkItems(folderId: id)?.count ?? 0)",
+       "created": 1_700_000_000, "updated": 1_700_000_000]
+    }
+    guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+    return try? JSONDecoder().decode([Bookmark].self, from: data)
+  }
+
+  /// Titles of a seeded bookmark folder.
+  static func bookmarkItems(folderId: Int) -> [MediaItem]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let items = makeItems()
+    switch folderId {
+    case 1: return Array(items.prefix(9))
+    case 2: return Array(items.suffix(4))
+    case 3: return Array(items[2...3])
+    default: return []
+    }
+  }
+
+  /// Finished downloads for the Downloads tab (nothing on disk: the rows are only to be looked at).
+  static func downloads() -> [DownloadedFileInfo<DownloadMeta>]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let items = makeItems()
+    func entry(_ item: MediaItem, season: Int? = nil, episode: Int? = nil, title: String? = nil, size: Int64) -> DownloadedFileInfo<DownloadMeta> {
+      let label = season.map { " S\($0)E\(episode ?? 0)" } ?? ""
+      let meta = DownloadMeta(id: item.id, files: [], originalTitle: item.originalTitle + label,
+                              localizedTitle: item.localizedTitle + label, imageUrl: item.posters.medium,
+                              metadata: WatchingMetadata(id: item.id * 100 + (episode ?? 0), video: episode, season: season),
+                              showTitle: season == nil ? nil : item.localizedTitle, episodeTitle: title)
+      return DownloadedFileInfo(originalURL: URL(string: "https://example.invalid/\(meta.downloadID)")!,
+                                localFilename: meta.downloadID, downloadDate: Date(timeIntervalSince1970: 1_765_000_000),
+                                metadata: meta, sizeOnDisk: size)
+    }
+    let boys = items[1], office = items[3], beast = items[7], odyssey = items[2], wicker = items[8]
+    return [entry(boys, season: 2, episode: 1, title: "Прибытие", size: 2_100_000_000),
+            entry(boys, season: 2, episode: 2, title: "Туман", size: 2_200_000_000),
+            entry(boys, season: 2, episode: 3, title: "Старый маяк", size: 2_100_000_000),
+            entry(beast, size: 2_100_000_000),
+            entry(office, season: 1, episode: 1, size: 600_000_000),
+            entry(office, season: 1, episode: 2, size: 620_000_000),
+            entry(odyssey, size: 1_900_000_000),
+            entry(wicker, size: 1_700_000_000)]
   }
 
   /// «Похожее» of a seeded title page: the other seeded titles.

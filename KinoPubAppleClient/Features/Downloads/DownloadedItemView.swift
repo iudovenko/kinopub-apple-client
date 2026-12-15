@@ -13,6 +13,7 @@ import KinoPubUI
 /// the download is running), so the Downloads tab still shows it offline.
 private struct DownloadPoster: View {
   let url: String
+  var size = CGSize(width: 52, height: 78)
 
   var body: some View {
     // Offline, a medium / big copy of the same poster seen on the title page is better than a blank tile.
@@ -31,7 +32,7 @@ private struct DownloadPoster: View {
           }
       }
     }
-    .frame(width: PosterStyle.Size.small.width, height: PosterStyle.Size.small.height)
+    .frame(width: size.width, height: size.height)
     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     .accessibilityHidden(true)
   }
@@ -48,36 +49,39 @@ struct DownloadedItemView: View {
   var sizeOnDisk: Int64?
 
   var body: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: 14) {
       DownloadPoster(url: mediaItem.imageUrl)
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 3) {
         Text(mediaItem.groupTitle)
           .lineLimit(2)
-          .font(.subheadline.weight(.semibold))
+          .font(.headline)
           .foregroundStyle(Color.KinoPub.text)
-        if let episode = mediaItem.episodeLabel() {
-          Text(episode)
-            .lineLimit(2)
-            .font(.caption)
-            .foregroundStyle(Color.KinoPub.subtitle)
-            .accessibilityLabel(mediaItem.episodeLabel(spoken: true) ?? episode)
-        } else if mediaItem.originalTitle != mediaItem.localizedTitle {
-          // The localized and original titles are often identical - do not repeat them.
-          Text(mediaItem.originalTitle)
-            .lineLimit(1)
-            .font(.caption)
-            .foregroundStyle(Color.KinoPub.subtitle)
-        }
-        if let sizeOnDisk, sizeOnDisk > 0 {
-          Text(formatBytes(sizeOnDisk))
-            .font(.caption)
-            .foregroundStyle(Color.KinoPub.subtitle)
-        }
+        // «Фильм · 2,1 ГБ» or «С2 · Э4 · 600 МБ».
+        Text(summary)
+          .lineLimit(2)
+          .font(.subheadline)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .accessibilityLabel(spokenSummary)
       }
       Spacer(minLength: 0)
+      Image(systemName: "chevron.right")
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .accessibilityHidden(true)
     }
-    .padding(.vertical, 6)
     .accessibilityElement(children: .combine)
+  }
+}
+
+extension DownloadedItemView {
+  private var summary: String {
+    [mediaItem.episodeLabel() ?? String(localized: "MediaType_One_movie").capitalized(with: .current),
+     sizeOnDisk.flatMap { $0 > 0 ? formatBytes($0) : nil }].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  private var spokenSummary: String {
+    [mediaItem.episodeLabel(spoken: true) ?? String(localized: "MediaType_One_movie"),
+     sizeOnDisk.flatMap { $0 > 0 ? formatBytes($0) : nil }].compactMap { $0 }.joined(separator: ", ")
   }
 }
 
@@ -87,20 +91,19 @@ struct DownloadedShowRow: View {
   let group: DownloadShowGroup<DownloadMeta>
 
   var body: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: 14) {
       DownloadPoster(url: group.episodes.first?.metadata.imageUrl ?? "")
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 3) {
         Text(group.title)
           .lineLimit(2)
-          .font(.subheadline.weight(.semibold))
+          .font(.headline)
           .foregroundStyle(Color.KinoPub.text)
         Text(summary)
-          .font(.caption)
+          .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
       }
       Spacer(minLength: 0)
     }
-    .padding(.vertical, 6)
     .accessibilityElement(children: .combine)
   }
 
@@ -119,9 +122,11 @@ struct DownloadedEpisodeRow: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: "play.circle")
-        .font(.title3)
-        .foregroundStyle(Color.KinoPub.accent)
+      Image(systemName: "play.fill")
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: 28, height: 28)
+        .background(Color.white.opacity(0.1), in: Circle())
         .accessibilityHidden(true)
       Text(item.metadata.episodeLabel(includeSeason: includeSeason) ?? item.metadata.localizedTitle)
         .lineLimit(2)
@@ -140,20 +145,45 @@ struct DownloadedEpisodeRow: View {
   }
 }
 
-/// "KinoPub uses X · Y free on this device" with a thin bar: ours (accent), other data (gray), free (track).
+/// "KinoPub uses X · Y free on this device" with a thin bar: ours (white), other data (gray), free (track).
 struct DownloadsStorageHeader: View {
 
   let summary: DownloadStorageSummary
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(caption)
-        .font(.footnote)
-        .foregroundStyle(summary.isLowOnSpace ? Color.orange : Color.KinoPub.subtitle)
+      // As in the mockup: the bar, then the words beside it (under it when narrow).
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 12) {
+          bar.frame(width: 260)
+          captionText.lineLimit(1)
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          captionText
+          bar
+        }
+      }
+      if summary.isLowOnSpace {
+        Label("Downloads_LowSpace", systemImage: "exclamationmark.triangle.fill")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(Color.orange)
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private var captionText: some View {
+    Text(caption)
+      .font(.footnote)
+      .foregroundStyle(summary.isLowOnSpace ? Color.orange : Color.KinoPub.subtitle)
+  }
+
+  @ViewBuilder
+  private var bar: some View {
       if let app = summary.appFraction, let other = summary.otherFraction {
         GeometryReader { proxy in
           HStack(spacing: 0) {
-            Rectangle().fill(Color.KinoPub.accent)
+            Rectangle().fill(Color.white)
               .frame(width: proxy.size.width * app)
             Rectangle().fill(Color.secondary.opacity(0.45))
               .frame(width: proxy.size.width * other)
@@ -166,14 +196,6 @@ struct DownloadsStorageHeader: View {
         .frame(height: 6)
         .accessibilityHidden(true)
       }
-      if summary.isLowOnSpace {
-        Label("Downloads_LowSpace", systemImage: "exclamationmark.triangle.fill")
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(Color.orange)
-      }
-    }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
   }
 
   private var caption: String {
@@ -195,19 +217,22 @@ struct ActiveDownloadRow: View {
   let onCancel: () -> Void
 
   var body: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: 14) {
       DownloadPoster(url: download.metadata.imageUrl)
-      VStack(alignment: .leading, spacing: 4) {
-        Text(download.metadata.groupTitle)
-          .lineLimit(2)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.text)
-        if let episode = download.metadata.episodeLabel() {
-          Text(episode)
+      VStack(alignment: .leading, spacing: 5) {
+        // «Пацаны  С2 · Э5 · Шторм» on one line.
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(download.metadata.groupTitle)
             .lineLimit(1)
-            .font(.caption)
-            .foregroundStyle(Color.KinoPub.subtitle)
-            .accessibilityLabel(download.metadata.episodeLabel(spoken: true) ?? episode)
+            .font(.headline)
+            .foregroundStyle(Color.KinoPub.text)
+          if let episode = download.metadata.episodeLabel() {
+            Text(episode)
+              .lineLimit(1)
+              .font(.subheadline)
+              .foregroundStyle(Color.KinoPub.subtitle)
+              .accessibilityLabel(download.metadata.episodeLabel(spoken: true) ?? episode)
+          }
         }
         if download.state != .failed {
           ProgressView(value: Double(download.progress))
@@ -225,27 +250,30 @@ struct ActiveDownloadRow: View {
       }
       .accessibilityElement(children: .combine)
       Spacer(minLength: 8)
-      HStack(spacing: 4) {
+      HStack(spacing: 10) {
         Button(action: onToggle) {
           Image(systemName: toggleIcon)
-            .font(.title2)
+            .font(.footnote.weight(.bold))
+            .frame(width: 40, height: 40)
+            .glassEffect(.regular.interactive(), in: Circle())
             .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
+            .contentShape(Circle())
         }
-        .tint(Color.KinoPub.accent)
         .accessibilityLabel(Text(toggleLabel))
         Button(action: onCancel) {
-          Image(systemName: "xmark.circle")
-            .font(.title2)
+          Image(systemName: "xmark")
+            .font(.footnote.weight(.bold))
+            .frame(width: 40, height: 40)
+            .glassEffect(.regular.interactive(), in: Circle())
             .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
+            .contentShape(Circle())
         }
-        .tint(.secondary)
         .accessibilityLabel(Text("Download_Cancel"))
       }
       .buttonStyle(.borderless)
+      .tint(Color.KinoPub.text)
+      .foregroundStyle(Color.KinoPub.text)
     }
-    .padding(.vertical, 6)
   }
 
   private var waiting: Bool {
@@ -279,9 +307,9 @@ struct ActiveDownloadRow: View {
 
   private var toggleIcon: String {
     switch download.state {
-    case .inProgress, .queued: return "pause.circle.fill"
-    case .failed: return "arrow.clockwise.circle.fill"
-    default: return "play.circle.fill"
+    case .inProgress, .queued: return "pause.fill"
+    case .failed: return "arrow.clockwise"
+    default: return "play.fill"
     }
   }
 

@@ -83,7 +83,7 @@ struct DownloadsView: View {
             if !isEditing { selection = [] }
           }
         } label: {
-          Text(isEditing ? "Downloads_DoneEditing" : "Downloads_Edit")
+          Text(isEditing ? "Downloads_DoneEditing" : "Downloads_Select")
         }
       }
     }
@@ -115,7 +115,7 @@ struct DownloadsView: View {
         Label("Downloads_WiFiOnly", systemImage: "wifi")
       }
     } label: {
-      Label("Downloads_Options", systemImage: "ellipsis.circle")
+      Label("Downloads_Options", systemImage: "ellipsis")
     }
   }
 
@@ -136,7 +136,8 @@ struct DownloadsView: View {
       activeDownloadsList
       downloadedFilesList
     }
-    .listStyle(.inset)
+    .listStyle(.plain)
+    .listRowSpacing(10)
     .scrollContentBackground(.hidden)
     .background(Color.KinoPub.background)
     .environment(\.editMode, $editMode)
@@ -149,6 +150,9 @@ struct DownloadsView: View {
       Section {
         DownloadsStorageHeader(summary: summary)
           .selectionDisabled()
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
       }
     }
   }
@@ -162,12 +166,23 @@ struct DownloadsView: View {
                           onToggle: { catalog.toggle(download: download) },
                           onCancel: { catalog.cancel(download: download) })
           .tag(download.id)
+          .modifier(DownloadCardRow())
       }
       .onDelete(perform: { indexSet in
         catalog.deleteActiveDownload(at: indexSet)
       })
     } header: {
-      if !catalog.activeDownloads.isEmpty { Text("Downloads_Active") }
+      if !catalog.activeDownloads.isEmpty {
+        HStack(alignment: .firstTextBaseline) {
+          sectionTitle("Downloads_Active")
+          Spacer()
+          if catalog.isWiFiOnly {
+            Text("Downloads_WiFiOnly")
+              .font(.footnote)
+              .foregroundStyle(Color.KinoPub.subtitle)
+          }
+        }
+      }
     }
   }
 
@@ -182,8 +197,16 @@ struct DownloadsView: View {
         }
       }
     } header: {
-      if !catalog.downloadedItems.isEmpty { Text("Downloads_Done") }
+      if !catalog.downloadedItems.isEmpty { sectionTitle("Downloads_Done") }
     }
+  }
+
+  private func sectionTitle(_ key: LocalizedStringKey) -> some View {
+    Text(key)
+      .font(.title3.weight(.bold))
+      .foregroundStyle(Color.KinoPub.text)
+      .textCase(nil)
+      .accessibilityAddTraits(.isHeader)
   }
 
   private func singleRow(_ fileInfo: DownloadedFileInfo<DownloadMeta>) -> some View {
@@ -192,6 +215,7 @@ struct DownloadsView: View {
     }
     .accessibilityIdentifier("downloads.single")
     .tag(fileInfo.localFilename)
+    .modifier(DownloadCardRow())
     .swipeActions(edge: .trailing) {
       deleteButton { confirmDelete(fileInfo) }
     }
@@ -229,6 +253,7 @@ struct DownloadsView: View {
     .swipeActions(edge: .trailing) {
       deleteButton { confirmDelete(group) }
     }
+    .modifier(DownloadCardRow())
   }
 
   private func deleteButton(_ action: @escaping () -> Void) -> some View {
@@ -265,10 +290,26 @@ struct DownloadsView: View {
           .foregroundStyle(Color.black)
       }
       .buttonStyle(.borderedProminent)
-      .tint(Color.KinoPub.accent)
+      .tint(Color.white)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.KinoPub.background)
+  }
+}
+
+/// A row of the Downloads list as a card (as in the mockup), the list itself plain on black.
+private struct DownloadCardRow: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .padding(.vertical, 8)
+      .listRowSeparator(.hidden)
+      .listRowInsets(EdgeInsets(top: 0, leading: 30, bottom: 0, trailing: 30))
+      .listRowBackground(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .fill(Color.white.opacity(0.06))
+          .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+          .padding(.horizontal, 20)
+      )
   }
 }
 

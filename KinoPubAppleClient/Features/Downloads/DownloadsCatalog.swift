@@ -83,6 +83,16 @@ class DownloadsCatalog {
   var canResumeAll: Bool { activeDownloads.contains { $0.state == .paused || $0.state == .failed } }
 
   func refresh() {
+    #if DEBUG
+    if let fixture = DesignFixtures.downloads() {
+      downloadedItems = fixture
+      activeDownloads = []
+      usedBytes = fixture.reduce(0) { $0 + ($1.sizeOnDisk ?? 0) }
+      availableBytes = 41_000_000_000
+      totalCapacity = 128_000_000_000
+      return
+    }
+    #endif
     let previousIDs = Set(activeDownloads.map(\.id))
     downloadedItems = downloadsDatabase.readData() ?? []
     activeDownloads = downloadManager.activeDownloads.values.sorted { $0.id < $1.id }
