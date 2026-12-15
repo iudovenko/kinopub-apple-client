@@ -59,4 +59,18 @@ final class DesignFixtureTests: KinoPubUITestCase {
       XCTAssertFalse(bar.exists, "На iPad плашки быть не должно")
     }
   }
+
+  /// «All ›» of the personal picks on Home opens the grid of every recommended title.
+  func testRecommendationsSeeAllOpensTheGrid() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let all = element("main.reco.all", in: app)
+    var swipes = 0
+    while !all.exists && swipes < 6 { app.swipeUp(); swipes += 1 }
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›» у «Вам может понравиться»")
+    all.tap()
+    XCTAssertTrue(element("recoList", in: app).waitForExistence(timeout: uiTimeout), "Список рекомендаций не открылся")
+    XCTAssertTrue(element("recoList.card", in: app).waitForExistence(timeout: uiTimeout), "В списке нет карточек")
+    XCTAssertTrue(element("recoList.kind", in: app).exists, "Нет переключателя Все / Фильмы / Сериалы")
+  }
 }

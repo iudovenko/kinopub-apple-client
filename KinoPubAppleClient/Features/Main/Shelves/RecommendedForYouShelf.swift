@@ -35,7 +35,7 @@ struct RecommendedForYouShelf: View {
         .transition(.opacity)
       } else if !store.shelves.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          ShelfHeader(title: "Reco_Main_Title")
+          ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all")
           Picker("Reco_Main_Title", selection: $kind) {
             Text("Reco_Kind_All").tag(ContentKind.all)
             Text("Reco_Kind_Movies").tag(ContentKind.movies)
@@ -70,5 +70,46 @@ struct RecommendedForYouShelf: View {
     let kind: ContentKind
     let ready: Bool
     let hasProfile: Bool
+  }
+}
+
+/// «All ›» of the personal picks: every recommended title in a grid, with the same All / Movies / Series switch.
+struct RecommendationsListView: View {
+  private var store = RecommendationsStore.shared
+  @AppStorage("mainRecoKind") private var kind: ContentKind = .all
+  private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)]
+
+  var body: some View {
+    ScrollView {
+      Picker("Reco_Main_Title", selection: $kind) {
+        Text("Reco_Kind_All").tag(ContentKind.all)
+        Text("Reco_Kind_Movies").tag(ContentKind.movies)
+        Text("Reco_Kind_Series").tag(ContentKind.series)
+      }
+      .pickerStyle(.segmented)
+      .padding(.horizontal, 16)
+      .padding(.top, 8)
+      .accessibilityIdentifier("recoList.kind")
+      let items = store.items(kind: kind)
+      if items.isEmpty {
+        Text("Reco_Nothing")
+          .font(.subheadline)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .padding(.vertical, 40)
+      } else {
+        LazyVGrid(columns: columns, spacing: 18) {
+          ForEach(items) { item in
+            NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("recoList.card")
+          }
+        }
+        .padding(16)
+      }
+    }
+    .background(Color.KinoPub.background)
+    .navigationTitle("Reco_Main_Title")
+    .navigationBarTitleDisplayMode(.inline)
+    .accessibilityIdentifier("recoList")
   }
 }

@@ -22,6 +22,7 @@ enum DesignFixtures {
       // server would otherwise keep them, since an unreachable server never replaces a snapshot).
       if UserDefaults.standard.bool(forKey: seededKey) {
         SnapshotCache<[String]>.clearAll()
+        RecommendationsStore.wipeDiskCache()
         UserDefaults.standard.removeObject(forKey: seededKey)
       }
       return
@@ -31,6 +32,9 @@ enum DesignFixtures {
     let items = makeItems()
     let week: TimeInterval = 7 * 24 * 3600
     SnapshotCache<[MediaItem]>(name: "discover.hot", maxAge: week).save(Array(items[0..<8]), accountKey: account)
+    let picks = RecommendationShelf(id: "fixture.taste", kind: .taste(genres: ["Драма", "Детектив"]),
+                                    items: Array((items[2..<12] + items[0..<2])))
+    RecommendationsCache<RecommendationShelf>(storage: FileRecommendationsCacheStorage()).save([picks], accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.fresh", maxAge: week).save(Array(items[4..<12]), accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.popular", maxAge: week).save(Array(items[2..<10].reversed()), accountKey: account)
     let collections = ["Лучшие детективы", "Фантастика без спойлеров", "Сериалы на выходные", "Кино 90-х", "Тихие драмы"]
