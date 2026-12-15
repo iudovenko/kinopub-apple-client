@@ -81,6 +81,36 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(inProgress.isHittable, "Серия для продолжения не на экране")
   }
 
+  /// The player of an episode has «Episodes»: a panel with the show's episodes, the playing one marked, and a
+  /// link to the show. Nothing is picked (a pick would store a position); «Done» closes the panel.
+  func testPlayerEpisodesPanel() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let open = element("player.episodes.open", in: app)
+    if !open.waitForExistence(timeout: uiTimeout) {
+      // The controls hide during playback: a tap on the video brings them back.
+      element("player.container", in: app).tap()
+    }
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В плеере нет кнопки «Серии»")
+    open.tap()
+    XCTAssertTrue(element("player.episodes", in: app).waitForExistence(timeout: uiTimeout), "Панель серий не открылась")
+    let rows = app.descendants(matching: .any).matching(identifier: "episode.card")
+    XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: networkTimeout), "В панели нет серий")
+    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Страница сериала'")).firstMatch.exists,
+                  "Нет ссылки «Страница сериала»")
+    if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+      try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/episodes-panel.png"))
+    }
+    element("player.episodes.done", in: app).tap()
+    XCTAssertTrue(element("player.episodes", in: app).waitForNonExistence(timeout: uiTimeout), "Панель не закрылась")
+  }
+
   /// «All ›» of the personal picks on Home opens the grid of every recommended title.
   func testRecommendationsSeeAllOpensTheGrid() throws {
     XCUIDevice.shared.orientation = .portrait

@@ -21,6 +21,10 @@ struct EpisodeCardView: View {
   var isRow = false
   /// Outlined with the accent: the episode to continue, when the page was opened to pick another one.
   var isHighlighted = false
+  /// Row thumbnail width (the player's «Episodes» panel is narrower than the title page).
+  var rowThumbnailWidth: CGFloat = 140
+  /// The player's panel: this episode is the one playing.
+  var isPlaying = false
 
   private var progress: Double? {
     guard state.inProgress else { return nil }
@@ -51,7 +55,7 @@ struct EpisodeCardView: View {
 
   /// "52 min · 24 min left" under the row title.
   private var rowCaption: String {
-    [durationText, leftText].compactMap { $0 }.joined(separator: " · ")
+    [isPlaying ? String(localized: "Player_NowPlaying") : durationText, leftText].compactMap { $0 }.joined(separator: " · ")
   }
 
   var body: some View {
@@ -68,7 +72,7 @@ struct EpisodeCardView: View {
 
   private var row: some View {
     HStack(alignment: .center, spacing: 14) {
-      thumbnail.frame(width: 140)
+      thumbnail.frame(width: rowThumbnailWidth)
       VStack(alignment: .leading, spacing: 4) {
         Text(verbatim: episode.title.isEmpty ? MediaItemDescriptionCard.title(of: episode)
                                              : "\(episode.number). \(episode.title)")
@@ -79,7 +83,7 @@ struct EpisodeCardView: View {
         if !rowCaption.isEmpty {
           Text(rowCaption)
             .font(.subheadline)
-            .foregroundStyle(state.inProgress ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+            .foregroundStyle(state.inProgress || isPlaying ? Color.KinoPub.accent : Color.KinoPub.subtitle)
             .lineLimit(2)
         }
       }

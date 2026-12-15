@@ -327,7 +327,8 @@ struct ContinueWatchingView: View {
         }
         .overlay(alignment: .bottom) {
           // Keeps the caption readable over bright frames.
-          LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: .black.opacity(0.8), location: 1)],
+          LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: .black.opacity(0.75), location: 0.85),
+                                 .init(color: .black.opacity(0.85), location: 1)],
                          startPoint: .top, endPoint: .bottom)
         }
         .overlay(alignment: .bottomLeading) {
@@ -337,8 +338,8 @@ struct ContinueWatchingView: View {
               .foregroundStyle(.white)
               .lineLimit(1)
             Text(subtitle(item))
-              .font(.footnote)
-              .foregroundStyle(.white.opacity(0.8))
+              .font(.subheadline.weight(.medium))
+              .foregroundStyle(.white.opacity(0.85))
               .lineLimit(1)
           }
           .padding(.horizontal, 16)

@@ -177,16 +177,52 @@ extension PlayerManager {
     let service = contentService
     Task { @MainActor [weak self] in
       do {
-        let item = try await service.fetchDetails(for: "\(show)").item
+        let item: MediaItem
+        #if DEBUG
+        if let fixture = DesignFixtures.details(id: show) { item = fixture } else {
+          item = try await service.fetchDetails(for: "\(show)").item
+        }
+        #else
+        item = try await service.fetchDetails(for: "\(show)").item
+        #endif
         guard let self else { return }
         self.catalogEpisodes = Self.chainedEpisodes(of: item)
+        self.catalogTitle = item.title
         self.resolveUpNext()
       } catch {
         // Offline or a server hiccup: tried again on the next episode switch or when the connection is back.
         Logger.app.error("Failed to load the show for the next episode: \(error)")
         self?.catalogRequested = false
+        self?.catalogFailed = true
       }
     }
+  }
+
+  // MARK: - Episodes panel
+
+  /// Show id of the playing episode (streamed or downloaded); `nil` for movies and trailers.
+  var showId: Int? { watchMode == .media ? Self.showPosition(of: playItem)?.show : nil }
+
+  /// Season / episode now playing.
+  var currentEpisodePosition: EpisodePosition? { Self.showPosition(of: playItem)?.position }
+
+  /// The «Episodes» panel needs every episode of the show: an episode opened from the title page only links forward.
+  func loadEpisodesForPanel() {
+    guard let show = showId else { return }
+    catalogFailed = false
+    loadCatalogIfNeeded(show: show)
+  }
+
+  /// Picked in the «Episodes» panel: stores where the current one stopped, then plays the picked one in the same
+  /// player (it resumes at its own saved position).
+  func switchToEpisode(_ episode: Episode) {
+    guard watchMode == .media, !stopped else { return }
+    if let current = currentEpisodePosition, episode.seasonNumber == current.season, episode.number == current.episode {
+      player.play()
+      return
+    }
+    saveCurrentPosition()
+    advance(to: episode)
   }
 
   /// All episodes of `item` in playback order (across seasons), linked through `nextEpisode`.

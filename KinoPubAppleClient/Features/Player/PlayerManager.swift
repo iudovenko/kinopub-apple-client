@@ -121,7 +121,11 @@ class PlayerManager: ObservableObject {
   /// The episode that really follows in the catalog: its downloaded copy if there is one, otherwise the stream.
   var catalogNext: UpNext?
   /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
-  var catalogEpisodes: [Episode]?
+  @Published var catalogEpisodes: [Episode]?
+  /// The show's title, from the same request (the «Episodes» panel header).
+  @Published var catalogTitle: String?
+  /// The show could not be fetched: the «Episodes» panel offers Retry.
+  @Published var catalogFailed = false
   var catalogRequested = false
   /// Playhead position when the end card was triggered.
   var endedAt: TimeInterval?

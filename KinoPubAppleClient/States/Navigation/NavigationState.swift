@@ -59,6 +59,17 @@ class NavigationState {
   /// (`onAppear` does not fire when a cover goes away).
   private(set) var playerDismissals = 0
 
+  /// Pushes `route` onto the stack of the tab on screen.
+  func push(_ route: AppRoute) {
+    switch selectedTab {
+    case .main, .tv: mainRoutes.append(route)
+    case .search: searchRoutes.append(route)
+    case .bookmarks: bookmarksRoutes.append(route)
+    case .downloads: downloadsRoutes.append(route)
+    case .profile: profileRoutes.append(route)
+    }
+  }
+
   func playerDidDismiss() {
     playerDismissals += 1
   }

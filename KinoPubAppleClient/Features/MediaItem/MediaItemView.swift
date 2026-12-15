@@ -165,20 +165,14 @@ struct MediaItemView: View {
 
   private static let episodesAnchor = "mediaItem.episodes"
 
-  /// «Choose another episode»: once the episodes are on the page, bring them up. On the iPad the up-next row
-  /// goes to the middle of the screen; on a phone the shelf (already at the up-next card) to the top.
+  /// «Choose another episode»: once the episodes are on the page, bring their header up under the navigation bar
+  /// (the season shown is the up-next one; on a phone its shelf already starts at that card).
   private func focusEpisodesIfNeeded(_ proxy: ScrollViewProxy) async {
     guard focusEpisodes, !episodesFocused, itemModel.itemLoaded, itemModel.hasSeasons else { return }
     episodesFocused = true
     // Let the shelf lay out first.
     try? await Task.sleep(for: .milliseconds(350))
-    withAnimation(.snappy) {
-      if isRegular, !isPhoneLandscape, let next = itemModel.upNext {
-        proxy.scrollTo(next.id, anchor: .center)
-      } else {
-        proxy.scrollTo(Self.episodesAnchor, anchor: .top)
-      }
-    }
+    withAnimation(.snappy) { proxy.scrollTo(Self.episodesAnchor, anchor: .top) }
   }
 
   // MARK: - Headers

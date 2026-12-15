@@ -53,7 +53,9 @@ struct MediaItemEpisodesShelf: View {
     }
     .task {
       guard highlightUpNext, let next = model.upNext else { return }
-      highlighted = next.id
+      // After the page has scrolled to the episodes, so the outline is seen.
+      try? await Task.sleep(for: .milliseconds(900))
+      withAnimation(.easeIn(duration: 0.2)) { highlighted = next.id }
       try? await Task.sleep(for: .seconds(2))
       withAnimation(.easeOut(duration: 0.6)) { highlighted = nil }
     }

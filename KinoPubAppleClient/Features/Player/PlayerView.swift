@@ -23,6 +23,10 @@ struct PlayerView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
   @Environment(NavigationState.self) var navigationState: NavigationState
+  /// The «Episodes» panel is open (the video is paused under it).
+  @State private var showsEpisodes = false
+  /// Playing when the panel opened: closing it without a pick resumes.
+  @State private var wasPlayingBeforeEpisodes = false
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())
@@ -47,7 +51,9 @@ struct PlayerView: View {
       statusOverlay
       bottomOverlays
       gestureHUDOverlay
+      episodesPanelOverlay
     }
+    .animation(.spring(duration: 0.35), value: showsEpisodes)
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
     .animation(.spring(duration: 0.35), value: playerManager.introSkipOffered)
     .animation(.spring(duration: 0.35), value: playerManager.nextEpisodeOffer == nil)
@@ -177,6 +183,7 @@ struct PlayerView: View {
   var topTrailingControls: some View {
     GlassEffectContainer(spacing: 12) {
       HStack(spacing: 12) {
+        episodesButton
         // Autoplay sits leftmost: on the right it ran into AVKit's own buttons.
         autoplayButton
         sleepTimerMenu
@@ -187,6 +194,68 @@ struct PlayerView: View {
     .padding(.trailing, 16)
     .padding(.top, 12)
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// «Episodes»: series only; opens the panel at the right edge and pauses the video under it.
+  @ViewBuilder
+  var episodesButton: some View {
+    if playerManager.showId != nil {
+      Button { openEpisodes() } label: {
+        Label("Player_Episodes", systemImage: "list.bullet")
+          .font(.subheadline.weight(.semibold))
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .frame(minHeight: 44)
+          .glassEffect(.regular.interactive(), in: .capsule)
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(.white)
+      .accessibilityIdentifier("player.episodes.open")
+    }
+  }
+
+  private func openEpisodes() {
+    wasPlayingBeforeEpisodes = playerManager.isPlaying
+    playerManager.player.pause()
+    showsEpisodes = true
+  }
+
+  private func closeEpisodes(resume: Bool) {
+    showsEpisodes = false
+    if resume, wasPlayingBeforeEpisodes { playerManager.player.play() }
+    controlsInteraction()
+  }
+
+  /// The panel plus a tap-catcher over the video that closes it.
+  @ViewBuilder
+  var episodesPanelOverlay: some View {
+    if showsEpisodes {
+      GeometryReader { proxy in
+        HStack(spacing: 0) {
+          Color.black.opacity(0.25)
+            .contentShape(Rectangle())
+            .onTapGesture { closeEpisodes(resume: true) }
+            .accessibilityHidden(true)
+          PlayerEpisodesPanel(manager: playerManager,
+                              onClose: { closeEpisodes(resume: false) },
+                              onOpenShow: { openShowPage() })
+            .frame(width: min(380, proxy.size.width * 0.9))
+            .gesture(DragGesture(minimumDistance: 30).onEnded { value in
+              if value.translation.width > 80 { closeEpisodes(resume: true) }
+            })
+        }
+      }
+      .ignoresSafeArea(edges: [.top, .bottom])
+      .transition(.move(edge: .trailing).combined(with: .opacity))
+    }
+  }
+
+  /// Closes the player (the position is stored on the way out) and opens the show at its episodes.
+  private func openShowPage() {
+    guard let show = playerManager.showId else { return }
+    showsEpisodes = false
+    navigationState.player = nil
+    navigationState.push(.episodes(show))
   }
 
   /// Sleep timer: fixed durations, "until the end of the episode / movie" and off.
