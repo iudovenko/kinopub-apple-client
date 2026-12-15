@@ -53,13 +53,14 @@ struct PosterShelf<Route: Hashable>: View {
       .scrollDisabled(isPlaceholder)
       .accessibilityHidden(isPlaceholder)
     }
-    .padding(.bottom, 12)
+    .padding(.bottom, 6)
   }
 
   private func poster(_ item: MediaItem) -> some View {
     ContentItemView(mediaItem: item)
       .containerRelativeFrame(.horizontal) { length, _ in
-        min(max(length / (sizeClass == .compact ? 2.8 : 5.2), 130), 220)
+        // As in the mockup: about eight 104 pt posters across an iPad, three on a phone.
+        sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 104
       }
   }
 }

@@ -48,7 +48,7 @@ public struct ErrorStateView: View {
       }
       .buttonStyle(.borderedProminent)
       .controlSize(.large)
-      .tint(Color.KinoPub.accent)
+      .tint(Color.white)
       .accessibilityIdentifier("\(identifier).retry")
       if let secondaryTitle, let secondaryAction {
         Button(action: secondaryAction) {
@@ -57,7 +57,7 @@ public struct ErrorStateView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
-        .tint(Color.KinoPub.accent)
+        .tint(Color.white)
       }
     }
     .padding(32)

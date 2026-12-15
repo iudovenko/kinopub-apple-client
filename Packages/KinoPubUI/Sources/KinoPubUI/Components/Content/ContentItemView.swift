@@ -12,21 +12,24 @@ import KinoPubBackend
 public struct ContentItemView: View {
 
   private var mediaItem: MediaItem
+  /// «фильм» / «сериал» under the title: on mixed shelves, not in a catalog of one kind.
+  private let showsKind: Bool
   @Environment(\.watchStatus) private var watchStatus
 
-  public init(mediaItem: MediaItem) {
+  public init(mediaItem: MediaItem, showsKind: Bool = true) {
     self.mediaItem = mediaItem
+    self.showsKind = showsKind
   }
 
   private var isSkeleton: Bool { mediaItem.skeleton ?? false }
   private var status: WatchStatus? { isSkeleton ? nil : watchStatus(mediaItem.id) }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: 5) {
       poster
       VStack(alignment: .leading, spacing: 2) {
         title
-        subtitle
+        if showsKind { kind }
       }
     }
     .contentShape(Rectangle())
@@ -53,63 +56,33 @@ public struct ContentItemView: View {
           }
         }
       }
-      .overlay(alignment: .bottomLeading) {
-        if !isSkeleton {
-          ContentItemRatingView(imdbScore: mediaItem.imdbRating,
-                                kinopoiskScore: mediaItem.kinopoiskRating)
-            .padding(8)
-            .padding(.bottom, status?.progress == nil ? 0 : 4)
-        }
-      }
       .overlay {
         if let status { CardStatusOverlay(status: status) }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .overlay(
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-      )
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       .skeleton(enabled: isSkeleton,
                 size: CGSize(width: PosterStyle.Size.medium.width, height: PosterStyle.Size.medium.height))
   }
 
   var title: some View {
     Text(mediaItem.localizedTitle)
-      .lineLimit(1)
-      .font(.subheadline.weight(.semibold))
+      .lineLimit(2, reservesSpace: true)
+      .multilineTextAlignment(.leading)
+      .font(.system(size: 14, weight: .semibold))
       .foregroundStyle(Color.KinoPub.text)
       .skeleton(enabled: isSkeleton)
   }
 
-  /// Design C: the second line says where you are with the title in words ("Watched", "5 of 10 episodes watched",
-  /// "Watched 40%"); without marks the original title when it differs, else the year.
-  var subtitle: some View {
-    subtitleText
-      // The status already reaches VoiceOver as the card's value: do not read it twice.
-      .accessibilityHidden(showsStatusLine)
-      .lineLimit(1)
-      .font(.caption)
-      .foregroundStyle(Color.KinoPub.subtitle)
-      .skeleton(enabled: isSkeleton)
-  }
-
-  private var showsStatusLine: Bool {
-    guard let status else { return false }
-    return status.watched || status.episodesTotal != nil || status.progress != nil
-  }
-
-  private var subtitleText: Text {
-    if let status {
-      if status.watched { return Text("Card_Status_Watched") }
-      if let watched = status.episodesWatched, let total = status.episodesTotal {
-        return Text("Card_Status_EpisodesLine \(watched) \(total)")
-      }
-      if let progress = status.progress { return Text("Card_Status_Progress \(Int((progress * 100).rounded()))") }
+  /// The kind under the title: «фильм», «сериал»… (the marks on the poster and the VoiceOver value say the rest).
+  var kind: some View {
+    Group {
+      if let type = MediaType(rawValue: mediaItem.type) { Text(type.singularTitle) } else { Text(verbatim: " ") }
     }
-    if mediaItem.originalTitle != mediaItem.localizedTitle { return Text(mediaItem.originalTitle) }
-    return Text(mediaItem.year > 0 ? String(mediaItem.year) : " ")
+    .lineLimit(1)
+    .font(.system(size: 13))
+    .foregroundStyle(Color.KinoPub.subtitle)
+    .skeleton(enabled: isSkeleton)
   }
-
 }
 
 #Preview {

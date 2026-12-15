@@ -31,7 +31,7 @@ struct CollectionsShelfView: View {
       if loader.failed {
         ShelfRetryRow(title: "Shelf_Collections", identifier: "discover.collections.error") { retryCount += 1 }
       } else if loader.value == nil, loader.isLoading {
-        ShelfPlaceholder(identifier: "discover.collections.loading", height: 150)
+        ShelfPlaceholder(identifier: "discover.collections.loading", height: 100)
       } else if let collections = loader.value, !collections.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Collections", seeAll: .collections, seeAllIdentifier: "discover.collections.all")
@@ -39,9 +39,10 @@ struct CollectionsShelfView: View {
             LazyHStack(spacing: 14) {
               ForEach(collections) { collection in
                 NavigationLink(value: AppRoute.collection(collection)) {
-                  CollectionCard(collection: collection)
+                  CollectionRowCard(collection: collection)
                     .containerRelativeFrame(.horizontal) { length, _ in
-                      min(max(length / (sizeClass == .compact ? 1.6 : 3.5), 220), 340)
+                      // Three across an iPad (as in the mockup), one and a bit on a phone.
+                      sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3
                     }
                 }
                 .buttonStyle(.plain)
@@ -51,7 +52,7 @@ struct CollectionsShelfView: View {
           }
           .scrollClipDisabled()
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, 6)
         .accessibilityIdentifier("discover.collections")
       }
     }

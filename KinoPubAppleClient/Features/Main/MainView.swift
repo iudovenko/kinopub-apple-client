@@ -31,7 +31,7 @@ struct MainView: View {
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 8) {
+        LazyVStack(alignment: .leading, spacing: 14) {
           shelves
         }
         .padding(.vertical, 8)

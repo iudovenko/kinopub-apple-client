@@ -170,23 +170,23 @@ struct NewEpisodesShelf: View {
 
   private func card(_ entry: NewEpisodesEntry) -> some View {
     VStack(alignment: .leading, spacing: 6) {
-      ContentItemView(mediaItem: entry.item)
+      ContentItemView(mediaItem: entry.item, showsKind: false)
         .overlay(alignment: .topTrailing) {
           Text("+\(entry.summary.unwatched)")
             .font(.caption.weight(.bold))
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Color.KinoPub.accent, in: Capsule())
-            .foregroundStyle(.white)
+            .background(Color.white, in: Capsule())
+            .foregroundStyle(.black)
             .padding(6)
         }
       Text(NewEpisodesCaption.text(entry))
         .font(.footnote.weight(.semibold))
-        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)
         .lineLimit(1)
     }
     .containerRelativeFrame(.horizontal) { length, _ in
-      min(max(length / (sizeClass == .compact ? 2.8 : 5.2), 130), 220)
+      sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 104
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
@@ -244,7 +244,7 @@ struct NewEpisodesListView: View {
                 ContentItemView(mediaItem: entry.item)
                 Text(NewEpisodesCaption.text(entry))
                   .font(.footnote.weight(.semibold))
-                  .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.accent : Color.KinoPub.subtitle)
+                  .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)
                   .lineLimit(1)
               }
             }

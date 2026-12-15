@@ -40,7 +40,8 @@ struct TabsNavigationView: View {
     .onChange(of: showTVTab) { _, shown in
       if !shown, navigationState.selectedTab == .tv { navigationState.selectedTab = .main }
     }
-    .tint(Color.KinoPub.accent)
+    // White for buttons, links and what is selected; green stays on progress, ✓ and toggles (set where drawn).
+    .tint(Color.KinoPub.text)
     .tabBarMinimizeBehavior(.onScrollDown)
     // Content scrolling under the status bar, the floating tab bar or a back button fades into the black instead
     // of showing through: the soft edge effect is lost on a black background.

@@ -103,7 +103,7 @@ struct PagedItemsGridView<Header: View>: View {
   var errorIdentifier = "pagedItems.error"
   @ViewBuilder let header: () -> Header
 
-  private let columns = [GridItem(.adaptive(minimum: 130), spacing: 16, alignment: .top)]
+  private let columns = [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)]
 
   var body: some View {
     ScrollView {

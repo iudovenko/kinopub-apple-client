@@ -103,7 +103,9 @@ class KinoPubUITestCase: XCTestCase {
     guard movies.waitForExistence(timeout: uiTimeout) else { throw XCTSkip("Нет вкладки «Фильмы» в «Обзоре»") }
     movies.tap()
     let posters = app.buttons.matching(identifier: "search.result")
-    guard posters.firstMatch.waitForExistence(timeout: networkTimeout) else {
+    // Skeleton posters show while the page loads and have no context menu: the summary appears once it is loaded.
+    guard element("search.summary", in: app).waitForExistence(timeout: networkTimeout),
+          posters.firstMatch.waitForExistence(timeout: uiTimeout) else {
       throw XCTSkip("Каталог фильмов не загрузился за \(Int(networkTimeout)) с (бэкенд 502/504?)")
     }
     for _ in 0..<6 {

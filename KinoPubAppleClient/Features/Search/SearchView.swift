@@ -29,6 +29,7 @@ struct SearchView: View {
   @AppStorage("searchLayout") private var layout: SearchLayout = .grid
   @State private var searchPresented = false
   @State private var pickFailed = false
+  @State private var showFilters = false
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
   @State private var feedReloadToken = 0
 
@@ -48,22 +49,17 @@ struct SearchView: View {
           resultsView
         }
       }
+      // Attached above the feed / catalog switch: a criterion picked on «Всё» turns the feed into the movie catalog
+      // under the sheet, and a sheet attached lower would close with it.
+      .sheet(isPresented: $showFilters) {
+        CatalogFilterSheet(filter: $model.filter, genres: model.genres, countries: model.countries,
+                           hasQuery: model.mode == .search)
+      }
       .safeAreaBar(edge: .top, spacing: 0) {
-        VStack(spacing: 8) {
-          DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
-                          onSelect: { model.select(type: $0) })
-          // The other criteria; on «Всё» (the feed) a criterion picked here opens Movies.
-          CatalogFilterBar(filter: $model.filter, genres: model.genres, countries: model.countries,
-                           hasQuery: model.mode == .search, showsTypeChip: false)
-        }
-        .padding(.top, 4)
+        discoverBar
       }
       .background(Color.KinoPub.background)
       .navigationTitle("Tab_Discover")
-      // A large title would slide under the pinned filter bar (blurred, unreachable) next to the search field.
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
       .searchable(text: $model.query, isPresented: $searchPresented, prompt: Text("Search_Prompt"))
       .searchSuggestions { suggestions }
       .onSubmit(of: .search) { model.commitQuery() }
@@ -109,16 +105,86 @@ struct SearchView: View {
       .disabled(model.isPicking)
       .accessibilityIdentifier("discover.random")
     }
-    if model.mode != .feed {
-      ToolbarItem(placement: .topBarTrailing) {
-        Button {
-          layout = layout == .grid ? .list : .grid
-        } label: {
-          Label(layout == .grid ? "Search_Layout_List" : "Search_Layout_Grid",
-                systemImage: layout == .grid ? "list.bullet" : "square.grid.2x2")
+  }
+
+  // MARK: Type segments and filters
+
+  /// «Всё» and the kinds of content, with «Фильтры» pinned at the end.
+  private var discoverBar: some View {
+    HStack(spacing: 8) {
+      DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
+                      onSelect: { model.select(type: $0) })
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+                             startPoint: .leading, endPoint: .trailing))
+      filtersButton
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 6)
+  }
+
+  /// Opens every criterion but the type. On «Всё» a criterion picked there opens Movies (see `SearchModel`).
+  private var filtersButton: some View {
+    let count = model.filter.criteriaCount
+    return Button { showFilters = true } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "line.3.horizontal.decrease")
+        if sizeClass != .compact {
+          if count > 0 { Text("Discover_FiltersCount \(count)") } else { Text("Discover_Filters") }
         }
       }
+      .font(.system(size: 14, weight: .semibold))
+      .foregroundStyle(Color.KinoPub.text)
+      .padding(.horizontal, 14)
+      .frame(height: 36)
+      .glassEffect(.regular.interactive(), in: Capsule())
+      .contentShape(Capsule())
     }
+    .buttonStyle(.plain)
+    .fixedSize()
+    .accessibilityLabel(count > 0 ? Text("Discover_FiltersCount \(count)") : Text("Discover_Filters"))
+    .accessibilityIdentifier("discover.filters")
+  }
+
+  /// Above the results: the order as a menu («Популярные ▾») while browsing, the count, and grid / list.
+  private var catalogHeader: some View {
+    HStack(spacing: 10) {
+      if model.mode == .browse {
+        Menu {
+          Picker(selection: Binding(get: { model.filter.sort }, set: { model.filter.sort = $0 })) {
+            ForEach(CatalogSort.allCases.filter { $0 != .relevance }) { sort in
+              Text(sort.title(hasQuery: false)).tag(sort)
+            }
+          } label: { Text("Sort_Title") }
+          .pickerStyle(.inline)
+        } label: {
+          HStack(spacing: 6) {
+            Text(model.filter.sort.title(hasQuery: false))
+              .font(.system(size: 20, weight: .bold))
+            Image(systemName: "chevron.down")
+              .font(.footnote.weight(.bold))
+          }
+          .foregroundStyle(Color.KinoPub.text)
+        }
+        .accessibilityIdentifier("discover.sort")
+      }
+      summary
+      Spacer(minLength: 0)
+      Button {
+        layout = layout == .grid ? .list : .grid
+      } label: {
+        Image(systemName: layout == .grid ? "list.bullet" : "square.grid.2x2")
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .frame(width: 34, height: 34)
+          .glassEffect(.regular.interactive(), in: Circle())
+          .frame(width: 44, height: 44)
+          .contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text(layout == .grid ? "Search_Layout_List" : "Search_Layout_Grid"))
+      .accessibilityIdentifier("discover.layout")
+    }
+    .textCase(nil)
   }
 
   // MARK: Suggestions
@@ -159,7 +225,7 @@ struct SearchView: View {
 
   private var feed: some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 8) {
+      LazyVStack(alignment: .leading, spacing: 14) {
         // «Всё»: collections, what is new and popular, the personal picks, then genres. What people watch right
         // now («Сейчас смотрят») is on Home. Recent searches show up under the focused search field.
         CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
@@ -220,7 +286,7 @@ struct SearchView: View {
             .listRowBackground(Color.clear)
         }
       } header: {
-        summary
+        catalogHeader
       }
     }
     .listStyle(.plain)
@@ -229,19 +295,20 @@ struct SearchView: View {
   }
 
   private var gridColumns: [GridItem] {
-    [GridItem(.adaptive(minimum: sizeClass == .compact ? 110 : 150), spacing: 16, alignment: .top)]
+    // About eight posters across an iPad, as in the mockup.
+    [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)]
   }
 
   private var resultsGrid: some View {
     ScrollView {
-      summary
-        .frame(maxWidth: .infinity, alignment: .leading)
+      catalogHeader
         .padding(.horizontal, 16)
-        .padding(.top, 8)
-      LazyVGrid(columns: gridColumns, spacing: 22) {
+        .padding(.top, 4)
+      LazyVGrid(columns: gridColumns, spacing: 16) {
         ForEach(model.visible) { item in
           NavigationLink(value: AppRoute.details(item)) {
-            ContentItemView(mediaItem: item)
+            // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
+            ContentItemView(mediaItem: item, showsKind: model.mode == .search)
           }
           .buttonStyle(.plain)
           .accessibilityIdentifier("search.result")
@@ -263,14 +330,17 @@ struct SearchView: View {
       .padding(.vertical, 16)
   }
 
-  /// "Found: 120 · By rating · Filters: 3"
+  /// "Found: 120 · By rating · Filters: 3" (the order only for a search: while browsing it is the menu)
   @ViewBuilder
   private var summary: some View {
     if !isLoading {
       HStack(spacing: 6) {
         countText
-        separator
-        Text(model.filter.sort.title(hasQuery: model.mode == .search))
+        // While browsing the order is the menu beside it.
+        if model.mode == .search {
+          separator
+          Text(model.filter.sort.title(hasQuery: true))
+        }
         if model.filter.criteriaCount > 0 {
           separator
           Text("Search_ActiveFilters \(model.filter.criteriaCount)")
@@ -310,7 +380,7 @@ struct SearchView: View {
       if model.hasMore {
         Button { model.loadMoreManually() } label: { Text("Search_LoadMore").foregroundStyle(Color.black) }
           .buttonStyle(.borderedProminent)
-          .tint(Color.KinoPub.accent)
+          .tint(Color.white)
       }
       if !model.filter.isDefault {
         Button("Filter_Reset") { model.resetFilter() }

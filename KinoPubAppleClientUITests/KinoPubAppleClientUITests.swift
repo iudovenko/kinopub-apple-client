@@ -183,8 +183,12 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let app = launchApp(["-searchSort", "relevance"])
     openTab("Обзор", in: app)
 
+    // The criteria are in the «Фильтры» sheet; on «Всё» a criterion picked there opens Movies.
+    let filters = element("discover.filters", in: app)
+    XCTAssertTrue(filters.waitForExistence(timeout: uiTimeout), "Нет кнопки «Фильтры»")
+    filters.tap()
     let chip = app.buttons["filter.genre"].firstMatch
-    XCTAssertTrue(chip.waitForExistence(timeout: uiTimeout), "Нет чипа «Жанр»")
+    XCTAssertTrue(chip.waitForExistence(timeout: uiTimeout), "Нет строки «Жанр» в фильтрах")
     XCTAssertEqual(chip.value as? String, "Любой", "Фильтр по жанру уже выбран до начала теста")
     chip.tap()
 
@@ -206,7 +210,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
       return first != nil
     }
     guard let first else {
-      app.buttons["Готово"].firstMatch.tap()
+      sheetBar.buttons["Готово"].firstMatch.tap()
       throw XCTSkip("Жанры не загрузились за \(Int(networkTimeout)) с (бэкенд 502/504?)")
     }
     let firstTitle = first.label
@@ -225,13 +229,15 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(sheetBar.exists, "Список жанров закрылся после второго выбора")
     XCTAssertEqual(chip.value as? String, "Любой", "Выбор применился до «Готово»")
 
-    app.buttons["Готово"].firstMatch.tap()
+    sheetBar.buttons["Готово"].firstMatch.tap()
     XCTAssertTrue(waitUntil(timeout: uiTimeout) { !sheetBar.exists }, "Список жанров не закрылся по «Готово»")
 
     // "Comedy +1": the first of the two in the catalog's genre order, plus one more.
     let expected = ["\(firstTitle) +1", "\(secondTitle) +1"]
     XCTAssertTrue(waitUntil(timeout: uiTimeout) { expected.contains(chip.value as? String ?? "") },
                   "Чип не показывает оба жанра «\(firstTitle)», «\(secondTitle)»: \(String(describing: chip.value))")
+    XCTAssertTrue(element("discover.type.movie", in: app).isSelected, "Фильтр из «Всё» не открыл «Фильмы»")
+    app.buttons["filter.done"].firstMatch.tap()
 
     let summary = element("search.summary", in: app)
     guard summary.waitForExistence(timeout: networkTimeout) else {
@@ -809,8 +815,11 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     guard applied else {
       throw XCTSkip("Каталог с тремя фильтрами не загрузился за \(Int(networkTimeout)) с: «\(summary.exists ? summary.label : "нет сводки")» (бэкенд 502/504?)")
     }
+    element("discover.filters", in: app).tap()
     let chip = app.buttons["filter.genre"].firstMatch
+    XCTAssertTrue(chip.waitForExistence(timeout: uiTimeout), "Фильтры не открылись")
     XCTAssertNotEqual(chip.value as? String, "Любой", "Жанр «Комедия» не применился")
+    app.buttons["filter.done"].firstMatch.tap()
 
     let label = summary.label
     guard let match = label.firstMatch(of: /Найдено: (\d+)/), let count = Int(match.1) else {

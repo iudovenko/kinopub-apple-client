@@ -17,11 +17,9 @@ struct GenresShelfView: View {
   /// Changes on pull-to-refresh.
   var reloadToken = 0
   @State private var retryCount = 0
+  @Environment(\.horizontalSizeClass) private var sizeClass
   private var token: Int { reloadToken &+ retryCount &* 1000 }
 
-  @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 48
-
-  private var rows: [GridItem] { [GridItem(.fixed(rowHeight), spacing: 10), GridItem(.fixed(rowHeight), spacing: 10)] }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -36,26 +34,35 @@ struct GenresShelfView: View {
       } else if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Genres", seeAll: .genres, seeAllIdentifier: "discover.genres.all")
-          ScrollView(.horizontal, showsIndicators: false) {
-            LazyHGrid(rows: rows, spacing: 10) {
-              ForEach(groups) { group in
-                NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
+          // Two rows of tiles, name on the left and › on the right, as in the mockup: six across an iPad, three on a
+          // phone; the rest is behind «Все ›».
+          LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: sizeClass == .compact ? 3 : 6),
+                    spacing: 10) {
+            ForEach(groups.prefix(sizeClass == .compact ? 6 : 12)) { group in
+              NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
+                HStack(spacing: 6) {
                   Text(group.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.KinoPub.text)
                     .lineLimit(1)
-                    .padding(.horizontal, 18)
-                    .frame(minWidth: 110, maxHeight: .infinity)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .minimumScaleFactor(0.8)
+                  Spacer(minLength: 0)
+                  Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.KinoPub.subtitle)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
               }
+              .buttonStyle(.plain)
             }
-            .padding(.horizontal, 16)
           }
-          .frame(height: rowHeight * 2 + 10)
+          .padding(.horizontal, 16)
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, 6)
       }
     }
   }

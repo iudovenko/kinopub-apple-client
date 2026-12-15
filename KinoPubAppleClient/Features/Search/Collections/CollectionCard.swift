@@ -51,11 +51,56 @@ struct CollectionCard: View {
       .skeleton(enabled: isSkeleton)
   }
 
-  private var statsLine: String? {
+  private var statsLine: String? { Self.stats(collection) }
+
+  static func stats(_ collection: MediaCollection) -> String? {
     var parts: [String] = []
     if let watchers = collection.watchers, watchers > 0 { parts.append("\(watchers.compactCount) ◉") }
     if let views = collection.views, views > 0 { parts.append("\(views.compactCount) ▶") }
     return parts.isEmpty ? nil : parts.joined(separator: "  ")
+  }
+}
+
+/// A collection on the Discover shelf, as in the mockup: the cover on the left, the name and the counters on the
+/// right, on a quiet card. (The API gives one cover per collection and no item count.)
+struct CollectionRowCard: View {
+
+  let collection: MediaCollection
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Color.KinoPub.skeleton
+        .frame(width: 112, height: 72)
+        .overlay {
+          CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
+            switch phase {
+            case .success(let image): image.resizable().scaledToFill()
+            case .failure: Image(systemName: "rectangle.stack").foregroundStyle(.secondary)
+            default: Color.clear
+            }
+          }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+      VStack(alignment: .leading, spacing: 3) {
+        Text(collection.title)
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(2)
+          .multilineTextAlignment(.leading)
+        if let stats = CollectionCard.stats(collection) {
+          Text(stats)
+            .font(.system(size: 13))
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(14)
+    .frame(height: 100)
+    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }
 

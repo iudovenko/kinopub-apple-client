@@ -2,8 +2,8 @@
 //  CardStatusOverlay.swift
 //  KinoPubUI
 //
-//  The marks a poster carries (design C): a green ✓ top right when watched, a 3 pt progress line at the bottom,
-//  "5 of 10" for a series, ↓ top left when downloaded. The screen root provides `watchStatus` once, so every
+//  The marks a poster carries: a green ✓ on a dark circle top right when watched and a 3 pt progress line at the
+//  bottom; episodes watched and «downloaded» are only spoken (see `accessibilityValue`). The screen root provides `watchStatus` once, so every
 //  poster grid and shelf gets the marks without new parameters.
 //
 
@@ -24,36 +24,13 @@ public struct CardStatusOverlay: View {
     ZStack {
       if status.watched {
         Image(systemName: "checkmark")
-          .font(.caption.weight(.heavy))
-          .foregroundStyle(Color.black.opacity(0.85))
-          .frame(width: 24, height: 24)
-          .background(Color.KinoPub.accent, in: Circle())
+          .font(.system(size: 11, weight: .bold))
+          .foregroundStyle(Color.KinoPub.accent)
+          .frame(width: 22, height: 22)
+          .background(Color(red: 11 / 255, green: 11 / 255, blue: 13 / 255).opacity(0.72), in: Circle())
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-          .padding(8)
+          .padding(6)
           .accessibilityIdentifier("card.status.watched")
-      }
-      if status.downloaded {
-        Image(systemName: "arrow.down")
-          .font(.caption.weight(.bold))
-          .foregroundStyle(.white)
-          .frame(width: 24, height: 24)
-          .background(Color.black.opacity(0.62), in: Circle())
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .padding(8)
-          .accessibilityIdentifier("card.status.downloaded")
-      }
-      if let watched = status.episodesWatched, let total = status.episodesTotal {
-        Text("Card_Status_Episodes \(watched) \(total)")
-          .font(.caption2.weight(.semibold))
-          .foregroundStyle(.white)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 5)
-          .background(.ultraThinMaterial.opacity(0.9), in: Capsule())
-          .background(Color.black.opacity(0.45), in: Capsule())
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-          .padding(.trailing, 8)
-          .padding(.bottom, 12)
-          .accessibilityIdentifier("card.status.episodes")
       }
       if let progress = status.progress {
         GeometryReader { proxy in

@@ -89,7 +89,7 @@ public struct InlineErrorCard: View {
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
-        .tint(Color.KinoPub.accent)
+        .tint(Color.white)
       }
       Button(action: action) {
         // Icon and text spelled out: a form row would turn a `Label` into its icon only.
@@ -104,7 +104,7 @@ public struct InlineErrorCard: View {
       }
       .buttonStyle(.borderedProminent)
       .buttonBorderShape(.capsule)
-      .tint(Color.KinoPub.accent)
+      .tint(Color.white)
       .accessibilityIdentifier("\(identifier).retry")
     }
     .fixedSize()

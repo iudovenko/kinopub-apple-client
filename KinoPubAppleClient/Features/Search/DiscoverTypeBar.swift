@@ -26,8 +26,7 @@ struct DiscoverTypeBar: View {
         }
       }
       .padding(3)
-      .glassEffect(.regular, in: Capsule())
-      .padding(.horizontal, 16)
+      .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     }
     .scrollClipDisabled()
     .accessibilityElement(children: .contain)
@@ -38,12 +37,12 @@ struct DiscoverTypeBar: View {
                        action: @escaping () -> Void) -> some View {
     Button(action: action) {
       title
-        .font(.subheadline.weight(.semibold))
+        .font(.system(size: 14, weight: .semibold))
         .lineLimit(1)
         .fixedSize()
         .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-        .padding(.horizontal, 14)
-        .frame(minHeight: 36)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 32)
         .background(isSelected ? Color.white : Color.clear, in: Capsule())
         .contentShape(Capsule())
     }

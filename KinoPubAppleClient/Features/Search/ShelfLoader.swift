@@ -132,7 +132,7 @@ struct ShelfRetryRow: View {
     // The shelf keeps its title; the card takes the place of its row.
     VStack(alignment: .leading, spacing: 10) {
       Text(title)
-        .font(.system(.title2, weight: .heavy))
+        .font(.system(size: 20, weight: .bold))
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityAddTraits(.isHeader)
       InlineErrorCard(identifier: identifier, action: action)
@@ -142,7 +142,7 @@ struct ShelfRetryRow: View {
   }
 }
 
-/// Section header of every shelf (design C): a heavy title, an optional "why" line, and «All ›» as an accent text
+/// Section header of every shelf: a bold 20 pt title, an optional "why" line, and «All ›» as a quiet white text
 /// link that opens the full list. The title stays its own element (tests and VoiceOver find it by `titleIdentifier`).
 struct ShelfHeader: View {
   let title: LocalizedStringKey
@@ -151,6 +151,8 @@ struct ShelfHeader: View {
   var seeAll: AppRoute?
   var seeAllIdentifier: String?
   var titleIdentifier: String?
+  /// «Все 5 ›» when the full list's size is known.
+  var count: Int?
 
   var body: some View {
     HStack(alignment: .center, spacing: 12) {
@@ -159,11 +161,11 @@ struct ShelfHeader: View {
       if let seeAll {
         NavigationLink(value: seeAll) {
           HStack(spacing: 4) {
-            Text("Shelf_All")
+            if let count { Text("Shelf_AllCount \(count)") } else { Text("Shelf_All") }
             Image(systemName: "chevron.right").imageScale(.small)
           }
-          .font(.body.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.accent)
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundStyle(Color.white.opacity(0.7))
           .padding(.leading, 12)
           .frame(minHeight: 44)
           .contentShape(Rectangle())
@@ -174,14 +176,14 @@ struct ShelfHeader: View {
         .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")
       }
     }
-    .frame(minHeight: 48)
+    .frame(minHeight: 36)
     .padding(.horizontal, 16)
   }
 
   private var titles: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title)
-        .font(.system(.title2, weight: .heavy))
+        .font(.system(size: 20, weight: .bold))
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .foregroundStyle(Color.KinoPub.text)

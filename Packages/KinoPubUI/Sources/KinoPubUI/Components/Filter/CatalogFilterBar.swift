@@ -9,6 +9,19 @@ import KinoPubBackend
 // MARK: - Labels
 
 public extension MediaType {
+  /// Singular kind under a poster: «фильм», «сериал»...
+  var singularTitle: LocalizedStringKey {
+    switch self {
+    case .movie: return "MediaType_One_movie"
+    case .serial: return "MediaType_One_serial"
+    case .threeD: return "MediaType_One_3D"
+    case .concert: return "MediaType_One_concert"
+    case .documovie: return "MediaType_One_documovie"
+    case .docuserial: return "MediaType_One_docuserial"
+    case .tvshow: return "MediaType_One_tvshow"
+    }
+  }
+
   /// Plural name for the type filter ("Movies", "Series"...).
   var filterTitle: LocalizedStringKey {
     switch self {

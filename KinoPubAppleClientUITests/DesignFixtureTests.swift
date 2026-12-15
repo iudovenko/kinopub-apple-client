@@ -238,6 +238,44 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("discover.type.all", in: app).isSelected)
   }
 
+  /// «Фильтры» from «Всё»: a criterion picked in the sheet opens Movies under it and the sheet stays; the catalog
+  /// then shows the order menu and the grid / list switch.
+  func testDiscoverFilterSheetSurvivesTypeFlip() throws {
+    let app = launchApp(seeded)
+    openTab("Обзор", in: app)
+    let filters = element("discover.filters", in: app)
+    XCTAssertTrue(filters.waitForExistence(timeout: uiTimeout), "Нет «Фильтры»")
+    filters.tap()
+    XCTAssertTrue(app.navigationBars["Фильтры"].waitForExistence(timeout: uiTimeout), "Лист фильтров не открылся")
+    let year = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Год выхода'")).firstMatch
+    XCTAssertTrue(year.waitForExistence(timeout: uiTimeout), "Нет строки «Год выхода»")
+    year.tap()
+    let thisYear = app.buttons["Этот год"].firstMatch
+    XCTAssertTrue(thisYear.waitForExistence(timeout: uiTimeout), "Нет пункта «Этот год»")
+    thisYear.tap()
+    Thread.sleep(forTimeInterval: 1)
+    XCTAssertTrue(app.buttons["filter.done"].exists, "Лист фильтров закрылся после выбора")
+    XCTAssertTrue(element("discover.type.movie", in: app).isSelected, "Фильтр из «Всё» не открыл «Фильмы»")
+    app.buttons["filter.done"].firstMatch.tap()
+    XCTAssertTrue(element("discover.sort", in: app).waitForExistence(timeout: networkTimeout)
+                  || element("search.error", in: app).exists, "Нет ни сортировки, ни ошибки в каталоге")
+  }
+
+  /// iPad: «Продолжить» is one big card and a list beside it; every «…» keeps a 44 pt tap area.
+  func testContinueHeroAndRowsOnIPad() throws {
+    let app = launchApp(seeded)
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "Нет «Продолжить»")
+    guard app.windows.firstMatch.frame.width > 700 else { throw XCTSkip("Только на iPad") }
+    XCTAssertGreaterThanOrEqual(cards.count, 2, "Нет списка рядом с большой карточкой")
+    let hero = cards.element(boundBy: 0).frame, row = cards.element(boundBy: 1).frame
+    XCTAssertGreaterThan(hero.height, row.height * 2, "Первая карточка не большая")
+    XCTAssertGreaterThan(row.minX, hero.maxX, "Список не справа от большой карточки")
+    for more in app.descendants(matching: .any).matching(identifier: "continueWatching.more").allElementsBoundByIndex {
+      XCTAssertGreaterThanOrEqual(more.frame.height, 44, "«…» меньше 44 pt")
+    }
+  }
+
   /// Home is titled «Главная», and «What to watch tonight» is the dice.
   func testHomeIsTitledMain() throws {
     let app = launchApp(seeded)

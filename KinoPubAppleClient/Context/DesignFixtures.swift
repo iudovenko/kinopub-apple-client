@@ -38,7 +38,14 @@ enum DesignFixtures {
     SnapshotCache<[MediaItem]>(name: "discover.fresh", maxAge: week).save(Array(items[4..<12]), accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.popular", maxAge: week).save(Array(items[2..<10].reversed()), accountKey: account)
     let collections = ["Лучшие детективы", "Фантастика без спойлеров", "Сериалы на выходные", "Кино 90-х", "Тихие драмы"]
-      .enumerated().map { MediaCollection(id: 9000 + $0.offset, title: $0.element) }
+      .enumerated().compactMap { index, title -> MediaCollection? in
+        // A real title's frame as the cover (the type has no public memberwise init: decode it like the API).
+        let cover = items[(index * 3) % items.count].posters.wide ?? items[index].posters.medium
+        let json: [String: Any] = ["id": 9000 + index, "title": title, "views": 12_000 - index * 1_500,
+                                   "posters": ["medium": cover]]
+        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+        return try? JSONDecoder().decode(MediaCollection.self, from: data)
+      }
     SnapshotCache<[MediaCollection]>(name: "discover.collections", maxAge: week).save(collections, accountKey: account)
     let genres = ["Драма", "Комедия", "Детектив", "Фантастика", "Триллер", "Боевик", "Мелодрама", "Ужасы", "Приключения",
                   "Семейный"].enumerated().map { GenreGroup(title: $0.element, ids: [100 + $0.offset]) }
