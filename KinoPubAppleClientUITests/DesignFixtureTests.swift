@@ -37,4 +37,26 @@ final class DesignFixtureTests: KinoPubUITestCase {
                   "Список при сбое сервера не предложил «Повторить»")
     XCTAssertFalse(app.staticTexts["Ничего не найдено"].exists)
   }
+
+  /// A Continue card opens the seeded title page: "Continue S2 · E4", the episodes with the half-watched one, and
+  /// on the phone the sticky resume bar once the primary button scrolls away (on the iPad there is none).
+  func testTitlePageFromContinueResumesTheEpisode() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить просмотр»")
+    card.tap()
+    let primary = element("mediaItem.primary", in: app)
+    XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+    XCTAssertTrue(primary.label.contains("Продолжить"), "Главная кнопка не предлагает продолжить: \(primary.label)")
+    XCTAssertTrue(element("episode.card", in: app).waitForExistence(timeout: uiTimeout), "Нет серий")
+    let bar = element("mediaItem.resumeBar", in: app)
+    XCTAssertFalse(bar.exists, "Плашка видна, пока главная кнопка на экране")
+    app.swipeUp(); app.swipeUp()
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout), "Нет плашки «Продолжить» внизу")
+    } else {
+      XCTAssertFalse(bar.exists, "На iPad плашки быть не должно")
+    }
+  }
 }

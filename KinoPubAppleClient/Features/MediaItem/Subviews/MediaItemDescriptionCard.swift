@@ -21,6 +21,11 @@ struct MediaItemDescriptionCard: View {
   var onDownload: () -> Void
   /// Plays the item from 0:00 (resets the saved position first).
   var onPlayFromStart: (any PlayableItem) -> Void
+  /// Whether the primary button is on screen (the phone shows a sticky resume bar once it scrolls away).
+  var onPrimaryVisible: (Bool) -> Void = { _ in }
+  /// iPad: the big poster-style title of the glass panel.
+  var largeTitle: Bool = false
+  @ScaledMetric(relativeTo: .largeTitle) private var largeTitleSize: CGFloat = 46
   /// Bumped on every folder tap (not on load / rollback) to drive the haptic.
   @State private var bookmarkTapCount: Int = 0
   /// Side of the round action buttons' icon area; grows with Dynamic Type.
@@ -33,7 +38,7 @@ struct MediaItemDescriptionCard: View {
     VStack(alignment: .leading, spacing: 14) {
       VStack(alignment: .leading, spacing: 6) {
         Text(mediaItem.localizedTitle)
-          .font(.largeTitle.weight(.bold))
+          .font(largeTitle ? .system(size: largeTitleSize, weight: .heavy) : .largeTitle.weight(.heavy))
           .foregroundStyle(Color.KinoPub.text)
           .fixedSize(horizontal: false, vertical: true)
           .accessibilityAddTraits(.isHeader)
@@ -134,8 +139,9 @@ struct MediaItemDescriptionCard: View {
       .controlSize(.extraLarge)
       .skeleton(enabled: isSkeleton)
       .accessibilityIdentifier("mediaItem.primary")
+      .onScrollVisibilityChange(threshold: 0.2) { onPrimaryVisible($0) }
 
-      if let caption = caption(for: target) {
+      if let caption = Self.caption(for: target) {
         HStack(spacing: 10) {
           if let progress = target?.progress, progress > 0 {
             ProgressView(value: progress)
@@ -147,7 +153,7 @@ struct MediaItemDescriptionCard: View {
             .font(.footnote)
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(2)
-            .accessibilityLabel(self.caption(for: target, spoken: true) ?? caption)
+            .accessibilityLabel(Self.caption(for: target, spoken: true) ?? caption)
         }
       }
     }
@@ -155,7 +161,7 @@ struct MediaItemDescriptionCard: View {
 
   private func primaryLabel(for target: PlaybackTarget?) -> some View {
     Label {
-      Text(primaryTitle(for: target))
+      Text(Self.primaryTitle(for: target))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
     } icon: {
@@ -164,10 +170,10 @@ struct MediaItemDescriptionCard: View {
     .font(.headline)
     .frame(minWidth: 220)
     // VoiceOver reads "Season 1, episode 6" instead of the abbreviated "S1 · E6".
-    .accessibilityLabel(Text(primaryTitle(for: target, spoken: true)))
+    .accessibilityLabel(Text(Self.primaryTitle(for: target, spoken: true)))
   }
 
-  private func primaryTitle(for target: PlaybackTarget?, spoken: Bool = false) -> LocalizedStringKey {
+  static func primaryTitle(for target: PlaybackTarget?, spoken: Bool = false) -> LocalizedStringKey {
     guard let target else { return "Watch" }
     let episodeLabel = spoken ? target.episodeAccessibilityLabel : target.episodeLabel
     switch target.kind {
@@ -184,7 +190,7 @@ struct MediaItemDescriptionCard: View {
   }
 
   /// Episode title and / or the remaining time under the primary button.
-  private func caption(for target: PlaybackTarget?, spoken: Bool = false) -> String? {
+  static func caption(for target: PlaybackTarget?, spoken: Bool = false) -> String? {
     guard let target else { return nil }
     var parts: [String] = []
     if let episode = target.item as? Episode {
@@ -473,5 +479,55 @@ private struct DownloadProgressRow: View {
     case .queued, .inProgress:
       return download.writtenBytes == 0 ? String(localized: "Download_Waiting") : percent
     }
+  }
+}
+
+/// Phone, design C: once the primary button has scrolled away, a glass bar at the bottom keeps
+/// "Continue · S2 · E4" one tap away.
+struct MediaItemResumeBar: View {
+  let mediaItem: MediaItem
+  let target: PlaybackTarget
+
+  var body: some View {
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(MediaItemDescriptionCard.primaryTitle(for: target))
+          .font(.caption.weight(.bold))
+          .textCase(.uppercase)
+          .foregroundStyle(Color.KinoPub.accent)
+          .lineLimit(1)
+        Text(mediaItem.localizedTitle)
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(1)
+        if let caption = MediaItemDescriptionCard.caption(for: target) {
+          Text(caption)
+            .font(.caption)
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
+        Image(systemName: "play.fill")
+          .font(.title3)
+          .frame(width: 30, height: 30)
+      }
+      .buttonStyle(.glassProminent)
+      .buttonBorderShape(.circle)
+      .tint(Color.KinoPub.accent)
+      .controlSize(.large)
+      .accessibilityLabel(Text(MediaItemDescriptionCard.primaryTitle(for: target, spoken: true)))
+      .accessibilityIdentifier("mediaItem.resumeBar.play")
+    }
+    .padding(.leading, 18)
+    .padding(.trailing, 8)
+    .padding(.vertical, 8)
+    .glassEffect(.regular, in: Capsule())
+    .padding(.horizontal, 16)
+    .padding(.bottom, 4)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("mediaItem.resumeBar")
   }
 }

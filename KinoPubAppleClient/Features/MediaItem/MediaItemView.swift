@@ -38,6 +38,10 @@ struct MediaItemView: View {
   private var itemModel: MediaItemModel { itemModelHolder.value }
   @State private var playRequest: PlayRequest?
   @State private var downloadRequest: DownloadRequest?
+  /// Phone: the primary button has scrolled away, show the sticky resume bar.
+  @State private var primaryHidden = false
+  /// The page is scrolled down (during the push the button is briefly off screen too: no bar then).
+  @State private var scrolledDown = false
 
   init(model: @autoclosure @escaping () -> MediaItemModel) {
     _itemModelHolder = State(wrappedValue: LazyModel(model))
@@ -128,23 +132,36 @@ struct MediaItemView: View {
       .frame(maxWidth: 1400)
       .frame(maxWidth: .infinity)
     }
+    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 120 } action: { _, down in
+      scrolledDown = down
+    }
+    .safeAreaInset(edge: .bottom) {
+      if !isRegular, primaryHidden, scrolledDown, itemModel.itemLoaded, let target = itemModel.playbackTarget {
+        MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
+          .transition(.move(edge: .bottom).combined(with: .opacity))
+      }
+    }
+    .animation(.snappy, value: primaryHidden && scrolledDown)
   }
 
   // MARK: - Headers
 
   /// iPad / large windows: backdrop across the top, the poster overlapping it, details next to the poster.
+  /// Design A: the backdrop runs under a glass panel with the details; the poster sits next to it.
   var regularHeader: some View {
     VStack(alignment: .leading, spacing: 0) {
-      MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 340)
-      HStack(alignment: .top, spacing: 36) {
+      MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 420)
+      HStack(alignment: .top, spacing: 28) {
         MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
-          .frame(width: 240)
-          // Lifts the poster into the backdrop without moving the text column.
-          .padding(.top, -150)
+          .frame(width: 220)
+          .shadow(color: .black.opacity(0.45), radius: 24, y: 10)
         details
+          .padding(28)
+          .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
       }
       .padding(.horizontal, horizontalInset)
-      .padding(.top, 8)
+      // Both lift into the backdrop.
+      .padding(.top, -200)
     }
   }
 
@@ -167,7 +184,9 @@ struct MediaItemView: View {
   var details: some View {
     MediaItemDescriptionCard(model: itemModel,
                              onDownload: { downloadRequest = DownloadRequest() },
-                             onPlayFromStart: { playFromStart($0) })
+                             onPlayFromStart: { playFromStart($0) },
+                             onPrimaryVisible: { primaryHidden = !$0 },
+                             largeTitle: isRegular)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 
