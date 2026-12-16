@@ -2,8 +2,8 @@
 //  ShelfListView.swift
 //  KinoPubAppleClient
 //
-//  «All ›» of a Discover shelf: the full paged list. The API needs a content type for these lists, so the screen
-//  has a Movies / Series switch (remembered per shelf). It has skeletons, an error with Retry and pagination from
+//  «All ›» of a Discover shelf: the full paged list, with «Популярные | Свежие | Горячие» and «Фильтр» (as on
+//  kino.watch). The API needs a content type for these lists: Movies / Series is the title's menu (remembered). It has skeletons, an error with Retry and pagination from
 //  `PagedItemsGridView`; an empty first page counts as a failure (a sick server), never as «nothing found».
 //
 
@@ -13,41 +13,117 @@ import KinoPubBackend
 
 struct ShelfListView: View {
   @Environment(\.screenInset) private var screenInset
-  let shortcut: MediaShortcut
   let content: VideoContentService
-  @AppStorage private var typeRaw: String
+  /// The list shown: opened from one shelf, switched with «Популярные | Свежие | Горячие» (as on kino.watch).
+  @State private var shortcut: MediaShortcut
+  @AppStorage("shelfList.type") private var typeRaw: String = MediaType.movie.rawValue
+  /// Narrows the loaded pages on the device: these lists take only a type on the server.
+  @State private var filter = CatalogFilter()
+  @State private var showFilters = false
+  /// Bumped when the filter changes (`CatalogFilter` is not hashable): a fresh list.
+  @State private var filterVersion = 0
+  @State private var genres: [GenreGroup] = []
+  @State private var countries: [Country] = []
 
   init(shortcut: MediaShortcut, content: VideoContentService) {
-    self.shortcut = shortcut
+    _shortcut = State(initialValue: shortcut)
     self.content = content
-    _typeRaw = AppStorage(wrappedValue: MediaType.movie.rawValue, "shelfList.\(shortcut.rawValue).type")
   }
 
   private var type: MediaType { MediaType(rawValue: typeRaw) == .serial ? .serial : .movie }
 
   var body: some View {
-    ShelfListGrid(shortcut: shortcut, type: type, content: content) {
+    ShelfListGrid(shortcut: shortcut, type: type, filter: filter, content: content) {
+      HStack(spacing: 10) {
+        ShortcutSegment(selected: $shortcut)
+        Spacer(minLength: 0)
+        filterButton
+      }
+      .padding(.horizontal, screenInset)
+      .padding(.vertical, 8)
+    }
+    .id(ListKey(shortcut: shortcut, type: type, filter: filterVersion))
+    .onChange(of: filter) { filterVersion += 1 } // another list: a fresh model, a fresh first page
+    .background(Color.KinoPub.background)
+    .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
+    .toolbarTitleDisplayMode(.inlineLarge)
+    // Movies / Series in the title's menu («Фильмы ▾»).
+    .toolbarTitleMenu {
       Picker("Shelf_All", selection: $typeRaw) {
         Text("Shelf_Movies").tag(MediaType.movie.rawValue)
         Text("Shelf_Series").tag(MediaType.serial.rawValue)
       }
-      .pickerStyle(.segmented)
-      .padding(.horizontal, screenInset)
-      .padding(.vertical, 8)
       .accessibilityIdentifier("shelfList.type")
     }
-    .id(type) // another type: a fresh model, a fresh first page
-    .background(Color.KinoPub.background)
-    .navigationTitle(title)
-    .navigationBarTitleDisplayMode(.inline)
+    .sheet(isPresented: $showFilters) {
+      CatalogFilterSheet(filter: $filter, genres: genres, countries: countries, hasQuery: false)
+    }
+    .task {
+      async let loadedGenres = try? SharedGenres.fetch(using: content)
+      async let loadedCountries = try? content.fetchCountries()
+      genres = GenreGroup.group(await loadedGenres ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+      countries = (await loadedCountries ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+    }
     .accessibilityIdentifier("shelfList.\(shortcut.rawValue)")
   }
 
-  private var title: LocalizedStringKey {
+  private var filterButton: some View {
+    Button { showFilters = true } label: {
+      Label("Filter_Title", systemImage: "line.3.horizontal.decrease")
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .padding(.horizontal, 14)
+        .frame(height: 36)
+        .glassEffect(filter.isActive ? .regular.tint(.white.opacity(0.25)) : .regular, in: Capsule())
+        .frame(minHeight: 44)
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("shelfList.filter")
+  }
+
+  private struct ListKey: Hashable {
+    let shortcut: MediaShortcut
+    let type: MediaType
+    let filter: Int
+  }
+}
+
+/// «Популярные | Свежие | Горячие»: each segment as wide as its label, the shown one a white pill.
+private struct ShortcutSegment: View {
+  @Binding var selected: MediaShortcut
+
+  var body: some View {
+    HStack(spacing: 2) {
+      ForEach([MediaShortcut.popular, .fresh, .hot], id: \.self) { value in
+        let isSelected = value == selected
+        Button { withAnimation(.snappy) { selected = value } } label: {
+          Text(Self.title(value))
+            .font(.system(size: 14, weight: .semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background { if isSelected { Capsule().fill(Color.white) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("shelfList.sort.\(value.rawValue)")
+      }
+    }
+    .padding(3)
+    .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+    .sensoryFeedback(.selection, trigger: selected)
+    .fixedSize()
+  }
+
+  static func title(_ shortcut: MediaShortcut) -> LocalizedStringKey {
     switch shortcut {
-    case .hot: "Shelf_Hot"
-    case .fresh: "Shelf_Fresh"
-    case .popular: "Shelf_Popular"
+    case .hot: "Shelf_Sort_Hot"
+    case .fresh: "Shelf_Sort_Fresh"
+    case .popular: "Shelf_Sort_Popular"
     }
   }
 }
@@ -56,11 +132,13 @@ private struct ShelfListGrid<Header: View>: View {
   @State private var paged: PagedItemsModel
   @ViewBuilder let header: () -> Header
 
-  init(shortcut: MediaShortcut, type: MediaType, content: VideoContentService, @ViewBuilder header: @escaping () -> Header) {
+  init(shortcut: MediaShortcut, type: MediaType, filter: CatalogFilter, content: VideoContentService,
+       @ViewBuilder header: @escaping () -> Header) {
     self.header = header
-    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: true) { page in
+    // A filter may leave a page empty: that is not a sick server then.
+    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
       let result = try await content.fetch(shortcut: shortcut, contentType: type, page: page)
-      return ItemsPage(items: result.items, pagination: result.pagination)
+      return ItemsPage(items: filter.apply(to: result.items), pagination: result.pagination)
     })
   }
 

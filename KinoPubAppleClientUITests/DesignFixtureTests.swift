@@ -30,7 +30,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›» у «Сейчас смотрят»")
     all.tap()
     XCTAssertTrue(element("shelfList.hot", in: app).waitForExistence(timeout: uiTimeout), "«Все ›» не открыл список")
-    XCTAssertTrue(element("shelfList.type", in: app).exists, "Нет переключателя Фильмы / Сериалы")
+    XCTAssertTrue(element("shelfList.sort.hot", in: app).exists, "Нет сегмента Популярные / Свежие / Горячие")
     XCTAssertTrue(element("shelfList.error.retry", in: app).waitForExistence(timeout: networkTimeout),
                   "Список при сбое сервера не предложил «Повторить»")
     XCTAssertFalse(app.staticTexts["Ничего не найдено"].exists)

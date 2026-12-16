@@ -93,7 +93,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     }
     all.tap()
     XCTAssertTrue(element("shelfList.hot", in: app).waitForExistence(timeout: uiTimeout), "«Все ›» не открыл список")
-    XCTAssertTrue(element("shelfList.type", in: app).exists, "В списке нет переключателя Фильмы / Сериалы")
+    XCTAssertTrue(element("shelfList.sort.hot", in: app).exists, "В списке нет сегмента Популярные / Свежие / Горячие")
   }
 
   /// Discover opens at «Всё»; a type segment opens that catalog and «Всё» brings the feed back.

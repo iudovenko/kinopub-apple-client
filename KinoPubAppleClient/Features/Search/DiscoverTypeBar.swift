@@ -14,6 +14,7 @@ struct DiscoverTypeBar: View {
   let selected: MediaType?
   let onSelectAll: () -> Void
   let onSelect: (MediaType) -> Void
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
     ScrollView(.horizontal, showsIndicators: false) {
@@ -29,6 +30,17 @@ struct DiscoverTypeBar: View {
       .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     }
     .shelfScrollClip()
+    // Phone: the last visible segment slides under a fade instead of being cut at the edge («Документа»).
+    .mask {
+      if sizeClass == .compact {
+        HStack(spacing: 0) {
+          Color.black
+          LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 32)
+        }
+      } else {
+        Color.black
+      }
+    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("discover.types")
   }
@@ -42,7 +54,7 @@ struct DiscoverTypeBar: View {
         .fixedSize()
         .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
         .padding(.horizontal, 12)
-        .frame(minHeight: 32)
+        .frame(minHeight: sizeClass == .compact ? 36 : 32)
         .background(isSelected ? Color.white : Color.clear, in: Capsule())
         .contentShape(Capsule())
     }

@@ -4102,6 +4102,23 @@
         }
       }
     },
+    "Filter_Title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтр"
+          }
+        }
+      }
+    },
     "Filter_To": {
       "extractionState": "manual",
       "localizations": {
@@ -8336,6 +8353,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сериалы"
+          }
+        }
+      }
+    },
+    "Shelf_Sort_Fresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fresh"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свежие"
+          }
+        }
+      }
+    },
+    "Shelf_Sort_Hot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Горячие"
+          }
+        }
+      }
+    },
+    "Shelf_Sort_Popular": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popular"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Популярные"
           }
         }
       }
