@@ -46,7 +46,7 @@
 ## Очередь платформ
 
 1. iPhone — в работе.
-2. macOS — проектировщик рисует холст «KinoPub — Mac». Спека будет в `docs/specs/mac.md`.
+2. macOS — макеты на апруве: холст «KinoPub — Mac» (https://claude.ai/artifact/HRhMX7sJZQmYVnkgyNpgJZ), спека `docs/specs/mac.md`.
 3. Складной iPhone.
 4. Apple TV.
 
