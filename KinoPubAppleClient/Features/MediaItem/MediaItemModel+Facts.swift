@@ -21,8 +21,8 @@ extension MediaItemModel {
       .sorted { Self.resolution(of: $0) > Self.resolution(of: $1) }
   }
 
-  /// "Русский, Английский", or `nil` when there are no subtitles.
-  var subtitleLanguages: String? {
+  /// «Русский, английский…» in order, empty when there are no subtitles.
+  var subtitleNames: [String] {
     let subtitles = hasSeasons ? orderedEpisodes.flatMap(\.subtitles) : (mediaItem.videos?.first?.subtitles ?? [])
     var seen = Set<String>()
     let codes = subtitles.map(\.lang).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
@@ -41,9 +41,18 @@ extension MediaItemModel {
       if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
       return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
     }.map(\.name)
-    guard !names.isEmpty else { return nil }
-    let shown = Self.sentenceList(Array(names.prefix(2)))
-    return names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown
+    return names
+  }
+
+  /// Ways to write a list, longest first: «А, б и ещё 3», then «А и ещё 4» (the facts card takes the first that
+  /// fits in two lines). `sentence` writes the names after the first in lower case (languages, genres).
+  static func listVariants(_ names: [String], sentence: Bool, upTo: Int = 2) -> [String] {
+    guard !names.isEmpty else { return [] }
+    return (1...min(upTo, names.count)).reversed().map { count in
+      let head = Array(names.prefix(count))
+      let shown = sentence ? sentenceList(head) : head.joined(separator: ", ")
+      return names.count > count ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - count) : shown
+    }
   }
 
   /// «Русский, английский»: the first name capitalized, the rest in lower case (names of languages and genres; not

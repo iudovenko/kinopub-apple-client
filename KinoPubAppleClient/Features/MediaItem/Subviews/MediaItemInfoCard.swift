@@ -16,7 +16,9 @@ struct MediaItemInfoCard: View {
 
   private struct Fact: Identifiable {
     let key: LocalizedStringKey
-    let value: String
+    /// Longest first; the card shows the first that fits in two lines.
+    let values: [String]
+    var value: String { values.first ?? "" }
     var id: String { value }
   }
 
@@ -25,16 +27,14 @@ struct MediaItemInfoCard: View {
   private var runtime: Fact? {
     fact("MediaItem_Duration", model.hasSeasons ? item.episodeRuntime : item.movieRuntime)
   }
+  /// Whole names only: «США, Великобритания и ещё 1», or «США и ещё 2» when that does not fit in two lines.
   private var country: Fact? {
-    // Whole names only: «США, Великобритания и ещё 1», never a name cut in the middle.
-    let names = item.countries.compactMap(\.title)
-    let shown = names.prefix(2).joined(separator: ", ")
-    return fact("MediaItem_Country", names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown)
+    facts("MediaItem_Country", MediaItemModel.listVariants(item.countries.compactMap(\.title), sentence: false))
   }
   /// «Боевик, фэнтези, приключения»: one sentence, as in the mockup.
   private var genre: Fact? { fact("MediaItem_Genre", MediaItemModel.sentenceList(item.genres.compactMap(\.title))) }
   private var quality: Fact? { fact("MediaItem_Quality", model.qualities.joined(separator: ", ")) }
-  private var subtitles: Fact? { fact("MediaItem_Subtitles", model.subtitleLanguages) }
+  private var subtitles: Fact? { facts("MediaItem_Subtitles", MediaItemModel.listVariants(model.subtitleNames, sentence: true)) }
   private var voice: Fact? {
     let all = model.voiceovers
     let shown = all.prefix(2).joined(separator: "\n")
@@ -43,7 +43,11 @@ struct MediaItemInfoCard: View {
 
   private func fact(_ key: LocalizedStringKey, _ value: String?) -> Fact? {
     guard let value, !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-    return Fact(key: key, value: value)
+    return Fact(key: key, values: [value])
+  }
+
+  private func facts(_ key: LocalizedStringKey, _ values: [String]) -> Fact? {
+    values.isEmpty ? nil : Fact(key: key, values: values)
   }
 
   var body: some View {
@@ -92,11 +96,7 @@ struct MediaItemInfoCard: View {
         .foregroundStyle(Color.KinoPub.subtitle)
       // Soft hyphens in long words only: «Великобри-тания» instead of «Великобритани…», but «Русский, / английский»
       // breaks at the comma.
-      Text(verbatim: Hyphenation.soft(fact.value, minLength: 12))
-        .font(.system(size: 14))
-        .foregroundStyle(Color.KinoPub.text)
-        .lineLimit(3)
-        .fixedSize(horizontal: false, vertical: true)
+      FactValue(values: fact.values.map { Hyphenation.soft($0, minLength: 12) })
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
@@ -184,5 +184,36 @@ private struct PeoplePills: View {
         .buttonStyle(.plain)
       }
     }
+  }
+}
+
+
+/// The first of `values` that fits in two lines of the column (three for a value written on lines of its own, like
+/// the voiceovers); the last one otherwise.
+private struct FactValue: View {
+  let values: [String]
+  @State private var width: CGFloat = 0
+
+  var body: some View {
+    Text(verbatim: chosen)
+      .font(.system(size: 14))
+      .foregroundStyle(Color.KinoPub.text)
+      .lineLimit(3)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+  }
+
+  private var chosen: String {
+    guard width > 0, values.count > 1 else { return values.first ?? "" }
+    let font = PlotTruncation.Font.systemFont(ofSize: 14)
+    let attributes: [NSAttributedString.Key: Any] = [.font: font]
+    func height(_ text: String) -> CGFloat {
+      NSAttributedString(string: text, attributes: attributes)
+        .boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                      options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
+    }
+    let twoLines = height("А\nА") + 1
+    return values.first { height($0) <= twoLines } ?? values.last ?? ""
   }
 }
