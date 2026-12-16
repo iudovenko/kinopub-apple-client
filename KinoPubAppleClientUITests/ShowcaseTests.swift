@@ -175,8 +175,12 @@ final class ShowcaseTests: KinoPubUITestCase {
     if skip.waitForExistence(timeout: 6) { shot("12-player-skip-intro", app) }
     revealControls(player: player, in: app)
     shot("13-player-controls", app)
+    let settings = element("player.settings", in: app)
     let menu = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch
-    if menu.waitForExistence(timeout: uiTimeout) {
+    if settings.waitForExistence(timeout: uiTimeout) {
+      settings.tap()
+      shot("14a-player-settings-menu", app)
+      _ = menu.waitForExistence(timeout: 3)
       menu.tap()
       shot("14-player-sleep-timer-menu", app)
       let option = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "15 мин")).firstMatch
