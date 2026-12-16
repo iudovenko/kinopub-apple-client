@@ -80,6 +80,7 @@ public struct ContentItemView: View {
   var title: some View {
     // Soft hyphens: a long word breaks as «Рождествен-ская», not «Рождественск / ая».
     Text(verbatim: Hyphenation.soft(mediaItem.localizedTitle, minLength: 10))
+      .accessibilityLabel(Text(verbatim: mediaItem.localizedTitle))  // VoiceOver gets the name without soft hyphens
       .lineLimit(2, reservesSpace: true)
       .multilineTextAlignment(.leading)
       .font(.system(size: 14, weight: .semibold))
