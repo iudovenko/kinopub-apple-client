@@ -39,18 +39,22 @@ final class TitleRatingsTests: XCTestCase {
     XCTAssertTrue(decoded.isEmpty)
   }
 
-  /// A small poster stacks КП over IMDb (narrower than one line), a big one keeps one line; no scores draw nothing.
+  /// Always one line (20 pt high): both scores on a 132 pt shelf poster and on the phone's 116 pt grid poster,
+  /// Kinopoisk alone when even the smaller line does not fit; no scores draw nothing.
   @MainActor
-  func testPosterBadgeStacksWhenNarrow() throws {
+  func testPosterBadgeIsOneLineAndDropsIMDbWhenTooNarrow() throws {
     let ratings = TitleRatings(kinopoisk: 8.0, imdb: 8.7)
     func size(width: CGFloat) -> CGSize {
       let renderer = ImageRenderer(content: TitleRatingsView(ratings, style: .poster).frame(maxWidth: width).fixedSize(horizontal: false, vertical: true))
       renderer.proposedSize = ProposedViewSize(width: width, height: nil)
+      renderer.scale = 1
       guard let image = renderer.cgImage else { return .zero }
       return CGSize(width: image.width, height: image.height)
     }
-    let wide = size(width: 132 - 14), narrow = size(width: 104 - 14)
-    XCTAssertGreaterThan(narrow.height, wide.height, "На узком постере плашка не в две строки")
+    let shelf = size(width: 132 - 12), grid = size(width: 116 - 12), tiny = size(width: 70)
+    XCTAssertEqual(shelf.height, grid.height, "На постере сетки плашка не в одну строку")
+    XCTAssertEqual(tiny.height, shelf.height, "На крошечном постере плашка не в одну строку")
+    XCTAssertLessThan(tiny.width, grid.width, "На крошечном постере IMDb не убрался")
     let empty = ImageRenderer(content: TitleRatingsView(TitleRatings(kinopoisk: nil, imdb: nil), style: .poster))
     XCTAssertEqual(empty.cgImage?.width ?? 0, 0)
   }
