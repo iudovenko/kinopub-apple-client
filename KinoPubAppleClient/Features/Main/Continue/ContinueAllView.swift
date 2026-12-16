@@ -16,6 +16,16 @@ struct ContinueAllView: View {
   @Environment(\.titleNavigation) private var titleNavigation
   @Environment(\.screenInset) private var screenInset
   @State private var kind: Kind = .all
+  /// The narrowest caption column of the rows, measured: the list picks one caption form for every row.
+  @State private var captionWidth: CGFloat = 0
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @ScaledMetric(relativeTo: .subheadline) private var captionSize: CGFloat = 14
+
+  /// «Сезон 4, серия 8 · осталось 9 мин» on every row when all of them fit (not at Accessibility text sizes),
+  /// else «С4 · Э8 · …» on every row.
+  private var fullCaption: Bool {
+    !dynamicTypeSize.isAccessibilitySize && ContinueItem.fullCaptionsFit(rows, width: captionWidth, fontSize: captionSize)
+  }
 
   enum Kind: Hashable, CaseIterable {
     case all, series, movies
@@ -50,7 +60,11 @@ struct ContinueAllView: View {
         }
         .padding(.bottom, 4)
         ForEach(rows) { item in
-          ContinueAllRow(item: item, isOpening: model?.openingId == item.id,
+          ContinueAllRow(item: item, isOpening: model?.openingId == item.id, fullCaption: fullCaption,
+                         captionSize: captionSize,
+                         onCaptionWidth: { width in
+                           if captionWidth == 0 || width < captionWidth { captionWidth = width }
+                         },
                          onPlay: { Task { await model?.opening(item) { await open?($0) } } },
                          onOpenPage: { titleNavigation.openPage(TitleSubject(id: item.id, isSeries: item.entry.isSeries,
                                                                              title: item.displayTitle)) },
@@ -97,6 +111,9 @@ struct ContinueAllView: View {
 private struct ContinueAllRow: View {
   let item: ContinueItem
   let isOpening: Bool
+  let fullCaption: Bool
+  let captionSize: CGFloat
+  let onCaptionWidth: (CGFloat) -> Void
   let onPlay: () -> Void
   let onOpenPage: () -> Void
   let menu: TitleMenu
@@ -116,12 +133,14 @@ private struct ContinueAllRow: View {
               .font(.system(size: 17, weight: .semibold))
               .foregroundStyle(Color.KinoPub.text)
               .lineLimit(1)
-            Text(verbatim: item.caption())
-              .font(.system(size: 14))
+            Text(verbatim: item.caption(spoken: fullCaption))
+              .font(.system(size: captionSize))
               .foregroundStyle(Color.KinoPub.subtitle)
               .lineLimit(1)
+              .accessibilityLabel(Text(verbatim: item.caption(spoken: true)))
           }
           .frame(maxWidth: .infinity, alignment: .leading)
+          .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { onCaptionWidth($0) }
           if sizeClass == .regular, let when = lastSeenText {
             Text(verbatim: when)
               .font(.system(size: 14))

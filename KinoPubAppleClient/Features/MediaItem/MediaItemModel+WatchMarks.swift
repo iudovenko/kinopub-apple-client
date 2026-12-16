@@ -166,7 +166,8 @@ extension MediaItemModel {
                           position: resume ? state.time : nil,
                           remaining: resume ? Self.remaining(time: state.time, duration: episode.duration) : nil,
                           progress: resume ? Self.progress(time: state.time, duration: episode.duration) : nil,
-                          episodeAccessibilityLabel: EpisodeLabel.full(season: season, episode: episode.number))
+                          episodeAccessibilityLabel: EpisodeLabel.full(season: season, episode: episode.number),
+                          episodeInlineLabel: EpisodeLabel.inline(season: season, episode: episode.number))
   }
 
   static func progress(time: TimeInterval, duration: Int) -> Double? {

@@ -24,6 +24,8 @@ final class NewEpisodesModel {
 
   private(set) var entries: [NewEpisodesEntry] = []
   private var loadedToken: ContinueReloadKey?
+  /// The latest pull-to-refresh token whose load has finished (or was cancelled).
+  private(set) var finishedRefresh = 0
   private let hidden: ContinueHiddenStore
 
   private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600)
@@ -48,6 +50,8 @@ final class NewEpisodesModel {
 
   func load(content: VideoContentService, actions: UserActionsService, token: ContinueReloadKey, force: Bool = false) async {
     guard force || loadedToken != token else { return }
+    // Pull to refresh waits for this.
+    defer { finishedRefresh = max(finishedRefresh, token.refresh) }
     // After the player closed, "Continue watching" refetches the history a moment later: wait for that one. Otherwise
     // the history is shared with it, so there is nothing to wait for.
     let afterPlayer = loadedToken != nil && token.playerDismissals != loadedToken?.playerDismissals
@@ -160,7 +164,7 @@ struct NewEpisodesShelf: View {
           }
           .padding(.horizontal, screenInset)
         }
-        .scrollClipDisabled()
+        .shelfScrollClip()
         .newEpisodesMarks()
         .accessibilityIdentifier("main.newEpisodes")
         .padding(.bottom, 12)
@@ -227,6 +231,7 @@ struct NewEpisodesListView: View {
   @Environment(NavigationState.self) private var navigationState: NavigationState
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var own = NewEpisodesModel()
   @State private var loading = false
   @State private var opening: Int?
@@ -310,10 +315,14 @@ struct NewEpisodesListView: View {
               .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)
               .lineLimit(1)
-            Text("NewEpisodes_NextLine \(EpisodeLabel.short(season: entry.summary.next.season, episode: entry.summary.next.episode))")
+            // «Далее: Сезон 3, серия 8» fits every row; Accessibility text sizes keep «Далее: С3 · Э8» on all rows.
+            let next = entry.summary.next
+            let full = EpisodeLabel.full(season: next.season, episode: next.episode)
+            Text("NewEpisodes_NextLine \(dynamicTypeSize.isAccessibilitySize ? EpisodeLabel.short(season: next.season, episode: next.episode) : full)")
               .font(.system(size: 13))
               .foregroundStyle(Color.KinoPub.subtitle)
               .lineLimit(1)
+              .accessibilityLabel(Text("NewEpisodes_NextLine \(full)"))
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }

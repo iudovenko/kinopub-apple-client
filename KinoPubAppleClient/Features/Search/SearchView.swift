@@ -195,7 +195,7 @@ struct SearchView: View {
           .accessibilityIdentifier("discover.resetFilters")
       }
     }
-    .scrollClipDisabled()
+    .shelfScrollClip()
   }
 
   /// Clears every criterion but keeps the type and the order, so the catalog stays where it is.

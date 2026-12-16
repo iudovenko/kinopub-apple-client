@@ -28,7 +28,7 @@ struct DiscoverTypeBar: View {
       .padding(3)
       .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     }
-    .scrollClipDisabled()
+    .shelfScrollClip()
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("discover.types")
   }

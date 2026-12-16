@@ -2990,6 +2990,23 @@
         }
       }
     },
+    "Episode_Inline %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "season %1$lld, episode %2$lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сезон %1$lld, серия %2$lld"
+          }
+        }
+      }
+    },
     "Episode_Short %lld %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -4140,6 +4157,23 @@
         }
       }
     },
+    "Home_RefreshFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't refresh"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить"
+          }
+        }
+      }
+    },
     "Hot": {
       "extractionState": "manual",
       "localizations": {
@@ -4890,6 +4924,23 @@
         }
       }
     },
+    "MediaItem_PlayEpisodeLong %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смотреть: %@"
+          }
+        }
+      }
+    },
     "MediaItem_PlayFromStart": {
       "extractionState": "manual",
       "localizations": {
@@ -4988,6 +5039,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Продолжить %@"
+          }
+        }
+      }
+    },
+    "MediaItem_ResumeLong %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить: %@"
           }
         }
       }

@@ -51,7 +51,7 @@ struct CollectionsShelfView: View {
             }
             .padding(.horizontal, screenInset)
           }
-          .scrollClipDisabled()
+          .shelfScrollClip()
         }
         .padding(.bottom, 6)
         .accessibilityIdentifier("discover.collections")

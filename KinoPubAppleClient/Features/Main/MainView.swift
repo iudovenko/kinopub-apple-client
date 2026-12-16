@@ -20,6 +20,13 @@ struct MainView: View {
   @State private var reloadToken = 0
   @State private var continueModel = ContinueWatchingModel()
   @State private var newEpisodesModel = NewEpisodesModel()
+  /// Where the feed is scrolled, for the haze. Only `MainHaze` reads it, so scrolling redraws the haze, not Home.
+  @State private var hazeScroll = MainHazeScroll()
+  /// A pull-to-refresh that could not reach the server: a short capsule says so.
+  @State private var refreshFailed = false
+  /// A pull to refresh is running. The iPad hides the navigation bar on Home and the system spinner does not show
+  /// there, so Home draws its own under the tab bar.
+  @State private var isRefreshing = false
 
   var toolbarItemPlacement: ToolbarItemPlacement {
 #if os(iOS)
@@ -27,6 +34,18 @@ struct MainView: View {
 #elseif os(macOS)
     .navigation
 #endif
+  }
+
+  /// «Не удалось обновить» after a pull that could not reach the server; what was shown stays.
+  private var refreshFailedCapsule: some View {
+    Label("Home_RefreshFailed", systemImage: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
+      .font(.subheadline.weight(.semibold))
+      .foregroundStyle(Color.KinoPub.text)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 10)
+      .glassEffect(.regular, in: Capsule())
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("main.refresh.failed")
   }
 
   /// The designer's offline state: a glass banner under the title (what loaded before stays) with a way to Downloads.
@@ -71,11 +90,57 @@ struct MainView: View {
         .padding(.vertical, 8)
       }
       .accessibilityIdentifier("main.feed")
+      // Clamped: once the haze is off screen further scrolling changes nothing, so nothing is redrawn.
+      .onScrollGeometryChange(for: MainHazeScroll.Position.self) { geometry in
+        MainHazeScroll.Position(offset: min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), 600),
+                                topInset: geometry.contentInsets.top)
+      } action: { _, position in
+        hazeScroll.position = position
+      }
+      // Behind the scroll view: moves up with the feed, stays put while it is pulled down.
+      .background(alignment: .top) {
+        MainHaze(first: continueModel.items.first, scroll: hazeScroll)
+      }
+      .overlay(alignment: .top) {
+        if refreshFailed {
+          refreshFailedCapsule
+            .padding(.top, 8)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        } else if isRefreshing, sizeClass == .regular {
+          ProgressView()
+            .tint(Color.KinoPub.text)
+            .frame(width: 36, height: 36)
+            .glassEffect(.regular, in: Circle())
+            .padding(.top, 8)
+            .transition(.scale.combined(with: .opacity))
+            .accessibilityIdentifier("main.refreshing")
+        }
+      }
+      .sensoryFeedback(.error, trigger: refreshFailed) { _, failed in failed }
       .refreshable {
         reloadToken += 1
+        let token = reloadToken
         // Not awaited: the recommendations pipeline is slow, old shelves stay until the new ones are ready.
         let content = appContext.contentService
         Task { @MainActor in await RecommendationsStore.shared.refresh(content: content) }
+        // The spinner stays until the personal shelves have reloaded (at most 8 s). The wait runs in its own task:
+        // SwiftUI cancels the refresh action as soon as the bumped token re-renders Home, and a cancelled wait ended
+        // at once, so the spinner vanished as if nothing had happened.
+        await Task { @MainActor in
+          withAnimation(.snappy) { isRefreshing = true }
+          defer { withAnimation(.snappy) { isRefreshing = false } }
+          let deadline = Date.now.addingTimeInterval(8)
+          while continueModel.finishedRefresh < token || newEpisodesModel.finishedRefresh < token, Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(150))
+          }
+          if continueModel.lastLoadFailed {
+            withAnimation(.snappy) { refreshFailed = true }
+            Task {
+              try? await Task.sleep(for: .seconds(3))
+              withAnimation(.snappy) { refreshFailed = false }
+            }
+          }
+        }.value
       }
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.

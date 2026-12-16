@@ -154,23 +154,28 @@ struct MediaItemDescriptionCard: View {
     if layout == .regular {
       // Beside the facts card the row may not fit: then the smaller buttons go under «Продолжить».
       // Narrow column (sidebar open): the bookmark capsule drops its name before anything wraps (as in the mockup).
+      // «Продолжить: сезон 2, серия 4» shortens to «Продолжить С2 · Э4» before anything else gives way.
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) {
-          primaryButton
+          primaryButton(long: true)
           secondaryActions
         }
         HStack(spacing: 8) {
-          primaryButton
+          primaryButton(long: false)
+          secondaryActions
+        }
+        HStack(spacing: 8) {
+          primaryButton(long: false)
           secondaryActions(compactBookmark: true)
         }
         VStack(alignment: .leading, spacing: 10) {
-          primaryButton
+          primaryButton(long: true)
           HStack(spacing: 10) { secondaryActions }
         }
       }
     } else {
       VStack(alignment: .leading, spacing: 10) {
-        primaryButton
+        primaryButton(long: nil)
         HStack(spacing: 10) {
           secondaryActions
           Spacer(minLength: 0)
@@ -220,13 +225,14 @@ struct MediaItemDescriptionCard: View {
       .frame(width: actionSide, height: actionSide)
   }
 
+  /// `long`: the spelled-out episode or the short code; nil (phone, the button fills its row) picks what fits.
   @ViewBuilder
-  var primaryButton: some View {
+  func primaryButton(long: Bool?) -> some View {
     let target = model.playbackTarget
     Group {
       if let target {
         PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
-          primaryLabel(for: target)
+          primaryLabel(for: target, long: long)
         }
         .contextMenu {
           if target.kind == .resume {
@@ -241,7 +247,7 @@ struct MediaItemDescriptionCard: View {
         noVideoLabel
       } else {
         // Loading: same size as the real button.
-        Button {} label: { primaryLabel(for: nil) }
+        Button {} label: { primaryLabel(for: nil, long: long) }
           .disabled(true)
       }
     }
@@ -266,11 +272,20 @@ struct MediaItemDescriptionCard: View {
       .accessibilityIdentifier("title.noVideo")
   }
 
-  private func primaryLabel(for target: PlaybackTarget?) -> some View {
+  private func primaryLabel(for target: PlaybackTarget?, long: Bool?) -> some View {
     Label {
-      Text(Self.primaryTitle(for: target))
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
+      if let long {
+        Text(Self.primaryTitle(for: target, long: long))
+          .lineLimit(1)
+      } else {
+        ViewThatFits(in: .horizontal) {
+          Text(Self.primaryTitle(for: target, long: true))
+            .lineLimit(1)
+          Text(Self.primaryTitle(for: target))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+      }
     } icon: {
       Image(systemName: "play.fill")
     }
@@ -279,7 +294,7 @@ struct MediaItemDescriptionCard: View {
     .padding(.horizontal, 6)
     .frame(maxWidth: layout == .compact ? .infinity : nil)
     .fixedSize(horizontal: layout == .regular, vertical: false)
-    // VoiceOver reads "Season 1, episode 6" instead of the abbreviated "S1 · E6".
+    // VoiceOver reads «Продолжить: сезон 1, серия 6» instead of the abbreviated «С1 · Э6».
     .accessibilityLabel(Text(Self.primaryTitle(for: target, spoken: true)))
   }
 
@@ -295,27 +310,27 @@ struct MediaItemDescriptionCard: View {
             .frame(width: 120)
             .accessibilityHidden(true)
         }
-        Text(caption)
+        Text(Self.caption(for: target, spoken: true) ?? caption)
           .font(.footnote)
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(2)
-          .accessibilityLabel(Self.caption(for: target, spoken: true) ?? caption)
       }
     }
   }
 
-  static func primaryTitle(for target: PlaybackTarget?, spoken: Bool = false) -> LocalizedStringKey {
+  static func primaryTitle(for target: PlaybackTarget?, spoken: Bool = false, long: Bool = false) -> LocalizedStringKey {
     guard let target else { return "Watch" }
-    let episodeLabel = spoken ? target.episodeAccessibilityLabel : target.episodeLabel
+    let isLong = spoken || long
+    let episodeLabel = isLong ? (target.episodeInlineLabel ?? target.episodeAccessibilityLabel) : target.episodeLabel
     switch target.kind {
     case .start:
       return "Watch"
     case .resume:
-      if let label = episodeLabel { return "MediaItem_Resume \(label)" }
+      if let label = episodeLabel { return isLong ? "MediaItem_ResumeLong \(label)" : "MediaItem_Resume \(label)" }
       // A movie says just «Продолжить»: the time left is under the progress line.
       return "Continue_Resume"
     case .next:
-      if let label = episodeLabel { return "MediaItem_PlayEpisode \(label)" }
+      if let label = episodeLabel { return isLong ? "MediaItem_PlayEpisodeLong \(label)" : "MediaItem_PlayEpisode \(label)" }
       return "Watch"
     }
   }
@@ -462,13 +477,17 @@ struct MediaItemDescriptionCard: View {
 
   // MARK: - Plot
 
-  /// Three lines ending «… ещё» (cut at a whole word, as in the mockup); a tap shows the rest.
+  /// Cut at a whole word with «… ещё» (as in the mockup); a tap shows the rest. Phone: three lines. iPad: about
+  /// 600 characters, so the narrow column beside the facts card shows more lines than the full width. Never hides
+  /// just a line or two behind «ещё».
   var plot: some View {
     let isRegular = layout == .regular
-    let uiFont = isRegular ? PlotTruncation.Font.systemFont(ofSize: 15) : PlotTruncation.Font.preferredFont(forTextStyle: .callout)
+    let uiFont = isRegular ? PlotTruncation.Font.systemFont(ofSize: plotFontSize) : PlotTruncation.Font.preferredFont(forTextStyle: .callout)
     let spacing: CGFloat = isRegular ? 4 : 0
+    let lines = isRegular ? PlotTruncation.lines(forCharacters: 600, width: plotWidth, font: uiFont) : 3
     let cut = plotExpanded ? nil : PlotTruncation.cut(mediaItem.plot, width: plotWidth, font: uiFont, lineSpacing: spacing,
-                                                     more: String(localized: "MediaItem_PlotMore"))
+                                                     more: String(localized: "MediaItem_PlotMore"), lines: lines,
+                                                     slack: isRegular ? 2 : 1)
     return Group {
       if let cut {
         Button {
@@ -485,15 +504,18 @@ struct MediaItemDescriptionCard: View {
         Text(mediaItem.plot)
       }
     }
-    .font(isRegular ? .system(size: 15) : .callout)
+    .font(isRegular ? .system(size: plotFontSize) : .callout)
     .foregroundStyle(Color.KinoPub.text)
     .lineSpacing(spacing)
     .fixedSize(horizontal: false, vertical: true)
-    .frame(maxWidth: 560, alignment: .leading)
+    // About 75–80 characters a line at most: longer lines are hard to read.
+    .frame(maxWidth: isRegular ? 600 : 560, alignment: .leading)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { plotWidth = $0 }
     .skeleton(enabled: isSkeleton)
   }
   @State private var plotWidth: CGFloat = 0
+  /// The iPad plot's 15 pt, following Dynamic Type.
+  @ScaledMetric(relativeTo: .callout) private var plotFontSize: CGFloat = 15
 
   // MARK: - Formatting
 
@@ -644,15 +666,26 @@ struct MediaItemResumeBar: View {
 }
 
 
-/// Where to cut a plot so that «<text>… ещё» fills at most three lines, ending on a whole word.
+/// Where to cut a plot so that «<text>… ещё» fills at most `lines` lines, ending on a whole word.
 enum PlotTruncation {
   #if canImport(UIKit)
   typealias Font = UIFont
   #else
   typealias Font = NSFont
   #endif
-  /// nil when the whole text fits in three lines (or the width is not known yet).
-  static func cut(_ text: String, width: CGFloat, font: Font, lineSpacing: CGFloat, more: String, lines: Int = 3) -> String? {
+  /// How many lines show about `characters` characters at this width: between 6 and 12.
+  static func lines(forCharacters characters: Int, width: CGFloat, font: Font) -> Int {
+    guard width > 0 else { return 6 }
+    let sample = "Уинифред осваивается, персонал начинает исчезать" as NSString
+    let average = sample.size(withAttributes: [.font: font]).width / CGFloat(sample.length)
+    let perLine = max(width / max(average, 1), 1)
+    return min(max(Int((CGFloat(characters) / perLine).rounded(.up)), 6), 12)
+  }
+
+  /// nil when the whole text fits in `lines` + `slack` lines (so «ещё» never hides just a line or two), or the
+  /// width is not known yet.
+  static func cut(_ text: String, width: CGFloat, font: Font, lineSpacing: CGFloat, more: String, lines: Int = 3,
+                  slack: Int = 0) -> String? {
     guard width > 0 else { return nil }
     let style = NSMutableParagraphStyle()
     style.lineSpacing = lineSpacing
@@ -662,9 +695,12 @@ enum PlotTruncation {
       string.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                           options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
     }
-    // Three lines of this font as the text system lays them out.
-    let limit = height(NSAttributedString(string: Array(repeating: "А", count: lines).joined(separator: "\n"), attributes: attributes)) + 1
-    if height(NSAttributedString(string: text, attributes: attributes)) <= limit { return nil }
+    // `count` lines of this font as the text system lays them out.
+    func linesHeight(_ count: Int) -> CGFloat {
+      height(NSAttributedString(string: Array(repeating: "А", count: count).joined(separator: "\n"), attributes: attributes)) + 1
+    }
+    let limit = linesHeight(lines)
+    if height(NSAttributedString(string: text, attributes: attributes)) <= linesHeight(lines + slack) { return nil }
     let words = text.split(separator: " ", omittingEmptySubsequences: false)
     func fits(_ count: Int) -> Bool {
       let candidate = NSMutableAttributedString(string: words.prefix(count).joined(separator: " ") + "… ", attributes: attributes)

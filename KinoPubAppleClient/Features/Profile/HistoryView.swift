@@ -90,10 +90,9 @@ struct HistoryView: View {
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
         if let number = entry.media?.number, let season = entry.media?.snumber {
-          Text(EpisodeLabel.short(season: season, episode: number))
+          Text(EpisodeLabel.full(season: season, episode: number))
             .font(.subheadline)
             .foregroundStyle(Color.KinoPub.subtitle)
-            .accessibilityLabel(EpisodeLabel.full(season: season, episode: number))
         }
         if let date = lastSeen(entry) {
           Text(date, format: .dateTime.day().month().year().hour().minute())

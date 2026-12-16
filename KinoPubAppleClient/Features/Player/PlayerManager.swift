@@ -480,7 +480,7 @@ class PlayerManager: ObservableObject {
     case let movie as MediaItem:
       title = movie.localizedTitle
     case let episode as Episode:
-      let label = episode.seasonNumber.map { EpisodeLabel.short(season: $0, episode: episode.number) }
+      let label = episode.seasonNumber.map { EpisodeLabel.full(season: $0, episode: episode.number) }
       let name = episode.title.isEmpty ? nil : episode.title
       if let showTitle, !showTitle.isEmpty {
         title = showTitle
@@ -491,7 +491,7 @@ class PlayerManager: ObservableObject {
       }
     case let download as DownloadMeta:
       title = download.groupTitle
-      subtitle = [download.episodeLabel(), download.episodeTitle].compactMap { $0 }.joined(separator: " · ")
+      subtitle = [download.episodeLabel(spoken: true), download.episodeTitle].compactMap { $0 }.joined(separator: " · ")
     default:
       break
     }

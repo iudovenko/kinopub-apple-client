@@ -162,7 +162,7 @@ public struct CatalogFilterBar: View {
       .padding(.vertical, 8)
       .animation(.snappy, value: filter.isDefault)
     }
-    .scrollClipDisabled()
+    .shelfScrollClip()
     .sheet(item: $sheet) { sheet in
       switch sheet {
       case .genres:

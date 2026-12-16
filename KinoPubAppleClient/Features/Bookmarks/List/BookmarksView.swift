@@ -194,7 +194,7 @@ private struct BookmarkFolderSegments: View {
         .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
         .padding(.horizontal, screenInset)
       }
-      .scrollClipDisabled()
+      .shelfScrollClip()
       .sensoryFeedback(.selection, trigger: selected)
       .onAppear { if let selected { proxy.scrollTo(selected, anchor: .center) } }
     }

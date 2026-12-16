@@ -289,7 +289,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
   func testPlotMoreSitsOnTheThirdLine() throws {
     let app = launchApp(seeded)
     openTab("Обзор", in: app)
-    // «Офис» has the longest plot of the fixtures.
+    // «Офис» has the longest plot of the fixtures (about 1,300 characters): cut on the iPad too, which shows
+    // about 600 characters.
     let office = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Офис")).firstMatch
     var swipes = 0
     while !office.isHittable && swipes < 6 {
@@ -307,6 +308,20 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let plot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Действие сериала")).firstMatch
     XCTAssertTrue(waitUntil(timeout: uiTimeout) { !more.exists && plot.exists }, "Описание не раскрылось")
     XCTAssertGreaterThan(plot.frame.height, collapsed, "Описание не стало длиннее")
+  }
+
+  /// iPad: a plot of a few lines is shown whole (no «ещё» hiding a line or two), and the cut one keeps to the
+  /// readable measure.
+  func testShortPlotIsNotCutOnIPad() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+    // «Пацаны»: a two-sentence plot.
+    card.tap()
+    let plot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Действие сериала")).firstMatch
+    XCTAssertTrue(plot.waitForExistence(timeout: uiTimeout), "Нет описания")
+    XCTAssertFalse(element("title.plot.more", in: app).exists, "Короткое описание спрятано за «ещё»")
+    XCTAssertLessThanOrEqual(plot.frame.width, 601, "Строки описания шире 600 pt")
   }
 
   /// The bookmarks capsule names the folder holding the title («Смотрю ▾»). Nothing is tapped.
@@ -425,6 +440,85 @@ final class DesignFixtureTests: KinoPubUITestCase {
     for more in app.descendants(matching: .any).matching(identifier: "continueWatching.more").allElementsBoundByIndex {
       XCTAssertGreaterThanOrEqual(more.frame.height, 44, "«…» меньше 44 pt")
     }
+    // «Все» is always there, like «Новые серии».
+    XCTAssertTrue(element("main.continue.all", in: app).exists, "Нет «Все» у «Продолжить»")
+  }
+
+  // MARK: - iPad sidebar, pull to refresh, the resume button
+
+  /// The sidebar's toggle; `open` puts the sidebar in that state. Returns whether it was open before.
+  @discardableResult
+  private func setSidebar(open: Bool, in app: XCUIApplication) -> Bool {
+    let wasOpen = app.cells["Главная"].waitForExistence(timeout: 2)
+    if wasOpen != open {
+      let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'панел' OR label CONTAINS[c] 'sidebar' OR identifier CONTAINS[c] 'sidebar'")).firstMatch
+      if toggle.waitForExistence(timeout: 3) { toggle.tap() }
+      _ = waitUntil(timeout: 3) { app.cells["Главная"].exists == open }
+      Thread.sleep(forTimeInterval: 1)
+    }
+    return wasOpen
+  }
+
+  /// With the sidebar open the «Продолжить» cards stay on screen (they used to keep the old width and run off the
+  /// right edge) and a shelf scrolled sideways does not slide under the sidebar.
+  func testHomeFitsBesideTheSidebar() throws {
+    let app = launchApp(seeded)
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "Нет «Продолжить»")
+    guard app.windows.firstMatch.frame.width > 700 else { throw XCTSkip("Только на iPad") }
+    let wasOpen = setSidebar(open: true, in: app)
+    defer { setSidebar(open: wasOpen, in: app) }
+    XCTAssertTrue(app.cells["Главная"].exists, "Боковая панель не открылась")
+    let window = app.windows.firstMatch.frame
+    for card in cards.allElementsBoundByIndex {
+      XCTAssertLessThanOrEqual(card.frame.maxX, window.maxX + 1, "Карточка «Продолжить» уходит за край экрана")
+    }
+    let sidebarEdge = cards.firstMatch.frame.minX - 40
+    let shelf = element("main.shelf.hot", in: app)
+    if shelf.exists {
+      shelf.swipeLeft()
+      Thread.sleep(forTimeInterval: 1.5)
+      let posters = shelf.descendants(matching: .button).allElementsBoundByIndex.filter { $0.isHittable }
+      XCTAssertFalse(posters.isEmpty, "Нет постеров на полке")
+      for poster in posters {
+        XCTAssertGreaterThanOrEqual(poster.frame.minX, sidebarEdge, "Постер заходит под боковую панель")
+      }
+    }
+  }
+
+  /// A pull on Home keeps the spinner while the shelves reload; with the server down it then says so, and the
+  /// shelves stay.
+  func testPullToRefreshSaysWhenItFails() throws {
+    let app = launchApp(seeded)
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "Нет «Продолжить»")
+    let feed = element("main.feed", in: app)
+    // A slow, long pull (a quick swipe does not reach the refresh threshold).
+    let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.15))
+    from.press(forDuration: 0.2, thenDragTo: feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9)),
+               withVelocity: 300, thenHoldForDuration: 1.0)
+    XCTAssertTrue(element("main.refresh.failed", in: app).waitForExistence(timeout: 12), "Нет «Не удалось обновить»")
+    XCTAssertTrue(cards.firstMatch.exists, "«Продолжить» пропало после неудачного обновления")
+  }
+
+  /// iPad: the resume button spells the episode out («Продолжить: сезон 2, серия 4») when the row has room, and with
+  /// the sidebar open it shortens instead of pushing the other buttons to a second line.
+  func testResumeButtonSpellsOutTheEpisodeOnIPad() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+    guard app.windows.firstMatch.frame.width > 700 else { throw XCTSkip("Только на iPad") }
+    let wasOpen = setSidebar(open: false, in: app)
+    defer { setSidebar(open: wasOpen, in: app) }
+    card.tap()
+    let primary = element("mediaItem.primary", in: app)
+    let bookmarks = element("mediaItem.bookmarks", in: app)
+    XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Нет кнопки «Продолжить»")
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { primary.label.contains("сезон") }, "Кнопка не пишет сезон полностью: «\(primary.label)»")
+    XCTAssertEqual(primary.frame.midY, bookmarks.frame.midY, accuracy: 4, "Кнопки не в одну строку")
+    setSidebar(open: true, in: app)
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { abs(primary.frame.midY - bookmarks.frame.midY) < 4 },
+                  "С открытой панелью кнопки переехали на вторую строку")
   }
 
   /// Bookmarks is one screen: the folders as segments over the grid of the picked one; an empty folder says so,

@@ -54,6 +54,8 @@ struct PlaybackTarget {
   let progress: Double?
   /// "Season 1, episode 6" (VoiceOver), nil for movies.
   var episodeAccessibilityLabel: String? = nil
+  /// "season 1, episode 6" inside «Продолжить …» where the button has room, nil for movies.
+  var episodeInlineLabel: String? = nil
 }
 
 @MainActor

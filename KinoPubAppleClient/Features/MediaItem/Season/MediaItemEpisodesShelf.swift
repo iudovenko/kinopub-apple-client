@@ -104,7 +104,7 @@ struct MediaItemEpisodesShelf: View {
         .padding(3)
         .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
       }
-      .scrollClipDisabled()
+      .shelfScrollClip()
       .fixedSize(horizontal: model.sortedSeasons.count <= 4, vertical: false)
       .sensoryFeedback(.selection, trigger: model.selectedSeason)
       .onAppear { proxy.scrollTo(model.selectedSeason, anchor: .center) }

@@ -101,6 +101,10 @@ final class ContinueWatchingModel {
   private let snapshot = SnapshotCache<[ContinueItem]>(name: "continue", maxAge: 3 * 24 * 3600)
   /// When the shown items are from the snapshot (nil once fresh data arrived).
   private(set) var staleSince: Date?
+  /// The latest pull-to-refresh token whose load has finished (or was cancelled).
+  private(set) var finishedRefresh = 0
+  /// The last load could not reach the server (the shelf shows what it had).
+  var lastLoadFailed: Bool { gaveUp }
 
   init(hidden: ContinueHiddenStore = UserDefaultsContinueHiddenStore()) {
     self.hidden = hidden
@@ -141,6 +145,8 @@ final class ContinueWatchingModel {
     let force = force || token != loadedToken
     loadedToken = token
     guard force || (!loaded && !gaveUp) else { return }
+    // Pull to refresh waits for this, so its spinner stays until the shelf is fresh (or the attempt gave up).
+    defer { finishedRefresh = max(finishedRefresh, token.refresh) }
     gaveUp = false
     // The backend is flaky: retry a few times before giving up quietly (this row is optional).
     var fetched: [HistoryEntry]?
@@ -151,7 +157,8 @@ final class ContinueWatchingModel {
       } catch {
         Logger.app.error("History attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
         if Task.isCancelled { return }
-        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        // No pause after the last attempt: pull to refresh is waiting to say it failed.
+        if attempt < 2 { try? await Task.sleep(nanoseconds: 3_000_000_000) }
       }
     }
     guard let history = fetched else {
@@ -314,18 +321,18 @@ struct ContinueWatchingView: View {
   var body: some View {
     VStack(spacing: 0) {
       // Always-present anchor: `.task` never fires on a view that renders nothing.
+      // It also measures the width: it takes what the parent offers, whatever the cards below need (measuring the
+      // cards' own row kept its old width when the iPad sidebar opened, and the cards ran off the screen).
       Color.clear.frame(height: 0)
         .task(id: reloadKey) {
           await model.load(content: content, actions: actions, token: reloadKey)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
       if !model.items.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          // «Все N» only when there is more than Home shows: the big card and four beside it on an iPad, the
-          // strip on a phone.
-          let total = model.allTitles.count
-          let hasMore = total > (sizeClass == .compact ? model.items.count : 5)
-          ShelfHeader(title: "Continue_Title", seeAll: hasMore ? .continueAll : nil, seeAllIdentifier: "main.continue.all",
-                      titleIdentifier: "continueWatching.title", count: hasMore ? total : nil)
+          // «Все N» always, like «Новые серии»: the list has the last-seen dates and every started title.
+          ShelfHeader(title: "Continue_Title", seeAll: .continueAll, seeAllIdentifier: "main.continue.all",
+                      titleIdentifier: "continueWatching.title", count: model.allTitles.count)
           if sizeClass == .compact {
             strip
           } else {
@@ -350,12 +357,14 @@ struct ContinueWatchingView: View {
   private var heroAndRows: some View {
     let others = Array(model.items.dropFirst().prefix(4))
     let spacing: CGFloat = 14
+    let heroWidth = max(containerWidth - 2 * screenInset, 0)
     // The hero is as tall as two grid rows: hero = 2·cell + 16/9·spacing, and hero + 2·cell + 2·spacing = width.
     let cell = max((heroWidth - spacing * (2 + 16.0 / 9.0)) / 4, 0)
     let hero = others.isEmpty ? heroWidth : 2 * cell + spacing * 16 / 9
     return HStack(alignment: .top, spacing: spacing) {
       if let first = model.items.first {
-        card(first, hero: true)
+        // Room for «Сезон 2, серия 4 · осталось 24 мин»; the small cells keep «С2 · Э4 · …».
+        card(first, hero: true, fullCaption: true)
           .frame(width: hero)
       }
       if !others.isEmpty {
@@ -368,16 +377,18 @@ struct ContinueWatchingView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { heroWidth = $0 }
     .padding(.horizontal, screenInset)
   }
 
-  /// Phone: big cards in a row that scrolls sideways.
+  /// Phone: big cards in a row that scrolls sideways. One caption form for the whole row: spelled out when every
+  /// card's fits, so «Сезон 12, серия 104» never sits beside «С1 · Э3».
   private var strip: some View {
-          ScrollView(.horizontal, showsIndicators: false) {
+          let cardWidth = min(max(containerWidth / 1.2, 260), 420)
+          let fullCaption = ContinueItem.fullCaptionsFit(model.items, width: cardWidth - 2 * screenInset, fontSize: 14)
+          return ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 14) {
               ForEach(model.items) { item in
-                card(item)
+                card(item, fullCaption: fullCaption)
                   .containerRelativeFrame(.horizontal) { length, _ in
                     // Big 16:9 cards (design A): about 1.2 on a phone, 2.1 on an iPad.
                     min(max(length / (sizeClass == .compact ? 1.2 : 2.1), 260), 420)
@@ -391,12 +402,12 @@ struct ContinueWatchingView: View {
   }
 
   private var cornerRadius: CGFloat { 18 }
-  /// The width of the iPad block (hero + grid), measured.
-  @State private var heroWidth: CGFloat = 0
+  /// The width the shelf is given, measured on the anchor above the cards.
+  @State private var containerWidth: CGFloat = 0
 
   /// The frame fills the card; the title and where you are sit on a dark scrim at the bottom, the progress line runs
   /// along the bottom edge. Tap plays; «…» (and a long press) offers another episode or hiding the card.
-  private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false) -> some View {
+  private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false, fullCaption: Bool = false) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
       Color(uiColor: .secondarySystemFill)
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
@@ -424,11 +435,11 @@ struct ContinueWatchingView: View {
               .lineLimit(1)
               .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .center, spacing: 12) {
-              Text(subtitle(item))
-                .font(.system(size: compactCaption ? 12 : 14))
-                .foregroundStyle(.white.opacity(0.85))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+              Text(subtitle(item, spoken: fullCaption))
+              .lineLimit(1)
+              .font(.system(size: compactCaption ? 12 : 14))
+              .foregroundStyle(.white.opacity(0.85))
+              .frame(maxWidth: .infinity, alignment: .leading)
               if hero {
                 // Drawn only: the whole card is the button.
                 HStack(spacing: 7) {
@@ -572,7 +583,15 @@ extension ContinueItem {
   /// The Russian title (the part before « / »).
   var displayTitle: String { (entry.item.title ?? "").components(separatedBy: " / ")[0] }
 
-  /// «С4 · Э3 · осталось 9 мин», «Далее: С4 · Э8», «Фильм · осталось 2 ч 50 мин».
+  /// Whether every item's spelled-out caption fits in `width` at this font: lists and strips pick one form for all.
+  static func fullCaptionsFit(_ items: [ContinueItem], width: CGFloat, fontSize: CGFloat) -> Bool {
+    guard width > 0 else { return false }
+    let font = UIFont.systemFont(ofSize: fontSize)
+    return items.allSatisfy { ($0.caption(spoken: true) as NSString).size(withAttributes: [.font: font]).width <= width }
+  }
+
+  /// «С4 · Э3 · осталось 9 мин», «Далее: С4 · Э8», «Фильм · осталось 2 ч 50 мин»; `spoken`: «Сезон 4, серия 3 · …»,
+  /// for VoiceOver and wherever there is room.
   func caption(spoken: Bool = false) -> String {
     let label = spoken ? episodeAccessibilityLabel : episodeLabel
     if isNext, let label { return String(localized: "Continue_Next") + ": " + label }
