@@ -27,6 +27,10 @@ struct PlayerView: View {
   @State private var showsEpisodes = false
   /// Playing when the panel opened: closing it without a pick resumes.
   @State private var wasPlayingBeforeEpisodes = false
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
+  /// Phone: the rotate button forced this orientation; physical rotation takes over again once the phone is held
+  /// that way (or turned back), as in YouTube.
+  @State private var forcedOrientation: UIInterfaceOrientationMask?
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())
@@ -72,6 +76,22 @@ struct PlayerView: View {
         controlsVisible = true
       }
     }
+#if os(iOS)
+    .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
+      releaseForcedOrientationIfHeld()
+    }
+    // Phone upright: the episodes come up as a sheet over the lower part, the video stays visible above it.
+    .sheet(isPresented: Binding(get: { showsEpisodes && isPhonePortrait },
+                                set: { if !$0, showsEpisodes { closeEpisodes(resume: true) } })) {
+      PlayerEpisodesPanel(manager: playerManager,
+                          onClose: { closeEpisodes(resume: false) },
+                          onOpenShow: { openShowPage() })
+        .presentationDetents([.fraction(0.57), .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Color(red: 28 / 255, green: 28 / 255, blue: 32 / 255).opacity(0.94))
+        .presentationCornerRadius(28)
+    }
+#endif
     .task(id: controlsActivity) {
       // About the native controls' own delay; paused playback keeps everything visible.
       try? await Task.sleep(for: .seconds(4))
@@ -186,10 +206,13 @@ struct PlayerView: View {
   /// «Episodes», a running sleep timer and the one settings menu. AVKit keeps its own audio / subtitles button.
   var topTrailingControls: some View {
     GlassEffectContainer(spacing: 12) {
-      HStack(spacing: 12) {
+      HStack(spacing: isPhonePortrait ? 8 : 12) {
         episodesButton
         sleepTimerBadge
         settingsMenu
+#if os(iOS)
+        rotateButton
+#endif
       }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -203,12 +226,21 @@ struct PlayerView: View {
   var episodesButton: some View {
     if playerManager.showId != nil {
       Button { openEpisodes() } label: {
-        Label("Player_Episodes", systemImage: "list.bullet")
-          .font(.subheadline.weight(.semibold))
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
-          .frame(minHeight: 44)
-          .glassEffect(.regular.interactive(), in: .capsule)
+        if isPhonePortrait {
+          // Upright phone: no room for the label beside the other controls.
+          Image(systemName: "list.bullet")
+            .font(.subheadline.weight(.semibold))
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel(Text("Player_Episodes"))
+        } else {
+          Label("Player_Episodes", systemImage: "list.bullet")
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
       }
       .buttonStyle(.plain)
       .foregroundStyle(.white)
@@ -228,10 +260,57 @@ struct PlayerView: View {
     controlsInteraction()
   }
 
-  /// The panel plus a tap-catcher over the video that closes it.
+  /// Phone held upright (the player is the one screen of a phone that rotates).
+  private var isPhonePortrait: Bool {
+#if os(iOS)
+    isPhone && verticalSizeClass == .regular
+#else
+    false
+#endif
+  }
+
+#if os(iOS)
+  /// Phone: turns the video to landscape and back even with the rotation lock on (YouTube's button).
+  @ViewBuilder
+  private var rotateButton: some View {
+    if isPhone {
+      Button { toggleRotation() } label: {
+        Image(systemName: isPhonePortrait ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
+          .font(.subheadline.weight(.semibold))
+          .frame(width: 44, height: 44)
+          .glassEffect(.regular.interactive(), in: .circle)
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(.white)
+      .accessibilityLabel(Text("Player_Rotate"))
+      .accessibilityIdentifier("player.rotate")
+    }
+  }
+
+  private func toggleRotation() {
+    let target: UIInterfaceOrientationMask = isPhonePortrait ? .landscapeRight : .portrait
+    forcedOrientation = target
+    AppDelegate.orientationLock = target
+    requestOrientation(target)
+    controlsInteraction()
+  }
+
+  /// The phone is now physically held the way the button turned it: rotating freely again is safe.
+  private func releaseForcedOrientationIfHeld() {
+    guard let forced = forcedOrientation else { return }
+    let device = UIDevice.current.orientation
+    let held = forced == .portrait ? device == .portrait : device.isLandscape
+    guard held else { return }
+    forcedOrientation = nil
+    AppDelegate.orientationLock = .allButUpsideDown
+    requestOrientation(.allButUpsideDown)
+  }
+#endif
+
+  /// The panel plus a tap-catcher over the video that closes it (landscape and iPad; an upright phone uses a sheet).
   @ViewBuilder
   var episodesPanelOverlay: some View {
-    if showsEpisodes {
+    if showsEpisodes, !isPhonePortrait {
       GeometryReader { proxy in
         HStack(spacing: 0) {
           Color.clear

@@ -6440,6 +6440,23 @@
         }
       }
     },
+    "Player_Rotate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate screen"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повернуть экран"
+          }
+        }
+      }
+    },
     "Player_SeasonEpisode %lld %lld": {
       "extractionState": "manual",
       "localizations": {
