@@ -89,10 +89,11 @@ struct PlayerView: View {
     .toolbar(.hidden, for: .tabBar)
     .onAppear(perform: {
       UIApplication.shared.isIdleTimerDisabled = playerManager.isPlaying
-      // iPad (and Mac) windows rotate freely and may be split: forcing landscape only makes sense on a phone.
+      // Phone: the rest of the app is portrait only; the player opens as the phone is held and then rotates
+      // freely (episodes come as a sheet in portrait). iPad (and Mac) windows always rotate freely.
       if isPhone {
-        AppDelegate.orientationLock = .landscape
-        requestOrientation(.landscape)
+        AppDelegate.orientationLock = .allButUpsideDown
+        requestOrientation(.allButUpsideDown)
       }
     })
     .onDisappear(perform: {
@@ -105,8 +106,8 @@ struct PlayerView: View {
       }
       UIApplication.shared.isIdleTimerDisabled = false
       if isPhone {
-        AppDelegate.orientationLock = .all
-        requestOrientation(.all)
+        AppDelegate.orientationLock = AppDelegate.screensOrientations
+        requestOrientation(AppDelegate.screensOrientations)
       }
     })
 #endif

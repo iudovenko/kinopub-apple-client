@@ -39,7 +39,8 @@ struct RecommendationShelvesView<Route: Hashable>: View {
           .transition(.opacity)
       }
       ForEach(shelves) { shelf in
-        PosterShelf(title: title(for: shelf), subtitle: shelf.why, items: shelf.items, route: route)
+        PosterShelf(title: title(for: shelf), subtitle: shelf.why, items: shelf.items,
+                    originalTitles: placement != .main, route: route)
           .transition(.opacity)
       }
     }

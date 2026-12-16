@@ -46,7 +46,8 @@ struct ItemsShelfView: View {
         ShelfPlaceholder(identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).loading")
       } else if let items = loader.value, !items.isEmpty {
         PosterShelf(title: title, items: items, seeAll: .shelf(shortcut),
-                    seeAllIdentifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).all") { AppRoute.details($0) }
+                    seeAllIdentifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).all",
+                    originalTitles: identifierPrefix == "discover") { AppRoute.details($0) }
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("\(identifierPrefix).shelf.\(shortcut.rawValue)")
       }

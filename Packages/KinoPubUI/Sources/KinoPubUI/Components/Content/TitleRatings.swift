@@ -119,12 +119,12 @@ public struct TitleRatingsView: View {
       Group {
         switch style {
         case .poster:
-          // One line in a capsule on a big poster (≥ 132 pt), КП over IMDb on a small one (104 pt shelves, phone),
-          // the first score alone only if even that does not fit.
+          // Always one line in a capsule: both scores, smaller on a narrow poster (the phone's 116 pt grid), and the
+          // first score alone only if even that does not fit.
           ViewThatFits(in: .horizontal) {
-            posterLine
-            posterStack
-            if let primary = ratings.primary { posterStack(of: [primary]) }
+            posterLine(ratings.scores, size: 11, gap: 6)
+            posterLine(ratings.scores, size: 10, gap: 5)
+            if let primary = ratings.primary { posterLine([primary], size: 10, gap: 5) }
           }
         case .caption, .inline:
           HStack(spacing: size * 0.55) {
@@ -157,27 +157,16 @@ public struct TitleRatingsView: View {
       .accessibilityHidden(true)
   }
 
-  private var posterLine: some View {
-    HStack(spacing: 7) {
-      ForEach(ratings.scores, id: \.source) { label($0, size: 11.5, weight: .bold) }
-    }
-    .padding(.horizontal, 8)
-    .frame(height: 21)
-    .background(.black.opacity(0.6), in: Capsule())
-    .background(.ultraThinMaterial, in: Capsule())
-  }
-
-  private var posterStack: some View { posterStack(of: ratings.scores) }
-
-  private func posterStack(of scores: [TitleRatings.Score]) -> some View {
-    VStack(alignment: .leading, spacing: 1) {
-      ForEach(scores, id: \.source) { label($0, size: 10.5, weight: .bold) }
+  private func posterLine(_ scores: [TitleRatings.Score], size: CGFloat, gap: CGFloat) -> some View {
+    HStack(spacing: gap) {
+      ForEach(scores, id: \.source) { label($0, size: size, weight: .bold) }
     }
     .padding(.horizontal, 6)
-    .padding(.vertical, 3)
+    .frame(height: 20)
     // On artwork, not on a themed surface: always dark so it stays readable on a white poster.
-    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    .background(.black.opacity(0.62), in: Capsule())
+    .background(.ultraThinMaterial, in: Capsule())
+    .fixedSize()
   }
 }
 

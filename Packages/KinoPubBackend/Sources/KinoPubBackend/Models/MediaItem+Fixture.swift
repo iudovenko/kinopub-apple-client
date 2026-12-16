@@ -9,7 +9,7 @@ public extension MediaItem {
   /// A made-up title for design fixtures and previews (DEBUG `-seedFixtures`): no network, a local poster.
   static func fixture(id: Int, title: String, year: Int, type: String, poster: String, imdb: Double?, views: Int,
                       plot: String = "", wide: String? = nil, cast: String = "", director: String = "",
-                      kinopoisk: Double? = nil) -> MediaItem {
+                      kinopoisk: Double? = nil, quality: Int = 0) -> MediaItem {
     MediaItem(id: id, type: type,
               subtype: "test",
               title: title,
@@ -31,7 +31,7 @@ public extension MediaItem {
               voice: "Русский. Дубляж. Red Head Sound, Русский. Дубляж. Лицензия",
               duration: Duration(average: 0, total: 230),
               langs: 0,
-              quality: 0,
+              quality: quality,
               plot: plot,
               imdb: 0,
               imdbRating: imdb,

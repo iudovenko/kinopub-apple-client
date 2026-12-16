@@ -274,14 +274,18 @@ enum DesignFixtures {
     let kinopoisk: [Int: Double] = [9169: 8.1, 52759: 8.0, 128776: 7.9, 13333: 8.6, 128626: 6.5, 8738: 8.8, 16083: 8.5,
                                     128746: 7.4, 129349: 6.9, 11113: 7.6, 14461: 7.8]
     let noIMDb: Set<Int> = [129349, 128161]
+    // Original titles as the API sends them («Русское / Original»); «Надежда» has none.
+    let originals: [String: String] = ["Бруклин 9-9": "Brooklyn Nine-Nine", "Пацаны": "The Boys", "Одиссея": "The Odyssey", "Офис": "The Office", "Обитель зла": "Resident Evil", "Рик и Морти": "Rick and Morty", "Задержка в развитии": "Arrested Development", "Сердце зверя": "Heart of the Beast", "Плетёный муж": "Wicker", "Американская семейка": "Modern Family", "Вице-президент": "Veep"]
+    // 4K masters (the badge on the poster).
+    let fourK: Set<Int> = [128776, 128626, 128746]
     return titles.enumerated().map { index, entry in
-      MediaItem.fixture(id: 990_000 + index, title: entry.title, year: entry.year, type: entry.type,
+      MediaItem.fixture(id: 990_000 + index, title: originals[entry.title].map { "\(entry.title) / \($0)" } ?? entry.title, year: entry.year, type: entry.type,
                         poster: "https://m.staticpop.net/poster/item/big/\(entry.id).jpg",
                         imdb: noIMDb.contains(entry.id) ? 0 : entry.imdb,
                         views: 2_000 - index * 120, plot: entry.plot,
                         wide: "https://m.staticpop.net/poster/item/wide/\(entry.id).jpg",
                         cast: people[entry.id]?.cast ?? "", director: people[entry.id]?.director ?? "",
-                        kinopoisk: kinopoisk[entry.id])
+                        kinopoisk: kinopoisk[entry.id], quality: fourK.contains(entry.id) ? 2160 : 1080)
     }
   }
 }

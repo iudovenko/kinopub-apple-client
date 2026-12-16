@@ -425,11 +425,11 @@ struct SearchView: View {
       catalogHeader
         .padding(.horizontal, screenInset)
         .padding(.top, 4)
-      LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing) {
+      LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing(sizeClass)) {
         ForEach(model.visible) { item in
           NavigationLink(value: AppRoute.details(item)) {
             // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
-            ContentItemView(mediaItem: item, showsKind: model.mode == .search)
+            ContentItemView(mediaItem: item, showsKind: model.mode == .search, showsOriginalTitle: true)
           }
           .buttonStyle(.plain)
           .accessibilityIdentifier("search.result")

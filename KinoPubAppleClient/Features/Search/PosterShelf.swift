@@ -26,12 +26,15 @@ struct PosterShelf<Route: Hashable>: View {
   @Environment(\.screenInset) private var screenInset
   /// Posters without names under them (the title page's «Похожее», as in the mockup).
   var postersOnly = false
+  /// The original title under the Russian one (Discover), not the kind (Home).
+  var originalTitles = false
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
        seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat? = nil, postersOnly: Bool = false,
-       route: @escaping (MediaItem) -> Route) {
+       originalTitles: Bool = false, route: @escaping (MediaItem) -> Route) {
     self.inset = inset
     self.postersOnly = postersOnly
+    self.originalTitles = originalTitles
     self.seeAll = seeAll
     self.seeAllIdentifier = seeAllIdentifier
     self.title = title
@@ -67,7 +70,7 @@ struct PosterShelf<Route: Hashable>: View {
   }
 
   private func poster(_ item: MediaItem) -> some View {
-    ContentItemView(mediaItem: item, showsTitle: !postersOnly)
+    ContentItemView(mediaItem: item, showsTitle: !postersOnly, showsOriginalTitle: originalTitles)
       .containerRelativeFrame(.horizontal) { length, _ in PosterShelfWidth.width(length, sizeClass) }
   }
 }
@@ -76,6 +79,7 @@ struct PosterShelf<Route: Hashable>: View {
 /// for «КП 8,0  IMDb 8,7» on one line, as in the ratings mockup), about three across a phone.
 enum PosterShelfWidth {
   static func width(_ length: CGFloat, _ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
-    sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 132
+    // Phone too: 132 pt is two and a half posters across, wide enough for both scores on one line.
+    132
   }
 }

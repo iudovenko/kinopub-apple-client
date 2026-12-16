@@ -20,11 +20,18 @@ public struct ContentItemView: View {
   private let showsMenu: Bool
   /// Bookmarks: where you are («5 из 10», «просмотрен», «не начат») instead of the kind, as in the mockup.
   private let showsStatus: Bool
+  /// Catalog, Discover, Search: the original title («The Odyssey») under the Russian one, as on kino.watch, when
+  /// it differs; the kind otherwise. A status or progress line still wins.
+  private let showsOriginalTitle: Bool
+  /// «4K» in the poster's top-leading corner (off where «+N» sits there).
+  private let showsQuality: Bool
   @Environment(\.watchStatus) private var watchStatus
 
   public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true,
-              showsStatus: Bool = false) {
+              showsStatus: Bool = false, showsOriginalTitle: Bool = false, showsQuality: Bool = true) {
     self.showsStatus = showsStatus
+    self.showsOriginalTitle = showsOriginalTitle
+    self.showsQuality = showsQuality
     self.mediaItem = mediaItem
     self.showsKind = showsKind
     self.showsTitle = showsTitle
@@ -36,6 +43,26 @@ public struct ContentItemView: View {
   /// Kinopoisk and IMDb on the poster (variant A of the ratings mockup); none on a skeleton.
   private var ratings: TitleRatings? { isSkeleton ? nil : TitleRatings(mediaItem) }
 
+  private var hasSubtitle: Bool { showsKind || showsOriginalTitle }
+
+  /// Series progress («сериал · 5 из 10») outranks the original title.
+  private var hasSeriesProgress: Bool {
+    guard let status, !status.watched, let seen = status.episodesWatched, let total = status.episodesTotal else { return false }
+    return seen > 0 && total > 0
+  }
+
+  private var shownOriginalTitle: String? {
+    guard showsOriginalTitle, !isSkeleton, !hasSeriesProgress else { return nil }
+    return ContentItemView.originalTitle(of: mediaItem)
+  }
+
+  /// The original title when the item has one apart from the Russian («Одиссея / The Odyssey» → «The Odyssey»).
+  public static func originalTitle(of item: MediaItem) -> String? {
+    let original = item.originalTitle, local = item.localizedTitle
+    guard !original.isEmpty, original.caseInsensitiveCompare(local) != .orderedSame else { return nil }
+    return original
+  }
+
   public var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       poster
@@ -45,13 +72,13 @@ public struct ContentItemView: View {
         ZStack(alignment: .topLeading) {
           VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: "1\n2").font(.system(size: 14, weight: .semibold)).lineLimit(2)
-            if showsKind { kind }
+            if hasSubtitle { kind }
           }
           .hidden()
           .accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 2) {
             title
-            if showsKind { kind }
+            if hasSubtitle { kind }
           }
         }
       }
@@ -99,6 +126,9 @@ public struct ContentItemView: View {
       .overlay {
         if let status { CardStatusOverlay(status: status) }
       }
+      .overlay(alignment: .topLeading) {
+        if showsQuality, !isSkeleton, mediaItem.quality >= QualityFilter.uhd.minimumValue { QualityBadge() }
+      }
       .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
@@ -107,7 +137,8 @@ public struct ContentItemView: View {
 
   var title: some View {
     // Soft hyphens: a long word breaks as «Рождествен-ская», not «Рождественск / ая».
-    Text(verbatim: Hyphenation.soft(mediaItem.localizedTitle, minLength: 10))
+    // Only words too long for a line of their own (14+ letters): a shorter one wraps whole («Американская / семейка»).
+    Text(verbatim: Hyphenation.soft(mediaItem.localizedTitle, minLength: 14))
       .accessibilityLabel(Text(verbatim: mediaItem.localizedTitle))  // VoiceOver gets the name without soft hyphens
       // No reserved second line: «сериал» sits right under a one-line title (cells are top-aligned in rows).
       .lineLimit(2)
@@ -132,6 +163,14 @@ public struct ContentItemView: View {
           Text("Card_Started")
         } else {
           Text("Card_NotStarted")
+        }
+      } else if let original = shownOriginalTitle {
+        Text(verbatim: original)
+      } else if !showsKind {
+        if hasSeriesProgress, let status, let seen = status.episodesWatched, let total = status.episodesTotal {
+          Text("Card_EpisodesOf \(seen) \(total)")
+        } else {
+          Text(verbatim: " ")
         }
       } else if let type = MediaType(rawValue: mediaItem.type) {
         if let status, !status.watched, let seen = status.episodesWatched, let total = status.episodesTotal,
@@ -168,4 +207,20 @@ private struct PosterOnlyLabel: ViewModifier {
 private struct PosterBoundsKey: PreferenceKey {
   static var defaultValue: Anchor<CGRect>? { nil }
   static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// «4K» on a poster: dark with a thin light border, never green (green is progress and «watched»).
+struct QualityBadge: View {
+  var body: some View {
+    Text(verbatim: "4K")
+      .font(.system(size: 10.5, weight: .heavy))
+      .tracking(0.3)
+      .foregroundStyle(.white)
+      .padding(.horizontal, 6)
+      .frame(height: 18)
+      .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1))
+      .padding(6)
+      .accessibilityHidden(true)
+  }
 }

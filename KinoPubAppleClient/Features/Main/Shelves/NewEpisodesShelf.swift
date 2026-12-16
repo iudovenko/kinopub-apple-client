@@ -178,7 +178,7 @@ struct NewEpisodesShelf: View {
   private func card(_ entry: NewEpisodesEntry) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       // The card's own menu (hide this show / the shelf), not the poster's.
-      ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false)
+      ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false)
         .overlay(alignment: .topLeading) {
           Text("+\(entry.summary.unwatched)")
             .font(.caption.weight(.bold))

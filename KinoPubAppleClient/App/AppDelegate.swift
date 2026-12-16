@@ -11,8 +11,13 @@ import SwiftUI
 #if os(iOS)
 class AppDelegate: NSObject, UIApplicationDelegate {
   
-  // This flag is used to lock orientation on the player view
-  static var orientationLock = UIInterfaceOrientationMask.all
+  /// Orientations of every screen but the player: portrait on a phone, any on iPad.
+  static var screensOrientations: UIInterfaceOrientationMask {
+    UIDevice.current.userInterfaceIdiom == .phone ? .portrait : .all
+  }
+
+  /// What the window may rotate to now: the player widens it on a phone while it is open.
+  static var orientationLock = screensOrientations
   
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {

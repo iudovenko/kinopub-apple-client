@@ -127,7 +127,7 @@ struct PagedItemsGridView<Header: View>: View {
           LazyVGrid(columns: columns, spacing: 22) {
             ForEach(model.items) { item in
               NavigationLink(value: AppRoute.details(item)) {
-                ContentItemView(mediaItem: item)
+                ContentItemView(mediaItem: item, showsOriginalTitle: true)
                   .onAppear { model.loadMore(after: item) }
               }
               .buttonStyle(.plain)
