@@ -470,6 +470,7 @@ struct ContinueWatchingView: View {
     .buttonStyle(.plain)
     .modifier(ContinueCardAccessibility(label: "\(title(item)), \(subtitle(item, spoken: true))", progress: item.progress,
                                         onChooseEpisode: item.episode == nil ? nil : { onChooseEpisode(item) },
+                                        onOpenPage: { openPage(item) },
                                         onHide: { model.hide(item) }) { cardActions(item) })
     // Outside the card's button, so a tap on it opens the menu instead of playing.
     .overlay(alignment: .topTrailing) {
@@ -497,6 +498,10 @@ struct ContinueWatchingView: View {
   /// The same actions for «…» and the long press.
   @ViewBuilder
   private func cardActions(_ item: ContinueItem) -> some View {
+    Button { openPage(item) } label: {
+      Label("Continue_OpenPage", systemImage: "info.circle")
+    }
+    .accessibilityIdentifier("continueWatching.openPage")
     if item.episode != nil {
       Button { onChooseEpisode(item) } label: {
         Label("Continue_ChooseEpisode", systemImage: "list.bullet")
@@ -506,6 +511,8 @@ struct ContinueWatchingView: View {
     Button(role: .destructive) { model.hide(item) } label: { Label("Continue_Hide", systemImage: "eye.slash") }
       .accessibilityIdentifier("continueWatching.hide")
   }
+
+  private func openPage(_ item: ContinueItem) { navigationState.mainRoutes.append(.detailsById(item.id)) }
 
   private func title(_ item: ContinueItem) -> String { item.displayTitle }
   private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String { item.caption(spoken: spoken) }
@@ -517,6 +524,7 @@ private struct ContinueCardAccessibility<Actions: View>: ViewModifier {
   let label: String
   let progress: Double?
   let onChooseEpisode: (() -> Void)?
+  let onOpenPage: () -> Void
   let onHide: () -> Void
   @ViewBuilder let actions: () -> Actions
 
@@ -527,6 +535,7 @@ private struct ContinueCardAccessibility<Actions: View>: ViewModifier {
       .accessibilityLabel(Text(verbatim: label))
       .accessibilityValue(progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
       .contextMenu { actions() }
+      .accessibilityAction(named: Text("Continue_OpenPage")) { onOpenPage() }
       .accessibilityAction(named: Text("Continue_ChooseEpisode")) { onChooseEpisode?() }
       .accessibilityAction(named: Text("Continue_Hide")) { onHide() }
   }

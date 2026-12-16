@@ -601,4 +601,25 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(random.waitForExistence(timeout: uiTimeout) || scrollUntil(random, in: app), "Нет «Случайная серия»")
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
+
+  /// A Home «Продолжить» card opens its title page from «⋯» and from the long press alike.
+  func testContinueCardOpensTitlePageFromMenuAndLongPress() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+
+    element("continueWatching.more", in: app).tap()
+    let open = element("continueWatching.openPage", in: app)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В «⋯» нет «Открыть страницу»")
+    open.tap()
+    let page = element("title.randomEpisode", in: app)
+    XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница сериала не открылась из «⋯»")
+
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Не вернулись на Главную")
+    card.press(forDuration: 1.2)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню долгого нажатия нет «Открыть страницу»")
+    open.tap()
+    XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница сериала не открылась из долгого нажатия")
+  }
 }
