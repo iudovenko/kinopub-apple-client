@@ -23,12 +23,17 @@ enum RouteDestinations {
 
   static func player(_ item: any PlayableItem, watchMode: WatchMode, shuffle: Bool = false,
                      appContext: AppContextProtocol) -> PlayerView {
-    let manager = PlayerManager(playItem: item,
-                                watchMode: watchMode,
-                                downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                actionsService: appContext.actionsService)
-    manager.shuffle = shuffle
-    return PlayerView(manager: manager)
+    // Built inside the autoclosure, i.e. once, by `PlayerView`'s `@StateObject`. Built here, every redraw of the
+    // screen under the player (about once a second while it plays) made a new manager whose AVPlayer loaded the
+    // stream and joined AirPlay; one of them retrying a failed load took AirPlay over and paused the real player.
+    PlayerView(manager: {
+      let manager = PlayerManager(playItem: item,
+                                  watchMode: watchMode,
+                                  downloadedFilesDatabase: appContext.downloadedFilesDatabase,
+                                  actionsService: appContext.actionsService)
+      manager.shuffle = shuffle
+      return manager
+    }())
   }
 
   /// Destination of a pushed `.player` / `.trailerPlayer` route. On iOS players are opened with `PlayerLink`
