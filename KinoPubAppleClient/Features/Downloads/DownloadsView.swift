@@ -65,6 +65,8 @@ struct DownloadsView: View {
       ZStack {
         if catalog.isEmpty {
           emptyView
+        } else if showsTwoColumns {
+          downloadsGrid
         } else {
           downloadsList
         }
@@ -208,15 +210,20 @@ struct DownloadsView: View {
         catalog.deleteActiveDownload(at: indexSet)
       })
     } header: {
-      if activeCount > 0 {
-        HStack(alignment: .firstTextBaseline) {
-          sectionTitle("Downloads_ActiveCount \(activeCount)")
-          Spacer()
-          if catalog.isWiFiOnly {
-            Text("Downloads_WiFiOnly")
-              .font(.footnote)
-              .foregroundStyle(Color.KinoPub.subtitle)
-          }
+      activeHeader
+    }
+  }
+
+  @ViewBuilder
+  private var activeHeader: some View {
+    if activeCount > 0 {
+      HStack(alignment: .firstTextBaseline) {
+        sectionTitle("Downloads_ActiveCount \(activeCount)")
+        Spacer()
+        if catalog.isWiFiOnly {
+          Text("Downloads_WiFiOnly")
+            .font(.footnote)
+            .foregroundStyle(Color.KinoPub.subtitle)
         }
       }
     }
@@ -224,27 +231,12 @@ struct DownloadsView: View {
 
   var downloadedFilesList: some View {
     Section {
-      if showsTwoColumns {
-        let entries = catalog.libraryEntries
-        ForEach(Array(stride(from: 0, to: entries.count, by: 2)), id: \.self) { start in
-          HStack(alignment: .top, spacing: 14) {
-            ForEach(entries[start..<min(start + 2, entries.count)]) { entry in
-              libraryCard(entry)
-            }
-            if start + 1 >= entries.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-          }
-          .listRowSeparator(.hidden)
-          .listRowBackground(Color.clear)
-          .listRowInsets(EdgeInsets(top: 7, leading: 20, bottom: 7, trailing: 20))
-        }
-      } else {
-        ForEach(catalog.libraryEntries) { entry in
-          switch entry {
-          case .single(let fileInfo):
-            singleRow(fileInfo)
-          case .show(let group):
-            showGroup(group)
-          }
+      ForEach(catalog.libraryEntries) { entry in
+        switch entry {
+        case .single(let fileInfo):
+          singleRow(fileInfo)
+        case .show(let group):
+          showGroup(group)
         }
       }
     } header: {
@@ -300,6 +292,53 @@ struct DownloadsView: View {
   }
 
   // MARK: - Two columns (iPad)
+
+  /// iPad: the grid lives outside the List. A List cell has one context menu, so two cards in one row shared a
+  /// single long-press menu (the right card opened its neighbour's). «Выбрать» goes back to the List.
+  private var downloadsGrid: some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 10) {
+        let summary = catalog.storageSummary
+        if summary.appBytes > 0 || summary.availableBytes != nil {
+          DownloadsStorageHeader(summary: summary)
+            .padding(.bottom, 4)
+        }
+        activeHeader
+        #if DEBUG
+        ForEach(DesignFixtures.activeDownloads(isActiveEmpty: catalog.activeDownloads.isEmpty)) { info in
+          ActiveDownloadRow(download: info, isWaitingForWiFi: info.id == "fixture.wifi",
+                            onToggle: {}, onCancel: {}, onDownloadNow: {})
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .modifier(DownloadCard())
+        }
+        #endif
+        ForEach(catalog.activeDownloads) { download in
+          ActiveDownloadRow(download: ActiveDownloadInfo(download),
+                            isWaitingForWiFi: catalog.isWaitingForWiFi(download),
+                            onToggle: { catalog.toggle(download: download) },
+                            onCancel: { catalog.cancel(download: download) },
+                            onDownloadNow: { catalog.downloadNow(download) })
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .modifier(DownloadCard())
+        }
+        if !catalog.downloadedItems.isEmpty {
+          sectionTitle("Downloads_Done")
+            .padding(.top, 8)
+        }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 2),
+                  alignment: .leading, spacing: 14) {
+          ForEach(catalog.libraryEntries) { entry in
+            libraryCard(entry)
+          }
+        }
+      }
+      .padding(.horizontal, 20)
+      .padding(.bottom, 20)
+    }
+    .background(Color.KinoPub.background)
+  }
 
   /// One card of the two-column grid: a film plays on tap, a show opens its episodes inside the card.
   /// Deleting is in the long-press menu and in «Выбрать» (a swipe would act on the whole row of two).

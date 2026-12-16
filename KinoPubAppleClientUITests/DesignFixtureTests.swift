@@ -617,10 +617,9 @@ final class DesignFixtureTests: KinoPubUITestCase {
     tapNeutralArea(in: app)
     XCTAssertTrue(waitUntil(timeout: 5) { !open.exists }, "Меню сериала не закрылось")
 
-    // A film in the first column (on the iPad two cards share a row).
-    let singles = app.descendants(matching: .any).matching(identifier: "downloads.single")
-    guard singles.firstMatch.waitForExistence(timeout: uiTimeout) else { return }
-    let single = singles.allElementsBoundByIndex.min { $0.frame.minX < $1.frame.minX } ?? singles.firstMatch
+    // On the iPad the film stands right of a show: its own menu must open, not the neighbour's.
+    let single = element("downloads.single", in: app)
+    guard single.waitForExistence(timeout: uiTimeout) else { return }
     single.press(forDuration: 1.2)
     XCTAssertTrue(element("downloads.delete", in: app).waitForExistence(timeout: uiTimeout), "В меню фильма нет «Удалить»")
     XCTAssertTrue(open.exists, "В меню фильма нет «Открыть страницу»")
