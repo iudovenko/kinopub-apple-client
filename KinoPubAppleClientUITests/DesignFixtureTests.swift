@@ -125,6 +125,22 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(reset.waitForNonExistence(timeout: uiTimeout), "«Сбросить фильтры» осталась без фильтров")
   }
 
+  /// Unfinished downloads say their state as on the board: a failure with its reason and «Повторить», a running one
+  /// with speed, a paused one, waiting for Wi‑Fi, and a queued one; the header counts them.
+  func testActiveDownloadRowsSayTheirState() throws {
+    let app = launchApp(seeded + ["-fixtureActiveDownloads", "YES"])
+    openTab("Загрузки", in: app)
+    let texts = app.staticTexts
+    XCTAssertTrue(texts["Загружается · 5"].waitForExistence(timeout: uiTimeout), "Нет заголовка «Загружается · 5»")
+    for prefix in ["Не скачалось: на устройстве нет места", "На паузе", "Ждёт Wi‑Fi", "Ожидание"] {
+      XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", prefix)).firstMatch.exists,
+                    "Нет строки «\(prefix)»")
+    }
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "/с")).firstMatch.exists,
+                  "У идущей загрузки нет скорости")
+    XCTAssertTrue(element("download.retry", in: app).exists, "У упавшей загрузки нет «Повторить»")
+  }
+
   func testPlayerEpisodesPanel() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)

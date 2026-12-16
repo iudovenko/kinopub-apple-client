@@ -1641,13 +1641,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting…"
+            "value" : "Waiting"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ожидание…"
+            "value" : "Ожидание"
           }
         }
       }
@@ -1658,13 +1658,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Waiting for Wi-Fi"
+            "value" : "Waiting for Wi‑Fi"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ждём Wi-Fi"
+            "value" : "Ждёт Wi‑Fi"
           }
         }
       }
@@ -7813,6 +7813,142 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Removes this filter"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_Network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось: нет подключения"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: no connection"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_Server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось: файл недоступен на сервере"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: the file is unavailable on the server"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_DiskFull" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось: на устройстве нет места"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: no space on the device"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_FileSystem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось: не удалось сохранить файлы"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: files could not be saved"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_Playlist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось: не удалось получить видео"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: the video could not be fetched"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_Incomplete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось: часть файлов потерялась"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: some files were lost"
+          }
+        }
+      }
+    },
+    "Download_FailureShort_Unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не скачалось"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        }
+      }
+    },
+    "Downloads_ActiveCount %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загружается · %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading · %lld"
           }
         }
       }

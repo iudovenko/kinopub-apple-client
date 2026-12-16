@@ -169,6 +169,34 @@ enum DesignFixtures {
             entry(wicker, size: 1_700_000_000)]
   }
 
+  /// Unfinished downloads in every state of the designer's board (with `-fixtureActiveDownloads YES`, and only
+  /// while nothing real is downloading): failed, running, paused, waiting for Wi‑Fi, queued.
+  static func activeDownloads(isActiveEmpty: Bool) -> [ActiveDownloadInfo] {
+    guard isActiveEmpty, UserDefaults.standard.bool(forKey: "seedFixtures"),
+          UserDefaults.standard.bool(forKey: "fixtureActiveDownloads") else { return [] }
+    let items = makeItems()
+    func item(_ title: String) -> MediaItem { items.first { $0.localizedTitle == title } ?? items[0] }
+    func meta(_ item: MediaItem, season: Int? = nil, episode: Int? = nil, title: String? = nil) -> DownloadMeta {
+      DownloadMeta(id: item.id, files: [], originalTitle: item.originalTitle, localizedTitle: item.localizedTitle,
+                   imageUrl: item.posters.medium,
+                   metadata: WatchingMetadata(id: item.id * 100 + (episode ?? 0), video: episode, season: season),
+                   showTitle: season == nil ? nil : item.localizedTitle, episodeTitle: title)
+    }
+    return [
+      ActiveDownloadInfo(id: "fixture.failed", metadata: meta(item("Одиссея")), state: .failed, progress: 0.4,
+                         writtenBytes: 900_000_000, totalBytes: 2_300_000_000, failureReason: .diskFull),
+      ActiveDownloadInfo(id: "fixture.running", metadata: meta(item("Пацаны"), season: 2, episode: 5, title: "Шторм"),
+                         state: .inProgress, progress: 0.52, writtenBytes: 1_200_000_000, totalBytes: 2_300_000_000,
+                         bytesPerSecond: 8_400_000, timeRemaining: 130),
+      ActiveDownloadInfo(id: "fixture.paused", metadata: meta(item("Бруклин 9-9"), season: 5, episode: 13),
+                         state: .paused, progress: 0.28, writtenBytes: 310_000_000, totalBytes: 1_100_000_000),
+      ActiveDownloadInfo(id: "fixture.wifi", metadata: meta(item("Сердце зверя")), state: .queued, progress: 0,
+                         writtenBytes: 0, totalBytes: 2_100_000_000),
+      ActiveDownloadInfo(id: "fixture.queued", metadata: meta(item("Офис"), season: 3, episode: 1), state: .queued,
+                         progress: 0, writtenBytes: 0, totalBytes: 1_400_000_000)
+    ]
+  }
+
   /// The account on the Profile tab.
   static func user() -> UserData? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }

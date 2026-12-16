@@ -206,11 +206,53 @@ struct DownloadsStorageHeader: View {
   }
 }
 
-/// A download in flight: title + episode, progress with percent, speed / time left, pause / resume, cancel and
-/// a readable reason with a retry when it failed.
+/// What a row of an unfinished download shows: taken from a live `Download`, or made by the design fixtures.
+struct ActiveDownloadInfo: Identifiable {
+  typealias State = Download<DownloadMeta>.State
+  typealias FailureReason = Download<DownloadMeta>.FailureReason
+
+  let id: String
+  let metadata: DownloadMeta
+  let state: State
+  let progress: Double
+  let writtenBytes: Int64
+  let totalBytes: Int64
+  let bytesPerSecond: Double?
+  let timeRemaining: TimeInterval?
+  let failureReason: FailureReason?
+
+  init(_ download: Download<DownloadMeta>) {
+    id = download.id
+    metadata = download.metadata
+    state = download.state
+    progress = Double(download.progress)
+    writtenBytes = download.writtenBytes
+    totalBytes = download.totalBytes
+    bytesPerSecond = download.bytesPerSecond
+    timeRemaining = download.estimatedTimeRemaining
+    failureReason = download.failureReason
+  }
+
+  init(id: String, metadata: DownloadMeta, state: State, progress: Double, writtenBytes: Int64, totalBytes: Int64,
+       bytesPerSecond: Double? = nil, timeRemaining: TimeInterval? = nil, failureReason: FailureReason? = nil) {
+    self.id = id
+    self.metadata = metadata
+    self.state = state
+    self.progress = progress
+    self.writtenBytes = writtenBytes
+    self.totalBytes = totalBytes
+    self.bytesPerSecond = bytesPerSecond
+    self.timeRemaining = timeRemaining
+    self.failureReason = failureReason
+  }
+}
+
+/// A download in flight, as on the designer's board: title + episode, a bar (green running, white paused, red
+/// failed), one status line, and the actions the state allows — pause / resume, «Повторить» after a failure,
+/// only ✕ while queued.
 struct ActiveDownloadRow: View {
 
-  var download: Download<DownloadMeta>
+  var download: ActiveDownloadInfo
   /// Wi-Fi only is on and the device is on cellular: the transfers are held by the system.
   var isWaitingForWiFi = false
   let onToggle: () -> Void
@@ -219,7 +261,7 @@ struct ActiveDownloadRow: View {
   var body: some View {
     HStack(spacing: 14) {
       DownloadPoster(url: download.metadata.imageUrl)
-      VStack(alignment: .leading, spacing: 5) {
+      VStack(alignment: .leading, spacing: 6) {
         // «Пацаны  С2 · Э5 · Шторм» on one line.
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(download.metadata.groupTitle)
@@ -234,41 +276,26 @@ struct ActiveDownloadRow: View {
               .accessibilityLabel(download.metadata.episodeLabel(spoken: true) ?? episode)
           }
         }
-        if download.state != .failed {
-          ProgressView(value: Double(download.progress))
-            .tint(download.state == .paused || waiting ? Color.secondary : Color.KinoPub.accent)
-            .padding(.top, 2)
-        }
+        progressBar
         statusLine
-        if let rateText {
-          Text(rateText)
-            .font(.caption)
-            .monospacedDigit()
-            .foregroundStyle(Color.KinoPub.subtitle)
-            .lineLimit(1)
-        }
       }
       .accessibilityElement(children: .combine)
       Spacer(minLength: 8)
       HStack(spacing: 10) {
-        Button(action: onToggle) {
-          Image(systemName: toggleIcon)
-            .font(.footnote.weight(.bold))
-            .frame(width: 40, height: 40)
-            .glassEffect(.regular.interactive(), in: Circle())
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
+        if download.state == .failed {
+          Button(action: onToggle) {
+            Label("Download_Retry", systemImage: "arrow.clockwise")
+              .font(.subheadline.weight(.semibold))
+              .padding(.horizontal, 14)
+              .frame(height: 40)
+              .glassEffect(.regular.interactive(), in: Capsule())
+              .contentShape(Capsule())
+          }
+          .accessibilityIdentifier("download.retry")
+        } else if !isQueued {
+          circleButton(icon: toggleIcon, label: toggleLabel, action: onToggle)
         }
-        .accessibilityLabel(Text(toggleLabel))
-        Button(action: onCancel) {
-          Image(systemName: "xmark")
-            .font(.footnote.weight(.bold))
-            .frame(width: 40, height: 40)
-            .glassEffect(.regular.interactive(), in: Circle())
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
-        }
-        .accessibilityLabel(Text("Download_Cancel"))
+        circleButton(icon: "xmark", label: "Download_Cancel", action: onCancel)
       }
       .buttonStyle(.borderless)
       .tint(Color.KinoPub.text)
@@ -276,54 +303,79 @@ struct ActiveDownloadRow: View {
     }
   }
 
+  private func circleButton(icon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: icon)
+        .font(.footnote.weight(.bold))
+        .frame(width: 40, height: 40)
+        .glassEffect(.regular.interactive(), in: Circle())
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
+    }
+    .accessibilityLabel(Text(label))
+  }
+
+  /// Waiting for its turn: nothing written yet.
+  private var isQueued: Bool {
+    (download.state == .queued || download.state == .inProgress) && download.writtenBytes == 0 && !waiting
+  }
+
   private var waiting: Bool {
     isWaitingForWiFi && (download.state == .inProgress || download.state == .queued)
+  }
+
+  private var barColor: Color {
+    switch download.state {
+    case .failed: return Color(red: 1, green: 105 / 255, blue: 97 / 255)
+    case .paused: return Color.white.opacity(0.45)
+    default: return waiting ? Color.white.opacity(0.45) : Color.KinoPub.accent
+    }
+  }
+
+  private var progressBar: some View {
+    GeometryReader { proxy in
+      ZStack(alignment: .leading) {
+        Capsule().fill(Color.white.opacity(0.12))
+        Capsule().fill(barColor).frame(width: proxy.size.width * min(max(download.progress, 0), 1))
+      }
+    }
+    .frame(height: 4)
+    .padding(.top, 2)
+    .accessibilityHidden(true)
   }
 
   @ViewBuilder
   private var statusLine: some View {
     if download.state == .failed {
-      Label(failureText, systemImage: "exclamationmark.triangle.fill")
-        .font(.caption)
-        .foregroundStyle(Color.red)
-        .lineLimit(2)
+      Label(failureText, systemImage: "exclamationmark.triangle")
+        .foregroundStyle(Color(red: 1, green: 105 / 255, blue: 97 / 255))
+        .statusStyle()
     } else if waiting {
-      Label {
-        Text(joined([String(localized: "Download_WaitingForWiFi"), percentText]))
-      } icon: {
-        Image(systemName: "wifi.exclamationmark")
-      }
-      .font(.caption)
-      .foregroundStyle(Color.orange)
-      .lineLimit(1)
+      Label(joined([String(localized: "Download_WaitingForWiFi"), totalText]), systemImage: "wifi")
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .statusStyle()
+    } else if isQueued {
+      Label(joined([String(localized: "Download_Waiting"), totalText]), systemImage: "clock")
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .statusStyle()
     } else {
       Text(statusText)
-        .font(.caption)
         .monospacedDigit()
         .foregroundStyle(Color.KinoPub.subtitle)
-        .lineLimit(1)
+        .statusStyle()
     }
   }
 
   private var toggleIcon: String {
-    switch download.state {
-    case .inProgress, .queued: return "pause.fill"
-    case .failed: return "arrow.clockwise"
-    default: return "play.fill"
-    }
+    download.state == .paused ? "play.fill" : "pause.fill"
   }
 
   private var toggleLabel: LocalizedStringKey {
-    switch download.state {
-    case .inProgress, .queued: return "Download_Pause"
-    case .failed: return "Download_Retry"
-    default: return "Download_Resume"
-    }
+    download.state == .paused ? "Download_Resume" : "Download_Pause"
   }
 
-  private var percentText: String? {
-    guard download.writtenBytes > 0 else { return nil }
-    return Double(download.progress).formatted(.percent.precision(.fractionLength(0)))
+  private var totalText: String? {
+    download.totalBytes > 0 ? formatBytes(download.totalBytes) : nil
   }
 
   private var sizeText: String? {
@@ -333,41 +385,40 @@ struct ActiveDownloadRow: View {
     return String(localized: "Download_SizeOf \(formatBytes(download.writtenBytes)) \(formatBytes(download.totalBytes))")
   }
 
+  /// «1,2 из 2,3 ГБ · 8,4 МБ/с · осталось ≈ 2 мин» running, «На паузе · 310 МБ из 1,1 ГБ» paused.
   private var statusText: String {
-    switch download.state {
-    case .failed:
-      return failureText
-    case .paused:
-      return joined([String(localized: "Download_Paused"), percentText, sizeText])
-    case .queued, .inProgress:
-      if download.writtenBytes == 0 { return String(localized: "Download_Waiting") }
-      return joined([percentText, sizeText])
+    if download.state == .paused {
+      return joined([String(localized: "Download_Paused"), sizeText])
     }
-  }
-
-  /// "2.3 MB/s · ~12 min left" while transferring.
-  private var rateText: String? {
-    guard download.state == .inProgress, !waiting, let rate = download.bytesPerSecond, rate > 0 else { return nil }
-    var parts = [String(localized: "Download_Speed \(formatBytes(Int64(rate)))")]
-    if let seconds = download.estimatedTimeRemaining {
-      parts.append(String(localized: "Download_RemainingMinutes \(TransferRateEstimator.displayMinutes(seconds))"))
+    var parts = [sizeText]
+    if let rate = download.bytesPerSecond, rate > 0 {
+      parts.append(String(localized: "Download_Speed \(formatBytes(Int64(rate)))"))
+      if let seconds = download.timeRemaining {
+        parts.append(String(localized: "Download_RemainingMinutes \(TransferRateEstimator.displayMinutes(seconds))"))
+      }
     }
-    return parts.joined(separator: " · ")
+    return joined(parts)
   }
 
   private var failureText: String {
     switch download.failureReason {
-    case .network: return String(localized: "Download_Failure_Network")
-    case .server(let status): return String(localized: "Download_Failure_Server \(status)")
-    case .diskFull: return String(localized: "Download_Failure_DiskFull")
-    case .fileSystem: return String(localized: "Download_Failure_FileSystem")
-    case .playlist: return String(localized: "Download_Failure_Playlist")
-    case .incomplete: return String(localized: "Download_Failure_Incomplete")
-    case nil: return String(localized: "Download_Failed")
+    case .network: return String(localized: "Download_FailureShort_Network")
+    case .server: return String(localized: "Download_FailureShort_Server")
+    case .diskFull: return String(localized: "Download_FailureShort_DiskFull")
+    case .fileSystem: return String(localized: "Download_FailureShort_FileSystem")
+    case .playlist: return String(localized: "Download_FailureShort_Playlist")
+    case .incomplete: return String(localized: "Download_FailureShort_Incomplete")
+    case nil: return String(localized: "Download_FailureShort_Unknown")
     }
   }
 
   private func joined(_ parts: [String?]) -> String {
     parts.compactMap { $0 }.joined(separator: " · ")
+  }
+}
+
+private extension View {
+  func statusStyle() -> some View {
+    font(.caption).lineLimit(1)
   }
 }

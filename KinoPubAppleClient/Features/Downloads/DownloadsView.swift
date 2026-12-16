@@ -157,11 +157,28 @@ struct DownloadsView: View {
     }
   }
 
+  private var activeCount: Int {
+    #if DEBUG
+    catalog.activeDownloads.count + DesignFixtures.activeDownloads(isActiveEmpty: catalog.activeDownloads.isEmpty).count
+    #else
+    catalog.activeDownloads.count
+    #endif
+  }
+
   var activeDownloadsList: some View {
     Section {
+      #if DEBUG
+      // Design fixtures: one row in each state of the designer's board (their buttons do nothing).
+      ForEach(DesignFixtures.activeDownloads(isActiveEmpty: catalog.activeDownloads.isEmpty)) { info in
+        ActiveDownloadRow(download: info, isWaitingForWiFi: info.id == "fixture.wifi",
+                          onToggle: {}, onCancel: {})
+          .selectionDisabled()
+          .modifier(DownloadCardRow())
+      }
+      #endif
       ForEach(catalog.activeDownloads) { download in
         // No NavigationLink: an unfinished download cannot be played, and a link swallowed taps on the row buttons.
-        ActiveDownloadRow(download: download,
+        ActiveDownloadRow(download: ActiveDownloadInfo(download),
                           isWaitingForWiFi: catalog.isWaitingForWiFi,
                           onToggle: { catalog.toggle(download: download) },
                           onCancel: { catalog.cancel(download: download) })
@@ -172,9 +189,9 @@ struct DownloadsView: View {
         catalog.deleteActiveDownload(at: indexSet)
       })
     } header: {
-      if !catalog.activeDownloads.isEmpty {
+      if activeCount > 0 {
         HStack(alignment: .firstTextBaseline) {
-          sectionTitle("Downloads_Active")
+          sectionTitle("Downloads_ActiveCount \(activeCount)")
           Spacer()
           if catalog.isWiFiOnly {
             Text("Downloads_WiFiOnly")
