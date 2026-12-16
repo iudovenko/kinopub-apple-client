@@ -101,7 +101,7 @@ struct LivePlayerView: View {
       HStack(spacing: 12) {
         Button("Player_Retry") { start() }
           .buttonStyle(.borderedProminent)
-          .tint(Color.KinoPub.accent)
+          .tint(Color.white)
         Button("Player_Back") { dismiss() }
           .buttonStyle(.bordered)
       }

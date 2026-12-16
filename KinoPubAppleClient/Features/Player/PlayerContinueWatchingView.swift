@@ -76,7 +76,7 @@ struct PlayerNextEpisodeCard: View {
               .padding(.horizontal, 6)
           }
           .buttonStyle(.glassProminent)
-          .tint(Color.KinoPub.accent)
+          .tint(Color.white)
           Button(action: onCancel) {
             Text("Player_Cancel")
               .font(.subheadline.weight(.semibold))
@@ -144,7 +144,7 @@ struct PlayerEndCard: View {
               .padding(.horizontal, 6)
           }
           .buttonStyle(.glassProminent)
-          .tint(Color.KinoPub.accent)
+          .tint(Color.white)
           Button(action: onReplay) {
             Label("Player_WatchAgain", systemImage: "arrow.counterclockwise")
               .labelStyle(.iconOnly)
@@ -159,7 +159,7 @@ struct PlayerEndCard: View {
               .padding(.horizontal, 6)
           }
           .buttonStyle(.glassProminent)
-          .tint(Color.KinoPub.accent)
+          .tint(Color.white)
         }
         Button(action: onClose) {
           Text("Player_Close")

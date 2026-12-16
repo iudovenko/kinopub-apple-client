@@ -163,9 +163,13 @@ struct PlayerView: View {
       VStack(spacing: 14) {
         Image(systemName: "wifi.exclamationmark").font(.largeTitle)
         Text("Player_Error").font(.headline)
-        Button { playerManager.retryPlayback() } label: { Text("Player_Retry").foregroundStyle(Color.black) }
-          .buttonStyle(.borderedProminent)
-          .tint(Color.KinoPub.accent)
+        // White, as every primary action: green is only for progress, ✓ and toggles.
+        Button { playerManager.retryPlayback() } label: {
+          Label("Player_Retry", systemImage: "arrow.clockwise").font(.headline).foregroundStyle(Color.black)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.white)
+        .controlSize(.large)
       }
       .padding(28)
       .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

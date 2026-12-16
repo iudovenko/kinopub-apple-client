@@ -47,7 +47,7 @@ struct PlayerEpisodesPanel: View {
                 Label("Error_Retry", systemImage: "arrow.clockwise")
               }
               .buttonStyle(.bordered)
-              .tint(Color.KinoPub.accent)
+              .tint(Color.white)
               .accessibilityIdentifier("player.episodes.retry")
             }
           } else {
@@ -127,7 +127,7 @@ struct PlayerEpisodesPanel: View {
               .frame(minHeight: 36)
           }
           .buttonStyle(.plain)
-          .glassEffect(selected ? .regular.tint(Color.KinoPub.accent).interactive() : .regular.interactive(), in: Capsule())
+          .glassEffect(selected ? .regular.tint(Color.white).interactive() : .regular.interactive(), in: Capsule())
           .accessibilityAddTraits(selected ? .isSelected : [])
         }
       }

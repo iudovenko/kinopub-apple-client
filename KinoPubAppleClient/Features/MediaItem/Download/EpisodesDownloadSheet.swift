@@ -100,7 +100,7 @@ struct EpisodesDownloadSheet: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .tint(Color.KinoPub.accent)
+        .tint(Color.white)
         .disabled(!canConfirm)
         .padding()
         .background(.bar)

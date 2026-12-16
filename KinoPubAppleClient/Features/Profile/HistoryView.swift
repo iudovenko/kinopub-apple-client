@@ -58,7 +58,7 @@ struct HistoryView: View {
             Text("Error_Retry").foregroundStyle(Color.black)
           }
             .buttonStyle(.borderedProminent)
-            .tint(Color.KinoPub.accent)
+            .tint(Color.white)
         }
       } else if model.entries.isEmpty {
         Text("History_Empty").foregroundStyle(Color.KinoPub.subtitle)
