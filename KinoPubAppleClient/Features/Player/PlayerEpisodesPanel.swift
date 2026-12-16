@@ -89,7 +89,7 @@ struct PlayerEpisodesPanel: View {
           Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
         }
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(Color.KinoPub.accent)
+        .foregroundStyle(Color.KinoPub.text)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
       }
