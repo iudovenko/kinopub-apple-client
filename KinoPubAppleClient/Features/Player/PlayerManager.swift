@@ -123,7 +123,10 @@ class PlayerManager: ObservableObject {
   /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
   @Published var catalogEpisodes: [Episode]?
   /// The show's title, from the same request (the «Episodes» panel header).
-  @Published var catalogTitle: String?
+  @Published var catalogTitle: String? {
+    // The show's name arrives after the item started: the system controls get it then.
+    didSet { if catalogTitle != oldValue { applyTitleMetadata() } }
+  }
   /// The show could not be fetched: the «Episodes» panel offers Retry.
   @Published var catalogFailed = false
   var catalogRequested = false
@@ -134,6 +137,10 @@ class PlayerManager: ObservableObject {
   /// Selection groups of the current item, loaded when it became ready.
   var audibleGroup: AVMediaSelectionGroup?
   var legibleGroup: AVMediaSelectionGroup?
+  /// Bumped when the tracks or the picked ones change, so the settings menu redraws.
+  @Published var selectionRevision = 0
+  /// The speed the menu shows (the remembered one).
+  @Published var playbackSpeed: Float = PlaybackSpeedPreference.load()
 
   lazy var player: AVPlayer = {
     let url = fileURL
@@ -207,8 +214,9 @@ class PlayerManager: ObservableObject {
     // A speed picked while paused may only change `defaultRate`.
     defaultRateObservation = player.observe(\.defaultRate, options: [.new]) { [weak self] player, _ in
       DispatchQueue.main.async {
-        guard self?.speedBoost.isBoosting != true else { return }
+        guard let self, !self.speedBoost.isBoosting else { return }
         PlaybackSpeedPreference.save(player.defaultRate)
+        self.playbackSpeed = PlaybackSpeedPreference.load()
       }
     }
 
@@ -460,7 +468,46 @@ class PlayerManager: ObservableObject {
   func makeItem(url: URL) -> AVPlayerItem {
     let item = AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
+    item.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
     return item
+  }
+
+  /// Title and «С2 · Э4 · Чужие берега» over the system scrubber (and on the Now Playing screen).
+  func applyTitleMetadata() {
+    player.currentItem?.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+  }
+
+  static func titleMetadata(for item: any PlayableItem, showTitle: String?) -> [AVMetadataItem] {
+    var title: String?
+    var subtitle: String?
+    switch item {
+    case let movie as MediaItem:
+      title = movie.localizedTitle
+    case let episode as Episode:
+      let label = episode.seasonNumber.map { EpisodeLabel.short(season: $0, episode: episode.number) }
+      let name = episode.title.isEmpty ? nil : episode.title
+      if let showTitle, !showTitle.isEmpty {
+        title = showTitle
+        subtitle = [label, name].compactMap { $0 }.joined(separator: " · ")
+      } else {
+        title = name ?? label
+        subtitle = name == nil ? nil : label
+      }
+    case let download as DownloadMeta:
+      title = download.groupTitle
+      subtitle = [download.episodeLabel(), download.episodeTitle].compactMap { $0 }.joined(separator: " · ")
+    default:
+      break
+    }
+    return [(AVMetadataIdentifier.commonIdentifierTitle, title),
+            (AVMetadataIdentifier.iTunesMetadataTrackSubTitle, subtitle)].compactMap { identifier, value in
+      guard let value, !value.isEmpty else { return nil }
+      let entry = AVMutableMetadataItem()
+      entry.identifier = identifier
+      entry.value = value as NSString
+      entry.extendedLanguageTag = "und"
+      return entry.copy() as? AVMetadataItem
+    }
   }
 
   /// Puts a new item for `url` into the player, optionally continuing at `resumeAt` once it is ready.

@@ -44,6 +44,7 @@ extension PlayerManager {
 
       self.audibleGroup = audible
       self.legibleGroup = legible
+      self.selectionRevision += 1
       self.observeMediaSelection(of: item, titleId: titleId)
     }
   }
@@ -59,6 +60,7 @@ extension PlayerManager {
 
   func rememberMediaSelection(of item: AVPlayerItem, titleId: Int) {
     guard player.currentItem === item else { return }
+    selectionRevision += 1
     let audible = audibleGroup
     let legible = legibleGroup
     let selection = item.currentMediaSelection

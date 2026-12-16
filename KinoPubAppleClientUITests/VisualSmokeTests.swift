@@ -69,16 +69,17 @@ final class VisualSmokeTests: KinoPubUITestCase {
     let app = launchApp(["-simulateOffline", "YES"])
     let player = try openDownloadedParksEpisode(in: app)
     revealControls(player: player, in: app)
-    let sleep = element("player.sleepTimer", in: app)
-    XCTAssertTrue(sleep.waitForExistence(timeout: uiTimeout), "Нет кнопки таймера сна")
-    assertVisibleControl(sleep, minContrast: 25, name: "Таймер сна")
+    let settings = element("player.settings", in: app)
+    XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "Нет кнопки настроек плеера")
+    assertVisibleControl(settings, minContrast: 25, name: "Настройки плеера")
     // The native close button replaces our former back button: it must be there.
     XCTAssertTrue(app.buttons["Закрыть"].firstMatch.waitForExistence(timeout: uiTimeout), "Нет нативной кнопки «Закрыть»")
     // Quality and autoplay only exist for streams / when a next episode is known: check them when present.
-    for (id, name) in [("player.quality", "Качество"), ("player.autoplay", "Автоплей")] {
-      let control = app.descendants(matching: .any).matching(identifier: id).firstMatch
-      if control.exists { assertVisibleControl(control, minContrast: 25, name: name) }
-    }
+    // Speed is ours now: AVKit must not offer a second speed menu.
+    settings.tap()
+    XCTAssertTrue(app.buttons["Скорость"].firstMatch.waitForExistence(timeout: uiTimeout) ||
+                  app.staticTexts["Скорость"].firstMatch.exists, "В настройках нет скорости")
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.exists, "В настройках нет таймера сна")
     attachScreenshot("player-overlay", of: app)
   }
 }

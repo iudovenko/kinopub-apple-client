@@ -582,8 +582,11 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let app = launchApp(["-simulateOffline", "YES", "-sleepTimerSecondsPerMinute", "1"])
     let player = try openDownloadedParksEpisode(in: app)
     revealControls(player: player, in: app)
-    let menu = element("player.sleepTimer", in: app)
-    XCTAssertTrue(menu.waitForExistence(timeout: uiTimeout), "Нет кнопки таймера сна")
+    let settings = element("player.settings", in: app)
+    XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "Нет кнопки настроек плеера")
+    settings.tap()
+    let menu = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch
+    XCTAssertTrue(menu.waitForExistence(timeout: uiTimeout), "В настройках нет таймера сна")
     menu.tap()
     for minutes in [10, 15, 20, 30, 60] {
       XCTAssertTrue(app.buttons["\(minutes) мин"].firstMatch.waitForExistence(timeout: uiTimeout), "Нет пункта «\(minutes) мин» в таймере сна")

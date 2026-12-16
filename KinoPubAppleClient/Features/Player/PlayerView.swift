@@ -179,15 +179,13 @@ struct PlayerView: View {
     }
   }
 
-  /// Autoplay switch, sleep timer and quality menu. Audio / subtitle menus stay native.
+  /// «Episodes», a running sleep timer and the one settings menu. AVKit keeps its own audio / subtitles button.
   var topTrailingControls: some View {
     GlassEffectContainer(spacing: 12) {
       HStack(spacing: 12) {
         episodesButton
-        // Autoplay sits leftmost: on the right it ran into AVKit's own buttons.
-        autoplayButton
-        sleepTimerMenu
-        qualityMenu
+        sleepTimerBadge
+        settingsMenu
       }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -258,8 +256,85 @@ struct PlayerView: View {
     navigationState.push(.episodes(show))
   }
 
+  private static func clock(_ seconds: TimeInterval) -> String {
+    let total = Int(seconds.rounded(.up))
+    return String(format: "%d:%02d", total / 60, total % 60)
+  }
+
+  /// Quality, audio, subtitles, speed, the next episode and the sleep timer: one menu, as in the mockup.
+  var settingsMenu: some View {
+    Menu {
+      if !playerManager.qualities.isEmpty {
+        Menu {
+          Picker(selection: Binding(get: { playerManager.selectedQuality },
+                                    set: { playerManager.selectQuality($0) })) {
+            Text("Quality_Auto").tag(String?.none)
+            ForEach(playerManager.qualities, id: \.self) { Text($0).tag(String?.some($0)) }
+          } label: { EmptyView() }
+          .pickerStyle(.inline)
+        } label: {
+          Label("Player_Settings_Quality", systemImage: "4k.tv")
+          Text(playerManager.selectedQuality ?? String(localized: "Quality_Auto"))
+        }
+      }
+      if playerManager.audioOptions.count > 1 {
+        Menu {
+          Picker(selection: Binding(get: { playerManager.selectedAudio ?? -1 },
+                                    set: { playerManager.selectAudio($0) })) {
+            ForEach(playerManager.audioOptions) { Text($0.name).tag($0.id) }
+          } label: { EmptyView() }
+          .pickerStyle(.inline)
+        } label: {
+          Label("Player_Settings_Audio", systemImage: "speaker.wave.2")
+          Text(playerManager.audioOptions.first { $0.id == playerManager.selectedAudio }?.name ?? "")
+        }
+      }
+      if !playerManager.subtitleOptions.isEmpty {
+        Menu {
+          Picker(selection: Binding(get: { playerManager.selectedSubtitle ?? -1 },
+                                    set: { playerManager.selectSubtitle($0 < 0 ? nil : $0) })) {
+            Text("Player_Settings_Off").tag(-1)
+            ForEach(playerManager.subtitleOptions) { Text($0.name).tag($0.id) }
+          } label: { EmptyView() }
+          .pickerStyle(.inline)
+        } label: {
+          Label("Player_Settings_Subtitles", systemImage: "captions.bubble")
+          Text(playerManager.subtitleOptions.first { $0.id == playerManager.selectedSubtitle }?.name
+               ?? String(localized: "Player_Settings_Off"))
+        }
+      }
+      Menu {
+        Picker(selection: Binding(get: { playerManager.playbackSpeed },
+                                  set: { playerManager.setPlaybackSpeed($0) })) {
+          ForEach(PlaybackSpeedPreference.speeds, id: \.self) { Text(PlayerManager.speedName($0)).tag($0) }
+        } label: { EmptyView() }
+        .pickerStyle(.inline)
+      } label: {
+        Label("Player_Settings_Speed", systemImage: "gauge.with.dots.needle.33percent")
+        Text(PlayerManager.speedName(playerManager.playbackSpeed))
+      }
+      Section {
+        if playerManager.hasNextEpisode {
+          Toggle(isOn: $autoplayNext) {
+            Label("Player_Settings_Autoplay", systemImage: "forward.end")
+          }
+          .accessibilityIdentifier("player.autoplay")
+        }
+        sleepTimerOptions
+      }
+    } label: {
+      Image(systemName: "slider.horizontal.3")
+        .font(.body.weight(.semibold))
+        .frame(width: 44, height: 44)
+        .glassEffect(.regular.interactive(), in: .circle)
+    }
+    .foregroundStyle(.white)
+    .accessibilityIdentifier("player.settings")
+    .accessibilityLabel(Text("Player_Settings"))
+  }
+
   /// Sleep timer: fixed durations, "until the end of the episode / movie" and off.
-  var sleepTimerMenu: some View {
+  var sleepTimerOptions: some View {
     Menu {
       ForEach([10, 15, 20, 30, 60], id: \.self) { minutes in
         Button { playerManager.setSleepTimer(.minutes(minutes)) } label: {
@@ -275,76 +350,36 @@ struct PlayerView: View {
         }
       }
     } label: {
-      HStack(spacing: 6) {
-        Image(systemName: playerManager.sleepTimer.isActive ? "moon.zzz.fill" : "moon.zzz")
-        if let deadline = playerManager.sleepTimer.deadline {
-          TimelineView(.periodic(from: .now, by: 1)) { context in
-            Text(Self.clock(max(deadline.timeIntervalSince(context.date), 0)))
-              .monospacedDigit()
-          }
-        }
-      }
-      .font(.subheadline.weight(.semibold))
-      .padding(.horizontal, 12)
-      .padding(.vertical, 8)
-      .glassEffect(.regular.interactive(), in: .capsule)
+      Label("Player_SleepTimer", systemImage: "moon.zzz")
+      Text(playerManager.sleepTimer.isActive ? "Player_Settings_On" : "Player_Settings_Off")
     }
     .accessibilityIdentifier("player.sleepTimer")
-    .accessibilityLabel(Text("Player_SleepTimer"))
   }
 
-  private static func clock(_ seconds: TimeInterval) -> String {
-    let total = Int(seconds.rounded(.up))
-    return String(format: "%d:%02d", total / 60, total % 60)
-  }
-
+  /// A running sleep timer shows its countdown beside the menu; a tap offers to switch it off.
   @ViewBuilder
-  var qualityMenu: some View {
-    if !playerManager.qualities.isEmpty {
+  var sleepTimerBadge: some View {
+    if playerManager.sleepTimer.isActive {
       Menu {
-        Button { playerManager.selectQuality(nil) } label: {
-          qualityRow(Text("Quality_Auto"), selected: playerManager.selectedQuality == nil)
-        }
-        ForEach(playerManager.qualities, id: \.self) { quality in
-          Button { playerManager.selectQuality(quality) } label: {
-            qualityRow(Text(quality), selected: playerManager.selectedQuality == quality)
+        Button(role: .destructive) { playerManager.setSleepTimer(nil) } label: { Text("Player_SleepTimer_Off") }
+      } label: {
+        HStack(spacing: 6) {
+          Image(systemName: "moon.zzz.fill")
+          if let deadline = playerManager.sleepTimer.deadline {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+              Text(Self.clock(max(deadline.timeIntervalSince(context.date), 0)))
+                .monospacedDigit()
+            }
           }
         }
-      } label: {
-        Label(playerManager.selectedQuality ?? String(localized: "Quality_Auto"), systemImage: "slider.horizontal.3")
-          .font(.subheadline.weight(.semibold))
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
-          .glassEffect(.regular.interactive(), in: .capsule)
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        .glassEffect(.regular.interactive(), in: .capsule)
       }
-      .accessibilityIdentifier("player.quality")
-    }
-  }
-
-  @ViewBuilder
-  private func qualityRow(_ title: Text, selected: Bool) -> some View {
-    if selected {
-      Label { title } icon: { Image(systemName: "checkmark") }
-    } else {
-      title
-    }
-  }
-
-  @ViewBuilder
-  var autoplayButton: some View {
-    if playerManager.hasNextEpisode {
-      Group {
-        Button { autoplayNext.toggle() } label: {
-          Label(autoplayNext ? "Autoplay_On" : "Autoplay_Off",
-                systemImage: autoplayNext ? "forward.end.circle.fill" : "forward.end.circle")
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .glassEffect(.regular.interactive(), in: .capsule)
-        }
-        .tint(autoplayNext ? Color.KinoPub.accent : .white)
-        .accessibilityIdentifier("player.autoplay")
-      }
+      .foregroundStyle(.white)
+      .accessibilityIdentifier("player.sleepTimer.active")
+      .accessibilityLabel(Text("Player_SleepTimer"))
     }
   }
 

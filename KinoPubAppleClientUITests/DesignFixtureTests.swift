@@ -81,6 +81,29 @@ final class DesignFixtureTests: KinoPubUITestCase {
 
   /// The player of an episode has «Episodes»: a panel with the show's episodes, the playing one marked, and a
   /// link to the show. Nothing is picked (a pick would store a position); «Done» closes the panel.
+  /// One settings button holds speed, the next episode and the sleep timer; the old separate buttons are gone.
+  func testPlayerSettingsIsOneMenu() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let settings = element("player.settings", in: app)
+    if !settings.waitForExistence(timeout: uiTimeout) { element("player.container", in: app).tap() }
+    XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "В плеере нет кнопки настроек")
+    XCTAssertFalse(element("player.quality", in: app).exists, "Отдельная кнопка качества осталась")
+    settings.tap()
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Скорость'")).firstMatch
+                    .waitForExistence(timeout: uiTimeout), "В меню нет скорости")
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.exists, "В меню нет таймера сна")
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Следующая серия сама")).firstMatch.exists, "В меню нет «Следующая серия сама»")
+    // The timer's durations are one level down.
+    app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.tap()
+    XCTAssertTrue(app.buttons["15 мин"].firstMatch.waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
+  }
+
   func testPlayerEpisodesPanel() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)

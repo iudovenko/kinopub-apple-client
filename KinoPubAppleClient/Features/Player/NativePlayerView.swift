@@ -9,7 +9,7 @@ import KinoPubUI
 import KinoPubPlayer
 
 #if os(iOS)
-/// Native AVKit player: system transport controls, audio / subtitle menus, a playback speed menu and
+/// Native AVKit player: system transport controls, audio / subtitle menus and
 /// Picture in Picture (also started automatically when the app goes to the background while playing).
 struct NativePlayerView: UIViewControllerRepresentable {
 
@@ -31,14 +31,8 @@ struct NativePlayerView: UIViewControllerRepresentable {
     controller.allowsPictureInPicturePlayback = true
     controller.canStartPictureInPictureAutomaticallyFromInline = true
     controller.updatesNowPlayingInfoCenter = true
-    let speeds = PlaybackSpeedPreference.speeds.map { rate in
-      AVPlaybackSpeed(rate: rate, localizedName: rate.formatted(.number.precision(.fractionLength(0...2))) + "×")
-    }
-    controller.speeds = speeds
-    let saved = PlaybackSpeedPreference.load()
-    if let speed = speeds.first(where: { $0.rate == saved }) {
-      controller.selectSpeed(speed)
-    }
+    // Speed lives in our settings menu with everything else; AVKit keeps only its audio / subtitles button.
+    controller.speeds = []
     // Observes taps without taking them from AVKit, so our overlay can appear together with the native controls.
     let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap))
     tap.cancelsTouchesInView = false

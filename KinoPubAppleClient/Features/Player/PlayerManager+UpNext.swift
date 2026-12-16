@@ -148,11 +148,10 @@ extension PlayerManager {
       downloadedNext = Self.upNext(for: file.metadata, fallbackTitle: nil)
     }
 
+    // The show is fetched once in any case: its name titles the system controls (and the «Episodes» panel).
+    loadCatalogIfNeeded(show: current.show)
     let chained = (playItem as? Episode)?.nextEpisode
-    guard let successor = chained ?? catalogSuccessor(of: current) else {
-      if chained == nil { loadCatalogIfNeeded(show: current.show) }
-      return
-    }
+    guard let successor = chained ?? catalogSuccessor(of: current) else { return }
     guard let season = successor.seasonNumber else { return }
     let position = EpisodePosition(season: season, episode: successor.number)
     if let copy = NextDownloadedEpisode.entry(at: position, inShow: current.show, among: downloads) {
