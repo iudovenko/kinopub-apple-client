@@ -56,6 +56,7 @@ class NavigationState {
   var downloadsRoutes: [AppRoute] = [] { didSet { divertPlayer(\.downloadsRoutes) } }
   var profileRoutes: [AppRoute] = [] { didSet { divertPlayer(\.profileRoutes) } }
   var findRoutes: [AppRoute] = [] { didSet { divertPlayer(\.findRoutes) } }
+  var historyRoutes: [AppRoute] = [] { didSet { divertPlayer(\.historyRoutes) } }
   /// «Библиотека»: bookmarks or downloads.
   var librarySegment: LibrarySegment = .bookmarks
   /// The player on screen (iOS).
@@ -73,6 +74,7 @@ class NavigationState {
     case .downloads: downloadsRoutes.append(route)
     case .profile: profileRoutes.append(route)
     case .find: findRoutes.append(route)
+    case .history: historyRoutes.append(route)
     }
   }
 

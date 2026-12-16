@@ -57,6 +57,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   var window: NSWindow?
   
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // The app is dark only; the iOS Info.plist key does nothing on a Mac. This covers Settings and menus too.
+    NSApp.appearance = NSAppearance(named: .darkAqua)
   }
 }
 #endif

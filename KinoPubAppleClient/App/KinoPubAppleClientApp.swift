@@ -8,13 +8,14 @@
 import SwiftUI
 
 enum WindowSize {
-  static let macos = CGSize(width: 1280, height: 720)
+  /// The Mac main window: 1440 × 900 at first, never under 960 × 640 (docs/specs/mac.md §1).
+  static let macos = CGSize(width: 1440, height: 900)
+  static let macosMinimum = CGSize(width: 960, height: 640)
 }
 
 @main
 struct KinoPubAppleClientApp: App {
   
-  @State var navigationState = NavigationState()
   @State var errorHandler = ErrorHandler()
   @State var networkMonitor = NetworkMonitor.shared
   @State var authState = AuthState(authService: AppContext.shared.authService,
@@ -47,7 +48,6 @@ struct KinoPubAppleClientApp: App {
     WindowGroup {
       RootView()
         .environment(\.appContext, AppContext.shared)
-        .environment(navigationState)
         .environment(authState)
         .environment(errorHandler)
         .environment(networkMonitor)
@@ -56,11 +56,11 @@ struct KinoPubAppleClientApp: App {
           errorHandler.refreshSession = { Task { await authState.check() } }
         }
 #if os(macOS)
-        .frame(minWidth: WindowSize.macos.width, minHeight: WindowSize.macos.height)
+        .frame(minWidth: WindowSize.macosMinimum.width, minHeight: WindowSize.macosMinimum.height)
 #endif
     }
 #if os(macOS)
-    .windowResizability(.contentSize)
+    .defaultSize(width: WindowSize.macos.width, height: WindowSize.macos.height)
 #endif
     
 #if os(macOS)

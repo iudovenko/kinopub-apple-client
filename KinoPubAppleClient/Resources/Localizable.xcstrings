@@ -8442,6 +8442,23 @@
         }
       }
     },
+    "Sidebar_Account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт"
+          }
+        }
+      }
+    },
     "Sidebar_NoConnection": {
       "extractionState": "manual",
       "localizations": {

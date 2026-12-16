@@ -7,64 +7,45 @@
 
 import Foundation
 import SwiftUI
+import KinoPubUI
+import KinoPubBackend
 
 #if os(macOS)
+/// The selected sidebar section: the same screens the iPad shows, each in its own navigation stack.
 struct SidebarNavigationDetail: View {
   @Environment(\.appContext) var appContext
-  @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(AuthState.self) var authState: AuthState
-  
-  @Binding var selection: NavigationTabs
-  
+  @Environment(NavigationState.self) var navigationState: NavigationState
+
+  let selection: NavigationTabs
+  let downloads: DownloadsCatalog
+
   var body: some View {
     switch selection {
-    case .main:
-      main
+    case .main, .profile:
+      MainView()
     case .search, .find:
-      main
-    case .bookmarks:
-      bookmarks
-    case .downloads:
-      downloads
-    case .profile:
-      profile
+      SearchView(model: SearchModel(content: appContext.contentService, searchField: false))
     case .tv:
       TVChannelsView(model: TVChannelsModel(content: appContext.contentService))
+    case .bookmarks:
+      BookmarksView(catalog: BookmarksCatalog(itemsService: appContext.contentService,
+                                              authState: authState,
+                                              errorHandler: errorHandler))
+    case .downloads:
+      DownloadsView(catalog: downloads)
+    case .history:
+      history
     }
   }
-  
-  var main: some View {
-    MainView()
-  }
-  
-  var bookmarks: some View {
-    BookmarksView(catalog: BookmarksCatalog(itemsService: appContext.contentService,
-                                            authState: authState,
-                                            errorHandler: errorHandler))
-  }
-  
-  var downloads: some View {
-    DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase, downloadManager: appContext.downloadManager))
-  }
-  
-  var profile: some View {
-    ProfileView(model: ProfileModel(userService: appContext.userService,
-                                    errorHandler: errorHandler,
-                                    authState: authState))
-  }
-}
 
-struct SidebarNavigationDetail_Previews: PreviewProvider {
-  struct Preview: View {
-    @State private var selection: NavigationTabs = .main
-    var body: some View {
-      SidebarNavigationDetail(selection: $selection)
+  private var history: some View {
+    @Bindable var navigationState = navigationState
+    return NavigationStack(path: $navigationState.historyRoutes) {
+      HistoryView()
+        .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
     }
   }
-  static var previews: some View {
-    Preview()
-  }
 }
-
 #endif

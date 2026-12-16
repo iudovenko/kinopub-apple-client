@@ -11,43 +11,34 @@ import KinoPubUI
 import KinoPubBackend
 
 #if os(macOS)
+/// The Mac main window: the sidebar and the selected section. Below 1100 pt the sidebar folds away by itself unless
+/// the user has shown or hidden it.
 struct SidebarView: View {
-  
-  @Environment(\.appContext) var appContext
   @Environment(NavigationState.self) var navigationState: NavigationState
-  @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
-  @Environment(AuthState.self) var authState: AuthState
-  
+  /// One catalog for the window: the sidebar badge and the downloads screen read the same list.
+  @State private var downloads = DownloadsCatalog(downloadsDatabase: AppContext.shared.downloadedFilesDatabase,
+                                                  downloadManager: AppContext.shared.downloadManager)
+  /// Set once the user toggles the sidebar: the width no longer decides.
+  @State private var userToggledSidebar = false
+  @State private var settingVisibility = false
+
   var body: some View {
-    @Bindable var authState = authState
     @Bindable var navigationState = navigationState
     NavigationSplitView(columnVisibility: $navigationState.columnVisibility) {
-      Sidebar(selection: $navigationState.selectedTab)
+      Sidebar(selection: $navigationState.selectedTab, activeDownloads: downloads.activeDownloads.count)
     } detail: {
-      SidebarNavigationDetail(selection: $navigationState.selectedTab)
+      SidebarNavigationDetail(selection: navigationState.selectedTab, downloads: downloads)
     }
-    .accentColor(Color.KinoPub.accent)
-    .sheet(isPresented: $authState.shouldShowAuthentication, content: {
-      AuthView(model: AuthModel(authService: appContext.authService,
-                                authState: authState,
-                                errorHandler: errorHandler))
-      .frame(width: 600, height: 600)
-    })
-    .environment(\.titleNavigation, navigationState.titleNavigation)
-    .standardPosterContextActions(contentService: appContext.contentService)
-    .environment(navigationState)
-    .environment(errorHandler)
-    .task {
-      await authState.check()
+    .tint(Color.KinoPub.text)
+    .onGeometryChange(for: Bool.self) { $0.size.width < 1100 } action: { narrow in
+      let wanted: NavigationSplitViewVisibility = narrow ? .detailOnly : .automatic
+      guard !userToggledSidebar, navigationState.columnVisibility != wanted else { return }
+      settingVisibility = true
+      navigationState.columnVisibility = wanted
+    }
+    .onChange(of: navigationState.columnVisibility) {
+      if settingVisibility { settingVisibility = false } else { userToggledSidebar = true }
     }
   }
-
 }
-
-struct SideBarView_Previews: PreviewProvider {
-  static var previews: some View {
-    SidebarView()
-  }
-}
-
 #endif

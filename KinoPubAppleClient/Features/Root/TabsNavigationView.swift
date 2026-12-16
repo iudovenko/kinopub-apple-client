@@ -22,12 +22,10 @@ struct TabsNavigationView: View {
   /// The TV tab is hidden until it works reliably; Profile has the switch.
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
 
-  @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
   /// iPad: the tabs are in the sidebar now (reported from inside a tab, where the placement is known).
   @State private var tabsInSidebar = false
 
   var body: some View {
-    @Bindable var authState = authState
     @Bindable var navigationState = navigationState
     TabView(selection: $navigationState.selectedTab) {
       mainTab
@@ -50,14 +48,6 @@ struct TabsNavigationView: View {
     // Content scrolling under the bars fades softly into the glass, with no hairline under the toolbar (as in the
     // mockups).
     .scrollEdgeEffectStyle(.soft, for: .top)
-    // Poster marks (✓, progress, "5 of 10", ↓) for every grid and shelf, from data already on the device.
-    .environment(\.titleNavigation, navigationState.titleNavigation)
-    .standardPosterContextActions(contentService: appContext.contentService)
-    .environment(\.watchStatus, showWatchStatus ? { WatchStatusStore.shared.status(for: $0) } : { _ in nil })
-    .task {
-      WatchStatusStore.shared.downloadsDatabase = appContext.downloadedFilesDatabase
-      WatchStatusStore.shared.reload()
-    }
     // A floating capsule at the bottom: a strip across the top covered the iPad tab bar / sidebar toggle and the
     // navigation bar buttons. It takes no touches, so nothing under it is blocked.
     .overlay(alignment: .bottom) {
@@ -90,16 +80,6 @@ struct TabsNavigationView: View {
       AccessibilityNotification.Announcement(String(localized: isOnline ? "Online_Restored" : "Offline_Banner")).post()
     }
     .animation(.easeInOut(duration: 0.25), value: network.isOnline)
-    .sheet(isPresented: $authState.shouldShowAuthentication, content: {
-      AuthView(model: AuthModel(authService: appContext.authService,
-                                authState: authState,
-                                errorHandler: errorHandler))
-    })
-    .environment(navigationState)
-    .environment(errorHandler)
-    .task {
-      await authState.check()
-    }
   }
 
   private var offlineBanner: some View {

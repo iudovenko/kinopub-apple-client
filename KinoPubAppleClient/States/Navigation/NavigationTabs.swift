@@ -26,6 +26,8 @@ enum NavigationTabs {
   case profile
   /// The search tab (the system's search role): one search for the whole app.
   case find
+  /// macOS only: «История» in the sidebar (iOS opens it from Profile).
+  case history
 }
 
 /// What «Библиотека» shows.
