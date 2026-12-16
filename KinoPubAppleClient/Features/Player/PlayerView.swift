@@ -80,18 +80,6 @@ struct PlayerView: View {
     .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
       releaseForcedOrientationIfHeld()
     }
-    // Phone upright: the episodes come up as a sheet over the lower part, the video stays visible above it.
-    .sheet(isPresented: Binding(get: { showsEpisodes && isPhonePortrait },
-                                // Turning the phone hands the list to the side panel: only a swipe down closes it.
-                                set: { if !$0, showsEpisodes, isPhonePortrait { closeEpisodes(resume: true) } })) {
-      PlayerEpisodesPanel(manager: playerManager,
-                          onClose: { closeEpisodes(resume: false) },
-                          onOpenShow: { openShowPage() })
-        .presentationDetents([.fraction(0.57), .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Color(red: 28 / 255, green: 28 / 255, blue: 32 / 255).opacity(0.94))
-        .presentationCornerRadius(28)
-    }
 #endif
     .task(id: controlsActivity) {
       // About the native controls' own delay; paused playback keeps everything visible.
@@ -311,7 +299,32 @@ struct PlayerView: View {
   /// The panel plus a tap-catcher over the video that closes it (landscape and iPad; an upright phone uses a sheet).
   @ViewBuilder
   var episodesPanelOverlay: some View {
-    if showsEpisodes, !isPhonePortrait {
+    if showsEpisodes, isPhonePortrait {
+      // Phone upright: a sheet over the lower 57 %, the video stays visible above it; a tap on the video or a swipe
+      // down closes it.
+      GeometryReader { proxy in
+        VStack(spacing: 0) {
+          Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { closeEpisodes(resume: true) }
+            .accessibilityHidden(true)
+          VStack(spacing: 0) {
+            Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 5).padding(.top, 8)
+            PlayerEpisodesPanel(manager: playerManager,
+                                onClose: { closeEpisodes(resume: false) },
+                                onOpenShow: { openShowPage() })
+          }
+          .frame(height: proxy.size.height * 0.57)
+          .background(Color(red: 28 / 255, green: 28 / 255, blue: 32 / 255).opacity(0.94),
+                      in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+          .gesture(DragGesture(minimumDistance: 30).onEnded { value in
+            if value.translation.height > 80 { closeEpisodes(resume: true) }
+          })
+        }
+      }
+      .ignoresSafeArea(edges: .bottom)
+      .transition(.move(edge: .bottom).combined(with: .opacity))
+    } else if showsEpisodes {
       GeometryReader { proxy in
         HStack(spacing: 0) {
           Color.clear
