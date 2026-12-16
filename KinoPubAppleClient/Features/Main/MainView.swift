@@ -9,6 +9,7 @@ import KinoPubUI
 import KinoPubBackend
 
 struct MainView: View {
+  @Environment(\.screenInset) private var screenInset
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
@@ -62,7 +63,7 @@ struct MainView: View {
         LazyVStack(alignment: .leading, spacing: 8) {  // the mockup's tighter rhythm between shelves
           if !network.isOnline {
             offlineBanner
-              .padding(.horizontal, 16)
+              .padding(.horizontal, screenInset)
           }
           shelves
         }
@@ -84,7 +85,7 @@ struct MainView: View {
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .labelStyle(.iconOnly)
-            .padding(.trailing, 16)
+            .padding(.trailing, screenInset)
             .padding(.top, 14)   // centred on the «Продолжить» row
         }
       }

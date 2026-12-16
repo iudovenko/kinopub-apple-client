@@ -16,6 +16,7 @@ enum SearchLayout: String {
 /// Search / Discover tab: a persistent filter bar under the search field; below it the Discover shelves
 /// (nothing chosen), a filtered catalog (filters without a query) or search results (typed query).
 struct SearchView: View {
+  @Environment(\.screenInset) private var screenInset
 
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
@@ -125,7 +126,7 @@ struct SearchView: View {
         activeFilterChips
       }
     }
-    .padding(.horizontal, 16)
+    .padding(.horizontal, screenInset)
     .padding(.vertical, 6)
   }
 
@@ -318,7 +319,7 @@ struct SearchView: View {
       VStack(spacing: 0) {
         if model.mode != .search {
           catalogHeader
-            .padding(.horizontal, 16)
+            .padding(.horizontal, screenInset)
             .padding(.top, 4)
         }
       MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
@@ -335,7 +336,7 @@ struct SearchView: View {
         // The order and the count stay above, as over any catalog.
         VStack(spacing: 0) {
           catalogHeader
-            .padding(.horizontal, 16)
+            .padding(.horizontal, screenInset)
             .padding(.top, 4)
           noResultsView
         }
@@ -381,7 +382,7 @@ struct SearchView: View {
   private var resultsGrid: some View {
     ScrollView {
       catalogHeader
-        .padding(.horizontal, 16)
+        .padding(.horizontal, screenInset)
         .padding(.top, 4)
       LazyVGrid(columns: gridColumns, spacing: 16) {
         ForEach(model.visible) { item in
@@ -508,6 +509,7 @@ struct SearchView: View {
 
 /// Recent queries as chips, with a "clear" action.
 private struct RecentSearchesView: View {
+  @Environment(\.screenInset) private var screenInset
   var model: SearchModel
 
   var body: some View {
@@ -518,7 +520,7 @@ private struct RecentSearchesView: View {
           Spacer()
           Button("Search_Clear") { model.clearRecents() }
             .font(.subheadline)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, screenInset)
         }
         ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 8) {
@@ -537,7 +539,7 @@ private struct RecentSearchesView: View {
               }
             }
           }
-          .padding(.horizontal, 16)
+          .padding(.horizontal, screenInset)
         }
       }
       .padding(.bottom, 12)

@@ -126,6 +126,7 @@ final class NewEpisodesModel {
 }
 
 struct NewEpisodesShelf: View {
+  @Environment(\.screenInset) private var screenInset
 
   @State private var model = NewEpisodesModel()
   @Environment(NavigationState.self) private var navigationState: NavigationState
@@ -156,7 +157,7 @@ struct NewEpisodesShelf: View {
                 .buttonStyle(.plain)
             }
           }
-          .padding(.horizontal, 16)
+          .padding(.horizontal, screenInset)
         }
         .scrollClipDisabled()
         .newEpisodesMarks()

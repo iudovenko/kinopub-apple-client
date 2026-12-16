@@ -12,6 +12,7 @@ import KinoPubUI
 import KinoPubBackend
 
 struct ShelfListView: View {
+  @Environment(\.screenInset) private var screenInset
   let shortcut: MediaShortcut
   let content: VideoContentService
   @AppStorage private var typeRaw: String
@@ -31,7 +32,7 @@ struct ShelfListView: View {
         Text("Shelf_Series").tag(MediaType.serial.rawValue)
       }
       .pickerStyle(.segmented)
-      .padding(.horizontal, 16)
+      .padding(.horizontal, screenInset)
       .padding(.vertical, 8)
       .accessibilityIdentifier("shelfList.type")
     }

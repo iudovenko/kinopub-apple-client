@@ -11,6 +11,7 @@ import OSLog
 
 
 struct GenresShelfView: View {
+  @Environment(\.screenInset) private var screenInset
 
   @State private var loader = ShelfLoader<[GenreGroup]>(snapshot: .init(name: "discover.genres", maxAge: 14 * 24 * 3600), freshFor: 24 * 3600)
   let content: VideoContentService
@@ -60,7 +61,7 @@ struct GenresShelfView: View {
               .buttonStyle(.plain)
             }
           }
-          .padding(.horizontal, 16)
+          .padding(.horizontal, screenInset)
         }
         .padding(.bottom, 6)
       }

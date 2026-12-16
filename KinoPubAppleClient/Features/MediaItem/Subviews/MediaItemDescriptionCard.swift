@@ -485,17 +485,28 @@ struct MediaItemDescriptionCard: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shown in
           plotShownHeight = shown
         }
-      if plotFullHeight > plotShownHeight + 1, !plotExpanded {
-        Button {
-          withAnimation(.snappy) { plotExpanded = true }
-        } label: {
-          Text("MediaItem_PlotMore")
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(Color.KinoPub.text)
+        // «… ещё» at the end of the third line (as in the mockup), over a fade into the dark background.
+        .overlay(alignment: .bottomTrailing) {
+          if plotFullHeight > plotShownHeight + 1, !plotExpanded {
+            Button {
+              withAnimation(.snappy) { plotExpanded = true }
+            } label: {
+              HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                  .frame(width: 28)
+                Text("MediaItem_PlotMore")
+                  .font(.system(size: 15, weight: .bold))
+                  .foregroundStyle(Color.KinoPub.text)
+                  .padding(.leading, 4)
+                  .background(Color.black)
+              }
+              .fixedSize()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("MediaItem_PlotMore_A11y"))
+          }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("MediaItem_PlotMore_A11y"))
-      }
+      // (The «ещё» button sits at the end of the third line: see the overlay above.)
     }
     .frame(maxWidth: 560, alignment: .leading)
     .skeleton(enabled: isSkeleton)

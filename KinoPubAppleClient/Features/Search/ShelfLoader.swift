@@ -108,6 +108,7 @@ final class ShelfLoader<Value: Codable> {
 
 /// Stands in for a shelf that is loading and has nothing saved: the feed never shows an empty hole.
 struct ShelfPlaceholder: View {
+  @Environment(\.screenInset) private var screenInset
   let identifier: String
   var height: CGFloat = 110
 
@@ -115,7 +116,7 @@ struct ShelfPlaceholder: View {
     RoundedRectangle(cornerRadius: 14, style: .continuous)
       .fill(.quaternary)
       .frame(height: height)
-      .padding(.horizontal, 16)
+      .padding(.horizontal, screenInset)
       .padding(.bottom, 12)
       .accessibilityHidden(true)
       .accessibilityIdentifier(identifier)
@@ -124,6 +125,7 @@ struct ShelfPlaceholder: View {
 
 /// A shelf that failed to load: its header and a Retry button, small enough not to push the feed around.
 struct ShelfRetryRow: View {
+  @Environment(\.screenInset) private var screenInset
   let title: LocalizedStringKey
   let identifier: String
   let action: () -> Void
@@ -137,7 +139,7 @@ struct ShelfRetryRow: View {
         .accessibilityAddTraits(.isHeader)
       InlineErrorCard(identifier: identifier, action: action)
     }
-    .padding(.horizontal, 16)
+    .padding(.horizontal, screenInset)
     .padding(.bottom, 12)
   }
 }
@@ -153,7 +155,9 @@ struct ShelfHeader: View {
   var titleIdentifier: String?
   /// «Все 5 ›» when the full list's size is known.
   var count: Int?
-  var inset: CGFloat = 16
+  /// nil: the screen's margin.
+  var inset: CGFloat?
+  @Environment(\.screenInset) private var screenInset
   /// Controls on the right of the title row (the kind switch of the personal picks), before «All ›».
   var accessory: AnyView?
   /// Room on the right for a control floating over the row (Home's dice on an iPad).
@@ -183,7 +187,7 @@ struct ShelfHeader: View {
       }
     }
     .frame(minHeight: 36)
-    .padding(.horizontal, inset)
+    .padding(.horizontal, inset ?? screenInset)
     .padding(.trailing, trailingExtra)
   }
 

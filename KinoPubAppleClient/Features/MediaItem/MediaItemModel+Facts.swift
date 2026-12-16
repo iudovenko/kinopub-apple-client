@@ -25,13 +25,22 @@ extension MediaItemModel {
   var subtitleLanguages: String? {
     let subtitles = hasSeasons ? orderedEpisodes.flatMap(\.subtitles) : (mediaItem.videos?.first?.subtitles ?? [])
     var seen = Set<String>()
-    var codes = subtitles.map(\.lang).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    let codes = subtitles.map(\.lang).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     // Russian and English first; a long list ends with «и ещё N» (the facts card keeps each value to two lines).
-    let preferred = ["rus", "ru", "eng", "en"]
-    codes.sort { (preferred.firstIndex(of: $0.lowercased()) ?? 99) < (preferred.firstIndex(of: $1.lowercased()) ?? 99) }
-    let names = codes.map { code in
-      (Locale.current.localizedString(forLanguageCode: code) ?? code).capitalized(with: .current)
+    // Codes come as «rus», «ru», «ru-RU»…; the rest follow in alphabetical order of their names.
+    func rank(_ code: String) -> Int {
+      let c = code.lowercased()
+      return c.hasPrefix("ru") ? 0 : (c.hasPrefix("en") ? 1 : 2)
     }
+    func name(_ code: String) -> String {
+      let localized = Locale.current.localizedString(forLanguageCode: code) ?? code
+      return localized.capitalized(with: .current)
+    }
+    let ranked: [(rank: Int, name: String)] = codes.map { (rank: rank($0), name: name($0)) }
+    let names: [String] = ranked.sorted { lhs, rhs in
+      if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
+      return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+    }.map(\.name)
     guard !names.isEmpty else { return nil }
     let shown = names.prefix(2).joined(separator: ", ")
     return names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown

@@ -11,6 +11,7 @@ import OSLog
 
 
 struct CollectionsShelfView: View {
+  @Environment(\.screenInset) private var screenInset
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   @State private var loader = ShelfLoader<[MediaCollection]>(snapshot: .init(name: "discover.collections", maxAge: 7 * 24 * 3600), freshFor: 3600)
@@ -48,7 +49,7 @@ struct CollectionsShelfView: View {
                 .buttonStyle(.plain)
               }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, screenInset)
           }
           .scrollClipDisabled()
         }

@@ -8,6 +8,7 @@ import KinoPubBackend
 
 /// Titles of one actor / director, found by searching their name and keeping exact matches.
 struct PersonFilmographyView: View {
+  @Environment(\.screenInset) private var screenInset
 
   let query: PersonQuery
   @State private var paged: PagedItemsModel
@@ -26,7 +27,7 @@ struct PersonFilmographyView: View {
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.subtitle)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, screenInset)
         .padding(.top, 8)
     }
     .accessibilityIdentifier("person.grid")

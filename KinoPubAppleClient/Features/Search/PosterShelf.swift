@@ -22,12 +22,13 @@ struct PosterShelf<Route: Hashable>: View {
   var seeAll: AppRoute?
   var seeAllIdentifier: String?
   /// Leading / trailing inset of the header and the first poster (the title page lines them up with its text).
-  var inset: CGFloat = 16
+  var inset: CGFloat?
+  @Environment(\.screenInset) private var screenInset
   /// Posters without names under them (the title page's «Похожее», as in the mockup).
   var postersOnly = false
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
-       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat = 16, postersOnly: Bool = false,
+       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat? = nil, postersOnly: Bool = false,
        route: @escaping (MediaItem) -> Route) {
     self.inset = inset
     self.postersOnly = postersOnly
@@ -43,7 +44,7 @@ struct PosterShelf<Route: Hashable>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       if let title {
-        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset)
+        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset ?? screenInset)
       }
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(alignment: .top, spacing: 14) {
@@ -56,7 +57,7 @@ struct PosterShelf<Route: Hashable>: View {
             }
           }
         }
-        .padding(.horizontal, inset)
+        .padding(.horizontal, inset ?? screenInset)
       }
       .scrollClipDisabled()
       .scrollDisabled(isPlaceholder)

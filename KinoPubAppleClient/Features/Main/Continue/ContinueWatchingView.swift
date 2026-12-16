@@ -253,6 +253,7 @@ final class ContinueWatchingModel {
 }
 
 struct ContinueWatchingView: View {
+  @Environment(\.screenInset) private var screenInset
 
   var model: ContinueWatchingModel
   @Environment(NavigationState.self) private var navigationState: NavigationState
@@ -321,7 +322,7 @@ struct ContinueWatchingView: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .padding(.horizontal, 16)
+    .padding(.horizontal, screenInset)
   }
 
   /// Phone: big cards in a row that scrolls sideways.
@@ -337,7 +338,7 @@ struct ContinueWatchingView: View {
               }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 16)
+            .padding(.horizontal, screenInset)
           }
           .scrollTargetBehavior(.viewAligned)
   }
@@ -387,7 +388,7 @@ struct ContinueWatchingView: View {
                 }
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(.black)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, screenInset)
                 .frame(height: 38)
                 .background(Color.white, in: Capsule())
                 .fixedSize()
@@ -395,7 +396,7 @@ struct ContinueWatchingView: View {
               }
             }
           }
-          .padding(.horizontal, 16)
+          .padding(.horizontal, screenInset)
           .padding(.bottom, 24)
         }
         .overlay {
@@ -407,7 +408,7 @@ struct ContinueWatchingView: View {
           if let progress = item.progress, progress > 0 {
             ProgressLine(progress: progress, height: 4)
               .clipShape(Capsule())
-              .padding(.horizontal, 16)
+              .padding(.horizontal, screenInset)
               .padding(.bottom, 12)
           }
         }
@@ -439,7 +440,13 @@ struct ContinueWatchingView: View {
               }
             }
             .overlay(alignment: .bottom) {
-              if let progress = item.progress, progress > 0 { ProgressLine(progress: progress, height: 3) }
+              // Inside the frame, 4 pt from its edges, with round ends (as in the mockup); a sliver stays visible.
+              if let progress = item.progress, progress > 0 {
+                ProgressLine(progress: max(progress, 0.06), height: 3)
+                  .clipShape(Capsule())
+                  .padding(.horizontal, 4)
+                  .padding(.bottom, 4)
+              }
             }
             .overlay {
               if model.openingId == item.id { ProgressView().tint(.white) }

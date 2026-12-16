@@ -10,6 +10,7 @@ import KinoPubUI
 import KinoPubBackend
 
 struct BookmarksView: View {
+  @Environment(\.screenInset) private var screenInset
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(AuthState.self) var authState: AuthState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
@@ -90,7 +91,7 @@ struct BookmarksView: View {
         .frame(minHeight: 360)
     } else {
       header
-        .padding(.horizontal, 16)
+        .padding(.horizontal, screenInset)
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)], spacing: 16) {
         ForEach(catalog.sortedItems) { item in
           if item.skeleton ?? false {
@@ -104,7 +105,7 @@ struct BookmarksView: View {
           }
         }
       }
-      .padding(.horizontal, 16)
+      .padding(.horizontal, screenInset)
     }
   }
 
@@ -147,6 +148,7 @@ struct BookmarksView: View {
 
 /// Bookmark folders as a segmented control with their counts: the shown one is a white pill with black text.
 private struct BookmarkFolderSegments: View {
+  @Environment(\.screenInset) private var screenInset
   let folders: [Bookmark]
   let selected: Int?
   let onSelect: (Int) -> Void
@@ -181,7 +183,7 @@ private struct BookmarkFolderSegments: View {
         }
         .padding(3)
         .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
-        .padding(.horizontal, 16)
+        .padding(.horizontal, screenInset)
       }
       .scrollClipDisabled()
       .sensoryFeedback(.selection, trigger: selected)

@@ -81,7 +81,8 @@ struct MediaItemEpisodesShelf: View {
               HStack(spacing: 4) {
                 Text("MediaItem_Season \(season.number)")
                 if model.isSeasonWatched(season) {
-                  Image(systemName: "checkmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
+                  Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).opacity(selected ? 1 : 0.7)
+                    .accessibilityHidden(true)
                 }
               }
               .font(.subheadline.weight(.semibold))

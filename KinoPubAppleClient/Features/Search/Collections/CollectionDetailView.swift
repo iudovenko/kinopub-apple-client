@@ -43,6 +43,7 @@ struct CollectionDetailView: View {
 }
 
 private struct CollectionHeader: View {
+  @Environment(\.screenInset) private var screenInset
   let collection: MediaCollection
 
   var body: some View {
@@ -76,7 +77,7 @@ private struct CollectionHeader: View {
       }
       Spacer(minLength: 0)
     }
-    .padding(.horizontal, 16)
+    .padding(.horizontal, screenInset)
     .padding(.top, 12)
   }
 }

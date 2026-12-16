@@ -10,6 +10,7 @@ import KinoPubBackend
 /// Main "You might like" shelf with an All / Movies / Series switch. The switch only narrows the personal
 /// recommendations; it is independent of the catalog type chosen in the toolbar.
 struct RecommendedForYouShelf: View {
+  @Environment(\.screenInset) private var screenInset
 
   private var store = RecommendationsStore.shared
   @Environment(AuthState.self) private var authState: AuthState
@@ -42,7 +43,7 @@ struct RecommendedForYouShelf: View {
             Text("Reco_Nothing")
               .font(.subheadline)
               .foregroundStyle(Color.KinoPub.subtitle)
-              .padding(.horizontal, 16)
+              .padding(.horizontal, screenInset)
               .padding(.vertical, 24)
               .accessibilityIdentifier("main.reco.empty")
           } else {
@@ -89,6 +90,7 @@ struct RecommendedForYouShelf: View {
 
 /// «All ›» of the personal picks: every recommended title in a grid, with the same All / Movies / Series switch.
 struct RecommendationsListView: View {
+  @Environment(\.screenInset) private var screenInset
   private var store = RecommendationsStore.shared
   @AppStorage("mainRecoKind") private var kind: ContentKind = .all
   private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)]
@@ -101,7 +103,7 @@ struct RecommendationsListView: View {
         Text("Reco_Kind_Series").tag(ContentKind.series)
       }
       .pickerStyle(.segmented)
-      .padding(.horizontal, 16)
+      .padding(.horizontal, screenInset)
       .padding(.top, 8)
       .accessibilityIdentifier("recoList.kind")
       let items = store.items(kind: kind)

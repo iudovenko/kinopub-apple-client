@@ -258,6 +258,32 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "У начатой серии нет «осталось 24 мин»")
   }
 
+  /// A long plot shows three lines with «ещё» at the end of the third (as in the mockup), not on a line of its own;
+  /// tapping it shows the whole text.
+  func testPlotMoreSitsOnTheThirdLine() throws {
+    let app = launchApp(seeded)
+    openTab("Обзор", in: app)
+    // «Офис» has the longest plot of the fixtures.
+    let office = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Офис")).firstMatch
+    var swipes = 0
+    while !office.isHittable && swipes < 6 {
+      app.scrollViews.element(boundBy: 1).swipeLeft()
+      swipes += 1
+    }
+    XCTAssertTrue(office.waitForExistence(timeout: uiTimeout), "Нет постера «Офис»")
+    office.tap()
+    let more = app.buttons["Показать описание полностью"]
+    XCTAssertTrue(more.waitForExistence(timeout: uiTimeout), "Нет «ещё» у длинного описания")
+    let plot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Действие сериала")).firstMatch
+    XCTAssertTrue(plot.exists, "Нет описания")
+    XCTAssertLessThanOrEqual(more.frame.maxY, plot.frame.maxY + 2, "«ещё» стоит отдельной строкой под описанием")
+    XCTAssertGreaterThan(more.frame.minX, plot.frame.midX, "«ещё» не в конце строки")
+    let collapsed = plot.frame.height
+    more.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !more.exists }, "«ещё» не пропало")
+    XCTAssertGreaterThan(plot.frame.height, collapsed, "Описание не раскрылось")
+  }
+
   /// The bookmarks capsule names the folder holding the title («Смотрю ▾»). Nothing is tapped.
   func testBookmarksCapsuleNamesTheFolder() throws {
     XCUIDevice.shared.orientation = .portrait
