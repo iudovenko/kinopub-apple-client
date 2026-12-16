@@ -59,6 +59,8 @@ struct LibraryView: View {
 private struct LibrarySegments: View {
   @Binding var selected: LibrarySegment
   let activeDownloads: Int
+  /// Phone: the two segments share the width (370 × 36), as in the mockup.
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
     HStack(spacing: 2) {
@@ -90,7 +92,7 @@ private struct LibrarySegments: View {
       }
       .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
       .padding(.horizontal, 16)
-      .frame(minHeight: 34)
+      .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: sizeClass == .compact ? 30 : 34)
       .background { if isSelected { Capsule().fill(Color.white) } }
       .contentShape(Capsule())
     }

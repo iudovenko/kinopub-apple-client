@@ -64,7 +64,8 @@ struct ProfileView: View {
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
 #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
+      // Phone: a big title like the other tabs; iPad keeps the small one over its two columns.
+      .navigationBarTitleDisplayMode(sizeClass == .compact ? .large : .inline)
 #endif
       // A popover at the button on an iPad, a sheet on a phone. Logging out keeps the downloads (only the token goes).
       .confirmationDialog("Profile_Logout_Title", isPresented: $showLogoutAlert, titleVisibility: .visible) {

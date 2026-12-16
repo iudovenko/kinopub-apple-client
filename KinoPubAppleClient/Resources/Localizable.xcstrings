@@ -3100,13 +3100,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "KinoPub uses %1$@ · %2$@ free on this device"
+            "value": "KinoPub — %1$@ · %2$@ free"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "KinoPub занимает %1$@ · свободно %2$@ на устройстве"
+            "value": "KinoPub — %1$@ · свободно %2$@"
           }
         }
       }
@@ -7041,7 +7041,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Следующая серия автоматически"
+            "value": "Автозапуск следующей серии"
           }
         }
       }
