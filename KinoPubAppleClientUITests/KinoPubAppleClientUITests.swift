@@ -372,6 +372,9 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     guard rowButton.waitForExistence(timeout: uiTimeout) else {
       throw XCTSkip("Нет ни одной готовой загрузки (группы сериалов не трогаем: их действие удаляет все серии)")
     }
+    if UIDevice.current.userInterfaceIdiom == .pad {
+      throw XCTSkip("На iPad готовые загрузки в две колонки: удаление по долгому нажатию и в «Выбрать», без свайпа")
+    }
     let rowLabel = rowButton.label
     let deleteAction = app.buttons["Удалить"].firstMatch
     let confirmTitle = app.staticTexts["Удалить загрузку?"].firstMatch

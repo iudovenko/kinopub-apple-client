@@ -49,6 +49,17 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
     }
   }
 
+  /// Downloads the user let go over cellular despite `isWiFiOnly` («Скачать сейчас»). Kept until the app quits.
+  @Published public private(set) var cellularAllowed: Set<String> = []
+
+  /// «Скачать сейчас»: this one download goes over cellular now; the Wi-Fi only setting stays on for the rest.
+  public func downloadNow(id: String) {
+    guard let download = activeDownloads[id] else { return }
+    cellularAllowed.insert(id)
+    cancelTransfers(of: download)
+    enqueueMissing(download)
+  }
+
   /// The device is online over cellular / a personal hotspot. With `isWiFiOnly` the transfers wait.
   @Published public private(set) var isOnMeteredNetwork = false
 
@@ -271,7 +282,8 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
   }
 
   private func startTask(for file: HLSRemoteFile, of download: Download<Meta>, delay: TimeInterval = 0) {
-    let task = session.downloadTask(with: Self.request(for: file.url, wifiOnly: isWiFiOnly))
+    let wifiOnly = isWiFiOnly && !cellularAllowed.contains(download.id)
+    let task = session.downloadTask(with: Self.request(for: file.url, wifiOnly: wifiOnly))
     task.taskDescription = "\(download.id)/\(file.id)"
     // Honoured by background sessions even while the app is suspended (unlike a timer).
     if delay > 0 { task.earliestBeginDate = Date().addingTimeInterval(delay) }

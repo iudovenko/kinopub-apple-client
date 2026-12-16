@@ -257,6 +257,8 @@ struct ActiveDownloadRow: View {
   var isWaitingForWiFi = false
   let onToggle: () -> Void
   let onCancel: () -> Void
+  /// «Скачать сейчас» on a row waiting for Wi-Fi: this one goes over cellular.
+  var onDownloadNow: () -> Void = {}
 
   var body: some View {
     HStack(spacing: 14) {
@@ -292,6 +294,16 @@ struct ActiveDownloadRow: View {
               .contentShape(Capsule())
           }
           .accessibilityIdentifier("download.retry")
+        } else if waiting {
+          Button(action: onDownloadNow) {
+            Text("Download_Now")
+              .font(.subheadline.weight(.semibold))
+              .padding(.horizontal, 14)
+              .frame(height: 40)
+              .glassEffect(.regular.interactive(), in: Capsule())
+              .contentShape(Capsule())
+          }
+          .accessibilityIdentifier("download.now")
         } else if !isQueued {
           circleButton(icon: toggleIcon, label: toggleLabel, action: onToggle)
         }

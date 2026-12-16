@@ -139,9 +139,25 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "/с")).firstMatch.exists,
                   "У идущей загрузки нет скорости")
     XCTAssertTrue(element("download.retry", in: app).exists, "У упавшей загрузки нет «Повторить»")
+    XCTAssertTrue(element("download.now", in: app).exists, "У строки «Ждёт Wi‑Fi» нет «Скачать сейчас»")
   }
 
   /// «Выйти из аккаунта» asks first and says the downloads stay. Only looked at: the test cancels, never logs out.
+  /// iPad: the finished downloads stand in two columns, a show opens its episodes inside its card.
+  func testFinishedDownloadsInTwoColumns() throws {
+    guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Две колонки только на iPad") }
+    let app = launchApp(seeded)
+    openTab("Загрузки", in: app)
+    let cards = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["downloads.single", "downloads.show"]))
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "Нет готовых загрузок")
+    let first = cards.element(boundBy: 0).frame, second = cards.element(boundBy: 1).frame
+    XCTAssertEqual(first.midY, second.midY, accuracy: 4, "Две карточки должны стоять в одной строке")
+    XCTAssertLessThan(first.maxX, second.minX, "Вторая карточка не справа от первой")
+    let show = element("downloads.show", in: app)
+    show.tap()
+    XCTAssertTrue(element("downloads.episode", in: app).waitForExistence(timeout: uiTimeout), "Сериал не раскрылся")
+  }
+
   func testLogoutAsksAndCancels() throws {
     let app = launchApp(seeded)
     openTab("Профиль", in: app)

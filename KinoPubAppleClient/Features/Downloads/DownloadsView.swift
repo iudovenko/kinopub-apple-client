@@ -24,6 +24,9 @@ struct DownloadsView: View {
   @State private var selection = Set<String>()
   /// Shows whose episodes are expanded.
   @State private var expandedShows = Set<Int>()
+  @Environment(\.horizontalSizeClass) private var sizeClass
+  /// The finished downloads in two columns, as on the iPad board. «Выбрать» keeps one column: it selects list rows.
+  private var showsTwoColumns: Bool { sizeClass == .regular && !isEditing }
 
   /// What a delete confirmation will remove (ids as in `selection`).
   private struct PendingDelete: Identifiable {
@@ -172,7 +175,7 @@ struct DownloadsView: View {
       // Design fixtures: one row in each state of the designer's board (their buttons do nothing).
       ForEach(DesignFixtures.activeDownloads(isActiveEmpty: catalog.activeDownloads.isEmpty)) { info in
         ActiveDownloadRow(download: info, isWaitingForWiFi: info.id == "fixture.wifi",
-                          onToggle: {}, onCancel: {})
+                          onToggle: {}, onCancel: {}, onDownloadNow: {})
           .selectionDisabled()
           .modifier(DownloadCardRow())
       }
@@ -180,9 +183,10 @@ struct DownloadsView: View {
       ForEach(catalog.activeDownloads) { download in
         // No NavigationLink: an unfinished download cannot be played, and a link swallowed taps on the row buttons.
         ActiveDownloadRow(download: ActiveDownloadInfo(download),
-                          isWaitingForWiFi: catalog.isWaitingForWiFi,
+                          isWaitingForWiFi: catalog.isWaitingForWiFi(download),
                           onToggle: { catalog.toggle(download: download) },
-                          onCancel: { catalog.cancel(download: download) })
+                          onCancel: { catalog.cancel(download: download) },
+                          onDownloadNow: { catalog.downloadNow(download) })
           .tag(download.id)
           .modifier(DownloadCardRow())
       }
@@ -206,12 +210,27 @@ struct DownloadsView: View {
 
   var downloadedFilesList: some View {
     Section {
-      ForEach(catalog.libraryEntries) { entry in
-        switch entry {
-        case .single(let fileInfo):
-          singleRow(fileInfo)
-        case .show(let group):
-          showGroup(group)
+      if showsTwoColumns {
+        let entries = catalog.libraryEntries
+        ForEach(Array(stride(from: 0, to: entries.count, by: 2)), id: \.self) { start in
+          HStack(alignment: .top, spacing: 14) {
+            ForEach(entries[start..<min(start + 2, entries.count)]) { entry in
+              libraryCard(entry)
+            }
+            if start + 1 >= entries.count { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+          }
+          .listRowSeparator(.hidden)
+          .listRowBackground(Color.clear)
+          .listRowInsets(EdgeInsets(top: 7, leading: 20, bottom: 7, trailing: 20))
+        }
+      } else {
+        ForEach(catalog.libraryEntries) { entry in
+          switch entry {
+          case .single(let fileInfo):
+            singleRow(fileInfo)
+          case .show(let group):
+            showGroup(group)
+          }
         }
       }
     } header: {
@@ -274,6 +293,70 @@ struct DownloadsView: View {
     .modifier(DownloadCardRow())
   }
 
+  // MARK: - Two columns (iPad)
+
+  /// One card of the two-column grid: a film plays on tap, a show opens its episodes inside the card.
+  /// Deleting is in the long-press menu and in «Выбрать» (a swipe would act on the whole row of two).
+  @ViewBuilder
+  private func libraryCard(_ entry: DownloadLibraryEntry<DownloadMeta>) -> some View {
+    switch entry {
+    case .single(let fileInfo):
+      PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
+        DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 8)
+          .modifier(DownloadCard())
+      }
+      .buttonStyle(.plain)
+      .accessibilityIdentifier("downloads.single")
+      .contextMenu { deleteButton { confirmDelete(fileInfo) } }
+      .frame(maxWidth: .infinity)
+    case .show(let group):
+      let expanded = expandedShows.contains(group.groupID)
+      VStack(alignment: .leading, spacing: 0) {
+        Button {
+          withAnimation {
+            if expanded { expandedShows.remove(group.groupID) } else { expandedShows.insert(group.groupID) }
+          }
+        } label: {
+          HStack {
+            DownloadedShowRow(group: group)
+            Image(systemName: "chevron.right")
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(Color.KinoPub.subtitle)
+              .rotationEffect(.degrees(expanded ? 90 : 0))
+          }
+          .padding(.horizontal, 10)
+          .padding(.vertical, 8)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("downloads.show")
+        .contextMenu {
+          Button(role: .destructive) { confirmDelete(group) } label: {
+            Label("Downloads_DeleteAllEpisodes", systemImage: "trash")
+          }
+        }
+        if expanded {
+          ForEach(group.episodes, id: \.localFilename) { fileInfo in
+            Divider().overlay(Color.white.opacity(0.06))
+            PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
+              DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("downloads.episode")
+            .contextMenu { deleteButton { confirmDelete(fileInfo) } }
+          }
+        }
+      }
+      .modifier(DownloadCard())
+      .frame(maxWidth: .infinity)
+    }
+  }
+
   private func deleteButton(_ action: @escaping () -> Void) -> some View {
     Button(role: .destructive, action: action) {
       Label("Downloads_Delete", systemImage: "trash")
@@ -303,6 +386,19 @@ struct DownloadsView: View {
                      identifier: "downloads.empty")
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.KinoPub.background)
+  }
+}
+
+/// The card look of a two-column cell.
+private struct DownloadCard: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .background(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .fill(Color.white.opacity(0.06))
+          .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }
 

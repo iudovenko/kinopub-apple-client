@@ -281,6 +281,25 @@ final class HLSDownloadEngineTests: XCTestCase {
     XCTAssertTrue(open.allowsExpensiveNetworkAccess)
   }
 
+  /// «Скачать сейчас»: with Wi-Fi only on, one download is let over cellular; the setting itself stays on.
+  func testDownloadNowLetsOneDownloadUseCellular() throws {
+    let key = DownloadManager<String>.wifiOnlyDefaultsKey
+    let previous = UserDefaults.standard.object(forKey: key)
+    defer { UserDefaults.standard.set(previous, forKey: key) }
+    UserDefaults.standard.set(true, forKey: key)
+    let manager = makeManager()
+    let download = try XCTUnwrap(manager.startDownload(id: "ep1", masterURL: masterURL, selection: selection, metadata: "meta"))
+    manager.downloadNow(id: "ep1")
+    XCTAssertTrue(manager.cellularAllowed.contains("ep1"))
+    XCTAssertTrue(manager.isWiFiOnly, "Настройка «только по Wi‑Fi» не должна выключаться")
+    for task in download.inFlight.values {
+      XCTAssertEqual(task.originalRequest?.allowsCellularAccess, true)
+    }
+    manager.downloadNow(id: "missing")
+    XCTAssertFalse(manager.cellularAllowed.contains("missing"))
+    waitUntil { self.database.readData()?.isEmpty == false }
+  }
+
   func testOutOfSpaceErrorsAreRecognised() {
     XCTAssertTrue(DownloadManager<String>.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)))
     let wrapped = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError,

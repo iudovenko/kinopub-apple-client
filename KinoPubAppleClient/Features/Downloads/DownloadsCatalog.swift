@@ -79,6 +79,20 @@ class DownloadsCatalog {
   /// Transfers are held back until a Wi-Fi network appears.
   var isWaitingForWiFi: Bool { isWiFiOnly && isOnMeteredNetwork }
 
+  /// This download waits for Wi-Fi (the user has not sent it over cellular with «Скачать сейчас»).
+  func isWaitingForWiFi(_ download: Download<DownloadMeta>) -> Bool {
+    isWaitingForWiFi && !cellularAllowed.contains(download.id)
+  }
+
+  /// Mirror of the manager's set, so the rows redraw when it changes.
+  private(set) var cellularAllowed: Set<String> = []
+
+  /// «Скачать сейчас»: only this one goes over cellular.
+  func downloadNow(_ download: Download<DownloadMeta>) {
+    downloadManager.downloadNow(id: download.id)
+    cellularAllowed = downloadManager.cellularAllowed
+  }
+
   var canPauseAll: Bool { activeDownloads.contains { $0.state == .inProgress || $0.state == .queued } }
   var canResumeAll: Bool { activeDownloads.contains { $0.state == .paused || $0.state == .failed } }
 

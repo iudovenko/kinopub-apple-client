@@ -8177,6 +8177,23 @@
           }
         }
       }
+    },
+    "Download_Now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скачать сейчас"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download now"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
