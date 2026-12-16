@@ -100,6 +100,8 @@ struct MainView: View {
       // Behind the scroll view: moves up with the feed, stays put while it is pulled down.
       .background(alignment: .top) {
         MainHaze(first: continueModel.items.first, scroll: hazeScroll)
+          // Up to the screen's edge: under the status bar too, not a black strip above the feed.
+          .ignoresSafeArea(edges: .top)
       }
       .overlay(alignment: .top) {
         if refreshFailed {
