@@ -116,6 +116,12 @@ struct ProfileView: View {
       }
       .padding(16)
       .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    } else if sizeClass == .compact {
+      // iPhone: the account, then «История просмотров ›» as a plain row (docs/specs/iphone.md).
+      VStack(alignment: .leading, spacing: 14) {
+        account
+        historyRow
+      }
     } else {
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .center, spacing: 16) {
@@ -154,6 +160,24 @@ struct ProfileView: View {
     }
     .skeleton(enabled: model.userData.skeleton ?? false)
     .accessibilityElement(children: .combine)
+  }
+
+  private var historyRow: some View {
+    NavigationLink(value: AppRoute.history) {
+      HStack {
+        Text("Profile_History_Button").foregroundStyle(Color.KinoPub.text)
+        Spacer(minLength: 8)
+        Image(systemName: "chevron.right")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+      .padding(.horizontal, 16)
+      .frame(minHeight: 52)
+      .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("profile.history")
   }
 
   private var historyButton: some View {
@@ -239,11 +263,12 @@ struct ProfileView: View {
           Group {
             if hiddenCount > 0 { Text("Profile_Row_HiddenRestore \(hiddenCount)") } else { Text("Profile_Row_HiddenNone") }
           }
-          .font(.subheadline.weight(.semibold))
+          .font(hiddenCount > 0 ? .subheadline.weight(.semibold) : .body)
           .foregroundStyle(hiddenCount > 0 ? Color.KinoPub.text : Color.KinoPub.subtitle)
-          .padding(.horizontal, 14)
+          .padding(.horizontal, hiddenCount > 0 ? 14 : 0)
           .frame(minHeight: 32)
-          .background(Color.white.opacity(hiddenCount > 0 ? 0.12 : 0.05), in: Capsule())
+          // Nothing hidden: plain grey «Нет», not a dead capsule.
+          .background(Color.white.opacity(hiddenCount > 0 ? 0.12 : 0), in: Capsule())
         }
         .buttonStyle(.plain)
         .disabled(hiddenCount == 0)

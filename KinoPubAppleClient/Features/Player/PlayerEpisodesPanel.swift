@@ -17,6 +17,10 @@ struct PlayerEpisodesPanel: View {
   @ObservedObject var manager: PlayerManager
   let onClose: () -> Void
   let onOpenShow: () -> Void
+  /// Phone: one header line («Пацаны … Страница сериала ›», no «Готово»: a tap on the video or a swipe closes it).
+  var compact = false
+  /// Phone upright: a sheet from the bottom edge (grabber, top corners only), not a floating card.
+  var asSheet = false
   @State private var season: Int?
 
   private var episodes: [Episode] { manager.catalogEpisodes ?? [] }
@@ -60,20 +64,64 @@ struct PlayerEpisodesPanel: View {
         list
       }
     }
-    .padding(.top, 20)
+    .padding(.top, asSheet ? 22 : (compact ? 14 : 20))
     .padding(.horizontal, 16)
     .frame(maxHeight: .infinity, alignment: .top)
-    // A floating glass card with round corners, as in the mockup (not a sheet stuck to the edge).
-    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+    .overlay(alignment: .top) {
+      if asSheet {
+        Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 5).padding(.top, 8).accessibilityHidden(true)
+      }
+    }
+    // A floating glass card with round corners, as in the mockup (not a sheet stuck to the edge); upright on a phone
+    // a sheet whose top corners only are round.
+    .background(Color.black.opacity(0.35), in: shape)
+    .glassEffect(.regular, in: shape)
+    .clipShape(shape)
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("player.episodes")
     .task { manager.loadEpisodesForPanel() }
   }
 
+  private var shape: UnevenRoundedRectangle {
+    asSheet ? UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+            : UnevenRoundedRectangle(topLeadingRadius: 28, bottomLeadingRadius: 28, bottomTrailingRadius: 28,
+                                     topTrailingRadius: 28, style: .continuous)
+  }
+
+  @ViewBuilder
   private var header: some View {
+    if compact {
+      HStack(alignment: .center, spacing: 12) {
+        Text(verbatim: (manager.catalogTitle ?? "").components(separatedBy: " / ")[0])
+          .font(.system(size: 20, weight: .bold))
+          .lineLimit(1)
+        Spacer(minLength: 0)
+        showPageButton
+      }
+    } else {
+      fullHeader
+    }
+  }
+
+  private var showPageButton: some View {
+    Button(action: onOpenShow) {
+      HStack(spacing: 2) {
+        Text("Player_ShowPage")
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+      }
+      .font(.subheadline.weight(.semibold))
+      .foregroundStyle(Color.KinoPub.text)
+      .lineLimit(1)
+      .fixedSize()
+      .frame(minHeight: 44)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier("player.episodes.showPage")
+  }
+
+  private var fullHeader: some View {
     VStack(alignment: .leading, spacing: 2) {
       HStack(alignment: .center, spacing: 12) {
         Text(verbatim: (manager.catalogTitle ?? "").components(separatedBy: " / ")[0])

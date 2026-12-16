@@ -49,9 +49,10 @@ struct PlayerView: View {
       // Using our controls counts as activity too (taps on them do not reach the video view).
       .simultaneousGesture(TapGesture().onEnded { controlsInteraction() })
       // Hidden controls must not take touches meant for the native controls underneath.
-      .opacity(hidesControls ? 0 : 1)
-      .allowsHitTesting(!hidesControls)
-      .accessibilityHidden(hidesControls)
+      // A phone's episodes list covers the corner of the controls: they step aside while it is open.
+      .opacity(hidesControls || phoneEpisodesOpen ? 0 : 1)
+      .allowsHitTesting(!hidesControls && !phoneEpisodesOpen)
+      .accessibilityHidden(hidesControls || phoneEpisodesOpen)
       .animation(.easeInOut(duration: 0.25), value: hidesControls)
       statusOverlay
       bottomOverlays
@@ -252,6 +253,14 @@ struct PlayerView: View {
     controlsInteraction()
   }
 
+  private var phoneEpisodesOpen: Bool {
+#if os(iOS)
+    showsEpisodes && isPhone
+#else
+    false
+#endif
+  }
+
   /// Phone held upright (the player is the one screen of a phone that rotates).
   private var isPhonePortrait: Bool {
 #if os(iOS)
@@ -313,15 +322,11 @@ struct PlayerView: View {
             .contentShape(Rectangle())
             .onTapGesture { closeEpisodes(resume: true) }
             .accessibilityHidden(true)
-          VStack(spacing: 0) {
-            Capsule().fill(Color.white.opacity(0.35)).frame(width: 36, height: 5).padding(.top, 8)
-            PlayerEpisodesPanel(manager: playerManager,
-                                onClose: { closeEpisodes(resume: false) },
-                                onOpenShow: { openShowPage() })
-          }
+          PlayerEpisodesPanel(manager: playerManager,
+                              onClose: { closeEpisodes(resume: false) },
+                              onOpenShow: { openShowPage() },
+                              compact: true, asSheet: true)
           .frame(height: proxy.size.height * 0.57)
-          .background(Color(red: 28 / 255, green: 28 / 255, blue: 32 / 255).opacity(0.94),
-                      in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
           .gesture(DragGesture(minimumDistance: 30).onEnded { value in
             if value.translation.height > 80 { closeEpisodes(resume: true) }
           })
@@ -338,7 +343,8 @@ struct PlayerView: View {
             .accessibilityHidden(true)
           PlayerEpisodesPanel(manager: playerManager,
                               onClose: { closeEpisodes(resume: false) },
-                              onOpenShow: { openShowPage() })
+                              onOpenShow: { openShowPage() },
+                              compact: isPhone)
             .frame(width: min(370, proxy.size.width * 0.9))
             .padding(12)
             .padding(.top, 20)   // clear of the status bar
