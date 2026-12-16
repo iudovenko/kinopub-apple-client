@@ -104,6 +104,32 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(app.buttons["15 мин"].firstMatch.waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
   }
 
+  /// «Качество» in the settings menu lists Auto and the stream's qualities. Nothing is picked (a pick reloads the
+  /// stream); the fixture's files point to `.invalid`, so nothing leaves the device.
+  func testPlayerSettingsListsQualities() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let settings = element("player.settings", in: app)
+    if !settings.waitForExistence(timeout: uiTimeout) { element("player.container", in: app).tap() }
+    XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "В плеере нет кнопки настроек")
+    settings.tap()
+    let quality = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Качество")).firstMatch
+    XCTAssertTrue(quality.waitForExistence(timeout: uiTimeout), "В меню нет «Качество»")
+    quality.tap()
+    for name in ["Авто", "1080p", "720p", "480p"] {
+      XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: uiTimeout), "В «Качестве» нет «\(name)»")
+    }
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "quality"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
   /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
   func testEmptyFilteredCatalogShowsChipsAndResets() throws {

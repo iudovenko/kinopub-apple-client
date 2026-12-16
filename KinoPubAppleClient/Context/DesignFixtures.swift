@@ -104,6 +104,12 @@ enum DesignFixtures {
     guard base.type == "serial" else { return item }
     let names = ["Прибытие", "Туман", "Старый маяк", "Чужие берега", "Шторм", "Возвращение"]
     let wide = base.posters.wide ?? base.posters.big
+    // Three qualities so the player offers «Качество»; `.invalid` never resolves, so nothing leaves the device.
+    let fixtureFiles: [[String: Any]] = [("1080p", 1920, 1080, 3), ("720p", 1280, 720, 2), ("480p", 854, 480, 1)].map { quality, w, h, qid in
+      let url = "https://fixture.invalid/\(quality).m3u8"
+      return ["codec": "h264", "w": w, "h": h, "quality": quality, "quality_id": qid,
+              "url": ["http": url, "hls": url, "hls4": url, "hls2": url]]
+    }
     let seasons: [[String: Any]] = (1...2).map { season in
       let episodes: [[String: Any]] = names.enumerated().map { offset, name in
         let number = offset + 1
@@ -112,7 +118,7 @@ enum DesignFixtures {
         return ["id": id * 100 + season * 10 + number, "title": name, "thumbnail": wide, "duration": 2_880 + number * 60,
                 "tracks": 1, "number": number, "ac3": 0, "audios": [], "watched": watched ? 1 : 0,
                 "watching": ["status": watched ? 1 : (inProgress ? 0 : -1), "time": inProgress ? 1_700 : 0],
-                "subtitles": [], "files": []]
+                "subtitles": [], "files": fixtureFiles]
       }
       return ["id": id * 10 + season, "title": "", "number": season, "watching": ["status": season == 1 ? 1 : 0], "episodes": episodes]
     }
