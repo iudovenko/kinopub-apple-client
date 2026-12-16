@@ -16,6 +16,7 @@ struct ContinueAllView: View {
   @Environment(\.titleNavigation) private var titleNavigation
   @Environment(\.screenInset) private var screenInset
   @State private var kind: Kind = .all
+  @Environment(\.horizontalSizeClass) private var sizeClass
   /// The narrowest caption column of the rows, measured: the list picks one caption form for every row.
   @State private var captionWidth: CGFloat = 0
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -50,15 +51,21 @@ struct ContinueAllView: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
-        HStack(alignment: .center, spacing: 12) {
-          Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")
-            .font(.subheadline)
-            .foregroundStyle(Color.KinoPub.subtitle)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          kindSwitch
+        // Phone: the count on a line of its own, the switch across the width under it (side by side the count was cut).
+        if sizeClass == .compact {
+          VStack(alignment: .leading, spacing: 12) {
+            countText
+            kindSwitch
+          }
+          .padding(.bottom, 4)
+        } else {
+          HStack(alignment: .center, spacing: 12) {
+            countText
+              .frame(maxWidth: .infinity, alignment: .leading)
+            kindSwitch
+          }
+          .padding(.bottom, 4)
         }
-        .padding(.bottom, 4)
         ForEach(rows) { item in
           ContinueAllRow(item: item, isOpening: model?.openingId == item.id, fullCaption: fullCaption,
                          captionSize: captionSize,
@@ -80,6 +87,13 @@ struct ContinueAllView: View {
     .accessibilityIdentifier("continue.all")
   }
 
+  private var countText: some View {
+    Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")
+      .font(.subheadline)
+      .foregroundStyle(Color.KinoPub.subtitle)
+      .lineLimit(1)
+  }
+
   /// Все / Сериалы / Фильмы: the app's capsule switch (the shown one is a white pill with black text).
   private var kindSwitch: some View {
     HStack(spacing: 2) {
@@ -90,7 +104,7 @@ struct ContinueAllView: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
             .padding(.horizontal, 14)
-            .frame(minHeight: 32)
+            .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: 32)
             .background { if isSelected { Capsule().fill(Color.white) } }
             .contentShape(Capsule())
         }
@@ -102,7 +116,7 @@ struct ContinueAllView: View {
     .padding(3)
     .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     .sensoryFeedback(.selection, trigger: kind)
-    .fixedSize()
+    .fixedSize(horizontal: sizeClass != .compact, vertical: true)
   }
 }
 
@@ -124,6 +138,79 @@ private struct ContinueAllRow: View {
   }
 
   var body: some View {
+    if sizeClass == .compact { phoneBody } else { padBody }
+  }
+
+  /// Phone: the whole row plays (▶ on the frame says so), «⋯» has the rest; where you are on two lines, so the episode
+  /// code is never cut. No scores here.
+  private var phoneBody: some View {
+    HStack(spacing: 12) {
+      Button(action: onPlay) {
+        HStack(spacing: 12) {
+          thumbnail
+            .overlay {
+              if isOpening {
+                ProgressView().tint(.white)
+              } else {
+                Image(systemName: "play.fill")
+                  .font(.system(size: 13, weight: .bold))
+                  .foregroundStyle(.white)
+                  .frame(width: 30, height: 30)
+                  .background(.black.opacity(0.45), in: Circle())
+              }
+            }
+          VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: item.displayTitle)
+              .font(.system(size: 16, weight: .semibold))
+              .foregroundStyle(Color.KinoPub.text)
+              .lineLimit(1)
+            Text(verbatim: item.phoneWhereLine)
+              .font(.system(size: 13))
+              .foregroundStyle(Color.KinoPub.subtitle)
+              .lineLimit(1)
+            if let left = item.phoneLeftLine {
+              Text(verbatim: left)
+                .font(.system(size: 13))
+                .foregroundStyle(Color.KinoPub.subtitle)
+                .lineLimit(1)
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(Text(verbatim: "\(item.displayTitle), \(item.caption(spoken: true))"))
+      .accessibilityHint(Text("Continue_Watch"))
+      .accessibilityIdentifier("continue.row")
+      .titleActions(menu)
+      moreButton
+    }
+    .padding(8)
+    .padding(.trailing, -4)
+    .frame(minHeight: 88)
+    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+  }
+
+  private var moreButton: some View {
+    TitleActionsMenu(menu) {
+      Image(systemName: "ellipsis")
+        .font(.subheadline.weight(.bold))
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: sizeClass == .compact ? 32 : 36, height: sizeClass == .compact ? 32 : 36)
+        .glassEffect(.regular, in: Circle())
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
+    }
+    .menuStyle(.button)
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text("Continue_More"))
+    .accessibilityIdentifier("continue.row.more")
+  }
+
+  private var padBody: some View {
     HStack(spacing: 16) {
       Button(action: onOpenPage) {
         HStack(spacing: 16) {
@@ -173,19 +260,7 @@ private struct ContinueAllRow: View {
       .buttonStyle(.plain)
       .accessibilityLabel(Text("Continue_Watch"))
       .accessibilityIdentifier("continue.row.play")
-      TitleActionsMenu(menu) {
-        Image(systemName: "ellipsis")
-          .font(.subheadline.weight(.bold))
-          .foregroundStyle(Color.KinoPub.text)
-          .frame(width: 36, height: 36)
-          .glassEffect(.regular, in: Circle())
-          .frame(width: 44, height: 44)
-          .contentShape(Circle())
-      }
-      .menuStyle(.button)
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text("Continue_More"))
-      .accessibilityIdentifier("continue.row.more")
+      moreButton
     }
     .padding(8)
     .padding(.trailing, 4)
@@ -195,7 +270,7 @@ private struct ContinueAllRow: View {
 
   private var thumbnail: some View {
     Color(white: 0.12)
-      .frame(width: sizeClass == .regular ? 142 : 112, height: sizeClass == .regular ? 80 : 63)
+      .frame(width: sizeClass == .regular ? 142 : 128, height: sizeClass == .regular ? 80 : 72)
       .overlay {
         CachedImage(url: thumbnailURL) { phase in
           if case .success(let image) = phase { image.resizable().scaledToFill() }
@@ -220,5 +295,23 @@ private struct ContinueAllRow: View {
     if calendar.isDateInToday(date) { return String(localized: "Continue_Today") }
     if calendar.isDateInYesterday(date) { return String(localized: "Continue_Yesterday") }
     return date.formatted(.dateTime.day().month(.abbreviated))
+  }
+}
+
+extension ContinueItem {
+  /// Phone «Все», first caption line: «С2 · Э4 · Чужие берега» (the code whole, the name cut), «Далее: С4 · Э8»,
+  /// «Фильм».
+  var phoneWhereLine: String {
+    guard let label = episodeLabel else { return String(localized: "Continue_Movie") }
+    if isNext { return String(localized: "Continue_Next") + ": " + label }
+    if let name = entry.media?.title?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+      return label + " · " + name
+    }
+    return label
+  }
+
+  /// Second line: «осталось 24 мин» (nothing for the next, not yet started episode).
+  var phoneLeftLine: String? {
+    isNext ? nil : ContinueTimeLeft.text(time: entry.time, duration: entry.media?.duration)
   }
 }

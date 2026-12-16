@@ -25,10 +25,14 @@ public struct ContentItemView: View {
   private let showsOriginalTitle: Bool
   /// «4K» in the poster's top-leading corner (off where «+N» sits there).
   private let showsQuality: Bool
+  /// A line of the shelf's own in place of the kind («Далее: С3 · Э8» on «Новые серии»), right under the title.
+  private let caption: Text?
   @Environment(\.watchStatus) private var watchStatus
 
   public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true,
-              showsStatus: Bool = false, showsOriginalTitle: Bool = false, showsQuality: Bool = true) {
+              showsStatus: Bool = false, showsOriginalTitle: Bool = false, showsQuality: Bool = true,
+              caption: Text? = nil) {
+    self.caption = caption
     self.showsStatus = showsStatus
     self.showsOriginalTitle = showsOriginalTitle
     self.showsQuality = showsQuality
@@ -43,7 +47,7 @@ public struct ContentItemView: View {
   /// Kinopoisk and IMDb on the poster (variant A of the ratings mockup); none on a skeleton.
   private var ratings: TitleRatings? { isSkeleton ? nil : TitleRatings(mediaItem) }
 
-  private var hasSubtitle: Bool { showsKind || showsOriginalTitle }
+  private var hasSubtitle: Bool { showsKind || showsOriginalTitle || caption != nil }
 
   /// Series progress («сериал · 5 из 10») outranks the original title.
   private var hasSeriesProgress: Bool {
@@ -152,7 +156,9 @@ public struct ContentItemView: View {
   /// (a movie's progress is the bar on the poster, a finished title the ✓).
   var kind: some View {
     Group {
-      if showsStatus {
+      if let caption {
+        caption
+      } else if showsStatus {
         // Nothing known on the device: the title has not been started.
         let status = status ?? WatchStatus()
         if status.watched {

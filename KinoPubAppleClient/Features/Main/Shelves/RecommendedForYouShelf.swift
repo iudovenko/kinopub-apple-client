@@ -11,6 +11,7 @@ import KinoPubBackend
 /// recommendations; it is independent of the catalog type chosen in the toolbar.
 struct RecommendedForYouShelf: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   private var store = RecommendationsStore.shared
   @Environment(AuthState.self) private var authState: AuthState
@@ -36,9 +37,16 @@ struct RecommendedForYouShelf: View {
         .transition(.opacity)
       } else if !store.shelves.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          // The kind switch as capsules on the title row, as in the mockup (the picked one white).
-          ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all",
-                      accessory: AnyView(kindCapsules))
+          // The kind switch as capsules (the picked one white): on the title row on iPad, on a row of its own on a
+          // phone, where the title and three capsules do not fit side by side.
+          if sizeClass == .compact {
+            ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all")
+            kindCapsules
+              .padding(.horizontal, screenInset)
+          } else {
+            ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all",
+                        accessory: AnyView(kindCapsules))
+          }
           if items.isEmpty {
             Text("Reco_Nothing")
               .font(.subheadline)
@@ -67,11 +75,15 @@ struct RecommendedForYouShelf: View {
                (.series, "Reco_Kind_Series")], id: \.0) { value, title in
         Button { kind = value } label: {
           Text(title)
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: sizeClass == .compact ? 15 : 14, weight: .semibold))
             .foregroundStyle(kind == value ? Color.black : Color.KinoPub.text)
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 14)
-            .frame(height: 30)
+            .frame(height: sizeClass == .compact ? 34 : 30)
             .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(kind == value ? .isSelected : [])
@@ -93,7 +105,7 @@ struct RecommendationsListView: View {
   @Environment(\.screenInset) private var screenInset
   private var store = RecommendationsStore.shared
   @AppStorage("mainRecoKind") private var kind: ContentKind = .all
-  private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)]
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
     ScrollView {
@@ -113,7 +125,7 @@ struct RecommendationsListView: View {
           .foregroundStyle(Color.KinoPub.subtitle)
           .padding(.vertical, 40)
       } else {
-        LazyVGrid(columns: columns, spacing: 18) {
+        LazyVGrid(columns: PosterGrid.columns(sizeClass), spacing: PosterGrid.rowSpacing(sizeClass)) {
           ForEach(items) { item in
             NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
               .buttonStyle(.plain)

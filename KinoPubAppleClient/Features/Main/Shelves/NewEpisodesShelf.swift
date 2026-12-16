@@ -178,7 +178,10 @@ struct NewEpisodesShelf: View {
   private func card(_ entry: NewEpisodesEntry) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       // The card's own menu (hide this show / the shelf), not the poster's.
-      ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false)
+      ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false,
+                      caption: Text(NewEpisodesCaption.text(entry))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle))
         .overlay(alignment: .topLeading) {
           Text("+\(entry.summary.unwatched)")
             .font(.caption.weight(.bold))
@@ -188,10 +191,6 @@ struct NewEpisodesShelf: View {
             .foregroundStyle(.black)
             .padding(6)
         }
-      Text(NewEpisodesCaption.text(entry))
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)
-        .lineLimit(1)
     }
     .containerRelativeFrame(.horizontal) { length, _ in PosterShelfWidth.width(length, sizeClass) }
     .accessibilityElement(children: .ignore)
@@ -213,11 +212,10 @@ struct NewEpisodesShelf: View {
 }
 
 enum NewEpisodesCaption {
-  /// "Далее: С3 · Э8", or "Новые серии" when the show was updated after the last view.
+  /// "Далее: С3 · Э8" (white when the show was updated after the last view): the card says which episode is next,
+  /// the «+N» badge that there are new ones.
   static func text(_ entry: NewEpisodesEntry) -> String {
-    entry.summary.isFresh
-      ? String(localized: "NewEpisodes_Fresh")
-      : String(localized: "NewEpisodes_NextLine \(EpisodeLabel.short(season: entry.summary.next.season, episode: entry.summary.next.episode))")
+    String(localized: "NewEpisodes_NextLine \(EpisodeLabel.short(season: entry.summary.next.season, episode: entry.summary.next.episode))")
   }
 }
 
