@@ -46,7 +46,7 @@ struct MediaItemDescriptionCard: View {
     VStack(alignment: .leading, spacing: 12) {
       VStack(alignment: .leading, spacing: 6) {
         Text(mediaItem.localizedTitle)
-          .font(layout == .regular ? .system(size: regularTitleSize, weight: .heavy) : .largeTitle.weight(.heavy))
+          .font(layout == .regular ? .system(size: regularTitleSize, weight: .heavy) : .system(size: 30, weight: .heavy))
           .foregroundStyle(Color.KinoPub.text)
           .fixedSize(horizontal: false, vertical: true)
           .accessibilityAddTraits(.isHeader)
@@ -78,7 +78,95 @@ struct MediaItemDescriptionCard: View {
   // MARK: - Meta line
 
   /// "2019 · 2 сезона [4K] КП 8,0  IMDb 8,7"; the ratings wrap under it when narrow.
+  @ViewBuilder
   var metaLine: some View {
+    if layout == .compact {
+      compactMetaLines
+    } else {
+      regularMetaLine
+    }
+  }
+
+  /// Phone: «2019 · 2 сезона  КП 8,0  IMDb 8,5  👍 8,9» (the scores drop before the year is cut), then the outlined
+  /// chips «1080p  CC  AC3» on a line of their own.
+  private var compactMetaLines: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 10) {
+          metaTextView.lineLimit(1)
+          ratings
+          likes
+        }
+        HStack(spacing: 10) {
+          metaTextView.lineLimit(1)
+          ratings
+        }
+        VStack(alignment: .leading, spacing: 6) {
+          metaTextView
+          HStack(spacing: 10) {
+            ratings
+            likes
+          }
+        }
+      }
+      let chips = techChips
+      if !chips.isEmpty {
+        HStack(spacing: 6) {
+          ForEach(chips, id: \.self) { chip(text: $0) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("title.techChips")
+      }
+    }
+    .skeleton(enabled: isSkeleton)
+  }
+
+  /// «1080p» / «4K», «CC» when there are subtitles, «AC3» for a 5.1 track.
+  private var techChips: [String] {
+    var chips: [String] = []
+    if let best = model.qualities.first { chips.append(best) }
+    if !model.subtitleNames.isEmpty { chips.append("CC") }
+    if (mediaItem.ac3 ?? 0) > 0 { chips.append("AC3") }
+    return chips
+  }
+
+  private func chip(text: String) -> some View {
+    Text(verbatim: text)
+      .font(.system(size: 11, weight: .bold))
+      .foregroundStyle(Color.KinoPub.text)
+      .padding(.horizontal, 5)
+      .padding(.vertical, 2)
+      .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+      .fixedSize()
+  }
+
+  /// kino.pub's own score (the share of likes, out of 10), as on the site; none without votes.
+  @ViewBuilder
+  private var likes: some View {
+    if let score = Self.likesScore(mediaItem) {
+      HStack(spacing: 3) {
+        Image(systemName: "hand.thumbsup.fill")
+          .font(.system(size: 12))
+          .foregroundStyle(Color.KinoPub.accent)
+        Text(verbatim: score)
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+      }
+      .fixedSize()
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text("MediaItem_Likes \(score)"))
+      .accessibilityIdentifier("title.likes")
+    }
+  }
+
+  /// 89 % → «8,9», 100 % → «10»; nil when nobody voted.
+  static func likesScore(_ item: MediaItem) -> String? {
+    guard item.ratingVotes > 0, item.ratingPercentage > 0 else { return nil }
+    let value = (item.ratingPercentage / 10 * 10).rounded() / 10
+    return value >= 10 ? "10" : TitleRatings.format(value)
+  }
+
+  private var regularMetaLine: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 10) {
         metaTextView.lineLimit(1)
@@ -266,7 +354,12 @@ struct MediaItemDescriptionCard: View {
 
   private func primaryLabel(for target: PlaybackTarget?, long: Bool?) -> some View {
     Label {
-      if let long {
+      if layout == .compact {
+        // «Продолжить: С2 · Э4»: the short form always, as in the phone mockup.
+        Text(Self.primaryTitle(for: target))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      } else if let long {
         Text(Self.primaryTitle(for: target, long: long))
           .lineLimit(1)
       } else {
@@ -614,44 +707,43 @@ struct MediaItemResumeBar: View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 2) {
         Text(MediaItemDescriptionCard.primaryTitle(for: target))
-          .font(.caption.weight(.bold))
-          .textCase(.uppercase)
+          .font(.system(size: 15, weight: .bold))
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(1)
-        Text(mediaItem.localizedTitle)
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.text)
+        Text(verbatim: MediaItemDescriptionCard.caption(for: target) ?? mediaItem.localizedTitle)
+          .font(.system(size: 13))
+          .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(1)
-        if let caption = MediaItemDescriptionCard.caption(for: target) {
-          Text(caption)
-            .font(.caption)
-            .foregroundStyle(Color.KinoPub.subtitle)
-            .lineLimit(1)
-        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
       PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
         Image(systemName: "play.fill")
-          .font(.title3)
+          .font(.system(size: 18, weight: .bold))
           .foregroundStyle(Color.black)
-          .frame(width: 30, height: 30)
+          .frame(width: 48, height: 48)
+          .background(Color.white, in: Circle())
       }
-      .buttonStyle(.glassProminent)
-      .buttonBorderShape(.circle)
-      .tint(Color.white)
-      .controlSize(.large)
+      .buttonStyle(.plain)
       .accessibilityLabel(Text(MediaItemDescriptionCard.primaryTitle(for: target, spoken: true)))
       .accessibilityIdentifier("mediaItem.resumeBar.play")
     }
-    .padding(.leading, 18)
+    .padding(.leading, 20)
     .padding(.trailing, 8)
-    .padding(.vertical, 8)
+    .frame(height: 64)
     .glassEffect(.regular, in: Capsule())
     // A phone on its side: a bar, not a banner across the whole width.
     .frame(maxWidth: 560)
     .padding(.horizontal, 16)
     .padding(.bottom, 4)
+    // The page fades to black under the bar, so its text never shows through the glass.
+    .background(alignment: .bottom) {
+      LinearGradient(colors: [.black.opacity(0), .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+        .frame(height: 150)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("mediaItem.resumeBar")
   }

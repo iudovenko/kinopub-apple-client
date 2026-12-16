@@ -5215,6 +5215,23 @@
         }
       }
     },
+    "MediaItem_Likes %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kino.pub score %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оценка kino.pub %@"
+          }
+        }
+      }
+    },
     "MediaItem_ResumeLong %@": {
       "extractionState": "manual",
       "localizations": {

@@ -42,6 +42,8 @@ struct MediaItemView: View {
   @State private var primaryHidden = false
   /// The page is scrolled down (during the push the button is briefly off screen too: no bar then).
   @State private var scrolledDown = false
+  /// Phone: the backdrop has scrolled away; the navigation bar gets its backing and the title.
+  @State private var pastBackdrop = false
   /// Opened to pick another episode: scroll to the episodes once loaded and highlight the up-next one.
   private let focusEpisodes: Bool
   @State private var episodesFocused = false
@@ -177,6 +179,11 @@ struct MediaItemView: View {
     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 120 } action: { _, down in
       scrolledDown = down
     }
+    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 230 } action: { _, past in
+      pastBackdrop = past
+    }
+    // Phone upright: the backdrop starts at the very top, under the status bar and the back button.
+    .ignoresSafeArea(.container, edges: isPhonePortrait ? .top : [])
     .task(id: itemModel.itemLoaded) { await focusEpisodesIfNeeded(proxy) }
     }
     .safeAreaInset(edge: .bottom) {
@@ -186,7 +193,16 @@ struct MediaItemView: View {
       }
     }
     .animation(.snappy, value: primaryHidden && scrolledDown)
+#if os(iOS)
+    // Phone: once the backdrop is gone, a backed bar with the title, so «Назад» never floats over the text.
+    .navigationTitle(isPhonePortrait && pastBackdrop ? itemModel.mediaItem.localizedTitle : "")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbarBackgroundVisibility(isPhonePortrait ? (pastBackdrop ? .visible : .hidden) : .automatic, for: .navigationBar)
+    .animation(.easeInOut(duration: 0.2), value: pastBackdrop)
+#endif
   }
+
+  private var isPhonePortrait: Bool { !isRegular && !isPhoneLandscape }
 
   private static let episodesAnchor = "mediaItem.episodes"
 
@@ -245,12 +261,13 @@ struct MediaItemView: View {
     } else {
       VStack(alignment: .leading, spacing: 16) {
       if MediaItemBackdropView.hasWideImage(itemModel.mediaItem) {
-        MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 240)
+        MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 290)
       } else {
         MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
           .frame(maxWidth: 220)
           .frame(maxWidth: .infinity)
-          .padding(.top, 8)
+          // Under the status bar and the back button (the page starts at the screen's top edge).
+          .padding(.top, 100)
       }
       details
         .padding(.horizontal, horizontalInset)
