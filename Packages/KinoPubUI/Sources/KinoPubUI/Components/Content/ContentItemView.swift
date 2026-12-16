@@ -89,7 +89,7 @@ public struct ContentItemView: View {
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
-    .modifier(PosterOnlyLabel(title: showsTitle ? nil : mediaItem.title))
+    .modifier(PosterOnlyLabel(title: showsTitle ? nil : mediaItem.localizedTitle))
     .accessibilityValue(Text.cardValue(status.flatMap(CardStatusOverlay.accessibilityValue), ratings: ratings))
     // The badge is drawn outside the combined element (inside it VoiceOver read «КП 8,1, IMDb 8,4» before the name,
     // hidden or not); placed over the poster's bounds. The value above says the scores.

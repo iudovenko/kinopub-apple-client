@@ -438,7 +438,8 @@ struct SearchView: View {
         // The next page: eight more cells of the same grid, no spinner.
         if model.hasMore && !isLoading {
           ForEach(0..<8, id: \.self) { index in
-            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: model.mode == .search)
+            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: model.mode == .search,
+                            showsOriginalTitle: true)
               .accessibilityHidden(true)
           }
         }

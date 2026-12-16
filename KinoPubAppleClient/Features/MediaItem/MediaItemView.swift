@@ -195,9 +195,7 @@ struct MediaItemView: View {
     .animation(.snappy, value: primaryHidden && scrolledDown)
 #if os(iOS)
     // Phone: once the backdrop is gone, a backed bar with the title, so «Назад» never floats over the text.
-    .navigationTitle(isPhonePortrait && pastBackdrop ? itemModel.mediaItem.localizedTitle : "")
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackgroundVisibility(isPhonePortrait ? (pastBackdrop ? .visible : .hidden) : .automatic, for: .navigationBar)
+    .modifier(PhoneTitleBar(enabled: isPhonePortrait, title: itemModel.mediaItem.localizedTitle, showsTitle: pastBackdrop))
     .animation(.easeInOut(duration: 0.2), value: pastBackdrop)
 #endif
   }
@@ -309,6 +307,26 @@ struct MediaItemView: View {
     }
   }
 }
+
+#if os(iOS)
+/// Phone upright: an inline title and a backed bar once the backdrop has scrolled away; nothing changes elsewhere.
+private struct PhoneTitleBar: ViewModifier {
+  let enabled: Bool
+  let title: String
+  let showsTitle: Bool
+
+  func body(content: Content) -> some View {
+    if enabled {
+      content
+        .navigationTitle(showsTitle ? title : "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackgroundVisibility(showsTitle ? .visible : .hidden, for: .navigationBar)
+    } else {
+      content
+    }
+  }
+}
+#endif
 
 struct MediaItemView_Previews: PreviewProvider {
   struct Preview: View {

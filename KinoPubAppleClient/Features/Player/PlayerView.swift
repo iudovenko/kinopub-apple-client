@@ -82,7 +82,8 @@ struct PlayerView: View {
     }
     // Phone upright: the episodes come up as a sheet over the lower part, the video stays visible above it.
     .sheet(isPresented: Binding(get: { showsEpisodes && isPhonePortrait },
-                                set: { if !$0, showsEpisodes { closeEpisodes(resume: true) } })) {
+                                // Turning the phone hands the list to the side panel: only a swipe down closes it.
+                                set: { if !$0, showsEpisodes, isPhonePortrait { closeEpisodes(resume: true) } })) {
       PlayerEpisodesPanel(manager: playerManager,
                           onClose: { closeEpisodes(resume: false) },
                           onOpenShow: { openShowPage() })

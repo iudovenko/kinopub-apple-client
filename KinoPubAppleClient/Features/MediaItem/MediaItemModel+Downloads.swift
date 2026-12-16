@@ -47,7 +47,7 @@ extension MediaItemModel {
 
   func makeDownloadables() -> [DownloadableMediaItem] {
     if hasSeasons { return mediaItem.downloadableItems }
-    return [DownloadableMediaItem(name: mediaItem.title,
+    return [DownloadableMediaItem(name: mediaItem.localizedTitle,
                                   files: mediaItem.files,
                                   mediaItem: mediaItem,
                                   watchingMetadata: WatchingMetadata(id: mediaItem.id, video: nil, season: nil))]

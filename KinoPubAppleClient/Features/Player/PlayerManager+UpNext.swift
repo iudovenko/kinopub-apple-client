@@ -204,7 +204,7 @@ extension PlayerManager {
         #endif
         guard let self else { return }
         self.catalogEpisodes = Self.chainedEpisodes(of: item)
-        self.catalogTitle = item.title
+        self.catalogTitle = item.localizedTitle
         self.resolveUpNext()
       } catch {
         // Offline or a server hiccup: tried again on the next episode switch or when the connection is back.

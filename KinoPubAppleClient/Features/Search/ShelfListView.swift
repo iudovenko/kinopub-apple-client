@@ -13,6 +13,7 @@ import KinoPubBackend
 
 struct ShelfListView: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.horizontalSizeClass) private var sizeClass
   let content: VideoContentService
   /// The list shown: opened from one shelf, switched with «Популярные | Свежие | Горячие» (as on kino.watch).
   @State private var shortcut: MediaShortcut
@@ -46,7 +47,7 @@ struct ShelfListView: View {
     .onChange(of: filter) { filterVersion += 1 } // another list: a fresh model, a fresh first page
     .background(Color.KinoPub.background)
     .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
-    .toolbarTitleDisplayMode(.inlineLarge)
+    .toolbarTitleDisplayMode(sizeClass == .compact ? .inlineLarge : .inline)
     // Movies / Series in the title's menu («Фильмы ▾»).
     .toolbarTitleMenu {
       Picker("Shelf_All", selection: $typeRaw) {
@@ -137,8 +138,20 @@ private struct ShelfListGrid<Header: View>: View {
     self.header = header
     // A filter may leave a page empty: that is not a sick server then.
     _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
-      let result = try await content.fetch(shortcut: shortcut, contentType: type, page: page)
-      return ItemsPage(items: filter.apply(to: result.items), pagination: result.pagination)
+      // Filtered on the device: a page that leaves nothing would end the list, so keep fetching (up to 10 pages)
+      // until something passes or the server has no more.
+      var next = page
+      for _ in 0..<10 {
+        let result = try await content.fetch(shortcut: shortcut, contentType: type, page: next)
+        let kept = filter.apply(to: result.items)
+        let current = result.pagination.current
+        let hasMore = current < result.pagination.total
+        if !kept.isEmpty || !hasMore || !filter.isActive {
+          return ItemsPage(items: kept, pagination: result.pagination)
+        }
+        next = current + 1
+      }
+      return ItemsPage(items: [], pagination: nil)
     })
   }
 

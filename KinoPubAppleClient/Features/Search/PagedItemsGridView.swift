@@ -54,7 +54,8 @@ final class PagedItemsModel {
       guard generation == self.generation else { return }
       if emptyIsFailure, result.items.isEmpty { throw URLError(.badServerResponse) }
       items = result.items
-      page = 1
+      // The fetch may have skipped pages (a filtered list): go on after the page it ended on.
+      page = result.pagination?.current ?? 1
       hasMore = Self.hasMore(result, receivedNew: !result.items.isEmpty)
       phase = .loaded
     } catch {
@@ -78,7 +79,7 @@ final class PagedItemsModel {
         var seen = Set(items.map(\.id))
         let fresh = result.items.filter { seen.insert($0.id).inserted }
         items += fresh
-        page = next
+        page = max(result.pagination?.current ?? next, next)
         hasMore = Self.hasMore(result, receivedNew: !fresh.isEmpty)
       } catch {
         // Stop paginating quietly: the loaded part stays usable.

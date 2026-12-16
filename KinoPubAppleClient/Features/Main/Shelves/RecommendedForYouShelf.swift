@@ -125,7 +125,9 @@ struct RecommendationsListView: View {
           .foregroundStyle(Color.KinoPub.subtitle)
           .padding(.vertical, 40)
       } else {
-        LazyVGrid(columns: PosterGrid.columns(sizeClass), spacing: PosterGrid.rowSpacing(sizeClass)) {
+        LazyVGrid(columns: sizeClass == .compact ? PosterGrid.columns(sizeClass)
+                                                 : [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)],
+                  spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass) : 18) {
           ForEach(items) { item in
             NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
               .buttonStyle(.plain)
