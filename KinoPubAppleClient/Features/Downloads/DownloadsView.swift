@@ -36,15 +36,32 @@ struct DownloadsView: View {
     let ids: Set<String>
   }
 
-  init(catalog: @autoclosure @escaping () -> DownloadsCatalog) {
+  /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
+  private let embedded: Bool
+
+  init(catalog: @autoclosure @escaping () -> DownloadsCatalog, embedded: Bool = false) {
     _catalogHolder = State(wrappedValue: LazyModel(catalog))
+    self.embedded = embedded
   }
 
   private var isEditing: Bool { editMode.isEditing }
 
   var body: some View {
     @Bindable var navigationState = navigationState
-    NavigationStack(path: $navigationState.downloadsRoutes) {
+    if embedded {
+      content
+    } else {
+      NavigationStack(path: $navigationState.downloadsRoutes) {
+        content
+          .navigationTitle("Downloads")
+          // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
+          .toolbarTitleDisplayMode(.inlineLarge)
+          .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
+      }
+    }
+  }
+
+  private var content: some View {
       ZStack {
         if catalog.isEmpty {
           emptyView
@@ -52,12 +69,8 @@ struct DownloadsView: View {
           downloadsList
         }
       }
-      .navigationTitle("Downloads")
-      // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
-      .toolbarTitleDisplayMode(.inlineLarge)
       .background(Color.KinoPub.background)
       .toolbar { toolbarContent }
-      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .sensoryFeedback(.success, trigger: catalog.completedCount)
       .confirmationDialog(pendingDelete?.title ?? "",
                           isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -74,7 +87,6 @@ struct DownloadsView: View {
       .onChange(of: catalog.isEmpty) { _, isEmpty in
         if isEmpty { editMode = .inactive; selection = [] }
       }
-    }
   }
 
   // MARK: - Toolbar

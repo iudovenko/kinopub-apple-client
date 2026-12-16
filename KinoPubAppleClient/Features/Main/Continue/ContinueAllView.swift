@@ -1,0 +1,190 @@
+//
+//  ContinueAllView.swift
+//  KinoPubAppleClient
+//
+//  «Продолжить» › «Все»: every started title, one row each, newest first — to get back to a show, not to dig through
+//  every episode (the per-episode history is in Profile). Pushed from Home and shares its model.
+//
+
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+
+struct ContinueAllView: View {
+  @Environment(ContinueWatchingModel.self) private var model: ContinueWatchingModel?
+  @Environment(\.continueOpen) private var open
+  @Environment(\.continueChooseEpisode) private var chooseEpisode
+  @Environment(NavigationState.self) private var navigationState: NavigationState
+  @Environment(\.screenInset) private var screenInset
+  @State private var kind: Kind = .all
+
+  enum Kind: Hashable, CaseIterable {
+    case all, series, movies
+    var title: LocalizedStringKey {
+      switch self {
+      case .all: "Continue_Filter_All"
+      case .series: "Continue_Filter_Series"
+      case .movies: "Continue_Filter_Movies"
+      }
+    }
+  }
+
+  private var rows: [ContinueItem] {
+    let all = model?.allTitles ?? []
+    switch kind {
+    case .all: return all
+    case .series: return all.filter { $0.entry.isSeries }
+    case .movies: return all.filter { !$0.entry.isSeries }
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: 10) {
+        Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")
+          .font(.subheadline)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .padding(.bottom, 4)
+        ForEach(rows) { item in
+          ContinueAllRow(item: item, isOpening: model?.openingId == item.id,
+                         onPlay: { Task { await model?.opening(item) { await open?($0) } } },
+                         onOpenPage: { navigationState.mainRoutes.append(.detailsById(item.id)) },
+                         onChooseEpisode: item.episode == nil ? nil : { chooseEpisode?(item) },
+                         onHide: { model?.hide(item) })
+        }
+      }
+      .padding(.horizontal, screenInset)
+      .padding(.vertical, 8)
+    }
+    .background(Color.KinoPub.background)
+    .navigationTitle("Continue_Title")
+    .toolbarTitleDisplayMode(.inlineLarge)
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Picker("Continue_Filter", selection: $kind) {
+          ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .fixedSize()
+        .accessibilityIdentifier("continue.filter")
+      }
+    }
+    .accessibilityIdentifier("continue.all")
+  }
+}
+
+/// A frame with the progress, the title, where you are and when, «▶ Смотреть» and «⋯». The row opens the title
+/// page; «Смотреть» plays from where you stopped.
+private struct ContinueAllRow: View {
+  let item: ContinueItem
+  let isOpening: Bool
+  let onPlay: () -> Void
+  let onOpenPage: () -> Void
+  let onChooseEpisode: (() -> Void)?
+  let onHide: () -> Void
+  @Environment(\.horizontalSizeClass) private var sizeClass
+
+  private var thumbnailURL: URL? {
+    URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")
+  }
+
+  var body: some View {
+    HStack(spacing: 16) {
+      Button(action: onOpenPage) {
+        HStack(spacing: 16) {
+          thumbnail
+          VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: item.displayTitle)
+              .font(.system(size: 17, weight: .semibold))
+              .foregroundStyle(Color.KinoPub.text)
+              .lineLimit(1)
+            Text(verbatim: item.caption())
+              .font(.system(size: 14))
+              .foregroundStyle(Color.KinoPub.subtitle)
+              .lineLimit(1)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          if sizeClass == .regular, let when = lastSeenText {
+            Text(verbatim: when)
+              .font(.system(size: 14))
+              .foregroundStyle(Color.KinoPub.subtitle)
+          }
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("continue.row")
+      Button(action: onPlay) {
+        HStack(spacing: 6) {
+          if isOpening {
+            ProgressView().controlSize(.small).tint(.black)
+          } else {
+            Image(systemName: "play.fill").font(.system(size: 12))
+          }
+          if sizeClass == .regular { Text("Continue_Watch") }
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(.black)
+        .padding(.horizontal, sizeClass == .regular ? 18 : 12)
+        .frame(height: 38)
+        .background(Color.white, in: Capsule())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text("Continue_Watch"))
+      .accessibilityIdentifier("continue.row.play")
+      Menu {
+        Button(action: onOpenPage) { Label("Continue_OpenPage", systemImage: "info.circle") }
+        if let onChooseEpisode {
+          Button(action: onChooseEpisode) { Label("Continue_ChooseEpisode", systemImage: "list.bullet") }
+        }
+        Button(role: .destructive, action: onHide) { Label("Continue_Hide", systemImage: "eye.slash") }
+      } label: {
+        Image(systemName: "ellipsis")
+          .font(.subheadline.weight(.bold))
+          .foregroundStyle(Color.KinoPub.text)
+          .frame(width: 36, height: 36)
+          .glassEffect(.regular, in: Circle())
+          .frame(width: 44, height: 44)
+          .contentShape(Circle())
+      }
+      .menuStyle(.button)
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text("Continue_More"))
+      .accessibilityIdentifier("continue.row.more")
+    }
+    .padding(8)
+    .padding(.trailing, 4)
+    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+  }
+
+  private var thumbnail: some View {
+    Color(white: 0.12)
+      .frame(width: sizeClass == .regular ? 142 : 112, height: sizeClass == .regular ? 80 : 63)
+      .overlay {
+        CachedImage(url: thumbnailURL) { phase in
+          if case .success(let image) = phase { image.resizable().scaledToFill() }
+        }
+      }
+      .overlay(alignment: .bottom) {
+        if let progress = item.progress, progress > 0 {
+          ProgressLine(progress: max(progress, 0.06), height: 3)
+            .clipShape(Capsule())
+            .padding(.horizontal, 8)
+            .padding(.bottom, 6)
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+
+  /// «сегодня», «вчера», «10 дек.».
+  private var lastSeenText: String? {
+    guard let seconds = item.entry.lastSeen, seconds > 0 else { return nil }
+    let date = Date(timeIntervalSince1970: TimeInterval(seconds))
+    let calendar = Calendar.current
+    if calendar.isDateInToday(date) { return String(localized: "Continue_Today") }
+    if calendar.isDateInYesterday(date) { return String(localized: "Continue_Yesterday") }
+    return date.formatted(.dateTime.day().month(.abbreviated))
+  }
+}

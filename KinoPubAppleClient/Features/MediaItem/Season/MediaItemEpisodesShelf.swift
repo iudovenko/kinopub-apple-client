@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 import KinoPubUI
 import KinoPubBackend
+import KinoPubKit
 
 /// Episodes of a series right on the title page: a header with the seasons as a segmented control, then rows
 /// (two to a line on an iPad, one on a phone).
@@ -23,6 +24,8 @@ struct MediaItemEpisodesShelf: View {
   /// Opened to pick another episode: outline the up-next episode for a moment.
   var highlightUpNext = false
   var onPlayFromStart: (Episode) -> Void
+  /// «Случайная серия»: plays from the start and the next episodes are random too.
+  var onPlayRandom: ((Episode) -> Void)?
   /// Opens the download sheet with this episode preselected.
   var onDownload: (Episode) -> Void
 
@@ -119,6 +122,7 @@ struct MediaItemEpisodesShelf: View {
         if model.sortedSeasons.count > 1 { seasonPicker }
         Spacer(minLength: 12)
         stats
+        randomButton
         seasonMenu
       }
       VStack(alignment: .leading, spacing: 10) {
@@ -126,6 +130,7 @@ struct MediaItemEpisodesShelf: View {
           title
           Spacer(minLength: 8)
           stats
+          randomButton
           seasonMenu
         }
         if model.sortedSeasons.count > 1 { seasonPicker.fixedSize(horizontal: false, vertical: true) }
@@ -155,6 +160,31 @@ struct MediaItemEpisodesShelf: View {
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(1)
       }
+    }
+  }
+
+  /// «Случайная серия»: any episode of the show from the start (not one of the last ten picks). Just a button.
+  @ViewBuilder
+  private var randomButton: some View {
+    let all = model.orderedEpisodes
+    if all.count > 1 {
+      Button {
+        guard let id = RandomEpisodePicker().pick(from: all.map(\.id), showId: model.mediaItem.id),
+              let episode = all.first(where: { $0.id == id }) else { return }
+        (onPlayRandom ?? onPlayFromStart)(episode)
+      } label: {
+        Label("MediaItem_RandomEpisode", systemImage: "dice")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .labelStyle(RandomLabelStyle(compact: sizeClass == .compact))
+          .padding(.horizontal, sizeClass == .compact ? 10 : 14)
+          .frame(height: 36)
+          .glassEffect(.regular.interactive(), in: Capsule())
+          .contentShape(Capsule())
+      }
+      .buttonStyle(.plain)
+      .fixedSize()
+      .accessibilityIdentifier("title.randomEpisode")
     }
   }
 
@@ -215,6 +245,18 @@ struct MediaItemEpisodesShelf: View {
           Label("Download", systemImage: "arrow.down.circle")
         }
       }
+    }
+  }
+}
+
+
+/// The dice with «Случайная серия» on an iPad; the dice alone on a phone, where the header is narrow.
+private struct RandomLabelStyle: LabelStyle {
+  let compact: Bool
+  func makeBody(configuration: LabelStyleConfiguration) -> some View {
+    HStack(spacing: 7) {
+      configuration.icon
+      if !compact { configuration.title }
     }
   }
 }

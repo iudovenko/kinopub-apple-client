@@ -17,8 +17,19 @@ enum AppFeatureFlags {
 enum NavigationTabs {
   case main
   case tv
+  /// «Обзор»: the shelves and the catalog.
   case search
+  /// On iOS the «Библиотека» tab: bookmarks and downloads behind one switch (`LibrarySegment`).
   case bookmarks
+  /// macOS only: iOS shows downloads inside «Библиотека».
   case downloads
   case profile
+  /// The search tab (the system's search role): one search for the whole app.
+  case find
+}
+
+/// What «Библиотека» shows.
+enum LibrarySegment: Hashable {
+  case bookmarks
+  case downloads
 }

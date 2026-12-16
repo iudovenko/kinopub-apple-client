@@ -31,15 +31,8 @@ final class ShowcaseTests: KinoPubUITestCase {
     case "Обзор":
       if tap(app.buttons, "Обзор") || tap(bar.buttons, "Обзор") { return }
     case "Закладки", "Загрузки":
-      // The sidebar toggle (first button of the capsule) lists every tab.
-      let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'панел' OR label CONTAINS[c] 'sidebar' OR identifier CONTAINS[c] 'sidebar'")).firstMatch
-      guard toggle.waitForExistence(timeout: 3) else { break }
-      toggle.tap()
-      if tap(app.cells, tab) || tap(app.buttons, tab) || tap(app.staticTexts, tab) {
-        // Close the sidebar again so the content is visible.
-        if toggle.exists { toggle.tap() }
-        return
-      }
+      openTab(tab, in: app)
+      return
     default:
       if tap(app.buttons, tab) || tap(bar.buttons, tab) { return }
     }
@@ -62,7 +55,7 @@ final class ShowcaseTests: KinoPubUITestCase {
   }
 
   private func openSeries(_ app: XCUIApplication, query: String) throws {
-    goTo("Обзор", app)
+    goTo("Поиск", app)
     let field = app.searchFields.firstMatch
     if !field.waitForExistence(timeout: 3) {
       // Portrait: the field hides behind a magnifier button at the top right.
@@ -93,16 +86,6 @@ final class ShowcaseTests: KinoPubUITestCase {
     if episodes.waitForExistence(timeout: networkTimeout) { shot("02-main-new-episodes", app) }
     let reco = scrollTo("main.reco.kind", in: app)
     if reco.exists { shot("03-main-recommendations", app) }
-  }
-
-  func test03_TonightSheet() throws {
-    let app = launchPortrait()
-    goTo("Главная", app)
-    let card = app.buttons["main.tonight"].firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: networkTimeout))
-    card.tap()
-    _ = app.staticTexts["tonight.title"].firstMatch.waitForExistence(timeout: networkTimeout)
-    shot("04-tonight-sheet", app)
   }
 
   func test04_TitlePageWatchlist() throws {

@@ -40,7 +40,7 @@ final class VisualSmokeTests: KinoPubUITestCase {
 
   func testTitlePagePrimaryButtonsVisible() throws {
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Обзор", in: app)
+    openTab("Поиск", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
     field.tap()

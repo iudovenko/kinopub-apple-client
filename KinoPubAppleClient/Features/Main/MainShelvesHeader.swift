@@ -10,7 +10,9 @@ import KinoPubUI
 /// Home: what is personal and what is on now. Each shelf is its own view; this only lists them.
 /// Continue → What people watch now → New episodes (rare, so lower) → You might like.
 struct MainShelvesHeader: View {
-  @State private var continueModel = ContinueWatchingModel()
+  /// Owned by Home, which also hands it to the «Все» screen.
+  var continueModel: ContinueWatchingModel
+  var newEpisodesModel: NewEpisodesModel
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
   let content: VideoContentService
   let actions: UserActionsService
@@ -25,7 +27,7 @@ struct MainShelvesHeader: View {
     ItemsShelfView(title: "Shelf_Hot", shortcut: .hot, content: content, reloadToken: reloadToken,
                    identifierPrefix: "main")
     if showNewEpisodes {
-      NewEpisodesShelf(content: content, actions: actions, reloadToken: reloadToken,
+      NewEpisodesShelf(model: newEpisodesModel, content: content, actions: actions, reloadToken: reloadToken,
                        hiddenIds: Set(continueModel.items.map(\.id)))
     }
     // "You might like": one shelf from the shared session cache, with the All / Movies / Series switch.

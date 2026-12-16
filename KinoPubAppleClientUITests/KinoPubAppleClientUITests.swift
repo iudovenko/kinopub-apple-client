@@ -16,24 +16,26 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   func testLaunchShowsEveryTab() throws {
     let app = launchApp()
     openTab("Главная", in: app)
-    // An iPad's Home has no bar (its first line is «Продолжить»); the dice is there either way.
-    XCTAssertTrue(app.buttons["main.tonight"].waitForExistence(timeout: uiTimeout), "Главная не открылась")
+    // An iPad's Home has no bar (its first line is «Продолжить»).
+    XCTAssertTrue(element("main.feed", in: app).waitForExistence(timeout: uiTimeout), "Главная не открылась")
+    XCTAssertFalse(app.buttons["main.tonight"].exists, "Кубик на Главной остался")
 
-    for title in ["Обзор", "Профиль", "Закладки", "Загрузки"] {
-      openTab(title, in: app)
+    for (tab, title) in [("Обзор", "Обзор"), ("Поиск", "Поиск"), ("Профиль", "Профиль"), ("Закладки", "Библиотека"),
+                         ("Загрузки", "Библиотека")] {
+      openTab(tab, in: app)
       try skipIfSignedOut(app) // signed out, the account tabs show the sign-in screen instead
-      XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(title): нет заголовка")
+      XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(tab): нет заголовка «\(title)»")
     }
   }
 
-  /// TV is hidden by default (Profile has a switch); Discover is a regular tab with the search field in it.
+  /// TV is hidden by default (Profile has a switch); Discover has no search field: search is its own tab.
   func testTVTabHiddenAndDiscoverTabPresent() throws {
     let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
     openTab("Обзор", in: app)
-    // Landscape shows the field; portrait folds it into a magnifier button at the top right.
-    let search = app.searchFields.firstMatch
-    let loupe = app.buttons.matching(NSPredicate(format: "label == 'Поиск' OR label == 'Search'")).firstMatch
-    XCTAssertTrue(search.waitForExistence(timeout: uiTimeout) || loupe.waitForExistence(timeout: 3), "В «Обзоре» нет поиска")
+    XCTAssertTrue(element("discover.type.all", in: app).waitForExistence(timeout: uiTimeout), "«Обзор» не открылся")
+    XCTAssertFalse(app.searchFields.firstMatch.exists, "В «Обзоре» осталось поле поиска")
+    openTab("Поиск", in: app)
+    XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: uiTimeout), "Во вкладке «Поиск» нет поля")
     XCTAssertFalse(app.buttons["ТВ"].exists || app.cells["ТВ"].exists, "Вкладка «ТВ» видна по умолчанию")
   }
 
@@ -151,7 +153,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   func testSearchTypingOpensTitlePage() throws {
     // `-searchSort relevance`: a default filter that is not persisted, so a remembered filter cannot narrow the results.
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Обзор", in: app)
+    openTab("Поиск", in: app)
 
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Нет поля поиска")
@@ -530,7 +532,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     close.tap()
 
     XCTAssertTrue(waitUntil(timeout: 20) { !player.exists }, "Плеер не закрылся по «Закрыть»")
-    XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После «Закрыть» не вернулись в «Загрузки»")
+    XCTAssertTrue(app.navigationBars["Библиотека"].waitForExistence(timeout: uiTimeout), "После «Закрыть» не вернулись в «Загрузки»")
 
     // Leave a sane resume state: reopen and put the position at ~15% (offline, so the server is not touched anyway).
     let again = try openDownloadedParksEpisode(in: app)
@@ -570,7 +572,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(close.waitForExistence(timeout: uiTimeout), "Нет нативной кнопки «Закрыть»")
     close.tap()
     XCTAssertTrue(waitUntil(timeout: 20) { !player.exists }, "Плеер не закрылся нативным крестиком")
-    XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
+    XCTAssertTrue(app.navigationBars["Библиотека"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
   }
 
   /// A swipe down on the video closes the player, like the native close button.
@@ -581,7 +583,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let end = player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
     start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
     XCTAssertTrue(waitUntil(timeout: 20) { !player.exists }, "Плеер не закрылся свайпом вниз")
-    XCTAssertTrue(app.navigationBars["Загрузки"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
+    XCTAssertTrue(app.navigationBars["Библиотека"].waitForExistence(timeout: uiTimeout), "После закрытия не вернулись в «Загрузки»")
   }
 
   /// The sleep timer (scaled to 1 s per minute) pauses playback.
@@ -624,7 +626,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// A cast / director pill on the title page opens that person's titles.
   func testPersonPillOpensFilmography() throws {
     let app = launchApp(["-searchSort", "relevance"])
-    openTab("Обзор", in: app)
+    openTab("Поиск", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Нет поля поиска")
     field.tap()
@@ -722,7 +724,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
     // Right when Home appears: from a snapshot the shelf would already be there; computed again it is not yet
     // (on a fast server it may arrive within seconds, so no waiting here).
-    _ = element("main.tonight", in: app).waitForExistence(timeout: uiTimeout)
+    _ = element("main.feed", in: app).waitForExistence(timeout: uiTimeout)
     XCTAssertFalse(picker.exists, "-clearRecoCache не очистил снимок")
   }
 
@@ -781,25 +783,6 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     openTab("Главная", in: app)
     XCTAssertTrue(waitUntil(timeout: networkTimeout) { card().exists || self.scrollMainUntil(card(), in: app) },
                   "Сериал не вернулся после сброса")
-  }
-
-  /// "What to watch tonight" opens a sheet with a title; "Another one" changes it when the folder has several.
-  func testTonightSheetPicksTitle() throws {
-    let app = launchApp()
-    openTab("Главная", in: app)
-    let card = app.buttons["main.tonight"].firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: networkTimeout), "Нет карточки «Что посмотреть сегодня?»")
-    card.tap()
-    let title = app.staticTexts["tonight.title"].firstMatch
-    guard title.waitForExistence(timeout: networkTimeout) else {
-      throw XCTSkip("Папка закладок пуста или не загрузилась")
-    }
-    XCTAssertFalse(title.label.isEmpty, "Пустое название")
-    let another = app.buttons["tonight.another"].firstMatch
-    guard another.isEnabled else { throw XCTSkip("В папке один тайтл") }
-    let before = title.label
-    another.tap()
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { title.label != before }, "«Другой» не сменил тайтл")
   }
 
   /// The new-episodes shelf is either absent or has cards with a "+N" badge.

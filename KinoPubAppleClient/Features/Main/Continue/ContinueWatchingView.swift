@@ -84,6 +84,14 @@ final class ContinueWatchingModel {
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false
   private var loadedToken = ContinueReloadKey()
+  /// Every started title, newest first, one per title (Home shows the first ones; «Все» lists them all).
+  private(set) var allEntries: [ContinueItem] = []
+  /// «Все»: the checked cards first, then the older titles as the history has them.
+  var allTitles: [ContinueItem] {
+    let shown = Set(items.map(\.id))
+    return items + allEntries.filter { !shown.contains($0.id) }
+  }
+
   /// The card being opened (details are loading): shows a spinner and ignores further taps.
   private(set) var openingId: Int?
   private var prefetchTask: Task<Void, Never>?
@@ -116,7 +124,10 @@ final class ContinueWatchingModel {
   /// really watches more of the title.
   func hide(_ item: ContinueItem) {
     hidden.hide(item.id, ContinueHidden.mark(for: item.entry, now: .now))
-    withAnimation(.snappy) { items.removeAll { $0.id == item.id } }
+    withAnimation(.snappy) {
+      items.removeAll { $0.id == item.id }
+      allEntries.removeAll { $0.id == item.id }
+    }
   }
 
   /// `token` changes on pull-to-refresh / player close; `.task(id:)` re-runs on every appearance, so only a new
@@ -157,6 +168,8 @@ final class ContinueWatchingModel {
     let (visible, revived) = ContinueHidden.filter(newest, marks: hidden.marks())
     hidden.unhide(revived)
     let unique = visible.prefix(12)
+    // «Все»: every started title, one row each (the first twelve also get the next-episode check below).
+    allEntries = visible.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }
     items = unique.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }
     // Start loading the details of the first cards now, next to the slower per-show checks below, so a tap on a
     // card finds them ready.
@@ -279,9 +292,12 @@ struct ContinueWatchingView: View {
         }
       if !model.items.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          ShelfHeader(title: "Continue_Title", seeAll: .history, seeAllIdentifier: "main.continue.all",
-                      titleIdentifier: "continueWatching.title", count: model.items.count > 1 ? model.items.count : nil,
-                      trailingExtra: sizeClass == .regular ? 48 : 0)
+          // «Все N» only when there is more than Home shows: the big card and four beside it on an iPad, the
+          // strip on a phone.
+          let total = model.allTitles.count
+          let hasMore = total > (sizeClass == .compact ? model.items.count : 5)
+          ShelfHeader(title: "Continue_Title", seeAll: hasMore ? .continueAll : nil, seeAllIdentifier: "main.continue.all",
+                      titleIdentifier: "continueWatching.title", count: hasMore ? total : nil)
           if sizeClass == .compact {
             strip
           } else {
@@ -301,27 +317,30 @@ struct ContinueWatchingView: View {
     }
   }
 
-  /// iPad: the latest title as a big card, the next four as a list beside it (the rest is behind «Все ›»).
+  /// iPad: the latest title as a big card, the next four as a 2×2 grid of 16:9 cards beside it, filling the width
+  /// (the rest is behind «Все ›»).
   private var heroAndRows: some View {
-    HStack(alignment: .top, spacing: 14) {
+    let others = Array(model.items.dropFirst().prefix(4))
+    let spacing: CGFloat = 14
+    // The hero is as tall as two grid rows: hero = 2·cell + 16/9·spacing, and hero + 2·cell + 2·spacing = width.
+    let cell = max((heroWidth - spacing * (2 + 16.0 / 9.0)) / 4, 0)
+    let hero = others.isEmpty ? heroWidth : 2 * cell + spacing * 16 / 9
+    return HStack(alignment: .top, spacing: spacing) {
       if let first = model.items.first {
         card(first, hero: true)
-          .frame(width: model.items.count == 1 ? nil : 360)
+          .frame(width: hero)
       }
-      if model.items.count > 1 {
-        // The rows spread over the big card's height (as in the mockup), not bunched at the top.
-        let rows = Array(model.items.dropFirst().prefix(4))
-        VStack(spacing: 0) {
-          ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
-            row(item)
-            if index < rows.count - 1 { Spacer(minLength: 8) }
+      if !others.isEmpty {
+        LazyVGrid(columns: [GridItem(.fixed(cell), spacing: spacing), GridItem(.fixed(cell), spacing: spacing)],
+                  alignment: .leading, spacing: spacing) {
+          ForEach(others) { item in
+            card(item, compactCaption: true)
           }
-          if rows.count < 4 { Spacer(minLength: 0) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
     }
-    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { heroWidth = $0 }
     .padding(.horizontal, screenInset)
   }
 
@@ -344,10 +363,12 @@ struct ContinueWatchingView: View {
   }
 
   private var cornerRadius: CGFloat { 18 }
+  /// The width of the iPad block (hero + grid), measured.
+  @State private var heroWidth: CGFloat = 0
 
   /// The frame fills the card; the title and where you are sit on a dark scrim at the bottom, the progress line runs
   /// along the bottom edge. Tap plays; «…» (and a long press) offers another episode or hiding the card.
-  private func card(_ item: ContinueItem, hero: Bool = false) -> some View {
+  private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
       Color(uiColor: .secondarySystemFill)
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
@@ -370,13 +391,13 @@ struct ContinueWatchingView: View {
           // The title has the whole width; «Смотреть» sits on the line of where you are, not beside the title.
           VStack(alignment: .leading, spacing: 3) {
             Text(title(item))
-              .font(hero ? .system(size: 22, weight: .heavy) : .headline)
+              .font(hero ? .system(size: 22, weight: .heavy) : (compactCaption ? .system(size: 15, weight: .bold) : .headline))
               .foregroundStyle(.white)
               .lineLimit(1)
               .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .center, spacing: 12) {
               Text(subtitle(item))
-                .font(.system(size: 14))
+                .font(.system(size: compactCaption ? 12 : 14))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -396,8 +417,8 @@ struct ContinueWatchingView: View {
               }
             }
           }
-          .padding(.horizontal, screenInset)
-          .padding(.bottom, 24)
+          .padding(.horizontal, compactCaption ? 12 : screenInset)
+          .padding(.bottom, compactCaption ? 16 : 24)
         }
         .overlay {
           if model.openingId == item.id {
@@ -406,10 +427,10 @@ struct ContinueWatchingView: View {
         }
         .overlay(alignment: .bottom) {
           if let progress = item.progress, progress > 0 {
-            ProgressLine(progress: progress, height: 4)
+            ProgressLine(progress: progress, height: compactCaption ? 3 : 4)
               .clipShape(Capsule())
-              .padding(.horizontal, screenInset)
-              .padding(.bottom, 12)
+              .padding(.horizontal, compactCaption ? 12 : screenInset)
+              .padding(.bottom, compactCaption ? 8 : 12)
           }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -427,55 +448,6 @@ struct ContinueWatchingView: View {
     }
   }
 
-  /// A smaller «Продолжить» entry beside the big card on an iPad: frame with progress, title, where you are, «…».
-  private func row(_ item: ContinueItem) -> some View {
-    HStack(spacing: 12) {
-      Button { Task { await model.opening(item, onOpen) } } label: {
-        HStack(spacing: 12) {
-          Color(uiColor: .secondarySystemFill)
-            .frame(width: 78, height: 44)
-            .overlay {
-              CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
-                if case .success(let image) = phase { image.resizable().scaledToFill() }
-              }
-            }
-            .overlay(alignment: .bottom) {
-              // Inside the frame, 4 pt from its edges, with round ends (as in the mockup); a sliver stays visible.
-              if let progress = item.progress, progress > 0 {
-                ProgressLine(progress: max(progress, 0.06), height: 3)
-                  .clipShape(Capsule())
-                  .padding(.horizontal, 4)
-                  .padding(.bottom, 4)
-              }
-            }
-            .overlay {
-              if model.openingId == item.id { ProgressView().tint(.white) }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-          VStack(alignment: .leading, spacing: 1) {
-            Text(title(item))
-              .font(.system(size: 15, weight: .semibold))
-              .foregroundStyle(Color.KinoPub.text)
-              .lineLimit(1)
-            Text(subtitle(item))
-              .font(.system(size: 13))
-              .foregroundStyle(Color.KinoPub.subtitle)
-              .lineLimit(1)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .modifier(ContinueCardAccessibility(label: "\(title(item)), \(subtitle(item, spoken: true))", progress: item.progress,
-                                          onChooseEpisode: item.episode == nil ? nil : { onChooseEpisode(item) },
-                                          onHide: { model.hide(item) }) { cardActions(item) })
-      moreMenu(item)
-    }
-    .frame(height: 44)
-  }
-
-  /// «…»: another episode or hiding the title; a 32 pt glass circle in a 44 pt tap area.
   private func moreMenu(_ item: ContinueItem) -> some View {
     Menu { cardActions(item) } label: {
       Image(systemName: "ellipsis")
@@ -505,18 +477,8 @@ struct ContinueWatchingView: View {
       .accessibilityIdentifier("continueWatching.hide")
   }
 
-  private func title(_ item: ContinueItem) -> String {
-    (item.entry.item.title ?? "").components(separatedBy: " / ")[0]
-  }
-
-  /// "С2 · Э4 · осталось 24 мин", "Фильм · осталось 1 ч 5 мин", "Далее: С3 · Э1".
-  private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String {
-    let label = spoken ? item.episodeAccessibilityLabel : item.episodeLabel
-    if item.isNext, let label { return String(localized: "Continue_Next") + ": " + label }
-    var parts: [String] = [label ?? String(localized: "Continue_Movie")]
-    if let left = ContinueTimeLeft.text(time: item.entry.time, duration: item.entry.media?.duration) { parts.append(left) }
-    return parts.joined(separator: " · ")
-  }
+  private func title(_ item: ContinueItem) -> String { item.displayTitle }
+  private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String { item.caption(spoken: spoken) }
 }
 
 /// What VoiceOver and the tests see on every «Продолжить» entry (big card, row or phone card): one element named
@@ -541,7 +503,7 @@ private struct ContinueCardAccessibility<Actions: View>: ViewModifier {
 }
 
 /// A thin green progress line over a dark track, along the bottom of a frame.
-private struct ProgressLine: View {
+struct ProgressLine: View {
   let progress: Double
   let height: CGFloat
 
@@ -586,4 +548,26 @@ enum ContinueTimeLeft {
     guard let value = formatter.string(from: left) else { return nil }
     return String(localized: "Continue_Left \(value)")
   }
+}
+
+
+extension ContinueItem {
+  /// The Russian title (the part before « / »).
+  var displayTitle: String { (entry.item.title ?? "").components(separatedBy: " / ")[0] }
+
+  /// «С4 · Э3 · осталось 9 мин», «Далее: С4 · Э8», «Фильм · осталось 2 ч 50 мин».
+  func caption(spoken: Bool = false) -> String {
+    let label = spoken ? episodeAccessibilityLabel : episodeLabel
+    if isNext, let label { return String(localized: "Continue_Next") + ": " + label }
+    var parts: [String] = [label ?? String(localized: "Continue_Movie")]
+    if let left = ContinueTimeLeft.text(time: entry.time, duration: entry.media?.duration) { parts.append(left) }
+    return parts.joined(separator: " · ")
+  }
+}
+
+extension EnvironmentValues {
+  /// Home's way to play a «Продолжить» title, for the «Все» screen pushed from Home.
+  @Entry var continueOpen: ((ContinueItem) async -> Void)?
+  /// Home's way to open a title at its episodes («Выбрать серию»).
+  @Entry var continueChooseEpisode: ((ContinueItem) -> Void)?
 }

@@ -11,7 +11,7 @@ import XCTest
 final class ApiFeatureTests: KinoPubUITestCase {
 
   private func openSeriesPage(in app: XCUIApplication, query: String = "Парки и зона") throws {
-    openTab("Обзор", in: app)
+    openTab("Поиск", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))
     field.tap()

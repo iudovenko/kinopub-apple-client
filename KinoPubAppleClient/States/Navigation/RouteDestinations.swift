@@ -21,11 +21,14 @@ enum RouteDestinations {
                                         downloadedFilesDatabase: appContext.downloadedFilesDatabase))
   }
 
-  static func player(_ item: any PlayableItem, watchMode: WatchMode, appContext: AppContextProtocol) -> PlayerView {
-    PlayerView(manager: PlayerManager(playItem: item,
-                                      watchMode: watchMode,
-                                      downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                      actionsService: appContext.actionsService))
+  static func player(_ item: any PlayableItem, watchMode: WatchMode, shuffle: Bool = false,
+                     appContext: AppContextProtocol) -> PlayerView {
+    let manager = PlayerManager(playItem: item,
+                                watchMode: watchMode,
+                                downloadedFilesDatabase: appContext.downloadedFilesDatabase,
+                                actionsService: appContext.actionsService)
+    manager.shuffle = shuffle
+    return PlayerView(manager: manager)
   }
 
   /// Destination of a pushed `.player` / `.trailerPlayer` route. On iOS players are opened with `PlayerLink`
@@ -70,6 +73,8 @@ extension View {
         RecommendationsListView()
       case .newEpisodes:
         NewEpisodesListView()
+      case .continueAll:
+        ContinueAllView()
       case .history:
         HistoryView()
       case .person(let query):

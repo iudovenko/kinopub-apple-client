@@ -114,6 +114,10 @@ class PlayerManager: ObservableObject {
   var downloadedNext: UpNext?
   /// The episode that really follows in the catalog: its downloaded copy if there is one, otherwise the stream.
   var catalogNext: UpNext?
+  /// «Случайная серия»: the next episode is a random one of the show (see `randomSuccessor`).
+  var shuffle = false
+  /// The random pick for the episode playing now (picked once, however often up next is recomputed).
+  var shufflePick: (key: String, next: Episode)?
   /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
   @Published var catalogEpisodes: [Episode]?
   /// The show's title, from the same request (the «Episodes» panel header).

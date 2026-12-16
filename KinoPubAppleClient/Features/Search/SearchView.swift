@@ -15,6 +15,13 @@ enum SearchLayout: String {
 
 /// Search / Discover tab: a persistent filter bar under the search field; below it the Discover shelves
 /// (nothing chosen), a filtered catalog (filters without a query) or search results (typed query).
+/// «Обзор» (shelves and the catalog, no search field) or the search tab (the field, recent queries and genres
+/// before typing, then results). One search for the whole app lives in its own tab.
+enum SearchRole {
+  case discover
+  case search
+}
+
 struct SearchView: View {
   @Environment(\.screenInset) private var screenInset
 
@@ -34,17 +41,31 @@ struct SearchView: View {
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
   @State private var feedReloadToken = 0
 
-  init(model: @autoclosure @escaping () -> SearchModel) {
+  private let role: SearchRole
+
+  init(model: @autoclosure @escaping () -> SearchModel, role: SearchRole = .discover) {
     _modelHolder = State(wrappedValue: LazyModel(model))
+    self.role = role
+  }
+
+  private var routes: Binding<[AppRoute]> {
+    @Bindable var navigationState = navigationState
+    return role == .search ? $navigationState.findRoutes : $navigationState.searchRoutes
+  }
+
+  private func open(_ route: AppRoute) {
+    routes.wrappedValue.append(route)
   }
 
   var body: some View {
     @Bindable var model = model
     @Bindable var errorHandler = errorHandler
     @Bindable var navigationState = navigationState
-    NavigationStack(path: $navigationState.searchRoutes) {
+    NavigationStack(path: routes) {
       Group {
-        if model.mode == .feed {
+        if role == .search, !model.isSearching {
+          searchStart
+        } else if model.mode == .feed {
           feed
         } else {
           resultsView
@@ -57,16 +78,18 @@ struct SearchView: View {
                            hasQuery: model.mode == .search)
       }
       .safeAreaBar(edge: .top, spacing: 0) {
-        discoverBar
+        // The search tab shows the kinds and filters once there are results to narrow.
+        if role == .discover || model.isSearching { discoverBar }
       }
       .background(Color.KinoPub.background)
-      .navigationTitle("Tab_Discover")
+      .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
       .toolbarTitleDisplayMode(.inlineLarge)
-      .searchable(text: $model.query, isPresented: $searchPresented, prompt: Text("Search_Prompt"))
-      .searchSuggestions { suggestions }
+      .modifier(SearchFieldModifier(isEnabled: role == .search, query: $model.query, isPresented: $searchPresented) {
+        suggestions
+      })
       .onSubmit(of: .search) { model.commitQuery() }
-      .toolbar { toolbar }
+      .toolbar { if role == .discover { toolbar } }
       .sensoryFeedback(.selection, trigger: model.filter)
       .task { await model.loadFacets() }
       .alert("Search_Random_Nothing", isPresented: $pickFailed) {
@@ -74,12 +97,14 @@ struct SearchView: View {
       }
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       // Remember the query once a result is actually opened (keeps the link's own tap highlight intact).
-      .onChange(of: navigationState.searchRoutes) { _, routes in
+      .onChange(of: routes.wrappedValue) { _, routes in
         if case .details = routes.last { model.commitQuery() }
       }
       .standardPosterContextActions(contentService: appContext.contentService) { item in
-        navigationState.searchRoutes.append(.details(item))
+        open(.details(item))
       }
+      // The search tab opens with the field focused.
+      .onAppear { if role == .search, !model.isSearching { searchPresented = true } }
       .handleError(state: $errorHandler.state)
     }
   }
@@ -93,7 +118,7 @@ struct SearchView: View {
         Task {
           do {
             if let item = try await model.randomPick() {
-              navigationState.searchRoutes.append(.details(item))
+              open(.details(item))
             } else {
               pickFailed = true
             }
@@ -270,15 +295,31 @@ struct SearchView: View {
     ForEach(model.collectionSuggestions) { collection in
       Button {
         model.commitQuery()
-        navigationState.searchRoutes.append(.collection(collection))
+        open(.collection(collection))
       } label: {
         Label { Text("Search_Suggest_Collection \(collection.title)") } icon: { Image(systemName: "rectangle.stack") }
       }
     }
-    ForEach(model.recentSuggestions, id: \.self) { suggestion in
+    // With the field empty the screen itself lists the recent queries: not twice.
+    ForEach(model.query.isEmpty ? [] : model.recentSuggestions, id: \.self) { suggestion in
       Label(suggestion, systemImage: "clock.arrow.circlepath")
         .searchCompletion(suggestion)
     }
+  }
+
+  // MARK: Search start
+
+  /// The search tab before typing: recent queries, then genres (as in the mockup).
+  private var searchStart: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 8) {
+        RecentSearchesView(model: model)
+        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+      }
+      .padding(.vertical, 8)
+    }
+    .scrollDismissesKeyboard(.interactively)
+    .accessibilityIdentifier("search.start")
   }
 
   // MARK: Feed
@@ -553,6 +594,24 @@ private struct RecentSearchesView: View {
         }
       }
       .padding(.bottom, 12)
+    }
+  }
+}
+
+/// `.searchable` only on the search tab: «Обзор» has no field of its own.
+private struct SearchFieldModifier<Suggestions: View>: ViewModifier {
+  let isEnabled: Bool
+  @Binding var query: String
+  @Binding var isPresented: Bool
+  @ViewBuilder let suggestions: () -> Suggestions
+
+  func body(content: Content) -> some View {
+    if isEnabled {
+      content
+        .searchable(text: $query, isPresented: $isPresented, prompt: Text("Search_Prompt"))
+        .searchSuggestions { suggestions() }
+    } else {
+      content
     }
   }
 }

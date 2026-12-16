@@ -19,15 +19,32 @@ struct BookmarksView: View {
   @State private var catalogHolder: LazyModel<BookmarksCatalog>
   private var catalog: BookmarksCatalog { catalogHolder.value }
   
-  init(catalog: @autoclosure @escaping () -> BookmarksCatalog) {
+  /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
+  private let embedded: Bool
+
+  init(catalog: @autoclosure @escaping () -> BookmarksCatalog, embedded: Bool = false) {
     _catalogHolder = State(wrappedValue: LazyModel(catalog))
+    self.embedded = embedded
   }
   
   var body: some View {
-    @Bindable var errorHandler = errorHandler
     @Bindable var navigationState = navigationState
-    NavigationStack(path: $navigationState.bookmarksRoutes) {
-      Group {
+    if embedded {
+      content
+    } else {
+      NavigationStack(path: $navigationState.bookmarksRoutes) {
+        content
+          .navigationTitle("Bookmarks")
+          // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
+          .toolbarTitleDisplayMode(.inlineLarge)
+          .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
+      }
+    }
+  }
+
+  private var content: some View {
+    @Bindable var errorHandler = errorHandler
+    return Group {
         if catalog.loadFailed {
           ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { Task { await catalog.refresh() } }
             .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in Task { await catalog.refresh() } }
@@ -37,18 +54,12 @@ struct BookmarksView: View {
           bookmarksList
         }
       }
-      .navigationTitle("Bookmarks")
-      // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
-      .toolbarTitleDisplayMode(.inlineLarge)
       .background(Color.KinoPub.background)
       .refreshable(action: catalog.refresh)
       .task {
         await catalog.fetchItems()
       }
-      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
-    }
-    
   }
   
   var emptyView: some View {

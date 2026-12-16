@@ -471,11 +471,11 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
   }
 
-  /// Home is titled «Главная» on a phone (an iPad has no bar over the feed, as in the mockup), and «What to watch
-  /// tonight» is the dice.
+  /// Home is titled «Главная» on a phone (an iPad has no bar over the feed, as in the mockup); no dice on it.
   func testHomeIsTitledMain() throws {
     let app = launchApp(seeded)
-    XCTAssertTrue(app.buttons["main.tonight"].waitForExistence(timeout: uiTimeout), "Нет кубика «Что посмотреть сегодня?»")
+    XCTAssertTrue(element("main.feed", in: app).waitForExistence(timeout: uiTimeout), "Главная не открылась")
+    XCTAssertFalse(app.buttons["main.tonight"].exists, "Кубик на Главной остался")
     if UIDevice.current.userInterfaceIdiom == .phone {
       XCTAssertTrue(app.navigationBars["Главная"].exists, "Заголовок не «Главная»")
     }
@@ -532,5 +532,73 @@ final class DesignFixtureTests: KinoPubUITestCase {
     openTab("Профиль", in: app)
     XCTAssertTrue(control.waitForExistence(timeout: uiTimeout))
     XCTAssertTrue(control.buttons["1080p"].isSelected, "Выбор качества не сохранился")
+  }
+
+  // MARK: - Library, «Продолжить» › «Все», «Новые серии» › «Все», «Случайная серия»
+
+  /// «Библиотека» is one tab: Bookmarks and Downloads behind a switch under its title.
+  func testLibrarySwitchesBetweenBookmarksAndDownloads() throws {
+    let app = launchApp(seeded)
+    openTab("Библиотека", in: app)
+    XCTAssertTrue(app.navigationBars["Библиотека"].waitForExistence(timeout: uiTimeout), "Нет заголовка «Библиотека»")
+    let bookmarks = element("library.bookmarks", in: app)
+    let downloads = element("library.downloads", in: app)
+    XCTAssertTrue(bookmarks.waitForExistence(timeout: uiTimeout) && downloads.exists, "Нет переключателя Закладки | Скачанное")
+    downloads.tap()
+    let downloaded = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'downloads.'")).firstMatch
+    XCTAssertTrue(downloaded.waitForExistence(timeout: uiTimeout), "«Скачанное» не показало загрузки")
+    XCTAssertTrue(downloads.isSelected, "«Скачанное» не выбрано")
+    bookmarks.tap()
+    XCTAssertTrue(waitUntil(timeout: 5) { bookmarks.isSelected }, "«Закладки» не выбраны")
+    XCTAssertFalse(app.tabBars.buttons["Загрузки"].exists, "Отдельная вкладка «Загрузки» осталась")
+  }
+
+  /// iPad: the big card and four beside it; «Все 7 ›» opens one row per title with a kind filter.
+  func testContinueAllListsEveryTitleOnce() throws {
+    try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "На телефоне «Все» только когда больше 12")
+    let app = launchApp(seeded)
+    XCTAssertTrue(element("continueWatching.title", in: app).waitForExistence(timeout: uiTimeout), "Нет «Продолжить»")
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    XCTAssertEqual(cards.count, 5, "На Главной должно быть 5 карточек «Продолжить»")
+    let all = element("main.continue.all", in: app)
+    XCTAssertTrue(all.exists, "Нет «Все ›» при 7 тайтлах")
+    all.tap()
+    XCTAssertTrue(element("continue.all", in: app).waitForExistence(timeout: uiTimeout), "«Все» не открыл список")
+    let rows = app.descendants(matching: .any).matching(identifier: "continue.row")
+    XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: uiTimeout))
+    XCTAssertEqual(rows.count, 7, "Строк должно быть по одной на тайтл")
+    XCTAssertEqual(app.buttons.matching(identifier: "continue.row.play").count, 7, "Нет «Смотреть» в строках")
+    app.segmentedControls.buttons["Фильмы"].tap()
+    XCTAssertTrue(waitUntil(timeout: 5) { rows.count == 1 }, "Фильтр «Фильмы»: \(rows.count) строк, ждали 1")
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  /// «Новые серии» › «Все» is not empty: the saved shows, each with ▶.
+  func testNewEpisodesAllShowsTheShows() throws {
+    let app = launchApp(seeded)
+    let all = element("main.newEpisodes.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout) || scrollUntil(all, in: app), "Нет «Все ›» у «Новых серий»")
+    all.tap()
+    let cards = app.descendants(matching: .any).matching(identifier: "newEpisodesList.card")
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "«Новые серии» › «Все» пустой")
+    XCTAssertGreaterThanOrEqual(cards.count, 3, "Показаны не все сериалы")
+    XCTAssertTrue(app.buttons["newEpisodesList.play"].firstMatch.exists, "Нет ▶ у сериала")
+  }
+
+  /// A show's «Серии» header has «Случайная серия» (just a button, no menu).
+  func testSeriesPageHasRandomEpisodeButton() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    // The card plays; its «⋯» › «Выбрать серию» opens the page at its episodes.
+    element("continueWatching.more", in: app).tap()
+    let choose = element("continueWatching.chooseEpisode", in: app)
+    XCTAssertTrue(choose.waitForExistence(timeout: uiTimeout), "Нет «Выбрать серию»")
+    choose.tap()
+    let random = element("title.randomEpisode", in: app)
+    XCTAssertTrue(random.waitForExistence(timeout: uiTimeout) || scrollUntil(random, in: app), "Нет «Случайная серия»")
+    XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 }

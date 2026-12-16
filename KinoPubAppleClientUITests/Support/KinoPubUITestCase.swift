@@ -40,7 +40,17 @@ class KinoPubUITestCase: XCTestCase {
   /// Sidebar cell on a landscape iPad, tab bar button otherwise. The system remembers whether the sidebar was left
   /// collapsed (tabs then sit in the top capsule and «Загрузки» / «Закладки» only appear under the sidebar toggle),
   /// so a tab that is not visible is looked for after opening the sidebar.
+  /// «Закладки» and «Загрузки» are the two halves of the «Библиотека» tab: opens it and picks the half.
   func openTab(_ title: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let segment = ["Закладки": "library.bookmarks", "Загрузки": "library.downloads"][title]
+    openTabItem(segment == nil ? title : "Библиотека", in: app, file: file, line: line)
+    if let segment {
+      let button = app.buttons[segment].firstMatch
+      if button.waitForExistence(timeout: 10) { button.tap() } else { XCTFail("Нет переключателя \(title)", file: file, line: line) }
+    }
+  }
+
+  private func openTabItem(_ title: String, in app: XCUIApplication, file: StaticString, line: UInt) {
     func tryOpen(timeout: TimeInterval) -> Bool {
       let cell = app.cells[title].firstMatch
       if cell.waitForExistence(timeout: timeout) { cell.tap(); return true }
@@ -63,6 +73,16 @@ class KinoPubUITestCase: XCTestCase {
       }
     }
     XCTFail("Нет вкладки «\(title)»", file: file, line: line)
+  }
+
+  /// Swipes the screen up until `element` exists.
+  func scrollUntil(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8) -> Bool {
+    var swipes = 0
+    while !element.exists && swipes < maxSwipes {
+      app.swipeUp()
+      swipes += 1
+    }
+    return element.exists
   }
 
   func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {

@@ -141,6 +141,7 @@ struct MediaItemView: View {
                                  horizontalInset: horizontalInset,
                                  highlightUpNext: focusEpisodes,
                                  onPlayFromStart: { playFromStart($0) },
+                                 onPlayRandom: { playFromStart($0, shuffle: true) },
                                  onDownload: { episode in
             downloadRequest = DownloadRequest(preselected: Set([itemModel.downloadable(for: episode)?.id].compactMap { $0 }))
           })
@@ -267,11 +268,12 @@ struct MediaItemView: View {
   }
 
   /// Clears the saved position, then opens the player (which then does not offer to continue).
-  private func playFromStart(_ item: any PlayableItem) {
+  /// `shuffle`: «Случайная серия», the player keeps picking random episodes.
+  private func playFromStart(_ item: any PlayableItem, shuffle: Bool = false) {
     Task {
       await itemModel.resetPosition(of: item, using: appContext.actionsService)
 #if os(iOS)
-      navigationState.player = PlayerPresentation(item: item, watchMode: .media)
+      navigationState.player = PlayerPresentation(item: item, watchMode: .media, shuffle: shuffle)
 #else
       playRequest = PlayRequest(item: item)
 #endif

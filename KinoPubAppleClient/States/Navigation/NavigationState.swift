@@ -14,6 +14,8 @@ struct PlayerPresentation: Identifiable {
   let id = UUID()
   let item: any PlayableItem
   let watchMode: WatchMode
+  /// «Случайная серия»: each next episode is random too.
+  var shuffle = false
 }
 
 /// Opens the player. On iOS it sets `NavigationState.player` directly (full screen cover, never pushed);
@@ -53,6 +55,9 @@ class NavigationState {
   var bookmarksRoutes: [AppRoute] = [] { didSet { divertPlayer(\.bookmarksRoutes) } }
   var downloadsRoutes: [AppRoute] = [] { didSet { divertPlayer(\.downloadsRoutes) } }
   var profileRoutes: [AppRoute] = [] { didSet { divertPlayer(\.profileRoutes) } }
+  var findRoutes: [AppRoute] = [] { didSet { divertPlayer(\.findRoutes) } }
+  /// «Библиотека»: bookmarks or downloads.
+  var librarySegment: LibrarySegment = .bookmarks
   /// The player on screen (iOS).
   var player: PlayerPresentation?
   /// Bumped every time the full screen player closes: screens under it refresh watch marks / downloads
@@ -67,7 +72,18 @@ class NavigationState {
     case .bookmarks: bookmarksRoutes.append(route)
     case .downloads: downloadsRoutes.append(route)
     case .profile: profileRoutes.append(route)
+    case .find: findRoutes.append(route)
     }
+  }
+
+  /// «Библиотека» at its downloads (iOS); the downloads tab on macOS.
+  func openDownloads() {
+#if os(iOS)
+    librarySegment = .downloads
+    selectedTab = .bookmarks
+#else
+    selectedTab = .downloads
+#endif
   }
 
   func playerDidDismiss() {

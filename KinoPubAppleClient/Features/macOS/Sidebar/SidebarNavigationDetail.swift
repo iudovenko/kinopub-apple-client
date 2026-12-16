@@ -21,7 +21,7 @@ struct SidebarNavigationDetail: View {
     switch selection {
     case .main:
       main
-    case .search:
+    case .search, .find:
       main
     case .bookmarks:
       bookmarks

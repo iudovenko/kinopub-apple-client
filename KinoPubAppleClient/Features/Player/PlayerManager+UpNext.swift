@@ -141,14 +141,15 @@ extension PlayerManager {
     guard watchMode == .media, let current = Self.showPosition(of: playItem) else { return }
 
     let downloads = availableDownloads()
-    if let file = NextDownloadedEpisode.find(after: current.position, inShow: current.show, among: downloads) {
+    if !shuffle, let file = NextDownloadedEpisode.find(after: current.position, inShow: current.show, among: downloads) {
       downloadedNext = Self.upNext(for: file.metadata, fallbackTitle: nil)
     }
 
     // The show is fetched once in any case: its name titles the system controls (and the «Episodes» panel).
     loadCatalogIfNeeded(show: current.show)
     let chained = (playItem as? Episode)?.nextEpisode
-    guard let successor = chained ?? catalogSuccessor(of: current) else { return }
+    let next = shuffle ? randomSuccessor(of: current, downloads: downloads) : chained ?? catalogSuccessor(of: current)
+    guard let successor = next else { return }
     guard let season = successor.seasonNumber else { return }
     let position = EpisodePosition(season: season, episode: successor.number)
     if let copy = NextDownloadedEpisode.entry(at: position, inShow: current.show, among: downloads) {
@@ -156,6 +157,26 @@ extension PlayerManager {
     } else {
       catalogNext = UpNext(item: successor, title: successor.title, season: season, episode: successor.number, isLocal: false)
     }
+  }
+
+  /// «Случайная серия»: any other episode of the show, not one of the last picks; offline only downloaded ones.
+  /// Waits for the show's episodes (`loadCatalogIfNeeded` runs this again once they are in).
+  func randomSuccessor(of current: (show: Int, position: EpisodePosition),
+                       downloads: [DownloadedFileInfo<DownloadMeta>]) -> Episode? {
+    let key = "\(current.show)-\(current.position.season)-\(current.position.episode)"
+    if let pick = shufflePick, pick.key == key { return pick.next }
+    guard let all = catalogEpisodes else { return nil }
+    let offline = !isOnline
+    let candidates = all.filter { episode in
+      guard let season = episode.seasonNumber else { return false }
+      let position = EpisodePosition(season: season, episode: episode.number)
+      if position == current.position { return false }
+      return !offline || NextDownloadedEpisode.entry(at: position, inShow: current.show, among: downloads) != nil
+    }
+    guard let id = RandomEpisodePicker().pick(from: candidates.map(\.id), showId: current.show),
+          let next = candidates.first(where: { $0.id == id }) else { return nil }
+    shufflePick = (key, next)
+    return next
   }
 
   /// Finished downloads whose files are still on disk.

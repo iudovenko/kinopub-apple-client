@@ -32,11 +32,9 @@ struct TabsNavigationView: View {
       mainTab
       searchTab
       if showTVTab { tvTab }
-      TabSection("Library") {
-        bookmarksTab
-        downloadsTab
-      }
+      libraryTab
       profileTab
+      findTab
     }
     .tabViewStyle(.sidebarAdaptable)
     .onChange(of: showTVTab) { _, shown in
@@ -72,7 +70,8 @@ struct TabsNavigationView: View {
       errorHandler.isSuppressed = false
       navigationState.playerDidDismiss()
     }) { presentation in
-      RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, appContext: appContext)
+      RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
+                               appContext: appContext)
         .id(presentation.id)
         .environment(navigationState)
         .environment(errorHandler)
@@ -129,20 +128,24 @@ struct TabsNavigationView: View {
     }
   }
 
+  /// Bookmarks and downloads behind one switch (no count on the tab: the running downloads show on the switch).
   @TabContentBuilder<NavigationTabs>
-  var bookmarksTab: some TabContent<NavigationTabs> {
-    Tab("Bookmarks", systemImage: "bookmark", value: NavigationTabs.bookmarks) {
-      BookmarksView(catalog: BookmarksCatalog(itemsService: appContext.contentService,
+  var libraryTab: some TabContent<NavigationTabs> {
+    Tab("Tab_Library", systemImage: "books.vertical", value: NavigationTabs.bookmarks) {
+      LibraryView(bookmarks: BookmarksCatalog(itemsService: appContext.contentService,
                                               authState: authState,
-                                              errorHandler: errorHandler))
+                                              errorHandler: errorHandler),
+                  downloads: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase,
+                                              downloadManager: appContext.downloadManager))
         .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
 
+  /// One search for the whole app: the system's search tab (a round magnifier at the end of the tab bar).
   @TabContentBuilder<NavigationTabs>
-  var downloadsTab: some TabContent<NavigationTabs> {
-    Tab("Downloads", systemImage: "arrow.down.circle", value: NavigationTabs.downloads) {
-      DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase, downloadManager: appContext.downloadManager))
+  var findTab: some TabContent<NavigationTabs> {
+    Tab(value: NavigationTabs.find, role: .search) {
+      SearchView(model: SearchModel(content: appContext.contentService), role: .search)
         .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }
@@ -175,7 +178,7 @@ struct TabsNavigationView: View {
   var searchTab: some TabContent<NavigationTabs> {
     // A regular tab named for what it offers (collections, genres, picks), not the system's search button.
     Tab("Tab_Discover", systemImage: "safari", value: NavigationTabs.search) {
-      SearchView(model: SearchModel(content: appContext.contentService))
+      SearchView(model: SearchModel(content: appContext.contentService, searchField: false))
         .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
   }

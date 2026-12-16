@@ -18,7 +18,8 @@ struct MainView: View {
 
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
-  @State private var showTonight = false
+  @State private var continueModel = ContinueWatchingModel()
+  @State private var newEpisodesModel = NewEpisodesModel()
 
   var toolbarItemPlacement: ToolbarItemPlacement {
 #if os(iOS)
@@ -38,7 +39,7 @@ struct MainView: View {
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.text)
         .frame(maxWidth: .infinity, alignment: .leading)
-      Button { navigationState.selectedTab = .downloads } label: {
+      Button { navigationState.openDownloads() } label: {
         Label("Home_Offline_Downloads", systemImage: "arrow.down.to.line")
           .font(.subheadline.weight(.semibold))
       }
@@ -69,6 +70,7 @@ struct MainView: View {
         }
         .padding(.vertical, 8)
       }
+      .accessibilityIdentifier("main.feed")
       .refreshable {
         reloadToken += 1
         // Not awaited: the recommendations pipeline is slow, old shelves stay until the new ones are ready.
@@ -76,28 +78,8 @@ struct MainView: View {
         Task { @MainActor in await RecommendationsStore.shared.refresh(content: content) }
       }
       .navigationTitle("Main")
-      // iPad: no bar over the feed; «Продолжить» is the first line with the dice on its right (as in the mockup).
-      // The phone keeps its big title and the dice in the bar.
+      // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
       .toolbar(sizeClass == .regular ? .hidden : .automatic, for: .navigationBar)
-      .overlay(alignment: .topTrailing) {
-        if sizeClass == .regular {
-          tonightButton
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .labelStyle(.iconOnly)
-            .padding(.trailing, screenInset)
-            .padding(.top, 14)   // centred on the «Продолжить» row
-        }
-      }
-      .toolbar {
-        if sizeClass != .regular {
-          ToolbarItem(placement: toolbarItemPlacement) { tonightButton }
-        }
-      }
-      .sheet(isPresented: $showTonight) {
-        TonightView(content: appContext.contentService)
-          .presentationDetents([.large])
-      }
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .standardPosterContextActions(contentService: appContext.contentService) { item in
@@ -105,14 +87,11 @@ struct MainView: View {
       }
       .handleError(state: $errorHandler.state)
     }
-  }
-
-  /// «What to watch tonight?»: a pick from the bookmarks.
-  private var tonightButton: some View {
-    Button { showTonight = true } label: {
-      Label("Tonight_Card_Title", systemImage: "dice")
-    }
-    .accessibilityIdentifier("main.tonight")
+    // Outside the stack, so the pushed «Все» screens get them too: Home's models and its ways to open a title.
+    .environment(continueModel)
+    .environment(newEpisodesModel)
+    .environment(\.continueOpen, { item in await openContinue(item) })
+    .environment(\.continueChooseEpisode, { item in navigationState.mainRoutes.append(.episodes(item.id)) })
   }
 
   /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved
@@ -142,7 +121,9 @@ struct MainView: View {
   }
   
   private var shelves: some View {
-    MainShelvesHeader(content: appContext.contentService,
+    MainShelvesHeader(continueModel: continueModel,
+                      newEpisodesModel: newEpisodesModel,
+                      content: appContext.contentService,
                       actions: appContext.actionsService,
                       reloadToken: reloadToken,
                       onContinue: { item in await openContinue(item) },

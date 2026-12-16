@@ -74,8 +74,10 @@ final class SearchModel {
   private var facetsLoaded = false
   private var debounce: Task<Void, Never>?
 
-  init(content: VideoContentService) {
+  /// `searchField: false` for «Обзор», which has no field: a query never reaches it (not even `-searchQuery`).
+  init(content: VideoContentService, searchField: Bool = true) {
     self.content = content
+    if !searchField { query = "" }
     recents = RecentSearches().values
     // Discover always opens at «Всё» (the feed): a type or filter lasts for this visit only.
     filter = CatalogFilter()

@@ -55,12 +55,14 @@ enum DesignFixtures {
     SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
   }
 
-  /// "Continue": two episodes, a movie, an episode up next; the titles' wide frames.
+  /// "Continue": two episodes, a movie, an episode up next, then three older ones (more than the iPad's five, so
+  /// «Все» shows); the titles' wide frames, watched a day apart.
   private static func continueItems(_ items: [MediaItem]) -> [ContinueItem] {
     let rows: [(index: Int, season: Int?, episode: Int?, time: Double, duration: Double, next: Bool)] = [
-      (1, 2, 4, 1_440, 2_880, false), (7, nil, nil, 1_860, 5_760, false), (3, 1, 7, 2_160, 2_880, false), (11, 4, 2, 0, 2_700, true)
+      (1, 2, 4, 1_440, 2_880, false), (7, nil, nil, 1_860, 5_760, false), (3, 1, 7, 2_160, 2_880, false), (11, 4, 2, 0, 2_700, true),
+      (2, 3, 1, 600, 2_700, false), (5, 1, 3, 1_500, 2_700, false), (9, 2, 6, 2_000, 2_700, false)
     ]
-    return rows.compactMap { row in
+    return rows.enumerated().compactMap { order, row in
       let item = items[row.index]
       let wide = item.posters.wide ?? item.posters.big
       var media: [String: Any] = ["id": item.id * 10, "duration": row.duration, "thumbnail": wide]
@@ -68,7 +70,7 @@ enum DesignFixtures {
       if let episode = row.episode { media["number"] = episode }
       guard let data = try? JSONSerialization.data(withJSONObject: media),
             let decoded = try? JSONDecoder().decode(HistoryEntry.Media.self, from: data) else { return nil }
-      let entry = HistoryEntry(time: row.time, counter: 1, lastSeen: Int(Date.now.timeIntervalSince1970),
+      let entry = HistoryEntry(time: row.time, counter: 1, lastSeen: Int(Date.now.timeIntervalSince1970) - order * 24 * 3600,
                                item: .init(id: item.id, title: item.title, type: item.type, year: item.year, posters: item.posters),
                                media: decoded)
       let key = row.season.map { EpisodeKey(season: $0, episode: row.episode ?? 1) }
