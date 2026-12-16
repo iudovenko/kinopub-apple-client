@@ -2,7 +2,7 @@
 
 ![Version](https://img.shields.io/badge/version-1.0-brightgreen) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.2-orange) ![Dependencies](https://img.shields.io/badge/dependencies-0-lightgrey)
 
-> **Actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), rebuilt for iOS 26.
+> **Actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), rebuilt for iOS 26. Watch offline: download episodes and movies and play them without internet.
 
 An unofficial client for kino.pub, now also known as **kino.watch**. Dark theme, iPad first, iPhone too.
 
