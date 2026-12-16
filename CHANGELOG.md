@@ -2,38 +2,39 @@
 
 ## 1.0 — 2026-12-16
 
-Первый выпуск переработанного клиента: iOS / iPadOS 26, Liquid Glass, iPad в первую очередь.
+The first release of the reworked client: iOS / iPadOS 26, Liquid Glass, iPad first.
 
-### Интерфейс
-- Новая навигация: Главная, Обзор, Библиотека (Закладки | Скачанное), Профиль, Поиск; боковая панель на iPad.
-- **Главная:**
-  - «Продолжить»: большая карточка, сетка 2×2 и «Все»;
-  - «Сейчас смотрят», «Новые серии», «Вам может понравиться».
-- **Обзор:** типы контента, полки, подборки, жанры, «Все ›» с полными списками.
-- **Страница тайтла:**
-  - на iPad карточка фактов рядом с описанием;
-  - сезоны и серии, режиссёр и актёры с фильмографией;
-  - закладки по папкам.
-- Рейтинги Кинопоиска и IMDb на постерах, карточках «Продолжить», в строках и на странице тайтла.
-- Постеры на iPad крупнее: полки 132 pt, сетки от 180 pt.
-- Одно меню тайтла для всех карточек (долгое нажатие, «⋯» и VoiceOver одинаковы): «Открыть страницу», «Выбрать серию» и действия экрана.
-- Состояния загрузки, пустые и ошибочные экраны по макетам; баннер «Нет подключения».
+### Interface
+- New navigation: Home, Discover, Library (Bookmarks | Downloads), Profile and Search, with a sidebar on iPad.
+- **Home:**
+  - *Continue watching*: a large card, a 2×2 grid and *All*;
+  - *Watching now*, *New episodes*, *Recommended for you*.
+- **Discover:** content types, shelves, collections, genres, full lists behind *All ›*.
+- **Title page:**
+  - on iPad, a facts card sits beside the description;
+  - seasons and episodes, director and cast with filmographies;
+  - bookmark folders.
+- Kinopoisk and IMDb ratings on posters, *Continue watching* cards, list rows and the title page.
+- Larger posters on iPad: 132 pt shelves, grids from 180 pt.
+- One title menu for every card, the same from the long press, the «⋯» button and VoiceOver: *Open page*, *Choose episode*, then the screen's own actions.
+- Loading, empty and error states as in the mockups; an offline banner.
 
-### Плеер
-- AVKit с AirPlay и картинкой в картинке.
-- Одно меню настроек: качество, озвучка, субтитры, скорость, автовоспроизведение, таймер сна.
-- Двойной тап ±10 с, долгое нажатие ×2, панель серий, карточка следующей серии.
-- Восстановление после сбоев потока.
+### Player
+- AVKit with AirPlay and Picture in Picture.
+- One settings menu: quality, audio track, subtitles, speed, autoplay, sleep timer.
+- Double tap to seek ±10 s, hold for 2×, an episodes panel, a next-episode card.
+- Recovery from stream errors.
+- AirPlay no longer pauses after a stream error while the iPad is locked. Each redraw of the screen under the player used to build a hidden extra player. One of those could restart the stream and take over AirPlay, which paused the real one.
 
-### Загрузки
-- Офлайн-HLS с выбором качества и озвучки, только по Wi‑Fi по желанию.
-- Сериалы сгруппированы по сезонам, на iPad две колонки.
+### Downloads
+- Offline HLS with a choice of quality and audio track, optionally Wi‑Fi only.
+- Shows are grouped by season, in two columns on iPad.
 
-### Надёжность
-- Повторы с отступом, бюджет запросов, снимки полок на диске на случай медленного или недоступного сервера.
-- «Отправить логи» в профиле: диагностический журнал (плеер, AirPlay, сеть, фон и блокировка, ошибки) одним файлом через «Поделиться».
+### Reliability
+- For a slow or unavailable server: retries with backoff and jitter, a request budget, shelves kept on disk.
+- *Send logs* in Profile: a diagnostic journal of the player, AirPlay, network, background and lock state, and errors, shared as one file.
 
-### Для разработчиков
-- Модели на `@Observable`, общий `AppRoute`, пакеты на iOS 26.
-- Сторонних зависимостей нет.
-- Unit-тесты в пакетах, UI-тесты на тестовых данных (`-seedFixtures`) и с ошибками сервера (`-simulateHTTPStatus`).
+### For developers
+- `@Observable` models, one shared `AppRoute`, packages on iOS 26.
+- No third-party dependencies.
+- Unit tests in every package. UI tests run on fixture data (`-seedFixtures`) and on simulated server errors (`-simulateHTTPStatus`).
