@@ -462,57 +462,38 @@ struct MediaItemDescriptionCard: View {
 
   // MARK: - Plot
 
-  /// Three lines and «ещё» to read the rest.
+  /// Three lines ending «… ещё» (cut at a whole word, as in the mockup); a tap shows the rest.
   var plot: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(mediaItem.plot)
-        .font(layout == .regular ? .system(size: 15) : .callout)
-        .foregroundStyle(Color.KinoPub.text)
-        .lineSpacing(layout == .regular ? 4 : 0)
-        .lineLimit(plotExpanded ? nil : 3)
-        .fixedSize(horizontal: false, vertical: true)
-        .background {
-          // The whole text, unseen: compared with the visible height to know whether «ещё» is needed.
-          Text(mediaItem.plot)
-            .font(layout == .regular ? .system(size: 15) : .callout)
-            .lineSpacing(layout == .regular ? 4 : 0)
-            .fixedSize(horizontal: false, vertical: true)
-            .hidden()
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full in
-              plotFullHeight = full
-            }
+    let isRegular = layout == .regular
+    let uiFont = isRegular ? PlotTruncation.Font.systemFont(ofSize: 15) : PlotTruncation.Font.preferredFont(forTextStyle: .callout)
+    let spacing: CGFloat = isRegular ? 4 : 0
+    let cut = plotExpanded ? nil : PlotTruncation.cut(mediaItem.plot, width: plotWidth, font: uiFont, lineSpacing: spacing,
+                                                     more: String(localized: "MediaItem_PlotMore"))
+    return Group {
+      if let cut {
+        Button {
+          withAnimation(.snappy) { plotExpanded = true }
+        } label: {
+          Text("\(Text(verbatim: cut + "… "))\(Text("MediaItem_PlotMore").fontWeight(.bold))")
+            .multilineTextAlignment(.leading)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shown in
-          plotShownHeight = shown
-        }
-        // «… ещё» at the end of the third line (as in the mockup), over a fade into the dark background.
-        .overlay(alignment: .bottomTrailing) {
-          if plotFullHeight > plotShownHeight + 1, !plotExpanded {
-            Button {
-              withAnimation(.snappy) { plotExpanded = true }
-            } label: {
-              HStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                  .frame(width: 28)
-                Text("MediaItem_PlotMore")
-                  .font(.system(size: 15, weight: .bold))
-                  .foregroundStyle(Color.KinoPub.text)
-                  .padding(.leading, 4)
-                  .background(Color.black)
-              }
-              .fixedSize()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("MediaItem_PlotMore_A11y"))
-          }
-        }
-      // (The «ещё» button sits at the end of the third line: see the overlay above.)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: mediaItem.plot))
+        .accessibilityHint(Text("MediaItem_PlotMore_A11y"))
+        .accessibilityIdentifier("title.plot.more")
+      } else {
+        Text(mediaItem.plot)
+      }
     }
+    .font(isRegular ? .system(size: 15) : .callout)
+    .foregroundStyle(Color.KinoPub.text)
+    .lineSpacing(spacing)
+    .fixedSize(horizontal: false, vertical: true)
     .frame(maxWidth: 560, alignment: .leading)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { plotWidth = $0 }
     .skeleton(enabled: isSkeleton)
   }
-  @State private var plotFullHeight: CGFloat = 0
-  @State private var plotShownHeight: CGFloat = 0
+  @State private var plotWidth: CGFloat = 0
 
   // MARK: - Formatting
 
@@ -659,5 +640,47 @@ struct MediaItemResumeBar: View {
     .padding(.bottom, 4)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("mediaItem.resumeBar")
+  }
+}
+
+
+/// Where to cut a plot so that «<text>… ещё» fills at most three lines, ending on a whole word.
+enum PlotTruncation {
+  #if canImport(UIKit)
+  typealias Font = UIFont
+  #else
+  typealias Font = NSFont
+  #endif
+  /// nil when the whole text fits in three lines (or the width is not known yet).
+  static func cut(_ text: String, width: CGFloat, font: Font, lineSpacing: CGFloat, more: String, lines: Int = 3) -> String? {
+    guard width > 0 else { return nil }
+    let style = NSMutableParagraphStyle()
+    style.lineSpacing = lineSpacing
+    let attributes: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: style]
+    let bold = Font.systemFont(ofSize: font.pointSize, weight: .bold)
+    func height(_ string: NSAttributedString) -> CGFloat {
+      string.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                          options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height
+    }
+    // Three lines of this font as the text system lays them out.
+    let limit = height(NSAttributedString(string: Array(repeating: "А", count: lines).joined(separator: "\n"), attributes: attributes)) + 1
+    if height(NSAttributedString(string: text, attributes: attributes)) <= limit { return nil }
+    let words = text.split(separator: " ", omittingEmptySubsequences: false)
+    func fits(_ count: Int) -> Bool {
+      let candidate = NSMutableAttributedString(string: words.prefix(count).joined(separator: " ") + "… ", attributes: attributes)
+      var boldAttributes = attributes
+      boldAttributes[.font] = bold
+      candidate.append(NSAttributedString(string: more, attributes: boldAttributes))
+      return height(candidate) <= limit
+    }
+    var low = 1, high = words.count - 1
+    guard fits(low) else { return String(words.first ?? "") }
+    while low < high {
+      let mid = (low + high + 1) / 2
+      if fits(mid) { low = mid } else { high = mid - 1 }
+    }
+    var result = words.prefix(low).joined(separator: " ")
+    while let last = result.last, ",.;:—-".contains(last) { result.removeLast() }
+    return result
   }
 }

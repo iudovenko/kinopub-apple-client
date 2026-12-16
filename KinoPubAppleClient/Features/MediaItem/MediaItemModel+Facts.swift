@@ -42,8 +42,16 @@ extension MediaItemModel {
       return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
     }.map(\.name)
     guard !names.isEmpty else { return nil }
-    let shown = names.prefix(2).joined(separator: ", ")
+    let shown = Self.sentenceList(Array(names.prefix(2)))
     return names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown
+  }
+
+  /// «Русский, английский»: the first name capitalized, the rest in lower case (names of languages and genres; not
+  /// for countries).
+  static func sentenceList(_ names: [String]) -> String {
+    names.enumerated().map { index, name in
+      index == 0 ? name.prefix(1).uppercased() + name.dropFirst() : name.lowercased(with: Locale(identifier: "ru_RU"))
+    }.joined(separator: ", ")
   }
 
   /// "Дубляж. Red Head Sound": the item's voiceovers without the leading language.

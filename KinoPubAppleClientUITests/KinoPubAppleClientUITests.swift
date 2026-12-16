@@ -244,7 +244,18 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     guard summary.waitForExistence(timeout: networkTimeout) else {
       throw XCTSkip("Каталог по жанру не загрузился за \(Int(networkTimeout)) с (бэкенд 502/504?)")
     }
-    XCTAssertTrue(summary.label.hasPrefix("Найдено"), "Сводка: \(summary.label)")
+    XCTAssertNotNil(Self.catalogCount(summary.label), "Сводка: \(summary.label)")
+  }
+
+  /// «32 670 фильмов» / «5 тайтлов» in the catalog, «Найдено: 12» in search results.
+  static func catalogCount(_ label: String) -> Int? {
+    if let match = label.firstMatch(of: /Найдено: ([\d\s\u{00A0}\u{202F}]+)/) {
+      return Int(match.1.filter(\.isNumber))
+    }
+    if let match = label.firstMatch(of: /([\d\u{00A0}\u{202F} ]+) (фильм|сериал|тайтл)/) {
+      return Int(match.1.filter(\.isNumber))
+    }
+    return nil
   }
 
   // MARK: - 4. Main: the "Continue watching" strip scrolls away
@@ -827,7 +838,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     // Genre and country are given by title: they apply only after the facets load, then the catalog reloads.
     let summary = element("search.summary", in: app)
     let applied = waitUntil(timeout: networkTimeout) {
-      summary.exists && summary.label.contains("Найдено")
+      summary.exists && Self.catalogCount(summary.label) != nil
         && app.descendants(matching: .any).matching(identifier: "discover.activeFilter").count == 3
     }
     guard applied else {
@@ -840,7 +851,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     app.buttons["filter.done"].firstMatch.tap()
 
     let label = summary.label
-    guard let match = label.firstMatch(of: /Найдено: (\d+)/), let count = Int(match.1) else {
+    guard let count = Self.catalogCount(label) else {
       return XCTFail("Нет числа в сводке: «\(label)»")
     }
     XCTAssertGreaterThan(count, 0, "Сводка: «\(label)»")

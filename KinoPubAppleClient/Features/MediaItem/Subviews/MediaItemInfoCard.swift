@@ -31,7 +31,8 @@ struct MediaItemInfoCard: View {
     let shown = names.prefix(2).joined(separator: ", ")
     return fact("MediaItem_Country", names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown)
   }
-  private var genre: Fact? { fact("MediaItem_Genre", item.genres.compactMap(\.title).joined(separator: ", ")) }
+  /// «Боевик, фэнтези, приключения»: one sentence, as in the mockup.
+  private var genre: Fact? { fact("MediaItem_Genre", MediaItemModel.sentenceList(item.genres.compactMap(\.title))) }
   private var quality: Fact? { fact("MediaItem_Quality", model.qualities.joined(separator: ", ")) }
   private var subtitles: Fact? { fact("MediaItem_Subtitles", model.subtitleLanguages) }
   private var voice: Fact? {
@@ -89,8 +90,9 @@ struct MediaItemInfoCard: View {
       Text(fact.key)
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
-      // Soft hyphens: «Великобри-тания» in the narrow column instead of «Великобритани…».
-      Text(verbatim: Hyphenation.soft(fact.value))
+      // Soft hyphens in long words only: «Великобри-тания» instead of «Великобритани…», but «Русский, / английский»
+      // breaks at the comma.
+      Text(verbatim: Hyphenation.soft(fact.value, minLength: 12))
         .font(.system(size: 14))
         .foregroundStyle(Color.KinoPub.text)
         .lineLimit(3)

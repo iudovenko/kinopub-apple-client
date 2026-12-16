@@ -120,8 +120,10 @@ struct MediaItemAmbientBackdrop: View {
                        startPoint: .leading, endPoint: .trailing)
       }
       .overlay {
-        LinearGradient(stops: [.init(color: Color.KinoPub.background.opacity(0), location: 0.3),
-                               .init(color: Color.KinoPub.background.opacity(0.7), location: 0.7),
+        // 35 % at the top to the full black at the bottom: a bright frame (faces, daylight) stays under ~30 %
+        // brightness behind the text and the facts card, as in the mockup.
+        LinearGradient(stops: [.init(color: Color.KinoPub.background.opacity(0.35), location: 0),
+                               .init(color: Color.KinoPub.background.opacity(0.75), location: 0.6),
                                .init(color: Color.KinoPub.background, location: 1)],
                        startPoint: .top, endPoint: .bottom)
       }

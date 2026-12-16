@@ -258,8 +258,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "У начатой серии нет «осталось 24 мин»")
   }
 
-  /// A long plot shows three lines with «ещё» at the end of the third (as in the mockup), not on a line of its own;
-  /// tapping it shows the whole text.
+  /// A long plot shows three lines ending «… ещё» (as in the mockup), not «ещё» on a line of its own; tapping it
+  /// shows the whole text.
   func testPlotMoreSitsOnTheThirdLine() throws {
     let app = launchApp(seeded)
     openTab("Обзор", in: app)
@@ -272,16 +272,15 @@ final class DesignFixtureTests: KinoPubUITestCase {
     }
     XCTAssertTrue(office.waitForExistence(timeout: uiTimeout), "Нет постера «Офис»")
     office.tap()
-    let more = app.buttons["Показать описание полностью"]
+    // The cut plot is one button ending «… ещё», cut at a whole word; it reads the whole plot to VoiceOver.
+    let more = element("title.plot.more", in: app)
     XCTAssertTrue(more.waitForExistence(timeout: uiTimeout), "Нет «ещё» у длинного описания")
-    let plot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Действие сериала")).firstMatch
-    XCTAssertTrue(plot.exists, "Нет описания")
-    XCTAssertLessThanOrEqual(more.frame.maxY, plot.frame.maxY + 2, "«ещё» стоит отдельной строкой под описанием")
-    XCTAssertGreaterThan(more.frame.minX, plot.frame.midX, "«ещё» не в конце строки")
-    let collapsed = plot.frame.height
+    XCTAssertTrue(more.label.hasPrefix("Действие сериала"), "VoiceOver не читает всё описание: «\(more.label)»")
+    let collapsed = more.frame.height
     more.tap()
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !more.exists }, "«ещё» не пропало")
-    XCTAssertGreaterThan(plot.frame.height, collapsed, "Описание не раскрылось")
+    let plot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Действие сериала")).firstMatch
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !more.exists && plot.exists }, "Описание не раскрылось")
+    XCTAssertGreaterThan(plot.frame.height, collapsed, "Описание не стало длиннее")
   }
 
   /// The bookmarks capsule names the folder holding the title («Смотрю ▾»). Nothing is tapped.

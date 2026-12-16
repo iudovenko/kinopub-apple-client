@@ -376,7 +376,7 @@ struct SearchView: View {
 
   private var gridColumns: [GridItem] {
     // About eight posters across an iPad, as in the mockup.
-    [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)]
+    PosterGrid.columns
   }
 
   private var resultsGrid: some View {
@@ -384,7 +384,7 @@ struct SearchView: View {
       catalogHeader
         .padding(.horizontal, screenInset)
         .padding(.top, 4)
-      LazyVGrid(columns: gridColumns, spacing: 16) {
+      LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing) {
         ForEach(model.visible) { item in
           NavigationLink(value: AppRoute.details(item)) {
             // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
@@ -402,7 +402,10 @@ struct SearchView: View {
           }
         }
       }
-      .padding(16)
+      // 16 pt under «Популярные ⌄» (its row is already 44 tall), the screen's margins at the sides.
+      .padding(.horizontal, screenInset)
+      .padding(.top, 4)
+      .padding(.bottom, 16)
     }
     .allowsHitTesting(!isLoading)
     .scrollDismissesKeyboard(.interactively)
@@ -447,7 +450,14 @@ struct SearchView: View {
   }
 
   private var countText: Text {
-    if let total = model.serverTotal {
+    if model.mode == .browse, let total = model.serverTotal {
+      // «32 670 фильмов», as in the mockup (and «10 тайтлов» in Bookmarks).
+      switch model.filter.type {
+      case .movie: return Text("Catalog_MoviesCount \(total)")
+      case .serial: return Text("Catalog_SeriesCount \(total)")
+      default: return Text("Bookmark_ItemsCount \(total)")
+      }
+    } else if let total = model.serverTotal {
       return Text("Filter_Results \(total)")
     } else if model.hasMore {
       return Text("Search_FoundMore \(model.visible.count)")

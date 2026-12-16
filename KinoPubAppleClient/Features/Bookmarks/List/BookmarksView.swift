@@ -92,7 +92,7 @@ struct BookmarksView: View {
     } else {
       header
         .padding(.horizontal, screenInset)
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)], spacing: 16) {
+      LazyVGrid(columns: PosterGrid.columns, spacing: PosterGrid.rowSpacing) {
         ForEach(catalog.sortedItems) { item in
           if item.skeleton ?? false {
             ContentItemView(mediaItem: item, showsStatus: true)
