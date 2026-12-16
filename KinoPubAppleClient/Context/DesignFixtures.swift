@@ -147,6 +147,8 @@ enum DesignFixtures {
   /// Finished downloads for the Downloads tab (nothing on disk: the rows are only to be looked at).
   static func downloads() -> [DownloadedFileInfo<DownloadMeta>]? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    // `-fixtureNoDownloads YES`: the empty state.
+    if UserDefaults.standard.bool(forKey: "fixtureNoDownloads") { return [] }
     let items = makeItems()
     func entry(_ item: MediaItem, season: Int? = nil, episode: Int? = nil, title: String? = nil, size: Int64) -> DownloadedFileInfo<DownloadMeta> {
       let label = season.map { " S\($0)E\(episode ?? 0)" } ?? ""
@@ -199,7 +201,9 @@ enum DesignFixtures {
 
   /// The account on the Profile tab.
   static func user() -> UserData? {
-    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    // `-fixtureNoUser YES`: the account does not load (the sick server answers), as in the error state.
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"),
+          !UserDefaults.standard.bool(forKey: "fixtureNoUser") else { return nil }
     let end = Date().addingTimeInterval(62 * 86_400).timeIntervalSince1970
     let json: [String: Any] = ["username": "kinofan", "reg_date": 1_500_000_000,
                                "settings": ["show_erotic": false, "show_uncertain": true],

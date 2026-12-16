@@ -33,32 +33,38 @@ public struct ErrorStateView: View {
   }
 
   public var body: some View {
-    VStack(spacing: 16) {
+    // The designer's whole-page failure: the icon in a circle, the reason, a white «↻ Повторить».
+    VStack(spacing: 12) {
       Image(systemName: "wifi.exclamationmark")
-        .font(.system(size: 44, weight: .regular))
-        .foregroundStyle(.secondary)
+        .font(.system(size: 22, weight: .semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: 64, height: 64)
+        .background(Color.white.opacity(0.08), in: Circle())
+        .padding(.bottom, 4)
+        .accessibilityHidden(true)
       Text(message)
-        .font(.headline)
+        .font(.system(size: 20, weight: .bold))
         .multilineTextAlignment(.center)
         .foregroundStyle(Color.KinoPub.text)
-      Button(action: action) {
-        Text(retryTitle)
-          .foregroundStyle(Color.black)
-          .frame(minWidth: 120)
-      }
-      .buttonStyle(.borderedProminent)
-      .controlSize(.large)
-      .tint(Color.white)
-      .accessibilityIdentifier("\(identifier).retry")
-      if let secondaryTitle, let secondaryAction {
-        Button(action: secondaryAction) {
-          Text(secondaryTitle)
-            .frame(minWidth: 120)
+        .frame(maxWidth: 440)
+      HStack(spacing: 10) {
+        Button(action: action) {
+          Label(retryTitle, systemImage: "arrow.clockwise")
+            .font(.headline)
+            .foregroundStyle(Color.black)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.glassProminent)
         .tint(Color.white)
+        .accessibilityIdentifier("\(identifier).retry")
+        if let secondaryTitle, let secondaryAction {
+          Button(action: secondaryAction) {
+            Text(secondaryTitle).font(.headline).foregroundStyle(Color.KinoPub.text)
+          }
+          .buttonStyle(.glass)
+        }
       }
+      .controlSize(.large)
+      .padding(.top, 6)
     }
     .padding(32)
     .frame(maxWidth: .infinity, maxHeight: .infinity)

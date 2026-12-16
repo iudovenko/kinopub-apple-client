@@ -49,11 +49,10 @@ struct BookmarksView: View {
   }
   
   var emptyView: some View {
-    ContentUnavailableView {
-      Label("No bookmarks yet", systemImage: "bookmark")
-    } description: {
-      Text("Bookmarks_Empty_Hint")
-    }
+    MessageStateView(systemImage: "bookmark", title: "No bookmarks yet", message: "Bookmarks_Empty_Hint",
+                     primary: .init("Bookmarks_OpenDiscover", systemImage: "safari",
+                                    identifier: "bookmarks.empty.discover") { navigationState.selectedTab = .search },
+                     identifier: "bookmarks.empty")
   }
 
   /// One screen as in the mockup: the folders as a segmented control, then the picked folder's titles as a grid.
@@ -80,8 +79,13 @@ struct BookmarksView: View {
       ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { Task { await catalog.fetchFolderItems() } }
         .frame(minHeight: 320)
     } else if catalog.folderLoaded && catalog.folderItems.isEmpty {
-      ContentUnavailableView("This folder is empty", systemImage: "folder")
-        .frame(minHeight: 320)
+      MessageStateView(systemImage: "bookmark", title: "This folder is empty", message: "Bookmarks_EmptyFolder_Hint",
+                       primary: .init("Bookmarks_OpenDiscover", systemImage: "safari",
+                                      identifier: "bookmarks.emptyFolder.discover") {
+                         navigationState.selectedTab = .search
+                       },
+                       identifier: "bookmarks.emptyFolder")
+        .frame(minHeight: 360)
     } else {
       header
         .padding(.horizontal, 16)

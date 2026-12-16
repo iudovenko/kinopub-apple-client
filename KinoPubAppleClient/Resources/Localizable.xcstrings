@@ -65,8 +65,12 @@
         }
       }
     },
-    "+%lld" : {},
-    "2×" : {},
+    "+%lld" : {
+
+    },
+    "2×" : {
+
+    },
     "A11y_Filter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -666,13 +670,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add titles to bookmarks on kino.pub and they will appear here"
+            "value" : "Save movies and shows to folders with «Bookmark» on a title page to come back to them later."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавляйте фильмы и сериалы в закладки на kino.pub, и они появятся здесь"
+            "value" : "Сохраняйте фильмы и сериалы в папки кнопкой «В закладки» на странице тайтла, чтобы вернуться к ним позже."
           }
         }
       }
@@ -1903,13 +1907,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap “Download” on a movie or series page to watch it offline."
+            "value" : "Download movies and episodes with ↓ on a title page to watch them offline."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите «Скачать» на странице фильма или сериала, чтобы смотреть без интернета."
+            "value" : "Скачивайте фильмы и серии кнопкой ↓ на странице тайтла — их можно смотреть без интернета."
           }
         }
       }
@@ -7949,6 +7953,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloading · %lld"
+          }
+        }
+      }
+    },
+    "Bookmarks_OpenDiscover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть Обзор"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Discover"
+          }
+        }
+      }
+    },
+    "Bookmarks_EmptyFolder_Hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавляйте сюда фильмы и сериалы кнопкой «В закладки» на странице тайтла."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add movies and shows here with «Bookmark» on a title page."
+          }
+        }
+      }
+    },
+    "Profile_LoadFailed_Hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервер не отвечает — логин и срок подписки появятся, когда он ответит. Настройки ниже работают."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server isn't answering — your login and subscription will show when it does. The settings below work."
           }
         }
       }

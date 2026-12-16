@@ -8,6 +8,7 @@
 import SwiftUI
 import KinoPubBackend
 import KinoPubKit
+import KinoPubUI
 
 struct DownloadsView: View {
 
@@ -295,20 +296,11 @@ struct DownloadsView: View {
   // MARK: - Empty state
 
   var emptyView: some View {
-    ContentUnavailableView {
-      Label("You don't have any downloads yet", systemImage: "arrow.down.circle")
-    } description: {
-      Text("Downloads_EmptyHint")
-    } actions: {
-      Button {
-        navigationState.selectedTab = .search
-      } label: {
-        Label("Downloads_FindSomething", systemImage: "magnifyingglass")
-          .foregroundStyle(Color.black)
-      }
-      .buttonStyle(.borderedProminent)
-      .tint(Color.white)
-    }
+    MessageStateView(systemImage: "arrow.down.to.line", title: "You don't have any downloads yet",
+                     message: "Downloads_EmptyHint",
+                     primary: .init("Downloads_FindSomething", systemImage: "safari",
+                                    identifier: "downloads.empty.find") { navigationState.selectedTab = .search },
+                     identifier: "downloads.empty")
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Color.KinoPub.background)
   }

@@ -80,10 +80,33 @@ struct ProfileView: View {
   @ViewBuilder
   private var header: some View {
     if model.loadFailed {
-      VStack(alignment: .leading, spacing: 12) {
-        InlineErrorCard(message: "Error_Profile_Hint", identifier: "profile.loadFailed") { model.fetch() }
-        historyButton
+      // The account card says the server is silent; the settings below still work. History needs the account.
+      HStack(spacing: 14) {
+        Image(systemName: "person.fill")
+          .font(.system(size: 24))
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .frame(width: 56, height: 56)
+          .background(Color.white.opacity(0.08), in: Circle())
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          Text("Profile").font(.title3.weight(.bold)).foregroundStyle(Color.KinoPub.text)
+          Text("Profile_LoadFailed_Hint")
+            .font(.subheadline)
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("profile.loadFailed")
+        Spacer(minLength: 8)
+        Button { model.fetch() } label: {
+          Label("Error_Retry", systemImage: "arrow.clockwise").font(.headline).foregroundStyle(Color.black)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.white)
+        .accessibilityIdentifier("profile.loadFailed.retry")
       }
+      .padding(16)
+      .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     } else {
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .center, spacing: 16) {
