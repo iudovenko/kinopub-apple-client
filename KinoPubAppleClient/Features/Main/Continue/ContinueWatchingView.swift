@@ -198,9 +198,39 @@ final class ContinueWatchingModel {
     } }
     if Task.isCancelled { return }
     await RequestPriority.runInBackground { await mergeMovies(history: history, shown: Set(unique.map(\.item.id)), actions: actions) }
+    if Task.isCancelled { return }
+    await RequestPriority.runInBackground { await mergeSecondPage(firstPage: history, content: content, actions: actions) }
     if !Task.isCancelled {
       snapshot.save(items, accountKey: RecoAccountEpoch.current())
       NotificationCenter.default.post(name: .watchStatusSourcesChanged, object: nil)
+    }
+  }
+
+  /// One binge fills the first history page: the second one adds the titles watched before it, to the shelf (up to
+  /// twelve, finished ones left out) and to «Все». Optional: any failure leaves things as they are.
+  private func mergeSecondPage(firstPage: [HistoryEntry], content: VideoContentService, actions: UserActionsService) async {
+    guard let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: firstPage), !more.isEmpty,
+          !Task.isCancelled else { return }
+    var seen = Set(firstPage.map(\.item.id))
+    let newest = more.filter { seen.insert($0.item.id).inserted }
+    let (visible, _) = ContinueHidden.filter(newest, marks: hidden.marks())
+    guard !visible.isEmpty else { return }
+    let extra = visible.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }
+    allEntries += extra.filter { item in !allEntries.contains { $0.id == item.id } }
+    for entry in visible where items.count < 12 {
+      guard !Task.isCancelled else { return }
+      guard !items.contains(where: { $0.id == entry.item.id }) else { continue }
+      var item: ContinueItem? = ContinueItem(entry: entry, episode: Self.episode(for: entry), progress: Self.progress(for: entry))
+      if ContinueWatchMarkPolicy.needsCheck(entry) {
+        // Possibly finished: series move to the next episode or drop out, finished movies drop out.
+        guard let watch = try? await actions.fetchWatchMark(id: entry.item.id, video: nil, season: nil) else { continue }
+        if entry.isSeries {
+          item = Self.resolve(entry: entry, watch: watch)
+        } else if ContinueMovies.progress(watch: watch, fallback: entry) == .drop {
+          item = nil
+        }
+      }
+      if let item { items.append(item) }
     }
   }
 

@@ -41,10 +41,15 @@ struct ContinueAllView: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
-        Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")
-          .font(.subheadline)
-          .foregroundStyle(Color.KinoPub.subtitle)
-          .padding(.bottom, 4)
+        HStack(alignment: .center, spacing: 12) {
+          Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")
+            .font(.subheadline)
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          kindSwitch
+        }
+        .padding(.bottom, 4)
         ForEach(rows) { item in
           ContinueAllRow(item: item, isOpening: model?.openingId == item.id,
                          onPlay: { Task { await model?.opening(item) { await open?($0) } } },
@@ -59,17 +64,32 @@ struct ContinueAllView: View {
     .background(Color.KinoPub.background)
     .navigationTitle("Continue_Title")
     .toolbarTitleDisplayMode(.inlineLarge)
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        Picker("Continue_Filter", selection: $kind) {
-          ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) }
+    .accessibilityIdentifier("continue.all")
+  }
+
+  /// Все / Сериалы / Фильмы: the app's capsule switch (the shown one is a white pill with black text).
+  private var kindSwitch: some View {
+    HStack(spacing: 2) {
+      ForEach(Kind.allCases, id: \.self) { value in
+        let isSelected = value == kind
+        Button { withAnimation(.snappy) { kind = value } } label: {
+          Text(value.title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 32)
+            .background { if isSelected { Capsule().fill(Color.white) } }
+            .contentShape(Capsule())
         }
-        .pickerStyle(.segmented)
-        .fixedSize()
-        .accessibilityIdentifier("continue.filter")
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("continue.filter.\(value)")
       }
     }
-    .accessibilityIdentifier("continue.all")
+    .padding(3)
+    .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+    .sensoryFeedback(.selection, trigger: kind)
+    .fixedSize()
   }
 }
 

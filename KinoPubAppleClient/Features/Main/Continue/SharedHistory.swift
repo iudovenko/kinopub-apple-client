@@ -12,12 +12,23 @@ import KinoPubBackend
 enum SharedHistory {
   private static let coalescer = TaskCoalescer<Int, [HistoryEntry]>()
   static let lifetime: TimeInterval = 60
+  /// Rows per page (the server's default for this app).
+  static let pageSize = 40
 
   static func fetch(content: VideoContentService, fresh: Bool = false) async throws -> [HistoryEntry] {
     if fresh { await coalescer.invalidate() }
     // The screens waiting for it are user-facing whoever asked first: never run it as background work.
     return try await coalescer.value(for: 1, ttl: lifetime) {
       try await RequestPriority.$current.withValue(.userInitiated) { try await content.fetchHistory() }
+    }
+  }
+
+  /// The second page (rows are per episode: one binge fills the first page), shared the same way. Empty when the
+  /// first page was not full.
+  static func fetchSecondPage(content: VideoContentService, firstPage: [HistoryEntry]) async throws -> [HistoryEntry] {
+    guard firstPage.count >= pageSize else { return [] }
+    return try await coalescer.value(for: 2, ttl: lifetime) {
+      try await content.fetchHistory(page: 2, perPage: pageSize)
     }
   }
 

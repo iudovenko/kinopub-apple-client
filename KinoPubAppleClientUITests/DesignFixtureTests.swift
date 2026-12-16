@@ -568,7 +568,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: uiTimeout))
     XCTAssertEqual(rows.count, 7, "Строк должно быть по одной на тайтл")
     XCTAssertEqual(app.buttons.matching(identifier: "continue.row.play").count, 7, "Нет «Смотреть» в строках")
-    app.segmentedControls.buttons["Фильмы"].tap()
+    element("continue.filter.movies", in: app).tap()
     XCTAssertTrue(waitUntil(timeout: 5) { rows.count == 1 }, "Фильтр «Фильмы»: \(rows.count) строк, ждали 1")
     let shot = XCTAttachment(screenshot: app.screenshot())
     shot.lifetime = .keepAlways

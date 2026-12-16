@@ -85,7 +85,7 @@ final class RecommendationsStore {
   /// First computation in progress for a user with history: show a skeleton row.
   private(set) var showsPlaceholder = false
 
-  private static let historyPageSize = 40
+  private static let historyPageSize = SharedHistory.pageSize
   private static let similarShelves = 2
   private static let seedCount = 4
   private static let profileSourceCount = 8
@@ -225,7 +225,7 @@ final class RecommendationsStore {
     }
     // History rows are per episode: one binge can fill a whole page, a second page widens the picture.
     var history = firstPage
-    if firstPage.count >= pageSize, let more = try? await content.fetchHistory(page: 2, perPage: pageSize) {
+    if firstPage.count >= pageSize, let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: firstPage) {
       history += more
     }
     let signals = WatchSignal.collapse(history)
