@@ -61,9 +61,12 @@ struct ProfileView: View {
 #if os(iOS)
       .navigationBarTitleDisplayMode(.inline)
 #endif
-      .confirmationDialog("Are you sure?", isPresented: $showLogoutAlert, titleVisibility: .visible) {
-        Button("Logout", role: .destructive) { model.logout() }
+      // A popover at the button on an iPad, a sheet on a phone. Logging out keeps the downloads (only the token goes).
+      .confirmationDialog("Profile_Logout_Title", isPresented: $showLogoutAlert, titleVisibility: .visible) {
+        Button("Profile_Logout_Confirm", role: .destructive) { model.logout() }
         Button("Cancel", role: .cancel) { }
+      } message: {
+        Text("Profile_Logout_Message")
       }
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)

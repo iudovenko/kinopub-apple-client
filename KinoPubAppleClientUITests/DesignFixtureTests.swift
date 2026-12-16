@@ -141,6 +141,22 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("download.retry", in: app).exists, "У упавшей загрузки нет «Повторить»")
   }
 
+  /// «Выйти из аккаунта» asks first and says the downloads stay. Only looked at: the test cancels, never logs out.
+  func testLogoutAsksAndCancels() throws {
+    let app = launchApp(seeded)
+    openTab("Профиль", in: app)
+    let logout = element("profile.logout", in: app)
+    XCTAssertTrue(logout.waitForExistence(timeout: uiTimeout), "Нет «Выйти из аккаунта»")
+    logout.tap()
+    let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Скачанное останется")).firstMatch
+    XCTAssertTrue(message.waitForExistence(timeout: uiTimeout), "В подтверждении нет текста о загрузках")
+    XCTAssertTrue(app.staticTexts["Выйти из аккаунта?"].exists, "Нет заголовка подтверждения")
+    let cancel = app.buttons["Отмена"].firstMatch
+    if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)).tap() }
+    XCTAssertTrue(message.waitForNonExistence(timeout: uiTimeout), "Подтверждение не закрылось")
+    XCTAssertTrue(logout.exists, "Профиль пропал: выход не должен был случиться")
+  }
+
   func testPlayerEpisodesPanel() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)
