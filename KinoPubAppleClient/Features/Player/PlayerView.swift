@@ -10,6 +10,7 @@ import SwiftUI
 import KinoPubPlayer
 import AVKit
 import KinoPubUI
+import KinoPubLogging
 
 struct PlayerView: View {
   
@@ -220,8 +221,8 @@ struct PlayerView: View {
           Image(systemName: "list.bullet")
             .font(.subheadline.weight(.semibold))
             .frame(width: 44, height: 44)
+            .contentShape(Circle())
             .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityLabel(Text("Player_Episodes"))
         } else {
           Label("Player_Episodes", systemImage: "list.bullet")
             .font(.subheadline.weight(.semibold))
@@ -233,11 +234,13 @@ struct PlayerView: View {
       }
       .buttonStyle(.plain)
       .foregroundStyle(.white)
+      .accessibilityLabel(Text("Player_Episodes"))
       .accessibilityIdentifier("player.episodes.open")
     }
   }
 
   private func openEpisodes() {
+    Journal.log("player", "episodes open portrait=\(isPhonePortrait)")
     wasPlayingBeforeEpisodes = playerManager.isPlaying
     playerManager.player.pause()
     showsEpisodes = true
@@ -267,6 +270,7 @@ struct PlayerView: View {
         Image(systemName: isPhonePortrait ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
           .font(.subheadline.weight(.semibold))
           .frame(width: 44, height: 44)
+          .contentShape(Circle())
           .glassEffect(.regular.interactive(), in: .circle)
       }
       .buttonStyle(.plain)
@@ -277,6 +281,7 @@ struct PlayerView: View {
   }
 
   private func toggleRotation() {
+    Journal.log("player", "rotate from portrait=\(isPhonePortrait)")
     let target: UIInterfaceOrientationMask = isPhonePortrait ? .landscapeRight : .portrait
     forcedOrientation = target
     AppDelegate.orientationLock = target

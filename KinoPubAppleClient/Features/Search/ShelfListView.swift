@@ -72,6 +72,8 @@ struct ShelfListView: View {
     Button { showFilters = true } label: {
       Label("Filter_Title", systemImage: "line.3.horizontal.decrease")
         .font(.system(size: 14, weight: .semibold))
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, 14)
         .frame(height: 36)
