@@ -40,9 +40,19 @@ public struct ContentItemView: View {
     VStack(alignment: .leading, spacing: 5) {
       poster
       if showsTitle {
-        VStack(alignment: .leading, spacing: 2) {
-          title
-          if showsKind { kind }
+        // «сериал» right under a one-line title, while every card keeps the height of a two-line one (an invisible
+        // copy reserves it), so posters in a row stay the same size.
+        ZStack(alignment: .topLeading) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: "1\n2").font(.system(size: 14, weight: .semibold)).lineLimit(2)
+            if showsKind { kind }
+          }
+          .hidden()
+          .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 2) {
+            title
+            if showsKind { kind }
+          }
         }
       }
     }
@@ -99,7 +109,8 @@ public struct ContentItemView: View {
     // Soft hyphens: a long word breaks as «Рождествен-ская», not «Рождественск / ая».
     Text(verbatim: Hyphenation.soft(mediaItem.localizedTitle, minLength: 10))
       .accessibilityLabel(Text(verbatim: mediaItem.localizedTitle))  // VoiceOver gets the name without soft hyphens
-      .lineLimit(2, reservesSpace: true)
+      // No reserved second line: «сериал» sits right under a one-line title (cells are top-aligned in rows).
+      .lineLimit(2)
       .multilineTextAlignment(.leading)
       .font(.system(size: 14, weight: .semibold))
       .foregroundStyle(Color.KinoPub.text)
