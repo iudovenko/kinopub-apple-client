@@ -311,7 +311,13 @@ struct SearchView: View {
   private var resultsView: some View {
     switch model.phase {
     case .failed:
-      ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: "search.error") { model.restart() }
+      // A part of the page: segments, filters and the order stay above it.
+      MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
+                       title: model.mode == .search ? "Search_LoadFailed" : "Catalog_LoadFailed",
+                       message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
+                       primary: .init("Error_Retry", systemImage: "arrow.clockwise",
+                                      identifier: "search.error.retry") { model.restart() },
+                       identifier: "search.error")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
     case .loading, .loaded:
@@ -377,11 +383,15 @@ struct SearchView: View {
           .accessibilityIdentifier("search.result")
           .onAppear { model.loadMore(after: item) }
         }
+        // The next page: eight more cells of the same grid, no spinner.
+        if model.hasMore && !isLoading {
+          ForEach(0..<8, id: \.self) { index in
+            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: model.mode == .search)
+              .accessibilityHidden(true)
+          }
+        }
       }
       .padding(16)
-      if model.hasMore && !isLoading {
-        loadingFooter
-      }
     }
     .allowsHitTesting(!isLoading)
     .scrollDismissesKeyboard(.interactively)

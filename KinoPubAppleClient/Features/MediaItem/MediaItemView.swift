@@ -81,7 +81,11 @@ struct MediaItemView: View {
     @Bindable var errorHandler = errorHandler
     Group {
       if itemModel.loadFailed {
-        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline") { itemModel.fetchData() }
+        MessageStateView(systemImage: "xmark.icloud", title: "MediaItem_LoadFailed",
+                         message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
+                         primary: .init("Error_Retry", systemImage: "arrow.clockwise",
+                                        identifier: "mediaItem.error.retry") { itemModel.fetchData() },
+                         identifier: "mediaItem.error")
           .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in itemModel.fetchData() }
       } else {
         content

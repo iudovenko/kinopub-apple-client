@@ -326,7 +326,8 @@ final class SearchModel {
       phase = .loaded
       return
     }
-    visible = MediaItem.skeletonMock()
+    // Three rows of eight on an iPad, as on the designer's board.
+    visible = (0..<24).map { MediaItem.mock(id: -1 - $0, skeleton: true) }
     phase = .loading
     fetch(page: nil)
   }
@@ -427,6 +428,8 @@ final class SearchModel {
       return try await content.searchItems(query: key.query, type: key.searchType, page: page)
     case .browse:
       #if DEBUG
+      // Design check of the loading skeleton: the catalog answers after half a minute.
+      if UserDefaults.standard.bool(forKey: "simulateSlowCatalog") { try? await Task.sleep(for: .seconds(30)) }
       // Design check of the «nothing matches» state: filtered catalogs come back empty.
       if Self.simulatesEmptyCatalog, filter.criteriaCount > 0 {
         return ItemsPage(items: [], pagination: nil)

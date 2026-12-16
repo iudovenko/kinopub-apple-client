@@ -97,7 +97,9 @@ enum DesignFixtures {
   /// The title page of a seeded title (the server is not asked): series get two seasons of episodes, some
   /// watched, one half-way.
   static func details(id: Int) -> MediaItem? {
-    guard UserDefaults.standard.bool(forKey: "seedFixtures"), let base = makeItems().first(where: { $0.id == id }) else { return nil }
+    // `-fixtureTitleFails YES`: the title page goes to the (sick) server and shows its failure.
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), !UserDefaults.standard.bool(forKey: "fixtureTitleFails"),
+          let base = makeItems().first(where: { $0.id == id }) else { return nil }
     var item = base
     guard base.type == "serial" else { return item }
     let names = ["Прибытие", "Туман", "Старый маяк", "Чужие берега", "Шторм", "Возвращение"]
