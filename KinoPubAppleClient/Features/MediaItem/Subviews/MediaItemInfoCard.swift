@@ -29,7 +29,11 @@ struct MediaItemInfoCard: View {
   private var genre: Fact? { fact("MediaItem_Genre", item.genres.compactMap(\.title).joined(separator: ", ")) }
   private var quality: Fact? { fact("MediaItem_Quality", model.qualities.joined(separator: ", ")) }
   private var subtitles: Fact? { fact("MediaItem_Subtitles", model.subtitleLanguages) }
-  private var voice: Fact? { fact("MediaItem_Voice", model.voiceovers.prefix(4).joined(separator: "\n")) }
+  private var voice: Fact? {
+    let all = model.voiceovers
+    let shown = all.prefix(2).joined(separator: "\n")
+    return fact("MediaItem_Voice", all.count > 2 ? shown + "\n" + String(format: String(localized: "MediaItem_AndMore %lld"), all.count - 2) : shown)
+  }
 
   private func fact(_ key: LocalizedStringKey, _ value: String?) -> Fact? {
     guard let value, !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
@@ -83,6 +87,7 @@ struct MediaItemInfoCard: View {
       Text(verbatim: fact.value)
         .font(.system(size: 14))
         .foregroundStyle(Color.KinoPub.text)
+        .lineLimit(fact.value.contains("\n") ? 3 : 2)
         .fixedSize(horizontal: false, vertical: true)
     }
     .frame(maxWidth: .infinity, alignment: .leading)

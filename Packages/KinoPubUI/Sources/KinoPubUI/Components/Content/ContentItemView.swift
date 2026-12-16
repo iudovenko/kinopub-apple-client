@@ -18,9 +18,13 @@ public struct ContentItemView: View {
   private let showsTitle: Bool
   /// Off where the card has its own long-press menu (a nested menu would win and hide the card's actions).
   private let showsMenu: Bool
+  /// Bookmarks: where you are («5 из 10», «просмотрен», «не начат») instead of the kind, as in the mockup.
+  private let showsStatus: Bool
   @Environment(\.watchStatus) private var watchStatus
 
-  public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true) {
+  public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true,
+              showsStatus: Bool = false) {
+    self.showsStatus = showsStatus
     self.mediaItem = mediaItem
     self.showsKind = showsKind
     self.showsTitle = showsTitle
@@ -74,7 +78,8 @@ public struct ContentItemView: View {
   }
 
   var title: some View {
-    Text(mediaItem.localizedTitle)
+    // Soft hyphens: a long word breaks as «Рождествен-ская», not «Рождественск / ая».
+    Text(verbatim: Hyphenation.soft(mediaItem.localizedTitle))
       .lineLimit(2, reservesSpace: true)
       .multilineTextAlignment(.leading)
       .font(.system(size: 14, weight: .semibold))
@@ -86,7 +91,17 @@ public struct ContentItemView: View {
   /// (a movie's progress is the bar on the poster, a finished title the ✓).
   var kind: some View {
     Group {
-      if let type = MediaType(rawValue: mediaItem.type) {
+      if showsStatus, let status {
+        if status.watched {
+          Text("Card_Watched")
+        } else if let seen = status.episodesWatched, let total = status.episodesTotal, seen > 0, total > 0 {
+          Text("Card_EpisodesOf \(seen) \(total)")
+        } else if (status.progress ?? 0) > 0 {
+          Text("Card_Started")
+        } else {
+          Text("Card_NotStarted")
+        }
+      } else if let type = MediaType(rawValue: mediaItem.type) {
         if let status, !status.watched, let seen = status.episodesWatched, let total = status.episodesTotal,
            seen > 0, total > 0 {
           Text("\(Text(type.singularTitle)) · \(Text("Card_EpisodesOf \(seen) \(total)"))")

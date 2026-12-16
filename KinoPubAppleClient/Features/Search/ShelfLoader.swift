@@ -156,6 +156,8 @@ struct ShelfHeader: View {
   var inset: CGFloat = 16
   /// Controls on the right of the title row (the kind switch of the personal picks), before «All ›».
   var accessory: AnyView?
+  /// Room on the right for a control floating over the row (Home's dice on an iPad).
+  var trailingExtra: CGFloat = 0
 
   var body: some View {
     HStack(alignment: .center, spacing: 12) {
@@ -182,6 +184,7 @@ struct ShelfHeader: View {
     }
     .frame(minHeight: 36)
     .padding(.horizontal, inset)
+    .padding(.trailing, trailingExtra)
   }
 
   private var titles: some View {

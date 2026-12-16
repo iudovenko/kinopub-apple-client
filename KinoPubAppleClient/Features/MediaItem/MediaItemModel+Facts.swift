@@ -25,10 +25,16 @@ extension MediaItemModel {
   var subtitleLanguages: String? {
     let subtitles = hasSeasons ? orderedEpisodes.flatMap(\.subtitles) : (mediaItem.videos?.first?.subtitles ?? [])
     var seen = Set<String>()
-    let names = subtitles.map(\.lang).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }.map { code in
+    var codes = subtitles.map(\.lang).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    // Russian and English first; a long list ends with «и ещё N» (the facts card keeps each value to two lines).
+    let preferred = ["rus", "ru", "eng", "en"]
+    codes.sort { (preferred.firstIndex(of: $0.lowercased()) ?? 99) < (preferred.firstIndex(of: $1.lowercased()) ?? 99) }
+    let names = codes.map { code in
       (Locale.current.localizedString(forLanguageCode: code) ?? code).capitalized(with: .current)
     }
-    return names.isEmpty ? nil : names.joined(separator: ", ")
+    guard !names.isEmpty else { return nil }
+    let shown = names.prefix(3).joined(separator: ", ")
+    return names.count > 3 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 3) : shown
   }
 
   /// "Дубляж. Red Head Sound": the item's voiceovers without the leading language.

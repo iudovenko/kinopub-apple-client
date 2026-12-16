@@ -279,7 +279,8 @@ struct ContinueWatchingView: View {
       if !model.items.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Continue_Title", seeAll: .history, seeAllIdentifier: "main.continue.all",
-                      titleIdentifier: "continueWatching.title")
+                      titleIdentifier: "continueWatching.title", count: model.items.count > 1 ? model.items.count : nil,
+                      trailingExtra: sizeClass == .regular ? 48 : 0)
           if sizeClass == .compact {
             strip
           } else {
@@ -307,14 +308,19 @@ struct ContinueWatchingView: View {
           .frame(width: model.items.count == 1 ? nil : 360)
       }
       if model.items.count > 1 {
-        VStack(spacing: 9) {
-          ForEach(model.items.dropFirst().prefix(4)) { item in
+        // The rows spread over the big card's height (as in the mockup), not bunched at the top.
+        let rows = Array(model.items.dropFirst().prefix(4))
+        VStack(spacing: 0) {
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
             row(item)
+            if index < rows.count - 1 { Spacer(minLength: 8) }
           }
+          if rows.count < 4 { Spacer(minLength: 0) }
         }
-        .frame(maxWidth: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       }
     }
+    .fixedSize(horizontal: false, vertical: true)
     .padding(.horizontal, 16)
   }
 

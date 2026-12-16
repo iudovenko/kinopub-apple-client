@@ -153,10 +153,15 @@ struct MediaItemDescriptionCard: View {
   var actionsRow: some View {
     if layout == .regular {
       // Beside the facts card the row may not fit: then the smaller buttons go under «Продолжить».
+      // Narrow column (sidebar open): the bookmark capsule drops its name before anything wraps (as in the mockup).
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
           primaryButton
           secondaryActions
+        }
+        HStack(spacing: 8) {
+          primaryButton
+          secondaryActions(compactBookmark: true)
         }
         VStack(alignment: .leading, spacing: 10) {
           primaryButton
@@ -174,9 +179,11 @@ struct MediaItemDescriptionCard: View {
     }
   }
 
+  private var secondaryActions: some View { secondaryActions(compactBookmark: false) }
+
   @ViewBuilder
-  private var secondaryActions: some View {
-    bookmarkMenu
+  private func secondaryActions(compactBookmark: Bool) -> some View {
+    bookmarkMenu(compact: compactBookmark)
       .layoutPriority(1)
     Group {
       if hasTrailer || isSkeleton {
@@ -305,7 +312,7 @@ struct MediaItemDescriptionCard: View {
       return "Watch"
     case .resume:
       if let label = episodeLabel { return "MediaItem_Resume \(label)" }
-      if let position = target.position { return "MediaItem_Resume \(Self.clock(position))" }
+      // A movie says just «Продолжить»: the time left is under the progress line.
       return "Continue_Resume"
     case .next:
       if let label = episodeLabel { return "MediaItem_PlayEpisode \(label)" }
@@ -404,7 +411,9 @@ struct MediaItemDescriptionCard: View {
 
   /// Folder picker in the spirit of Apple TV's "Add to Up Next": a checkmark per folder, the menu stays open so
   /// several folders can be toggled in a row. The capsule names the folder the title is in.
-  var bookmarkMenu: some View {
+  var bookmarkMenu: some View { bookmarkMenu(compact: false) }
+
+  func bookmarkMenu(compact: Bool) -> some View {
     let members = model.bookmarkFolders.filter(\.isMember)
     return Menu {
       if model.bookmarkFolders.isEmpty {
@@ -424,11 +433,13 @@ struct MediaItemDescriptionCard: View {
     } label: {
       HStack(spacing: 6) {
         Image(systemName: members.isEmpty ? "bookmark" : "bookmark.fill")
-        Text(verbatim: bookmarkTitle)
-          .lineLimit(1)
-          .fixedSize(horizontal: layout == .regular, vertical: false)
-        Image(systemName: "chevron.down")
-          .font(.caption.weight(.semibold))
+        if !compact {
+          Text(verbatim: bookmarkTitle)
+            .lineLimit(1)
+            .fixedSize(horizontal: layout == .regular, vertical: false)
+          Image(systemName: "chevron.down")
+            .font(.caption.weight(.semibold))
+        }
       }
       .font(.subheadline.weight(.semibold))
       .frame(minHeight: actionSide)
@@ -455,14 +466,16 @@ struct MediaItemDescriptionCard: View {
   var plot: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text(mediaItem.plot)
-        .font(layout == .regular ? .body : .callout)
+        .font(layout == .regular ? .system(size: 15) : .callout)
         .foregroundStyle(Color.KinoPub.text)
+        .lineSpacing(layout == .regular ? 4 : 0)
         .lineLimit(plotExpanded ? nil : 3)
         .fixedSize(horizontal: false, vertical: true)
         .background {
           // The whole text, unseen: compared with the visible height to know whether «ещё» is needed.
           Text(mediaItem.plot)
-            .font(layout == .regular ? .body : .callout)
+            .font(layout == .regular ? .system(size: 15) : .callout)
+            .lineSpacing(layout == .regular ? 4 : 0)
             .fixedSize(horizontal: false, vertical: true)
             .hidden()
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full in

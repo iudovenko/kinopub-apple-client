@@ -75,7 +75,8 @@ struct MediaItemView: View {
 #endif
   }
 
-  private var horizontalInset: CGFloat { isRegular ? 40 : 20 }
+  /// The same 20-pt margins as every other screen: the poster stands under the back button (as in the mockup).
+  private var horizontalInset: CGFloat { 20 }
 
   var body: some View {
     @Bindable var errorHandler = errorHandler

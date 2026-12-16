@@ -47,7 +47,7 @@ struct MainShelvesHeader: View {
       .frame(height: 520)
       .frame(maxWidth: .infinity)
       .blur(radius: 60)
-      .opacity(0.35)
+      .opacity(0.5)
       .mask(LinearGradient(colors: [.black, .black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
       .padding(.top, -160)
       .padding(.horizontal, -40)

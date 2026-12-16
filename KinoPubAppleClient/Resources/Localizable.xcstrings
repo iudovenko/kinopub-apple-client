@@ -65,8 +65,12 @@
         }
       }
     },
-    "+%lld" : {},
-    "2×" : {},
+    "+%lld" : {
+
+    },
+    "2×" : {
+
+    },
     "A11y_Filter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8204,6 +8208,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "offline"
+          }
+        }
+      }
+    },
+    "MediaItem_AndMore %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "и ещё %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
+          }
+        }
+      }
+    },
+    "Card_Watched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "просмотрен"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "watched"
+          }
+        }
+      }
+    },
+    "Card_Started" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "начат"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "started"
+          }
+        }
+      }
+    },
+    "Card_NotStarted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не начат"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not started"
           }
         }
       }

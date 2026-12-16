@@ -420,11 +420,14 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
   }
 
-  /// Home is titled «Главная», and «What to watch tonight» is the dice.
+  /// Home is titled «Главная» on a phone (an iPad has no bar over the feed, as in the mockup), and «What to watch
+  /// tonight» is the dice.
   func testHomeIsTitledMain() throws {
     let app = launchApp(seeded)
-    XCTAssertTrue(app.navigationBars["Главная"].waitForExistence(timeout: uiTimeout), "Заголовок не «Главная»")
-    XCTAssertTrue(app.buttons["main.tonight"].exists, "Нет кубика «Что посмотреть сегодня?»")
+    XCTAssertTrue(app.buttons["main.tonight"].waitForExistence(timeout: uiTimeout), "Нет кубика «Что посмотреть сегодня?»")
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      XCTAssertTrue(app.navigationBars["Главная"].exists, "Заголовок не «Главная»")
+    }
   }
 
   /// Discover's segments («Всё» and every kind of content) are one row.

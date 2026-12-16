@@ -75,18 +75,22 @@ struct MainView: View {
         Task { @MainActor in await RecommendationsStore.shared.refresh(content: content) }
       }
       .navigationTitle("Main")
-      // iPad: no title over the feed, «Продолжить» is the first line (as in the mockup). The phone keeps its big title.
-      .toolbarTitleDisplayMode(sizeClass == .regular ? .inline : .automatic)
-      .toolbar {
+      // iPad: no bar over the feed; «Продолжить» is the first line with the dice on its right (as in the mockup).
+      // The phone keeps its big title and the dice in the bar.
+      .toolbar(sizeClass == .regular ? .hidden : .automatic, for: .navigationBar)
+      .overlay(alignment: .topTrailing) {
         if sizeClass == .regular {
-          ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+          tonightButton
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .labelStyle(.iconOnly)
+            .padding(.trailing, 16)
+            .padding(.top, 6)
         }
-        // «What to watch tonight?»: a pick from the bookmarks.
-        ToolbarItem(placement: toolbarItemPlacement) {
-          Button { showTonight = true } label: {
-            Label("Tonight_Card_Title", systemImage: "dice")
-          }
-          .accessibilityIdentifier("main.tonight")
+      }
+      .toolbar {
+        if sizeClass != .regular {
+          ToolbarItem(placement: toolbarItemPlacement) { tonightButton }
         }
       }
       .sheet(isPresented: $showTonight) {
@@ -100,6 +104,14 @@ struct MainView: View {
       }
       .handleError(state: $errorHandler.state)
     }
+  }
+
+  /// «What to watch tonight?»: a pick from the bookmarks.
+  private var tonightButton: some View {
+    Button { showTonight = true } label: {
+      Label("Tonight_Card_Title", systemImage: "dice")
+    }
+    .accessibilityIdentifier("main.tonight")
   }
 
   /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved

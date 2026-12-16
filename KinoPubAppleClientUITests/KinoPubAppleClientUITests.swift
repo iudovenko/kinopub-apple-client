@@ -16,7 +16,8 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   func testLaunchShowsEveryTab() throws {
     let app = launchApp()
     openTab("Главная", in: app)
-    XCTAssertTrue(app.navigationBars["Главная"].waitForExistence(timeout: uiTimeout), "Главная: нет заголовка")
+    // An iPad's Home has no bar (its first line is «Продолжить»); the dice is there either way.
+    XCTAssertTrue(app.buttons["main.tonight"].waitForExistence(timeout: uiTimeout), "Главная не открылась")
 
     for title in ["Обзор", "Профиль", "Закладки", "Загрузки"] {
       openTab(title, in: app)

@@ -94,10 +94,10 @@ struct BookmarksView: View {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)], spacing: 16) {
         ForEach(catalog.sortedItems) { item in
           if item.skeleton ?? false {
-            ContentItemView(mediaItem: item)
+            ContentItemView(mediaItem: item, showsStatus: true)
           } else {
             NavigationLink(value: AppRoute.details(item)) {
-              ContentItemView(mediaItem: item)
+              ContentItemView(mediaItem: item, showsStatus: true)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("bookmarks.poster")
