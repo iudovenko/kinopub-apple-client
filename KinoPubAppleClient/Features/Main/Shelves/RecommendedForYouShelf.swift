@@ -139,7 +139,7 @@ struct RecommendationsListView: View {
     }
     .background(Color.KinoPub.background)
     .navigationTitle("Reco_Main_Title")
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineNavigationTitle()
     .accessibilityIdentifier("recoList")
   }
 }

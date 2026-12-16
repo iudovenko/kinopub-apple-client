@@ -319,7 +319,7 @@ private struct PhoneTitleBar: ViewModifier {
     if enabled {
       content
         .navigationTitle(showsTitle ? title : "")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineNavigationTitle()
         .toolbarBackgroundVisibility(showsTitle ? .visible : .hidden, for: .navigationBar)
         // iOS 26 bars are clear glass: once it is backed, an opaque dark fill keeps the episodes from showing through.
         .toolbarBackground(Color.KinoPub.background.opacity(0.92), for: .navigationBar)

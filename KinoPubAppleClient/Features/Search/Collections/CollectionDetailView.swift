@@ -38,7 +38,7 @@ struct CollectionDetailView: View {
       CollectionHeader(collection: info.collection)
     }
     .navigationTitle(info.collection.title)
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineNavigationTitle()
   }
 }
 
@@ -94,9 +94,9 @@ struct GenreItemsView: View {
     GenreItemsGrid(genreIds: genreIds, sort: sort, content: content)
       .id(sort)
       .navigationTitle(title)
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineNavigationTitle()
       .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .primaryTrailing) {
           Menu {
             Picker("Sort_Title", selection: $sort) {
               ForEach(ItemsSort.allCases) { sort in

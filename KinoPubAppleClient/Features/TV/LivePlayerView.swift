@@ -118,6 +118,7 @@ struct LivePlayerView: View {
   }
 }
 
+#if os(iOS)
 /// `AVPlayerViewController` for a live stream: native controls, AirPlay and Picture in Picture, and the channel name
 /// as the title in the transport bar.
 private struct LiveVideoView: UIViewControllerRepresentable {
@@ -142,3 +143,23 @@ private struct LiveVideoView: UIViewControllerRepresentable {
     if controller.player !== player { controller.player = player }
   }
 }
+#else
+/// Mac: AVKit's own view (native controls, AirPlay, Picture in Picture); the window shows the channel name.
+private struct LiveVideoView: NSViewRepresentable {
+  let player: AVPlayer
+  let title: String
+
+  func makeNSView(context: Context) -> AVPlayerView {
+    let view = AVPlayerView()
+    view.player = player
+    view.controlsStyle = .floating
+    view.allowsPictureInPicturePlayback = true
+    view.updatesNowPlayingInfoCenter = false
+    return view
+  }
+
+  func updateNSView(_ view: AVPlayerView, context: Context) {
+    if view.player !== player { view.player = player }
+  }
+}
+#endif

@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import KinoPubUI
 import KinoPubBackend
 
 /// Titles of one actor / director, found by searching their name and keeping exact matches.
@@ -32,6 +33,6 @@ struct PersonFilmographyView: View {
     }
     .accessibilityIdentifier("person.grid")
     .navigationTitle(query.name)
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineNavigationTitle()
   }
 }

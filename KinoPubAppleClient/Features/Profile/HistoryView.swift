@@ -72,7 +72,7 @@ struct HistoryView: View {
 
   private func row(_ entry: HistoryEntry) -> some View {
     HStack(spacing: 12) {
-      Color(uiColor: .secondarySystemFill)
+      Color(platform: .secondarySystemFill)
         .frame(width: 128, height: 72)
         .overlay {
           CachedImage(url: URL(string: entry.media?.thumbnail ?? entry.item.posters?.wide ?? entry.item.posters?.medium ?? "")) { phase in

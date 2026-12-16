@@ -45,7 +45,7 @@ struct GenresListView: View {
     }
     .background(Color.KinoPub.background)
     .navigationTitle("Shelf_Genres")
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineNavigationTitle()
     .task(id: retryCount) {
       let content = appContext.contentService
       await loader.load(label: "genresList", token: retryCount) { GenreGroup.group(try await SharedGenres.fetch(using: content)) }

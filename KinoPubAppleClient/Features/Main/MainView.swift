@@ -146,7 +146,7 @@ struct MainView: View {
       }
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
-      .toolbar(sizeClass == .regular ? .hidden : .automatic, for: .navigationBar)
+      .hidesNavigationBar(sizeClass == .regular)
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)

@@ -549,7 +549,7 @@ struct MediaItemDescriptionCard: View {
     .buttonBorderShape(.capsule)
     .controlSize(actionControlSize)
     .tint(Color.KinoPub.text)
-    .menuActionDismissBehavior(.disabled)
+    .keepsMenuOpenOnAction()
     .disabled(isSkeleton || !(model.bookmarkFoldersLoaded && network.isOnline))
     .help(Text(members.isEmpty ? "Bookmark_Add" : "Bookmark_Saved"))
     .accessibilityLabel(Text("Bookmark_Accessibility_Label"))

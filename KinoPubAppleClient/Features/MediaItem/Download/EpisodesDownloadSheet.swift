@@ -82,7 +82,7 @@ struct EpisodesDownloadSheet: View {
       }
       .navigationTitle("Download")
       #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineNavigationTitle()
       #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {

@@ -152,7 +152,9 @@ class PlayerManager: ObservableObject {
     // AirPlay: hand the stream over to the TV / receiver instead of only mirroring the screen.
     // Offline copies are served on this device's loopback, which an AirPlay receiver cannot reach: mirror instead.
     player.allowsExternalPlayback = !LocalHLSServer.isLocal(url)
+#if os(iOS)
     player.usesExternalPlaybackWhileExternalScreenIsActive = true
+#endif
     // `play()` starts at `defaultRate`, so the remembered speed survives quality switches, retries and episode changes.
     player.defaultRate = PlaybackSpeedPreference.load()
     return player
@@ -473,13 +475,17 @@ class PlayerManager: ObservableObject {
   func makeItem(url: URL) -> AVPlayerItem {
     let item = AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
+#if os(iOS)
     item.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+#endif
     return item
   }
 
   /// Title and «С2 · Э4 · Чужие берега» over the system scrubber (and on the Now Playing screen).
   func applyTitleMetadata() {
+#if os(iOS)
     player.currentItem?.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+#endif
   }
 
   static func titleMetadata(for item: any PlayableItem, showTitle: String?) -> [AVMetadataItem] {

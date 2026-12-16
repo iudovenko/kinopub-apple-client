@@ -5,6 +5,7 @@
 //  Created by Kirill Kunst on 11.08.2023.
 //
 
+#if os(iOS)
 import Foundation
 import SwiftUI
 import KinoPubUI
@@ -203,3 +204,4 @@ struct TabsNavigationView_Previews: PreviewProvider {
     TabsNavigationView()
   }
 }
+#endif

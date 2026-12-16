@@ -31,7 +31,9 @@ struct PlayerView: View {
   @Environment(\.verticalSizeClass) private var verticalSizeClass
   /// Phone: the rotate button forced this orientation; physical rotation takes over again once the phone is held
   /// that way (or turned back), as in YouTube.
+#if os(iOS)
   @State private var forcedOrientation: UIInterfaceOrientationMask?
+#endif
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())
@@ -137,6 +139,11 @@ struct PlayerView: View {
 
 #if os(iOS)
   private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+#else
+  private var isPhone: Bool { false }
+#endif
+
+#if os(iOS)
 
   /// Asks the window scene to rotate to (or release) the given orientations.
   private func requestOrientation(_ mask: UIInterfaceOrientationMask) {

@@ -19,7 +19,7 @@ struct DownloadsView: View {
   private var catalog: DownloadsCatalog { catalogHolder.value }
   /// Downloads waiting for the delete confirmation.
   @State private var pendingDelete: PendingDelete?
-  @State private var editMode: EditMode = .inactive
+  @State private var isEditing = false
   /// Selected rows in edit mode: `localFilename` of finished downloads, "show:<id>" of a show, ids of active ones.
   @State private var selection = Set<String>()
   /// Shows whose episodes are expanded.
@@ -44,7 +44,6 @@ struct DownloadsView: View {
     self.embedded = embedded
   }
 
-  private var isEditing: Bool { editMode.isEditing }
 
   var body: some View {
     @Bindable var navigationState = navigationState
@@ -81,13 +80,13 @@ struct DownloadsView: View {
         Button("Downloads_Delete", role: .destructive) {
           catalog.delete(selection: pending.ids)
           selection.subtract(pending.ids)
-          if catalog.isEmpty { editMode = .inactive }
+          if catalog.isEmpty { isEditing = false }
         }
       } message: { pending in
         if let message = pending.message { Text(message) }
       }
       .onChange(of: catalog.isEmpty) { _, isEmpty in
-        if isEmpty { editMode = .inactive; selection = [] }
+        if isEmpty { isEditing = false; selection = [] }
       }
   }
 
@@ -96,10 +95,10 @@ struct DownloadsView: View {
   @ToolbarContentBuilder
   private var toolbarContent: some ToolbarContent {
     if !catalog.isEmpty {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .primaryTrailing) {
         Button {
           withAnimation {
-            editMode = isEditing ? .inactive : .active
+            isEditing.toggle()
             if !isEditing { selection = [] }
           }
         } label: {
@@ -108,7 +107,7 @@ struct DownloadsView: View {
       }
     }
     if isEditing {
-      ToolbarItem(placement: .topBarLeading) {
+      ToolbarItem(placement: .secondaryLeading) {
         Button(role: .destructive) {
           confirmDeleteSelection()
         } label: {
@@ -117,7 +116,7 @@ struct DownloadsView: View {
         .disabled(selection.isEmpty)
       }
     } else {
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .primaryTrailing) {
         optionsMenu
       }
     }
@@ -157,10 +156,10 @@ struct DownloadsView: View {
       downloadedFilesList
     }
     .listStyle(.plain)
-    .listRowSpacing(10)
+    .rowSpacing(10)
     .scrollContentBackground(.hidden)
     .background(Color.KinoPub.background)
-    .environment(\.editMode, $editMode)
+    .listEditing(isEditing)
   }
 
   @ViewBuilder

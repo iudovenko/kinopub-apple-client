@@ -438,7 +438,7 @@ struct ContinueWatchingView: View {
   private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false, fullCaption: Bool = false,
                     maxScores: Int = 2) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
-      Color(uiColor: .secondarySystemFill)
+      Color(platform: .secondarySystemFill)
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .overlay {
           CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in
@@ -711,8 +711,8 @@ extension ContinueItem {
   /// scores do not count.
   static func scoresThatFit(_ items: [ContinueItem], width: CGFloat, fontSize: CGFloat, spacing: CGFloat) -> Int {
     guard width > 0 else { return 0 }
-    let font = UIFont.systemFont(ofSize: fontSize)
-    let scoreFont = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
+    let font = PlatformFont.systemFont(ofSize: fontSize)
+    let scoreFont = PlatformFont.systemFont(ofSize: fontSize, weight: .semibold)
     func scoresWidth(_ ratings: TitleRatings) -> CGFloat {
       let text = ratings.scores.map { "\($0.source.shortName) \(TitleRatings.format($0.value))" }.joined(separator: "  ")
       return (text as NSString).size(withAttributes: [.font: scoreFont]).width + spacing
@@ -730,8 +730,8 @@ extension ContinueItem {
   /// The scores at the end of the line take their room first.
   static func fullCaptionsFit(_ items: [ContinueItem], width: CGFloat, fontSize: CGFloat) -> Bool {
     guard width > 0 else { return false }
-    let font = UIFont.systemFont(ofSize: fontSize)
-    let scoreFont = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
+    let font = PlatformFont.systemFont(ofSize: fontSize)
+    let scoreFont = PlatformFont.systemFont(ofSize: fontSize, weight: .semibold)
     return items.allSatisfy { item in
       let scores = item.displayRatings.scores
         .map { "\($0.source.shortName) \(TitleRatings.format($0.value))" }.joined(separator: "  ")

@@ -29,6 +29,8 @@ struct SidebarNavigationDetail: View {
       downloads
     case .profile:
       profile
+    case .tv:
+      TVChannelsView(model: TVChannelsModel(content: appContext.contentService))
     }
   }
   

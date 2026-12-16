@@ -113,7 +113,7 @@ struct SearchView: View {
 
   @ToolbarContentBuilder
   private var toolbar: some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) {
+    ToolbarItem(placement: .primaryTrailing) {
       Button {
         Task {
           do {

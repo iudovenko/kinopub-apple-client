@@ -44,10 +44,10 @@ struct CollectionsView: View {
     }
     .background(Color.KinoPub.background)
     .navigationTitle("Collections_Title")
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineNavigationTitle()
     .searchable(text: $model.query, prompt: Text("Collections_SearchPrompt"))
     .toolbar {
-      ToolbarItem(placement: .topBarTrailing) { sortMenu }
+      ToolbarItem(placement: .primaryTrailing) { sortMenu }
     }
     .task { model.start() }
   }
