@@ -1,84 +1,108 @@
-# KinoPub для iPad и iPhone — актуальная версия
+# KinoPub (kino.watch) for iPad and iPhone — the up-to-date client
 
-![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-1.0-brightgreen) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.2-orange) ![Зависимости](https://img.shields.io/badge/%D0%B7%D0%B0%D0%B2%D0%B8%D1%81%D0%B8%D0%BC%D0%BE%D1%81%D1%82%D0%B8-0-lightgrey)
+![Version](https://img.shields.io/badge/version-1.0-brightgreen) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.2-orange) ![Dependencies](https://img.shields.io/badge/dependencies-0-lightgrey)
 
-> **Активно развиваемый форк** [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client): полностью переработанный интерфейс под iOS 26 и Liquid Glass, новый плеер с AirPlay, офлайн-загрузки, рейтинги Кинопоиска и IMDb, работа при медленном сервере. Больше 100 коммитов поверх оригинала, UI- и unit-тесты.
+> **An actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client):
+> - interface rebuilt for iOS 26 and Liquid Glass;
+> - new player with AirPlay;
+> - offline downloads;
+> - Kinopoisk and IMDb ratings;
+> - copes with a slow server.
+>
+> 100+ commits on top of the original, covered by UI and unit tests.
 
-Неофициальный клиент [kino.pub](https://kino.pub). Тёмная тема, iPad в первую очередь, iPhone тоже.
+An unofficial client for kino.pub, now also known as **kino.watch**. Dark theme, iPad first, iPhone too.
 
-**Версия 1.0** от 16 декабря 2026. Что нового: [CHANGELOG](CHANGELOG.md).
+**Version 1.0**, December 16, 2026. See the [CHANGELOG](CHANGELOG.md).
 
-| Главная | Страница тайтла |
+| Home | Title page |
 |---|---|
-| ![Главная](docs/screenshots/home.jpg) | ![Страница тайтла](docs/screenshots/title.jpg) |
+| ![Home](docs/screenshots/home.jpg) | ![Title page](docs/screenshots/title.jpg) |
 
-## Возможности
+## Features
 
-- **Главная:**
-  - «Продолжить»: большая карточка и сетка 2×2, «Все» со списком всех начатых тайтлов, скрытие карточки;
-  - «Сейчас смотрят», «Новые серии ваших сериалов», «Вам может понравиться» (Все / Фильмы / Сериалы).
-- **Обзор:** типы контента, полки «Новинки» и «Популярное», подборки, жанры, фильтры, полные списки по «Все ›».
-- **Поиск:** сетка или список; фильтры по типу, году, жанру, стране и рейтингу; недавние запросы.
-- **Страница тайтла:**
-  - факты, режиссёр и актёры с фильмографией;
-  - сезоны и серии с отметками просмотра, «Продолжить: сезон 2, серия 4», случайная серия;
-  - закладки по папкам, трейлер, загрузка.
-- **Рейтинги Кинопоиска и IMDb** на постерах, карточках и в строках. Если какой-то оценки нет, показывается та, что есть.
-- **Плеер:**
-  - AVKit с AirPlay и картинкой в картинке;
-  - одно меню настроек: качество, озвучка, субтитры, скорость, автовоспроизведение, таймер сна;
-  - жесты: двойной тап ±10 с, долгое нажатие ×2;
-  - панель серий и карточка следующей серии.
-- **Скачанное:**
-  - офлайн-загрузка HLS с выбором качества и озвучки, только по Wi‑Fi по желанию;
-  - сериалы сгруппированы по сезонам, следующая серия доступна и без сети.
-- **Библиотека:** закладки (папки сегментами) и скачанное на одном экране.
-- **Профиль:** качество воспроизведения и загрузок, переключатели полок, история просмотров, «Отправить логи».
-- **Работа с медленным сервером:**
-  - повторы с отступом, снимки полок на диске, понятные ошибки с «Повторить»;
-  - баннер «Нет подключения».
-- **Доступность:** VoiceOver, Dynamic Type, действия в контекстном меню и у «⋯» совпадают.
+The app's interface is in Russian and English.
 
-## Требования
+- **Home:**
+  - *Continue watching*: a large card plus a 2×2 grid, and *All* with every title you started;
+  - you can hide a card;
+  - *Watching now*, *New episodes of your shows*, *Recommended for you* with an All / Movies / Series switch.
+- **Discover:**
+  - content types and *New* / *Popular* shelves;
+  - collections and genres, filters;
+  - full lists behind *All ›*.
+- **Search:**
+  - grid or list;
+  - filters by type, year, genre, country and rating;
+  - recent searches.
+- **Title page:**
+  - facts, director and cast with filmographies;
+  - seasons and episodes with watch marks, «Resume: season 2, episode 4», a random episode;
+  - bookmark folders, trailer, downloads.
+- **Kinopoisk and IMDb ratings** on posters, cards, rows and the title page. When one score is missing, the other is shown alone.
+- **Player:**
+  - AVKit with AirPlay and Picture in Picture;
+  - one settings menu: quality, audio track, subtitles, speed, autoplay, sleep timer;
+  - gestures: double tap to seek ±10 s, hold for 2×;
+  - an episodes panel and a next-episode card.
+- **Downloads:**
+  - offline HLS with a choice of quality and audio track, optionally Wi‑Fi only;
+  - shows are grouped by season;
+  - the next episode plays offline too.
+- **Library:** bookmarks (folders as segments) and downloads on one screen.
+- **Profile:**
+  - playback and download quality, shelf switches;
+  - watch history;
+  - *Send logs*.
+- **Slow or unavailable server:**
+  - retries with backoff;
+  - shelves kept on disk;
+  - clear errors with *Retry*;
+  - an offline banner.
+- **Accessibility:**
+  - VoiceOver and Dynamic Type;
+  - the long-press menu, the «⋯» menu and VoiceOver offer the same actions.
 
-- Xcode 26 (Swift 6.2; модули собираются в языковом режиме Swift 5).
+## Requirements
+
+- Xcode 26: Swift 6.2, with the modules built in Swift 5 language mode.
 - iOS / iPadOS 26.
-- Аккаунт kino.pub. Вход по коду на [kino.pub/device](https://kino.pub/device).
+- A kino.pub / kino.watch account. To sign in, enter the code shown in the app at [kino.pub/device](https://kino.pub/device).
 
-## Сборка
+## Building
 
-1. Откройте `KinoPubAppleClient.xcodeproj`, схема **KinoPubAppleClient**.
-2. Для установки на своё устройство поменяйте в настройках цели **Signing & Capabilities** команду (Team) и Bundle Identifier. Сейчас там `com.iudovenko.kinopub`.
-3. ⌘R.
+1. Open `KinoPubAppleClient.xcodeproj` and choose the **KinoPubAppleClient** scheme.
+2. To install on your own device, set your Team and Bundle Identifier under **Signing & Capabilities**. The current identifier is `com.iudovenko.kinopub`.
+3. Press ⌘R.
 
-Из терминала:
+From the command line:
 
 ```sh
 xcodebuild build -project KinoPubAppleClient.xcodeproj -scheme KinoPubAppleClient \
   -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
 ```
 
-Сторонних зависимостей нет: только системные фреймворки.
+There are no third-party dependencies: the app uses Apple frameworks only.
 
-## Устройство проекта
+## Project layout
 
-| Модуль | Что внутри |
+| Module | Contents |
 |---|---|
-| `KinoPubAppleClient` | Приложение: `Features/` (экран на папку), `States/` (навигация, авторизация, ошибки), `Context/`, `Custom/`, `Resources/` (`Localizable.xcstrings`, ru + en) |
-| `Packages/KinoPubBackend` | Сеть и модели API kino.pub, сервисы контента и действий пользователя, повторы и бюджет запросов |
-| `Packages/KinoPubKit` | Загрузки (HLS офлайн, локальный HLS-сервер), база скачанного, логика плеера |
-| `Packages/KinoPubUI` | Общие компоненты: постеры, рейтинги, меню тайтла, состояния, стили |
-| `Packages/KinoPubLogging` | Категории `OSLog` и диагностический журнал для «Отправить логи» |
+| `KinoPubAppleClient` | The app. `Features/` has one folder per screen. `States/` holds navigation, auth and errors. Also `Context/` and `Custom/`. `Resources/` holds `Localizable.xcstrings`, with Russian and English strings. |
+| `Packages/KinoPubBackend` | The kino.pub API: networking and models, content and user-action services, retries and the request budget. |
+| `Packages/KinoPubKit` | Downloads (offline HLS through a local HLS server), the downloads database, player logic. |
+| `Packages/KinoPubUI` | Shared components: posters, ratings, the title menu, states, styles. |
+| `Packages/KinoPubLogging` | `OSLog` categories and the diagnostic journal behind *Send logs*. |
 
-Модели — `@Observable`. Навигация — один `AppRoute` на все вкладки.
+Models are `@Observable`. One `AppRoute` serves every tab.
 
-## Тесты
+## Tests
 
-- **Unit:** `swift test` в каждом пакете (`Packages/KinoPubUI`, `KinoPubBackend`, `KinoPubKit`, `KinoPubLogging`).
-- **UI:** таргет `KinoPubAppleClientUITests`.
-  - `DesignFixtureTests` идут на тестовых данных без сети и без аккаунта;
-  - `FlakyServerTests` проверяют поведение при ошибках сервера;
-  - `ShowcaseTests` снимают скриншоты всех экранов.
+- **Unit tests:** run `swift test` in each package (`Packages/KinoPubUI`, `KinoPubBackend`, `KinoPubKit`, `KinoPubLogging`).
+- **UI tests:** the `KinoPubAppleClientUITests` target.
+  - `DesignFixtureTests` run on fixture data, with no network and no account.
+  - `FlakyServerTests` check how the app behaves when the server fails.
+  - `ShowcaseTests` take screenshots of every screen.
 
 ```sh
 xcodebuild test -project KinoPubAppleClient.xcodeproj -scheme KinoPubAppleClient \
@@ -87,30 +111,30 @@ xcodebuild test -project KinoPubAppleClient.xcodeproj -scheme KinoPubAppleClient
   -only-testing:KinoPubAppleClientUITests/FlakyServerTests
 ```
 
-Отладочные аргументы запуска (только Debug):
+Debug launch arguments (Debug builds only):
 
-| Аргумент | Что делает |
+| Argument | Effect |
 |---|---|
-| `-seedFixtures YES` | Тестовые данные вместо аккаунта: полки, закладки, скачанное |
-| `-simulateHTTPStatus 500` | Каждый запрос к серверу отвечает этим кодом |
-| `-readOnlyAccount YES` | Не отправлять отметки просмотра и изменения закладок |
+| `-seedFixtures YES` | Uses fixture data instead of an account: shelves, bookmarks, downloads. |
+| `-simulateHTTPStatus 500` | Every server request answers with this status. |
+| `-readOnlyAccount YES` | Never sends watch marks or bookmark changes. |
 
-## Логи и диагностика
+## Logs and diagnostics
 
-Профиль › Приложение › **«Отправить логи»** собирает один `.txt` и открывает «Поделиться». В файле:
-- устройство и версии;
-- журнал за последние дни (до 2 МБ);
-- системный лог текущего запуска.
+*Profile › App › Send logs* builds one `.txt` file and opens the share sheet. The file contains:
+- the device and the app and OS versions;
+- the diagnostic journal of the last days, up to 2 MB;
+- this run's system log.
 
-Что записывается в журнал:
-- плеер: пауза с причиной от системы, ожидание буфера, ошибки потока, AirPlay, прерывания звука;
-- уход приложения в фон и блокировка устройства;
-- состояние сети и ошибки на экране.
+The journal records:
+- the player: rate changes with the system's reason, buffering, stream errors, AirPlay, audio interruptions;
+- the app going to the background and the device locking;
+- network changes and the errors shown on screen.
 
-Токены маскируются, от адресов потоков остаётся только хост. Сам журнал никуда не отправляется. Очистить его можно долгим нажатием на строку.
+Tokens are masked, and stream URLs are cut down to the host. Nothing is sent anywhere automatically. To clear the journal, long-press the row.
 
-## Участие
+## Contributing
 
-Форк [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client). Идеи и ошибки — в Issues, исправления — пулреквестом.
+This is a fork of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client). Ideas and bugs go to Issues, fixes to pull requests.
 
-Приложение не связано с kino.pub. Для просмотра нужна подписка.
+This app is not affiliated with kino.pub / kino.watch. Watching requires a subscription.

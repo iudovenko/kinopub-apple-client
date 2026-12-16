@@ -2,7 +2,7 @@
 
 ## 1.0 — 2026-12-16
 
-The first release of the reworked client: iOS / iPadOS 26, Liquid Glass, iPad first.
+The first release of the reworked kino.pub (kino.watch) client: iOS / iPadOS 26, Liquid Glass, iPad first.
 
 ### Interface
 - New navigation: Home, Discover, Library (Bookmarks | Downloads), Profile and Search, with a sidebar on iPad.
