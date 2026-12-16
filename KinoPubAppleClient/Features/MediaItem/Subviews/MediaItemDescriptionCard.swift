@@ -37,6 +37,8 @@ struct MediaItemDescriptionCard: View {
   
   private var mediaItem: MediaItem { model.mediaItem }
   private var isSkeleton: Bool { !model.itemLoaded }
+  /// Loaded, but nothing to play yet (a premiere not on KinoPub): the primary button says so and ↓ is hidden.
+  private var hasNoVideo: Bool { !isSkeleton && model.playbackTarget == nil }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -59,6 +61,12 @@ struct MediaItemDescriptionCard: View {
       actionsRow
         .padding(.top, 4)
       progressCaption
+      if hasNoVideo {
+        Text(mediaItem.seasons?.isEmpty == false ? "MediaItem_NoVideoHint_Series" : "MediaItem_NoVideoHint_Movie")
+          .font(.footnote)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .accessibilityIdentifier("title.noVideo.hint")
+      }
       downloadStatus
       plot
         .padding(.top, 2)
@@ -177,13 +185,15 @@ struct MediaItemDescriptionCard: View {
         .accessibilityIdentifier("title.trailer")
         .disabled(isSkeleton)
       }
-      Button(action: onDownload) {
-        roundLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
-                   systemImage: isMovieDownloaded ? "checkmark.circle" : "arrow.down.to.line")
+      if !hasNoVideo {
+        Button(action: onDownload) {
+          roundLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
+                     systemImage: isMovieDownloaded ? "checkmark.circle" : "arrow.down.to.line")
+        }
+        .help(Text("Download"))
+        .accessibilityIdentifier("title.download")
+        .disabled(isSkeleton)
       }
-      .help(Text("Download"))
-      .accessibilityIdentifier("title.download")
-      .disabled(isSkeleton)
       moreMenu
     }
     .buttonStyle(.glass)
@@ -218,8 +228,10 @@ struct MediaItemDescriptionCard: View {
             }
           }
         }
+      } else if hasNoVideo {
+        noVideoLabel
       } else {
-        // Loading (or no playable file): same size as the real button.
+        // Loading: same size as the real button.
         Button {} label: { primaryLabel(for: nil) }
           .disabled(true)
       }
@@ -230,6 +242,19 @@ struct MediaItemDescriptionCard: View {
     .skeleton(enabled: isSkeleton)
     .accessibilityIdentifier("mediaItem.primary")
     .onScrollVisibilityChange(threshold: 0.2) { onPrimaryVisible($0) }
+  }
+
+  /// «Видео пока нет» on a dim capsule: not a button, nothing to press.
+  private var noVideoLabel: some View {
+    Label("MediaItem_NoVideo", systemImage: "clock")
+      .font(.headline)
+      .foregroundStyle(Color.white.opacity(0.55))
+      .padding(.horizontal, 20)
+      .frame(minHeight: 50)
+      .frame(maxWidth: layout == .compact ? .infinity : nil)
+      .background(Color.white.opacity(0.12), in: Capsule())
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("title.noVideo")
   }
 
   private func primaryLabel(for target: PlaybackTarget?) -> some View {

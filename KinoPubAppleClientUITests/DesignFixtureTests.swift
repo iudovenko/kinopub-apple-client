@@ -104,6 +104,27 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(app.buttons["15 мин"].firstMatch.waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
   }
 
+  /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
+  /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
+  func testEmptyFilteredCatalogShowsChipsAndResets() throws {
+    let app = launchApp(seeded + ["-simulateEmptyCatalog", "YES", "-searchType", "movie",
+                                  "-searchYear", "2025", "-searchMinIMDb", "8"])
+    openTab("Обзор", in: app)
+    let chips = app.descendants(matching: .any).matching(identifier: "discover.activeFilter")
+    XCTAssertTrue(chips.firstMatch.waitForExistence(timeout: uiTimeout), "Нет чипов активных фильтров")
+    XCTAssertEqual(chips.count, 2, "Чипов должно быть два: год и рейтинг")
+    XCTAssertTrue(element("discover.empty", in: app).waitForExistence(timeout: uiTimeout), "Нет экрана «Ничего не найдено»")
+    // ✕ on one chip removes only it.
+    chips.firstMatch.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { chips.count == 1 }, "✕ не убрал фильтр")
+    let reset = element("discover.empty.reset", in: app)
+    XCTAssertTrue(reset.waitForExistence(timeout: uiTimeout), "Нет «Сбросить фильтры»")
+    reset.tap()
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { chips.count == 0 }, "Фильтры не сбросились")
+    // Without criteria there is nothing to reset (the sick server then shows its own error state).
+    XCTAssertTrue(reset.waitForNonExistence(timeout: uiTimeout), "«Сбросить фильтры» осталась без фильтров")
+  }
+
   func testPlayerEpisodesPanel() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)

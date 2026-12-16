@@ -813,7 +813,8 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     // Genre and country are given by title: they apply only after the facets load, then the catalog reloads.
     let summary = element("search.summary", in: app)
     let applied = waitUntil(timeout: networkTimeout) {
-      summary.exists && summary.label.contains("Фильтров: 3") && summary.label.contains("Найдено")
+      summary.exists && summary.label.contains("Найдено")
+        && app.descendants(matching: .any).matching(identifier: "discover.activeFilter").count == 3
     }
     guard applied else {
       throw XCTSkip("Каталог с тремя фильтрами не загрузился за \(Int(networkTimeout)) с: «\(summary.exists ? summary.label : "нет сводки")» (бэкенд 502/504?)")

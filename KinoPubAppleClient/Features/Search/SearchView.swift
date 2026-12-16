@@ -111,15 +111,71 @@ struct SearchView: View {
 
   /// «Всё» and the kinds of content, with «Фильтры» pinned at the end.
   private var discoverBar: some View {
-    HStack(spacing: 8) {
-      DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
-                      onSelect: { model.select(type: $0) })
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
-                             startPoint: .leading, endPoint: .trailing))
-      filtersButton
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
+                        onSelect: { model.select(type: $0) })
+          .mask(LinearGradient(stops: [.init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+                               startPoint: .leading, endPoint: .trailing))
+        filtersButton
+      }
+      if model.mode != .feed, model.filter.criteriaCount > 0 {
+        activeFilterChips
+      }
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 6)
+  }
+
+  /// The picked criteria under the segments, each with ✕, then «Сбросить».
+  private var activeFilterChips: some View {
+    let filter = model.filter
+    var chips: [(id: String, text: Text, clear: (inout CatalogFilter) -> Void)] = []
+    if let genres = filter.genreValue(model.genres) { chips.append(("genre", genres, { $0.genreIds = [] })) }
+    if let year = filter.yearValue { chips.append(("year", year, { $0.yearFrom = nil; $0.yearTo = nil })) }
+    if let rating = filter.ratingValue {
+      chips.append(("rating", rating, {
+        $0.kinopoiskFrom = 0; $0.kinopoiskTo = 10; $0.imdbFrom = 0; $0.imdbTo = 10
+      }))
+    }
+    if let countries = filter.countryValue(model.countries) { chips.append(("country", countries, { $0.countryIds = [] })) }
+    if let quality = filter.quality { chips.append(("quality", Text(quality.title), { $0.quality = nil })) }
+    return ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 8) {
+        ForEach(chips, id: \.id) { chip in
+          Button {
+            chip.clear(&model.filter)
+          } label: {
+            HStack(spacing: 6) {
+              chip.text
+              Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.KinoPub.subtitle)
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Color.KinoPub.text)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Color.white.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint(Text("Filter_RemoveHint"))
+          .accessibilityIdentifier("discover.activeFilter")
+        }
+        Button("Filter_ResetShort") { resetCriteria() }
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .accessibilityIdentifier("discover.resetFilters")
+      }
+    }
+    .scrollClipDisabled()
+  }
+
+  /// Clears every criterion but keeps the type and the order, so the catalog stays where it is.
+  private func resetCriteria() {
+    var fresh = CatalogFilter()
+    fresh.type = model.filter.type
+    fresh.sort = model.filter.sort
+    model.filter = fresh
   }
 
   /// Opens every criterion but the type. On «Всё» a criterion picked there opens Movies (see `SearchModel`).
@@ -133,10 +189,11 @@ struct SearchView: View {
         }
       }
       .font(.system(size: 14, weight: .semibold))
-      .foregroundStyle(Color.KinoPub.text)
+      // Picked criteria turn it white, as in the mockup.
+      .foregroundStyle(count > 0 ? Color.black : Color.KinoPub.text)
       .padding(.horizontal, 14)
       .frame(height: 36)
-      .glassEffect(.regular.interactive(), in: Capsule())
+      .glassEffect(count > 0 ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
@@ -259,7 +316,13 @@ struct SearchView: View {
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
     case .loading, .loaded:
       if model.phase == .loaded && model.visible.isEmpty {
-        noResultsView
+        // The order and the count stay above, as over any catalog.
+        VStack(spacing: 0) {
+          catalogHeader
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+          noResultsView
+        }
       } else if layout == .grid {
         resultsGrid
       } else {
@@ -341,7 +404,8 @@ struct SearchView: View {
           separator
           Text(model.filter.sort.title(hasQuery: true))
         }
-        if model.filter.criteriaCount > 0 {
+        // A catalog lists its criteria as chips under the segments; search results have no such row.
+        if model.mode == .search, model.filter.criteriaCount > 0 {
           separator
           Text("Search_ActiveFilters \(model.filter.criteriaCount)")
         }
@@ -371,22 +435,53 @@ struct SearchView: View {
     }
   }
 
+  /// A circle with the magnifier, «Ничего не найдено», what to do, and white «Сбросить фильтры» with a glass
+  /// «Изменить фильтры» when criteria are what hide everything.
   private var noResultsView: some View {
-    ContentUnavailableView {
-      Label("Search_NoResults", systemImage: "magnifyingglass")
-    } description: {
-      Text(model.filter.isActive ? "Filter_NoMatches" : "Search_NoResults_Hint")
-    } actions: {
-      if model.hasMore {
-        Button { model.loadMoreManually() } label: { Text("Search_LoadMore").foregroundStyle(Color.black) }
-          .buttonStyle(.borderedProminent)
-          .tint(Color.white)
+    let criteria = model.mode != .search && model.filter.criteriaCount > 0
+    return VStack(spacing: 10) {
+      Image(systemName: "magnifyingglass")
+        .font(.system(size: 22, weight: .semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: 64, height: 64)
+        .background(Color.white.opacity(0.08), in: Circle())
+        .padding(.bottom, 6)
+      Text("Search_NoResults")
+        .font(.system(size: 22, weight: .bold))
+        .foregroundStyle(Color.KinoPub.text)
+        .accessibilityIdentifier("discover.empty")
+      Text(criteria ? "Filter_NoMatches" : "Search_NoResults_Hint")
+        .font(.subheadline)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 420)
+      HStack(spacing: 10) {
+        if model.hasMore {
+          Button { model.loadMoreManually() } label: { Text("Search_LoadMore").foregroundStyle(Color.black) }
+            .buttonStyle(.glassProminent)
+            .tint(Color.white)
+        }
+        if criteria {
+          Button { resetCriteria() } label: { Text("Filter_ResetAll").foregroundStyle(Color.black) }
+            .buttonStyle(.glassProminent)
+            .tint(Color.white)
+            .accessibilityIdentifier("discover.empty.reset")
+        }
+        if criteria {
+          Button { showFilters = true } label: {
+            Label("Filter_Change", systemImage: "line.3.horizontal.decrease")
+          }
+          .buttonStyle(.glass)
+          .tint(Color.KinoPub.text)
+        } else if !model.filter.isDefault {
+          Button("Filter_Reset") { model.resetFilter() }
+            .buttonStyle(.glass)
+        }
       }
-      if !model.filter.isDefault {
-        Button("Filter_Reset") { model.resetFilter() }
-          .buttonStyle(.bordered)
-      }
+      .controlSize(.large)
+      .padding(.top, 8)
     }
+    .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }

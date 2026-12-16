@@ -38,7 +38,7 @@ public struct CardStatusOverlay: View {
             Rectangle().fill(Color.white.opacity(0.35))
             Rectangle().fill(Color.KinoPub.accent).frame(width: proxy.size.width * progress)
           }
-          .frame(height: 3)
+          .frame(height: 4)
           .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .accessibilityIdentifier("card.status.progress")

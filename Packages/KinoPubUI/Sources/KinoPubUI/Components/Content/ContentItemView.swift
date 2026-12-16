@@ -73,10 +73,20 @@ public struct ContentItemView: View {
       .skeleton(enabled: isSkeleton)
   }
 
-  /// The kind under the title: «фильм», «сериал»… (the marks on the poster and the VoiceOver value say the rest).
+  /// The kind under the title: «фильм», «сериал»; a series begun but not finished adds «· 5 из 10»
+  /// (a movie's progress is the bar on the poster, a finished title the ✓).
   var kind: some View {
     Group {
-      if let type = MediaType(rawValue: mediaItem.type) { Text(type.singularTitle) } else { Text(verbatim: " ") }
+      if let type = MediaType(rawValue: mediaItem.type) {
+        if let status, !status.watched, let seen = status.episodesWatched, let total = status.episodesTotal,
+           seen > 0, total > 0 {
+          Text("\(Text(type.singularTitle)) · \(Text("Card_EpisodesOf \(seen) \(total)"))")
+        } else {
+          Text(type.singularTitle)
+        }
+      } else {
+        Text(verbatim: " ")
+      }
     }
     .lineLimit(1)
     .font(.system(size: 13))

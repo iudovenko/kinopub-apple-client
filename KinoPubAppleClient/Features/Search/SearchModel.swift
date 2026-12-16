@@ -181,9 +181,12 @@ final class SearchModel {
     if loadedGenres == nil || loadedCountries == nil { facetsLoaded = false }   // try again on the next appearance
     #if DEBUG
     // Genre / country launch arguments given by title can be resolved only now.
-    if !launchArguments.isEmpty {
+    // Once: a later retry must not bring back a criterion the user has removed since.
+    let byTitle = launchArguments["searchGenre"] != nil || launchArguments["searchCountry"] != nil
+    if byTitle, !self.genres.isEmpty || !self.countries.isEmpty {
       filter.applyLaunchArguments(launchArguments, genres: self.genres, countries: self.countries)
       normalize()
+      launchArguments = [:]
     }
     #endif
   }
@@ -354,6 +357,15 @@ final class SearchModel {
     visible = mode == .search ? filter.sort.sorted(filtered) : filtered
   }
 
+  /// `-simulateEmptyCatalog YES` (debug builds): a filtered catalog comes back empty, to check «nothing matches».
+  static var simulatesEmptyCatalog: Bool {
+    #if DEBUG
+    UserDefaults.standard.bool(forKey: "simulateEmptyCatalog")
+    #else
+    false
+    #endif
+  }
+
   private func fetch(page: Int?) {
     let generation = generation
     guard let key = loadedKey else { return }
@@ -364,7 +376,7 @@ final class SearchModel {
         let result = try await load(key, safe: safe, page: page)
         guard generation == self.generation else { return }
         // A type + sort list can not be empty: the server answered with nothing, so treat it as a failure (Retry).
-        if key.mode == .browse,
+        if key.mode == .browse, !Self.simulatesEmptyCatalog,
            EmptyResultPolicy.isSuspicious(itemsEmpty: result.items.isEmpty, page: page,
                                           query: safe ? filter.safeDiscoverQuery : key.discover, searchText: nil) {
           throw URLError(.badServerResponse)
@@ -414,6 +426,12 @@ final class SearchModel {
     case .search:
       return try await content.searchItems(query: key.query, type: key.searchType, page: page)
     case .browse:
+      #if DEBUG
+      // Design check of the «nothing matches» state: filtered catalogs come back empty.
+      if Self.simulatesEmptyCatalog, filter.criteriaCount > 0 {
+        return ItemsPage(items: [], pagination: nil)
+      }
+      #endif
       let query = safe ? filter.safeDiscoverQuery : (key.discover ?? filter.discoverQuery)
       return try await content.discoverItems(type: query.type, genreIds: query.genreIds, countryIds: query.countryIds,
                                              year: query.year, sort: query.sort, descending: query.descending,
