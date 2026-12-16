@@ -602,6 +602,28 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 
+  /// «Продолжить» › «Все»: a row has the same menu as the Home card, in «⋯» and on the long press.
+  func testContinueAllRowHasTheCardMenu() throws {
+    let app = launchApp(seeded)
+    let all = element("main.continue.all", in: app)
+    guard all.waitForExistence(timeout: uiTimeout) else { throw XCTSkip("«Все» показывается только если тайтлов больше, чем на Главной") }
+    all.tap()
+    let row = element("continue.row", in: app)
+    XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет строк в «Все»")
+
+    element("continue.row.more", in: app).tap()
+    let open = element("continueWatching.openPage", in: app)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В «⋯» строки нет «Открыть страницу»")
+    XCTAssertTrue(element("continueWatching.hide", in: app).exists, "В «⋯» строки нет «Убрать»")
+    tapNeutralArea(in: app)
+
+    row.press(forDuration: 1.2)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "У строки нет меню долгого нажатия")
+    open.tap()
+    let page = element("title.randomEpisode", in: app)
+    XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница не открылась")
+  }
+
   /// A Home «Продолжить» card opens its title page from «⋯» and from the long press alike.
   func testContinueCardOpensTitlePageFromMenuAndLongPress() throws {
     let app = launchApp(seeded)

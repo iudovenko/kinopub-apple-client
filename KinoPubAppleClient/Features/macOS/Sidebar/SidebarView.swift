@@ -33,6 +33,7 @@ struct SidebarView: View {
                                 errorHandler: errorHandler))
       .frame(width: 600, height: 600)
     })
+    .environment(\.titleNavigation, navigationState.titleNavigation)
     .environment(navigationState)
     .environment(errorHandler)
     .task {

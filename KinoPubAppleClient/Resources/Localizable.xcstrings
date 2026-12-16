@@ -8395,6 +8395,23 @@
         }
       }
     },
+    "Title_ChooseEpisode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose episode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать серию"
+          }
+        }
+      }
+    },
     "This folder is empty": {
       "extractionState": "manual",
       "localizations": {

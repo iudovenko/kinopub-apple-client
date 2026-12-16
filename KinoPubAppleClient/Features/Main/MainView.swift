@@ -91,7 +91,6 @@ struct MainView: View {
     .environment(continueModel)
     .environment(newEpisodesModel)
     .environment(\.continueOpen, { item in await openContinue(item) })
-    .environment(\.continueChooseEpisode, { item in navigationState.mainRoutes.append(.episodes(item.id)) })
   }
 
   /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved
@@ -126,8 +125,7 @@ struct MainView: View {
                       content: appContext.contentService,
                       actions: appContext.actionsService,
                       reloadToken: reloadToken,
-                      onContinue: { item in await openContinue(item) },
-                      onChooseEpisode: { item in navigationState.mainRoutes.append(.episodes(item.id)) })
+                      onContinue: { item in await openContinue(item) })
   }
 }
 

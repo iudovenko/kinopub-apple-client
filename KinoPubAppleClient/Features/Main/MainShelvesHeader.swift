@@ -18,11 +18,9 @@ struct MainShelvesHeader: View {
   let actions: UserActionsService
   let reloadToken: Int
   let onContinue: (ContinueItem) async -> Void
-  var onChooseEpisode: (ContinueItem) -> Void = { _ in }
 
   var body: some View {
-    ContinueWatchingView(model: continueModel, content: content, actions: actions, reloadToken: reloadToken, onOpen: onContinue,
-                         onChooseEpisode: onChooseEpisode)
+    ContinueWatchingView(model: continueModel, content: content, actions: actions, reloadToken: reloadToken, onOpen: onContinue)
       .background(alignment: .top) { heroBackdrop }
     ItemsShelfView(title: "Shelf_Hot", shortcut: .hot, content: content, reloadToken: reloadToken,
                    identifierPrefix: "main")

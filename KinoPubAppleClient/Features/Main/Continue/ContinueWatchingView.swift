@@ -306,8 +306,6 @@ struct ContinueWatchingView: View {
   /// Changes when the parent screen is pulled to refresh.
   var reloadToken: Int = 0
   let onOpen: (ContinueItem) async -> Void
-  /// «Choose another episode»: the title page at its episodes.
-  var onChooseEpisode: (ContinueItem) -> Void = { _ in }
 
   private var reloadKey: ContinueReloadKey {
     ContinueReloadKey(refresh: reloadToken, playerDismissals: navigationState.playerDismissals)
@@ -469,9 +467,7 @@ struct ContinueWatchingView: View {
     }
     .buttonStyle(.plain)
     .modifier(ContinueCardAccessibility(label: "\(title(item)), \(subtitle(item, spoken: true))", progress: item.progress,
-                                        onChooseEpisode: item.episode == nil ? nil : { onChooseEpisode(item) },
-                                        onOpenPage: { openPage(item) },
-                                        onHide: { model.hide(item) }) { cardActions(item) })
+                                        menu: item.titleMenu(hide: { model.hide(item) })))
     // Outside the card's button, so a tap on it opens the menu instead of playing.
     .overlay(alignment: .topTrailing) {
       moreMenu(item)
@@ -480,7 +476,7 @@ struct ContinueWatchingView: View {
   }
 
   private func moreMenu(_ item: ContinueItem) -> some View {
-    Menu { cardActions(item) } label: {
+    TitleActionsMenu(item.titleMenu(hide: { model.hide(item) })) {
       Image(systemName: "ellipsis")
         .font(.subheadline.weight(.bold))
         .foregroundStyle(.white)
@@ -495,38 +491,16 @@ struct ContinueWatchingView: View {
     .accessibilityIdentifier("continueWatching.more")
   }
 
-  /// The same actions for «…» and the long press.
-  @ViewBuilder
-  private func cardActions(_ item: ContinueItem) -> some View {
-    Button { openPage(item) } label: {
-      Label("Continue_OpenPage", systemImage: "info.circle")
-    }
-    .accessibilityIdentifier("continueWatching.openPage")
-    if item.episode != nil {
-      Button { onChooseEpisode(item) } label: {
-        Label("Continue_ChooseEpisode", systemImage: "list.bullet")
-      }
-      .accessibilityIdentifier("continueWatching.chooseEpisode")
-    }
-    Button(role: .destructive) { model.hide(item) } label: { Label("Continue_Hide", systemImage: "eye.slash") }
-      .accessibilityIdentifier("continueWatching.hide")
-  }
-
-  private func openPage(_ item: ContinueItem) { navigationState.mainRoutes.append(.detailsById(item.id)) }
-
   private func title(_ item: ContinueItem) -> String { item.displayTitle }
   private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String { item.caption(spoken: spoken) }
 }
 
 /// What VoiceOver and the tests see on every «Продолжить» entry (big card, row or phone card): one element named
 /// `continueWatching.card` with the title and where you are, the progress as its value, and the «…» actions.
-private struct ContinueCardAccessibility<Actions: View>: ViewModifier {
+private struct ContinueCardAccessibility: ViewModifier {
   let label: String
   let progress: Double?
-  let onChooseEpisode: (() -> Void)?
-  let onOpenPage: () -> Void
-  let onHide: () -> Void
-  @ViewBuilder let actions: () -> Actions
+  let menu: TitleMenu
 
   func body(content: Content) -> some View {
     content
@@ -534,10 +508,7 @@ private struct ContinueCardAccessibility<Actions: View>: ViewModifier {
       .accessibilityIdentifier("continueWatching.card")
       .accessibilityLabel(Text(verbatim: label))
       .accessibilityValue(progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
-      .contextMenu { actions() }
-      .accessibilityAction(named: Text("Continue_OpenPage")) { onOpenPage() }
-      .accessibilityAction(named: Text("Continue_ChooseEpisode")) { onChooseEpisode?() }
-      .accessibilityAction(named: Text("Continue_Hide")) { onHide() }
+      .titleActions(menu)
   }
 }
 
@@ -591,6 +562,13 @@ enum ContinueTimeLeft {
 
 
 extension ContinueItem {
+  /// The menu of every «Продолжить» entry (Home cards and «Все» rows): the shared title actions plus «Убрать».
+  func titleMenu(hide: @escaping () -> Void) -> TitleMenu {
+    TitleMenu(subject: TitleSubject(id: id, isSeries: entry.isSeries, title: displayTitle, isStarted: true),
+              idPrefix: "continueWatching",
+              extras: [.custom("hide", "Continue_Hide", "eye.slash", role: .destructive, hide)])
+  }
+
   /// The Russian title (the part before « / »).
   var displayTitle: String { (entry.item.title ?? "").components(separatedBy: " / ")[0] }
 
@@ -607,6 +585,4 @@ extension ContinueItem {
 extension EnvironmentValues {
   /// Home's way to play a «Продолжить» title, for the «Все» screen pushed from Home.
   @Entry var continueOpen: ((ContinueItem) async -> Void)?
-  /// Home's way to open a title at its episodes («Выбрать серию»).
-  @Entry var continueChooseEpisode: ((ContinueItem) -> Void)?
 }

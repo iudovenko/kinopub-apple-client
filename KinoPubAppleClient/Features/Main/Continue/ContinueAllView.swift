@@ -13,8 +13,7 @@ import KinoPubBackend
 struct ContinueAllView: View {
   @Environment(ContinueWatchingModel.self) private var model: ContinueWatchingModel?
   @Environment(\.continueOpen) private var open
-  @Environment(\.continueChooseEpisode) private var chooseEpisode
-  @Environment(NavigationState.self) private var navigationState: NavigationState
+  @Environment(\.titleNavigation) private var titleNavigation
   @Environment(\.screenInset) private var screenInset
   @State private var kind: Kind = .all
 
@@ -53,9 +52,9 @@ struct ContinueAllView: View {
         ForEach(rows) { item in
           ContinueAllRow(item: item, isOpening: model?.openingId == item.id,
                          onPlay: { Task { await model?.opening(item) { await open?($0) } } },
-                         onOpenPage: { navigationState.mainRoutes.append(.detailsById(item.id)) },
-                         onChooseEpisode: item.episode == nil ? nil : { chooseEpisode?(item) },
-                         onHide: { model?.hide(item) })
+                         onOpenPage: { titleNavigation.openPage(TitleSubject(id: item.id, isSeries: item.entry.isSeries,
+                                                                             title: item.displayTitle)) },
+                         menu: item.titleMenu(hide: { model?.hide(item) }))
         }
       }
       .padding(.horizontal, screenInset)
@@ -100,8 +99,7 @@ private struct ContinueAllRow: View {
   let isOpening: Bool
   let onPlay: () -> Void
   let onOpenPage: () -> Void
-  let onChooseEpisode: (() -> Void)?
-  let onHide: () -> Void
+  let menu: TitleMenu
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   private var thumbnailURL: URL? {
@@ -135,6 +133,7 @@ private struct ContinueAllRow: View {
       .buttonStyle(.plain)
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("continue.row")
+      .titleActions(menu)
       Button(action: onPlay) {
         HStack(spacing: 6) {
           if isOpening {
@@ -153,13 +152,7 @@ private struct ContinueAllRow: View {
       .buttonStyle(.plain)
       .accessibilityLabel(Text("Continue_Watch"))
       .accessibilityIdentifier("continue.row.play")
-      Menu {
-        Button(action: onOpenPage) { Label("Continue_OpenPage", systemImage: "info.circle") }
-        if let onChooseEpisode {
-          Button(action: onChooseEpisode) { Label("Continue_ChooseEpisode", systemImage: "list.bullet") }
-        }
-        Button(role: .destructive, action: onHide) { Label("Continue_Hide", systemImage: "eye.slash") }
-      } label: {
+      TitleActionsMenu(menu) {
         Image(systemName: "ellipsis")
           .font(.subheadline.weight(.bold))
           .foregroundStyle(Color.KinoPub.text)
