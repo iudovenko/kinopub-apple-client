@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 import KinoPubUI
 import KinoPubKit
+import KinoPubLogging
 
 /// ErrorHandler holds the error toast shown by `handleError(state:)`: a human message instead of raw system text.
 @Observable
@@ -50,6 +51,8 @@ final class ErrorHandler {
   ///   - retry: Offered as a "Retry" button when the error is transient (offline, timeout, server).
   ///   - owner: The reporting object, so its own `reset(owner:)` does not clear errors of other screens.
   func setError(_ error: Error, retry: (() -> Void)? = nil, owner: AnyObject? = nil) {
+    let nsError = error as NSError
+    Journal.log("error", "\(owner.map { "\(type(of: $0))" } ?? "-") \(nsError.domain) \(nsError.code) \(String(describing: error).prefix(300))")
     guard let userFacing = Self.userFacingError(for: error) else { return }
     show(userFacing, retry: retry, owner: owner)
   }

@@ -199,6 +199,25 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(logout.exists, "Профиль пропал: выход не должен был случиться")
   }
 
+  /// Profile › «Отправить логи» says what the journal holds and opens the share sheet with the file; the sheet is
+  /// closed without sharing anything.
+  func testExportLogsOpensTheShareSheet() throws {
+    let app = launchApp(seeded)
+    openTab("Профиль", in: app)
+    let row = element("profile.exportLogs", in: app)
+    XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет «Отправить логи»")
+    XCTAssertTrue(row.label.contains("Отправить логи"), "Подпись строки: «\(row.label)»")
+    XCTAssertTrue(row.label.contains("Б"), "Нет размера журнала: «\(row.label)»")
+    row.tap()
+    let sheet = app.otherElements["ActivityListView"].firstMatch
+    let fileName = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "KinoPub-logs-")).firstMatch
+    XCTAssertTrue(waitUntil(timeout: 10) { sheet.exists || fileName.exists }, "Окно «Поделиться» не открылось")
+    attachScreenshot("export-logs-share", of: app)
+    let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Закрыть", "Close"])).firstMatch
+    if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap() }
+    XCTAssertTrue(waitUntil(timeout: 5) { !sheet.exists && !fileName.exists }, "Окно не закрылось")
+  }
+
   func testPlayerEpisodesPanel() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)

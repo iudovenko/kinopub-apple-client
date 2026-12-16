@@ -76,6 +76,10 @@ class PlayerManager: ObservableObject {
   var failObserver: NSObjectProtocol?
   var selectionObserver: NSObjectProtocol?
   var timeObserverToken: Any?
+  /// «Отправить логи»: what the player did (see `PlayerManager+Journal`).
+  var journalObservers: [NSObjectProtocol] = []
+  var journalObservations: [NSKeyValueObservation] = []
+  var journalTimer: Timer?
   var retryCount = 0
   var currentURL: URL?
   /// Seconds of media the player may download ahead of the playhead, to ride out short backend / network hiccups.
@@ -232,9 +236,13 @@ class PlayerManager: ObservableObject {
     }
     refreshQualities()
     resolveUpNext()
+    startJournal()
   }
 
   deinit {
+    journalObservers.forEach { NotificationCenter.default.removeObserver($0) }
+    journalObservations.forEach { $0.invalidate() }
+    journalTimer?.invalidate()
     if let timeObserverToken { player.removeTimeObserver(timeObserverToken) }
     for observer in [endObserver, stallObserver, failObserver, selectionObserver].compactMap({ $0 }) {
       NotificationCenter.default.removeObserver(observer)
@@ -280,6 +288,7 @@ class PlayerManager: ObservableObject {
         saveCurrentPosition()
       }
     }
+    stopJournal()
     stopped = true
     awaitingFirstPlay = false
     pendingSeek = nil
@@ -557,10 +566,12 @@ class PlayerManager: ObservableObject {
   func recover() {
     guard !stopped else { return }
     guard retryCount < 3, currentURL != nil else {
+      Journal.log("player", "recover gave up, waiting for «Повторить»")
       playbackFailed = true
       return
     }
     retryCount += 1
+    Journal.log("player", "recover attempt \(retryCount) in \(retryCount * 2)s")
     let position = player.currentTime().seconds
     let delay = UInt64(retryCount) * 2_000_000_000
     let generation = itemGeneration

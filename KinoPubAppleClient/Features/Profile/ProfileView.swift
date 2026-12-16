@@ -5,6 +5,7 @@
 //  Created by Kirill Kunst on 22.07.2023.
 //
 import SwiftUI
+import KinoPubLogging
 import KinoPubBackend
 import KinoPubKit
 import KinoPubUI
@@ -17,6 +18,10 @@ struct ProfileView: View {
   @State private var modelHolder: LazyModel<ProfileModel>
   private var model: ProfileModel { modelHolder.value }
   @State private var showLogoutAlert: Bool = false
+  @State private var logExport = LogExportState()
+  @State private var showClearLogs = false
+  /// «3 дня · 1,4 МБ», read when the screen appears.
+  @State private var logsSummary = ""
   /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero.
   @State private var hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count
   @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
@@ -272,6 +277,8 @@ struct ProfileView: View {
         .buttonStyle(.plain)
         SettingsDivider()
 #endif
+        logsRow
+        SettingsDivider()
         // No skeleton: logging out must work even when the profile failed to load.
         Button {
           showLogoutAlert = true
@@ -289,6 +296,52 @@ struct ProfileView: View {
         .foregroundStyle(Color.KinoPub.subtitle)
         .padding(.leading, 6)
     }
+  }
+
+  /// «Отправить логи   3 дня · 1,4 МБ ⇪»: builds the file and opens the share sheet; the long press clears the journal.
+  private var logsRow: some View {
+    Button {
+      logExport.prepare()
+    } label: {
+      HStack {
+        Text("Profile_Row_Logs").foregroundStyle(Color.KinoPub.text)
+        Spacer(minLength: 8)
+        HStack(spacing: 6) {
+          Text(verbatim: logsSummary)
+          if logExport.isPreparing {
+            ProgressView().controlSize(.small)
+          } else {
+            Image(systemName: "square.and.arrow.up")
+              .font(.caption.weight(.semibold))
+              .accessibilityHidden(true)
+          }
+        }
+        .foregroundStyle(Color.KinoPub.subtitle)
+      }
+      .frame(minHeight: 52)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(logExport.isPreparing)
+    .accessibilityIdentifier("profile.exportLogs")
+    .contextMenu {
+      Button(role: .destructive) { showClearLogs = true } label: {
+        Label("Profile_Logs_Clear", systemImage: "trash")
+      }
+      .disabled(Journal.size() == 0)
+    }
+    .logExportPresentation(logExport)
+    .confirmationDialog("Profile_Logs_ClearTitle", isPresented: $showClearLogs, titleVisibility: .visible) {
+      Button("Profile_Logs_ClearConfirm", role: .destructive) {
+        Journal.clear()
+        logsSummary = LogExport.summary()
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Profile_Logs_ClearMessage")
+    }
+    .onAppear { logsSummary = LogExport.summary() }
+    .onChange(of: logExport.file?.id) { logsSummary = LogExport.summary() }
   }
 
   /// "62 days left · until 15 February 2027" (whole days, rounded down).

@@ -34,6 +34,7 @@ struct KinoPubAppleClientApp: App {
 
 #if os(iOS)
   init() {
+    LogExport.startAppJournal()
     // The picked segment is the app's primary selection: white with black text (as in the mockups).
     let segments = UISegmentedControl.appearance()
     segments.selectedSegmentTintColor = .white

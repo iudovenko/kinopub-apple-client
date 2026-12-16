@@ -6,6 +6,7 @@
 import Foundation
 import Observation
 import Network
+import KinoPubLogging
 import Combine
 
 extension Notification.Name {
@@ -45,6 +46,8 @@ final class NetworkMonitor {
     monitor.pathUpdateHandler = { [weak self] path in
       let online = path.status == .satisfied
       NetworkMonitor.isOnUnmeteredNetwork = online && !path.isExpensive
+      let kind = [NWInterface.InterfaceType.wifi, .wiredEthernet, .cellular].first { path.usesInterfaceType($0) }
+      Journal.log("net", "\(path.status) \(kind.map { "\($0)" } ?? "-")\(path.isExpensive ? " expensive" : "")\(path.isConstrained ? " constrained" : "")")
       Task { @MainActor in self?.update(online: online) }
     }
     monitor.start(queue: queue)
