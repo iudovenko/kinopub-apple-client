@@ -127,11 +127,13 @@ struct ProfileView: View {
 
   private var account: some View {
     HStack(spacing: 16) {
-      Image(systemName: "person.fill")
-        .font(.title)
+      // A grey gradient circle with an outlined person, as in the mockup.
+      Image(systemName: "person")
+        .font(.system(size: 30, weight: .regular))
         .foregroundStyle(Color.KinoPub.text)
-        .frame(width: 64, height: 64)
-        .background(Color.white.opacity(0.12), in: Circle())
+        .frame(width: 72, height: 72)
+        .background(LinearGradient(colors: [Color(red: 0.29, green: 0.29, blue: 0.31), Color(red: 0.165, green: 0.165, blue: 0.18)],
+                                   startPoint: .top, endPoint: .bottom), in: Circle())
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) {
         Text(model.userData.username)

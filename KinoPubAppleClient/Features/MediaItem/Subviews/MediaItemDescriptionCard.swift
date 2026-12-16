@@ -36,6 +36,8 @@ struct MediaItemDescriptionCard: View {
   @State private var plotExpanded = false
   
   private var mediaItem: MediaItem { model.mediaItem }
+  /// iPad: 40-pt buttons and 15-pt text, so every action fits one row beside the poster (as in the mockup).
+  private var actionControlSize: ControlSize { layout == .regular ? .regular : .large }
   private var isSkeleton: Bool { !model.itemLoaded }
   /// Loaded, but nothing to play yet (a premiere not on KinoPub): the primary button says so and ↓ is hidden.
   private var hasNoVideo: Bool { !isSkeleton && model.playbackTarget == nil }
@@ -198,7 +200,7 @@ struct MediaItemDescriptionCard: View {
     }
     .buttonStyle(.glass)
     .buttonBorderShape(.circle)
-    .controlSize(.large)
+    .controlSize(actionControlSize)
     .tint(Color.KinoPub.text)
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .accessibilityShowsLargeContentViewer()
@@ -238,7 +240,7 @@ struct MediaItemDescriptionCard: View {
     }
     .buttonStyle(.glassProminent)
     .tint(Color.white)
-    .controlSize(.large)
+    .controlSize(actionControlSize)
     .skeleton(enabled: isSkeleton)
     .accessibilityIdentifier("mediaItem.primary")
     .onScrollVisibilityChange(threshold: 0.2) { onPrimaryVisible($0) }
@@ -265,7 +267,7 @@ struct MediaItemDescriptionCard: View {
     } icon: {
       Image(systemName: "play.fill")
     }
-    .font(.headline)
+    .font(layout == .regular ? .system(size: 15, weight: .semibold) : .headline)
     .foregroundStyle(Color.black)
     .padding(.horizontal, 6)
     .frame(maxWidth: layout == .compact ? .infinity : nil)
@@ -434,7 +436,7 @@ struct MediaItemDescriptionCard: View {
     .menuStyle(.button)
     .buttonStyle(.glass)
     .buttonBorderShape(.capsule)
-    .controlSize(.large)
+    .controlSize(actionControlSize)
     .tint(Color.KinoPub.text)
     .menuActionDismissBehavior(.disabled)
     .disabled(isSkeleton || !(model.bookmarkFoldersLoaded && network.isOnline))

@@ -53,6 +53,8 @@ struct DownloadsView: View {
         }
       }
       .navigationTitle("Downloads")
+      // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
+      .toolbarTitleDisplayMode(.inlineLarge)
       .background(Color.KinoPub.background)
       .toolbar { toolbarContent }
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)

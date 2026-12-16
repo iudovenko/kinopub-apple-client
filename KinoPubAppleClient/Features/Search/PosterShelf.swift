@@ -23,11 +23,14 @@ struct PosterShelf<Route: Hashable>: View {
   var seeAllIdentifier: String?
   /// Leading / trailing inset of the header and the first poster (the title page lines them up with its text).
   var inset: CGFloat = 16
+  /// Posters without names under them (the title page's «Похожее», as in the mockup).
+  var postersOnly = false
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
-       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat = 16,
+       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat = 16, postersOnly: Bool = false,
        route: @escaping (MediaItem) -> Route) {
     self.inset = inset
+    self.postersOnly = postersOnly
     self.seeAll = seeAll
     self.seeAllIdentifier = seeAllIdentifier
     self.title = title
@@ -63,7 +66,7 @@ struct PosterShelf<Route: Hashable>: View {
   }
 
   private func poster(_ item: MediaItem) -> some View {
-    ContentItemView(mediaItem: item)
+    ContentItemView(mediaItem: item, showsTitle: !postersOnly)
       .containerRelativeFrame(.horizontal) { length, _ in
         // As in the mockup: about eight 104 pt posters across an iPad, three on a phone.
         sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 104

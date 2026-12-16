@@ -31,6 +31,16 @@ struct KinoPubAppleClientApp: App {
 #if os(macOS)
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 #endif
+
+#if os(iOS)
+  init() {
+    // The picked segment is the app's primary selection: white with black text (as in the mockups).
+    let segments = UISegmentedControl.appearance()
+    segments.selectedSegmentTintColor = .white
+    segments.setTitleTextAttributes([.foregroundColor: UIColor.black], for: .selected)
+    segments.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .normal)
+  }
+#endif
   
   var body: some Scene {
     WindowGroup {

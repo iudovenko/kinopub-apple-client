@@ -360,31 +360,33 @@ struct ContinueWatchingView: View {
                          startPoint: .top, endPoint: .bottom)
         }
         .overlay(alignment: .bottomLeading) {
-          HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-              Text(title(item))
-                .font(hero ? .system(size: 22, weight: .heavy) : .headline)
-                .foregroundStyle(.white)
-                .lineLimit(1)
+          // The title has the whole width; «Смотреть» sits on the line of where you are, not beside the title.
+          VStack(alignment: .leading, spacing: 3) {
+            Text(title(item))
+              .font(hero ? .system(size: 22, weight: .heavy) : .headline)
+              .foregroundStyle(.white)
+              .lineLimit(1)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .center, spacing: 12) {
               Text(subtitle(item))
                 .font(.system(size: 14))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if hero {
-              // Drawn only: the whole card is the button.
-              HStack(spacing: 7) {
-                Image(systemName: "play.fill").font(.system(size: 12))
-                Text("Continue_Watch")
+                .frame(maxWidth: .infinity, alignment: .leading)
+              if hero {
+                // Drawn only: the whole card is the button.
+                HStack(spacing: 7) {
+                  Image(systemName: "play.fill").font(.system(size: 12))
+                  Text("Continue_Watch")
+                }
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 16)
+                .frame(height: 38)
+                .background(Color.white, in: Capsule())
+                .fixedSize()
+                .accessibilityHidden(true)
               }
-              .font(.system(size: 15, weight: .bold))
-              .foregroundStyle(.black)
-              .padding(.horizontal, 16)
-              .frame(height: 38)
-              .background(Color.white, in: Capsule())
-              .fixedSize()
-              .accessibilityHidden(true)
             }
           }
           .padding(.horizontal, 16)

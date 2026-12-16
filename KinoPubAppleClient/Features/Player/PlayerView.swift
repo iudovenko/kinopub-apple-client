@@ -234,18 +234,21 @@ struct PlayerView: View {
     if showsEpisodes {
       GeometryReader { proxy in
         HStack(spacing: 0) {
-          Color.black.opacity(0.25)
+          Color.clear
             .contentShape(Rectangle())
             .onTapGesture { closeEpisodes(resume: true) }
             .accessibilityHidden(true)
           PlayerEpisodesPanel(manager: playerManager,
                               onClose: { closeEpisodes(resume: false) },
                               onOpenShow: { openShowPage() })
-            .frame(width: min(380, proxy.size.width * 0.9))
+            .frame(width: min(370, proxy.size.width * 0.9))
+            .padding(12)
+            .padding(.top, 20)   // clear of the status bar
             .gesture(DragGesture(minimumDistance: 30).onEnded { value in
               if value.translation.width > 80 { closeEpisodes(resume: true) }
             })
         }
+        .background(Color.black.opacity(0.25))
       }
       .ignoresSafeArea(edges: [.top, .bottom])
       .transition(.move(edge: .trailing).combined(with: .opacity))

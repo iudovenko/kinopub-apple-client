@@ -43,7 +43,7 @@ struct MediaItemInfoCard: View {
           ForEach([runtime, country, genre, quality, subtitles, voice].compactMap { $0 }) { cell($0) }
         }
       } else {
-        Grid(alignment: .topLeading, horizontalSpacing: 20, verticalSpacing: 14) {
+        Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 14) {
           pair(runtime, country)
           if let genre { GridRow { cell(genre).gridCellColumns(2) } }
           pair(quality, subtitles)
@@ -52,7 +52,7 @@ struct MediaItemInfoCard: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(18)
+    .padding(16)
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     .skeleton(enabled: !model.itemLoaded)
     .accessibilityElement(children: .contain)
@@ -78,10 +78,10 @@ struct MediaItemInfoCard: View {
   private func cell(_ fact: Fact) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(fact.key)
-        .font(.caption.weight(.semibold))
+        .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
       Text(verbatim: fact.value)
-        .font(.subheadline)
+        .font(.system(size: 14))
         .foregroundStyle(Color.KinoPub.text)
         .fixedSize(horizontal: false, vertical: true)
     }

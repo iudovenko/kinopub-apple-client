@@ -63,11 +63,10 @@ struct PlayerEpisodesPanel: View {
     .padding(.top, 20)
     .padding(.horizontal, 16)
     .frame(maxHeight: .infinity, alignment: .top)
-    .background(.ultraThinMaterial)
-    .background(Color.black.opacity(0.35))
-    .overlay(alignment: .leading) {
-      Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).ignoresSafeArea()
-    }
+    // A floating glass card with round corners, as in the mockup (not a sheet stuck to the edge).
+    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("player.episodes")

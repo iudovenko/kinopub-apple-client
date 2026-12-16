@@ -147,7 +147,8 @@ struct NewEpisodesShelf: View {
       Color.clear.frame(height: 0)
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
-        ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all")
+        ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
+                    count: visible.count)
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(alignment: .top, spacing: 14) {
             ForEach(visible) { entry in
@@ -170,8 +171,9 @@ struct NewEpisodesShelf: View {
 
   private func card(_ entry: NewEpisodesEntry) -> some View {
     VStack(alignment: .leading, spacing: 6) {
-      ContentItemView(mediaItem: entry.item, showsKind: false)
-        .overlay(alignment: .topTrailing) {
+      // The card's own menu (hide this show / the shelf), not the poster's.
+      ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false)
+        .overlay(alignment: .topLeading) {
           Text("+\(entry.summary.unwatched)")
             .font(.caption.weight(.bold))
             .padding(.horizontal, 8)
@@ -241,7 +243,7 @@ struct NewEpisodesListView: View {
           ForEach(model.entries) { entry in
             NavigationLink(value: AppRoute.details(entry.item)) {
               VStack(alignment: .leading, spacing: 4) {
-                ContentItemView(mediaItem: entry.item)
+                ContentItemView(mediaItem: entry.item, showsMenu: false)
                 Text(NewEpisodesCaption.text(entry))
                   .font(.footnote.weight(.semibold))
                   .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)

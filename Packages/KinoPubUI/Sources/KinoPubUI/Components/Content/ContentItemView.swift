@@ -14,11 +14,17 @@ public struct ContentItemView: View {
   private var mediaItem: MediaItem
   /// «фильм» / «сериал» under the title: on mixed shelves, not in a catalog of one kind.
   private let showsKind: Bool
+  /// Only the poster (the title page's «Похожее»): the name is still read by VoiceOver.
+  private let showsTitle: Bool
+  /// Off where the card has its own long-press menu (a nested menu would win and hide the card's actions).
+  private let showsMenu: Bool
   @Environment(\.watchStatus) private var watchStatus
 
-  public init(mediaItem: MediaItem, showsKind: Bool = true) {
+  public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true) {
     self.mediaItem = mediaItem
     self.showsKind = showsKind
+    self.showsTitle = showsTitle
+    self.showsMenu = showsMenu
   }
 
   private var isSkeleton: Bool { mediaItem.skeleton ?? false }
@@ -27,15 +33,18 @@ public struct ContentItemView: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       poster
-      VStack(alignment: .leading, spacing: 2) {
-        title
-        if showsKind { kind }
+      if showsTitle {
+        VStack(alignment: .leading, spacing: 2) {
+          title
+          if showsKind { kind }
+        }
       }
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+    .modifier(PosterOnlyLabel(title: showsTitle ? nil : mediaItem.title))
     .accessibilityValue(status.flatMap(CardStatusOverlay.accessibilityValue) ?? Text(""))
-    .posterContextMenu(for: mediaItem, isEnabled: !isSkeleton)
+    .posterContextMenu(for: mediaItem, isEnabled: !isSkeleton && showsMenu)
   }
 
   /// Poster fills the grid cell width and keeps the 2:3 cover ratio on every device.
@@ -99,4 +108,12 @@ public struct ContentItemView: View {
   ContentItemView(mediaItem: MediaItem.mock(skeleton: true))
     .frame(width: 160)
     .padding()
+}
+
+/// Gives a poster without its caption the title as its VoiceOver label (a captioned card is read from its text).
+private struct PosterOnlyLabel: ViewModifier {
+  let title: String?
+  func body(content: Content) -> some View {
+    if let title { content.accessibilityLabel(Text(verbatim: title)) } else { content }
+  }
 }

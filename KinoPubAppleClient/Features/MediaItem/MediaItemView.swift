@@ -157,7 +157,8 @@ struct MediaItemView: View {
             .padding(.top, 32)
         }
         if !itemModel.similar.isEmpty {
-          PosterShelf(title: "Reco_Similar_Title", items: itemModel.similar, inset: horizontalInset) { AppRoute.details($0) }
+          PosterShelf(title: "Reco_Similar_Title", items: itemModel.similar, inset: horizontalInset,
+                      postersOnly: true) { AppRoute.details($0) }
             .padding(.top, 28)
         }
       }
@@ -215,7 +216,7 @@ struct MediaItemView: View {
         details
       }
       MediaItemInfoCard(model: itemModel)
-        .frame(width: wide ? 260 : nil)
+        .frame(width: wide ? 284 : nil)
         .frame(maxWidth: wide ? nil : 640, alignment: .leading)
     }
     .padding(.horizontal, horizontalInset)

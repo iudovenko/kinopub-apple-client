@@ -13,6 +13,7 @@ struct MainView: View {
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
   @Environment(NetworkMonitor.self) private var network
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
@@ -74,7 +75,12 @@ struct MainView: View {
         Task { @MainActor in await RecommendationsStore.shared.refresh(content: content) }
       }
       .navigationTitle("Main")
+      // iPad: no title over the feed, «Продолжить» is the first line (as in the mockup). The phone keeps its big title.
+      .toolbarTitleDisplayMode(sizeClass == .regular ? .inline : .automatic)
       .toolbar {
+        if sizeClass == .regular {
+          ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        }
         // «What to watch tonight?»: a pick from the bookmarks.
         ToolbarItem(placement: toolbarItemPlacement) {
           Button { showTonight = true } label: {

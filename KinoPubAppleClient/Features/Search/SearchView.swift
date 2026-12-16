@@ -60,6 +60,8 @@ struct SearchView: View {
       }
       .background(Color.KinoPub.background)
       .navigationTitle("Tab_Discover")
+      // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
+      .toolbarTitleDisplayMode(.inlineLarge)
       .searchable(text: $model.query, isPresented: $searchPresented, prompt: Text("Search_Prompt"))
       .searchSuggestions { suggestions }
       .onSubmit(of: .search) { model.commitQuery() }
@@ -283,13 +285,14 @@ struct SearchView: View {
   private var feed: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 14) {
-        // «Всё»: collections, what is new and popular, the personal picks, then genres. What people watch right
+        // «Всё»: what is new and popular, collections, the personal picks, then genres. What people watch right
         // now («Сейчас смотрят») is on Home. Recent searches show up under the focused search field.
-        CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
                        reloadToken: feedReloadToken)
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
                        reloadToken: feedReloadToken)
+        // After what is new and popular, as in the mockup.
+        CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
         // Personalised; computed once per session (see `RecommendationsStore`).
         RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
         GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
@@ -312,6 +315,12 @@ struct SearchView: View {
     switch model.phase {
     case .failed:
       // A part of the page: segments, filters and the order stay above it.
+      VStack(spacing: 0) {
+        if model.mode != .search {
+          catalogHeader
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+        }
       MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
                        title: model.mode == .search ? "Search_LoadFailed" : "Catalog_LoadFailed",
                        message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
@@ -319,6 +328,7 @@ struct SearchView: View {
                                       identifier: "search.error.retry") { model.restart() },
                        identifier: "search.error")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
     case .loading, .loaded:
       if model.phase == .loaded && model.visible.isEmpty {

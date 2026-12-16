@@ -65,12 +65,8 @@
         }
       }
     },
-    "+%lld" : {
-
-    },
-    "2×" : {
-
-    },
+    "+%lld" : {},
+    "2×" : {},
     "A11y_Filter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1044,7 +1040,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Продолжить просмотр"
+            "value" : "Продолжить"
           }
         }
       }
@@ -1862,7 +1858,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Загружено"
+            "value" : "Скачано"
           }
         }
       }
@@ -4170,7 +4166,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Новые серии ваших сериалов"
+            "value" : "Новые серии"
           }
         }
       }

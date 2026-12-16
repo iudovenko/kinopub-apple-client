@@ -35,15 +35,9 @@ struct RecommendedForYouShelf: View {
         .transition(.opacity)
       } else if !store.shelves.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
-          ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all")
-          Picker("Reco_Main_Title", selection: $kind) {
-            Text("Reco_Kind_All").tag(ContentKind.all)
-            Text("Reco_Kind_Movies").tag(ContentKind.movies)
-            Text("Reco_Kind_Series").tag(ContentKind.series)
-          }
-          .pickerStyle(.segmented)
-          .padding(.horizontal, 16)
-          .accessibilityIdentifier("main.reco.kind")
+          // The kind switch as capsules on the title row, as in the mockup (the picked one white).
+          ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all",
+                      accessory: AnyView(kindCapsules))
           if items.isEmpty {
             Text("Reco_Nothing")
               .font(.subheadline)
@@ -64,6 +58,26 @@ struct RecommendedForYouShelf: View {
     .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
       if isAuthorized { store.retryIfFailed(content: content) }
     }
+  }
+
+  private var kindCapsules: some View {
+    HStack(spacing: 8) {
+      ForEach([(ContentKind.all, LocalizedStringKey("Reco_Kind_All")), (.movies, "Reco_Kind_Movies"),
+               (.series, "Reco_Kind_Series")], id: \.0) { value, title in
+        Button { kind = value } label: {
+          Text(title)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(kind == value ? Color.black : Color.KinoPub.text)
+            .padding(.horizontal, 14)
+            .frame(height: 30)
+            .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(kind == value ? .isSelected : [])
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("main.reco.kind")
   }
 
   private struct TopUpKey: Hashable {

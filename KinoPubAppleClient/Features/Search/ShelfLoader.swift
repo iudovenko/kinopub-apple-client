@@ -154,11 +154,14 @@ struct ShelfHeader: View {
   /// «Все 5 ›» when the full list's size is known.
   var count: Int?
   var inset: CGFloat = 16
+  /// Controls on the right of the title row (the kind switch of the personal picks), before «All ›».
+  var accessory: AnyView?
 
   var body: some View {
     HStack(alignment: .center, spacing: 12) {
       titles
       Spacer(minLength: 0)
+      if let accessory { accessory }
       if let seeAll {
         NavigationLink(value: seeAll) {
           HStack(spacing: 4) {
