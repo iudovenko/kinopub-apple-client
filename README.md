@@ -2,14 +2,7 @@
 
 ![Version](https://img.shields.io/badge/version-1.0-brightgreen) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.2-orange) ![Dependencies](https://img.shields.io/badge/dependencies-0-lightgrey)
 
-> **An actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client):
-> - interface rebuilt for iOS 26 and Liquid Glass;
-> - new player with AirPlay;
-> - offline downloads;
-> - Kinopoisk and IMDb ratings;
-> - copes with a slow server.
->
-> 100+ commits on top of the original, covered by UI and unit tests.
+> **Actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), rebuilt for iOS 26.
 
 An unofficial client for kino.pub, now also known as **kino.watch**. Dark theme, iPad first, iPhone too.
 
