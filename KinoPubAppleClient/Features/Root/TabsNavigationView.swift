@@ -51,6 +51,7 @@ struct TabsNavigationView: View {
     .scrollEdgeEffectStyle(.soft, for: .top)
     // Poster marks (✓, progress, "5 of 10", ↓) for every grid and shelf, from data already on the device.
     .environment(\.titleNavigation, navigationState.titleNavigation)
+    .standardPosterContextActions(contentService: appContext.contentService)
     .environment(\.watchStatus, showWatchStatus ? { WatchStatusStore.shared.status(for: $0) } : { _ in nil })
     .task {
       WatchStatusStore.shared.downloadsDatabase = appContext.downloadedFilesDatabase

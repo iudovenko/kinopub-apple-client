@@ -82,9 +82,6 @@ struct MainView: View {
       .toolbar(sizeClass == .regular ? .hidden : .automatic, for: .navigationBar)
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
-      .standardPosterContextActions(contentService: appContext.contentService) { item in
-        navigationState.mainRoutes.append(.details(item))
-      }
       .handleError(state: $errorHandler.state)
     }
     // Outside the stack, so the pushed «Все» screens get them too: Home's models and its ways to open a title.

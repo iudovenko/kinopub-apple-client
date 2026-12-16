@@ -2,9 +2,10 @@
 //  PosterContextMenu.swift
 //  KinoPubUI
 //
-//  Long-press menu of a poster card: Open, Add to Bookmarks…, Share and any actions a screen adds.
-//  Screens provide the callbacks through the environment (`posterContextActions`), so every `ContentItemView`
-//  below gets the same menu without changing the grids that build the cards.
+//  Long-press menu of a poster card: the shared title actions (`TitleActions`: «Открыть страницу», «Выбрать
+//  серию»), then «В закладки…», «Поделиться» and any entries a screen adds. Screens provide the callbacks through
+//  the environment (`posterContextActions`), so every `ContentItemView` below gets the same menu without changing
+//  the grids that build the cards. Opening a title needs nothing from the screen: it is the root's `titleNavigation`.
 //
 
 import SwiftUI
@@ -26,18 +27,19 @@ public struct PosterContextAction: Identifiable {
     self.role = role
     self.handler = handler
   }
+
+  var titleAction: TitleAction {
+    .custom(id, title, systemImage, role: role, handler)
+  }
 }
 
-/// Callbacks of the poster menu. A `nil` callback hides its entry; Share is always available.
+/// Callbacks of the poster menu. A `nil` callback hides its entry.
 public struct PosterContextActions {
-  public var open: ((MediaItem) -> Void)?
   public var addToBookmarks: ((MediaItem) -> Void)?
   public var additional: ((MediaItem) -> [PosterContextAction])?
 
-  public init(open: ((MediaItem) -> Void)? = nil,
-              addToBookmarks: ((MediaItem) -> Void)? = nil,
+  public init(addToBookmarks: ((MediaItem) -> Void)? = nil,
               additional: ((MediaItem) -> [PosterContextAction])? = nil) {
-    self.open = open
     self.addToBookmarks = addToBookmarks
     self.additional = additional
   }
@@ -46,26 +48,25 @@ public struct PosterContextActions {
   public static func shareURL(forItemID id: Int) -> URL {
     URL(string: "https://kino.pub/item/view/\(id)")!
   }
-}
 
-private struct PosterContextActionsKey: EnvironmentKey {
-  static let defaultValue = PosterContextActions()
+  /// The whole menu of a poster.
+  public func menu(for item: MediaItem) -> TitleMenu {
+    TitleMenu(subject: TitleSubject(item), idPrefix: "poster",
+              addToBookmarks: addToBookmarks.map { add in { add(item) } },
+              shareURL: Self.shareURL(forItemID: item.id),
+              extras: (additional?(item) ?? []).map(\.titleAction))
+  }
 }
 
 public extension EnvironmentValues {
-  var posterContextActions: PosterContextActions {
-    get { self[PosterContextActionsKey.self] }
-    set { self[PosterContextActionsKey.self] = newValue }
-  }
+  @Entry var posterContextActions = PosterContextActions()
 }
 
 public extension View {
   /// Installs the poster menu callbacks for every poster card below this view.
-  func posterContextActions(open: ((MediaItem) -> Void)? = nil,
-                            addToBookmarks: ((MediaItem) -> Void)? = nil,
+  func posterContextActions(addToBookmarks: ((MediaItem) -> Void)? = nil,
                             additional: ((MediaItem) -> [PosterContextAction])? = nil) -> some View {
-    environment(\.posterContextActions, PosterContextActions(open: open, addToBookmarks: addToBookmarks,
-                                                             additional: additional))
+    environment(\.posterContextActions, PosterContextActions(addToBookmarks: addToBookmarks, additional: additional))
   }
 
   /// Attaches the poster menu for `item` (disabled for skeleton placeholders).
@@ -80,36 +81,6 @@ private struct PosterContextMenuModifier: ViewModifier {
   @Environment(\.posterContextActions) private var actions
 
   func body(content: Content) -> some View {
-    if isEnabled {
-      content.contextMenu { menu }
-    } else {
-      content
-    }
-  }
-
-  @ViewBuilder
-  private var menu: some View {
-    if let open = actions.open {
-      Button { open(item) } label: {
-        Label("Poster_Open", systemImage: "arrow.up.right.square")
-      }
-    }
-    if let addToBookmarks = actions.addToBookmarks {
-      Button { addToBookmarks(item) } label: {
-        Label("Poster_AddToBookmarks", systemImage: "bookmark")
-      }
-    }
-    ShareLink(item: PosterContextActions.shareURL(forItemID: item.id),
-              subject: Text(verbatim: item.localizedTitle)) {
-      Label("MediaItem_Share", systemImage: "square.and.arrow.up")
-    }
-    if let extra = actions.additional?(item), !extra.isEmpty {
-      Divider()
-      ForEach(extra) { action in
-        Button(role: action.role, action: action.handler) {
-          Label(action.title, systemImage: action.systemImage)
-        }
-      }
-    }
+    content.titleActions(actions.menu(for: item), isEnabled: isEnabled)
   }
 }

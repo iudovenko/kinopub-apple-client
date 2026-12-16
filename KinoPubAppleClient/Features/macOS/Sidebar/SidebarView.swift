@@ -34,6 +34,7 @@ struct SidebarView: View {
       .frame(width: 600, height: 600)
     })
     .environment(\.titleNavigation, navigationState.titleNavigation)
+    .standardPosterContextActions(contentService: appContext.contentService)
     .environment(navigationState)
     .environment(errorHandler)
     .task {

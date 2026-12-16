@@ -18,6 +18,8 @@ public struct TitleSubject: Hashable {
   public let title: String
   /// Something of it was watched (Continue): «Выбрать другую серию» instead of «Выбрать серию».
   public var isStarted: Bool
+  /// The loaded title when the card has it (posters): its page opens at once instead of loading by id.
+  public var item: MediaItem?
 
   public init(id: Int, isSeries: Bool, title: String, isStarted: Bool = false) {
     self.id = id
@@ -28,6 +30,7 @@ public struct TitleSubject: Hashable {
 
   public init(_ item: MediaItem) {
     self.init(id: item.id, isSeries: Self.isSeries(type: item.type), title: item.localizedTitle)
+    self.item = item
   }
 
   /// By type, not `MediaItem.isSeries` (that one is true for catalog items that carry no seasons at all).

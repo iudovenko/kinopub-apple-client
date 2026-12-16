@@ -270,9 +270,7 @@ struct DownloadsView: View {
     .swipeActions(edge: .trailing) {
       deleteButton { confirmDelete(fileInfo) }
     }
-    .contextMenu {
-      deleteButton { confirmDelete(fileInfo) }
-    }
+    .titleActions(menu(fileInfo))
   }
 
   private func showGroup(_ group: DownloadShowGroup<DownloadMeta>) -> some View {
@@ -287,18 +285,12 @@ struct DownloadsView: View {
         .swipeActions(edge: .trailing) {
           deleteButton { confirmDelete(fileInfo) }
         }
-        .contextMenu {
-          deleteButton { confirmDelete(fileInfo) }
-        }
+        .titleActions(menu(fileInfo))
       }
     } label: {
       DownloadedShowRow(group: group)
         .accessibilityIdentifier("downloads.show")
-        .contextMenu {
-          Button(role: .destructive) { confirmDelete(group) } label: {
-            Label("Downloads_DeleteAllEpisodes", systemImage: "trash")
-          }
-        }
+        .titleActions(menu(group))
     }
     .tag(group.id)
     .swipeActions(edge: .trailing) {
@@ -323,7 +315,7 @@ struct DownloadsView: View {
       }
       .buttonStyle(.plain)
       .accessibilityIdentifier("downloads.single")
-      .contextMenu { deleteButton { confirmDelete(fileInfo) } }
+      .titleActions(menu(fileInfo))
       .frame(maxWidth: .infinity)
     case .show(let group):
       let expanded = expandedShows.contains(group.groupID)
@@ -346,11 +338,7 @@ struct DownloadsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("downloads.show")
-        .contextMenu {
-          Button(role: .destructive) { confirmDelete(group) } label: {
-            Label("Downloads_DeleteAllEpisodes", systemImage: "trash")
-          }
-        }
+        .titleActions(menu(group))
         if expanded {
           ForEach(group.episodes, id: \.localFilename) { fileInfo in
             Divider().overlay(Color.white.opacity(0.06))
@@ -362,13 +350,27 @@ struct DownloadsView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("downloads.episode")
-            .contextMenu { deleteButton { confirmDelete(fileInfo) } }
+            .titleActions(menu(fileInfo))
           }
         }
       }
       .modifier(DownloadCard())
       .frame(maxWidth: .infinity)
     }
+  }
+
+  /// The shared title actions (the page of the film or show) plus «Удалить».
+  private func menu(_ fileInfo: DownloadedFileInfo<DownloadMeta>) -> TitleMenu {
+    let meta = fileInfo.metadata
+    return TitleMenu(subject: TitleSubject(id: meta.groupID, isSeries: meta.episodeNumber != nil, title: meta.groupTitle),
+                     idPrefix: "downloads",
+                     extras: [.custom("delete", "Downloads_Delete", "trash", role: .destructive) { confirmDelete(fileInfo) }])
+  }
+
+  private func menu(_ group: DownloadShowGroup<DownloadMeta>) -> TitleMenu {
+    TitleMenu(subject: TitleSubject(id: group.groupID, isSeries: true, title: group.title),
+              idPrefix: "downloads",
+              extras: [.custom("deleteAll", "Downloads_DeleteAllEpisodes", "trash", role: .destructive) { confirmDelete(group) }])
   }
 
   private func deleteButton(_ action: @escaping () -> Void) -> some View {

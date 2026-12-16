@@ -98,10 +98,10 @@ struct SearchView: View {
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       // Remember the query once a result is actually opened (keeps the link's own tap highlight intact).
       .onChange(of: routes.wrappedValue) { _, routes in
-        if case .details = routes.last { model.commitQuery() }
-      }
-      .standardPosterContextActions(contentService: appContext.contentService) { item in
-        open(.details(item))
+        switch routes.last {
+        case .details, .detailsById: model.commitQuery()
+        default: break
+        }
       }
       // The search tab opens with the field focused.
       .onAppear { if role == .search, !model.isSearching { searchPresented = true } }
@@ -399,6 +399,7 @@ struct SearchView: View {
             SearchResultRow(item: item)
           }
           .accessibilityIdentifier("search.result")
+          .posterContextMenu(for: item, isEnabled: !(item.skeleton ?? false))
           .listRowBackground(Color.clear)
           .onAppear { model.loadMore(after: item) }
         }

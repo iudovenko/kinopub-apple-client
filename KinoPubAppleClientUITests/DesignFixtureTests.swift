@@ -602,6 +602,69 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 
+  /// «Скачанное»: a downloaded show and film have the shared title menu before «Удалить». Delete is never tapped.
+  func testDownloadsLongPressOffersOpenPage() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    openTab("Загрузки", in: app)
+    let show = element("downloads.show", in: app)
+    XCTAssertTrue(show.waitForExistence(timeout: uiTimeout), "Нет скачанного сериала")
+    show.press(forDuration: 1.2)
+    let open = element("downloads.openPage", in: app)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню сериала нет «Открыть страницу»")
+    XCTAssertTrue(element("downloads.chooseEpisode", in: app).exists, "В меню сериала нет «Выбрать серию»")
+    XCTAssertTrue(element("downloads.deleteAll", in: app).exists, "В меню сериала нет «Удалить все серии»")
+    tapNeutralArea(in: app)
+    XCTAssertTrue(waitUntil(timeout: 5) { !open.exists }, "Меню сериала не закрылось")
+
+    // A film in the first column (on the iPad two cards share a row).
+    let singles = app.descendants(matching: .any).matching(identifier: "downloads.single")
+    guard singles.firstMatch.waitForExistence(timeout: uiTimeout) else { return }
+    let single = singles.allElementsBoundByIndex.min { $0.frame.minX < $1.frame.minX } ?? singles.firstMatch
+    single.press(forDuration: 1.2)
+    XCTAssertTrue(element("downloads.delete", in: app).waitForExistence(timeout: uiTimeout), "В меню фильма нет «Удалить»")
+    XCTAssertTrue(open.exists, "В меню фильма нет «Открыть страницу»")
+    XCTAssertFalse(element("downloads.chooseEpisode", in: app).exists, "У фильма есть «Выбрать серию»")
+    open.tap()
+    XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: networkTimeout) ||
+                  app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 2),
+                  "«Открыть страницу» из «Скачанного» не открыл страницу")
+  }
+
+  /// «Закладки»: a poster's long press has «Открыть страницу» and it opens the page in the Library's stack.
+  func testBookmarksPosterLongPressOffersOpenPage() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    openTab("Закладки", in: app)
+    let poster = element("bookmarks.poster", in: app)
+    guard poster.waitForExistence(timeout: uiTimeout) else { throw XCTSkip("В снимке нет закладок") }
+    poster.press(forDuration: 1.2)
+    let open = element("poster.openPage", in: app)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню закладки нет «Открыть страницу»")
+    open.tap()
+    XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: networkTimeout),
+                  "«Открыть страницу» из закладок не открыл страницу")
+  }
+
+  /// A poster on a pushed screen (Recommendations › «Все») still has «Открыть страницу» on the long press.
+  func testPushedScreenPosterHasOpenPage() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let all = element("main.reco.all", in: app)
+    var swipes = 0
+    while !all.exists && swipes < 6 { app.swipeUp(); swipes += 1 }
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›» у «Вам может понравиться»")
+    all.tap()
+    let card = element("recoList.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "В списке нет карточек")
+    card.press(forDuration: 1.2)
+    let open = element("poster.openPage", in: app)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "У постера на вложенном экране нет «Открыть страницу»")
+    open.tap()
+    XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: networkTimeout),
+                  "«Открыть страницу» не открыл страницу")
+  }
+
   /// «Новые серии»: the shelf card and the «Все» row have the shared title menu, with the shelf's own entries after it.
   func testNewEpisodesMenusOfferOpenPageAndChooseEpisode() throws {
     let app = launchApp(seeded)

@@ -82,9 +82,7 @@ struct BookmarksView: View {
       .padding(.vertical, 8)
     }
     .standardPosterContextActions(contentService: appContext.contentService,
-                                  onBookmarksChanged: { Task { await catalog.refreshAfterBookmarkChange() } }) { item in
-      navigationState.bookmarksRoutes.append(.details(item))
-    }
+                                  onBookmarksChanged: { Task { await catalog.refreshAfterBookmarkChange() } })
   }
 
   @ViewBuilder

@@ -433,12 +433,12 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     let poster = try firstCatalogPoster(in: app)
 
     let share = app.buttons["Поделиться"].firstMatch
-    let open = app.buttons["Открыть"].firstMatch
+    let open = element("poster.openPage", in: app)
     let addToBookmarks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'В закладки'")).firstMatch
 
     poster.press(forDuration: 1.2)
     XCTAssertTrue(share.waitForExistence(timeout: uiTimeout), "Контекстное меню постера не открылось (нет «Поделиться»)")
-    XCTAssertTrue(open.exists, "В меню постера нет «Открыть»")
+    XCTAssertTrue(open.exists, "В меню постера нет «Открыть страницу»")
     XCTAssertTrue(addToBookmarks.exists, "В меню постера нет «В закладки…»")
 
     // Dismiss without choosing anything.
