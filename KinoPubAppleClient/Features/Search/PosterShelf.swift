@@ -68,9 +68,14 @@ struct PosterShelf<Route: Hashable>: View {
 
   private func poster(_ item: MediaItem) -> some View {
     ContentItemView(mediaItem: item, showsTitle: !postersOnly)
-      .containerRelativeFrame(.horizontal) { length, _ in
-        // As in the mockup: about eight 104 pt posters across an iPad, three on a phone.
-        sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 104
-      }
+      .containerRelativeFrame(.horizontal) { length, _ in PosterShelfWidth.width(length, sizeClass) }
+  }
+}
+
+/// How wide a shelf poster is: 132 pt on an iPad (seven and a peek in landscape, five and a peek in portrait, room
+/// for «КП 8,0  IMDb 8,7» on one line, as in the ratings mockup), about three across a phone.
+enum PosterShelfWidth {
+  static func width(_ length: CGFloat, _ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+    sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 132
   }
 }

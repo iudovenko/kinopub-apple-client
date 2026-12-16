@@ -7420,6 +7420,23 @@
         }
       }
     },
+    "Rating_KP_Spoken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kinopoisk"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кинопоиск"
+          }
+        }
+      }
+    },
     "Reco_Because %@": {
       "extractionState": "manual",
       "localizations": {

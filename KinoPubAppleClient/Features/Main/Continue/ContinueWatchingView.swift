@@ -17,8 +17,15 @@ struct ContinueItem: Identifiable, Hashable, Codable {
   var isNext: Bool = false
   /// 0...1 for movies / the current episode, when known.
   var progress: Double?
+  /// Kinopoisk / IMDb from the title's details (the history row may not carry them); kept in the snapshot.
+  var ratings: TitleRatings?
 
   var id: Int { entry.item.id }
+
+  /// The scores to show: from the details, else from the history row; nothing if neither has them.
+  var displayRatings: TitleRatings {
+    ratings ?? TitleRatings(kinopoisk: entry.item.kinopoiskRating, imdb: entry.item.imdbRating)
+  }
 
   /// "S2 · E5" / "С2 · Э5".
   var episodeLabel: String? { episode.map { EpisodeLabel.short(season: $0.season, episode: $0.episode) } }
@@ -116,6 +123,21 @@ final class ContinueWatchingModel {
     }
   }
 
+  /// Copies the scores of titles whose details are loaded (the first cards are prefetched) onto the cards; no
+  /// extra requests.
+  private func applyRatings() {
+    func apply(_ list: inout [ContinueItem]) {
+      for index in list.indices where list[index].ratings == nil {
+        if let item = ContinueDetailsCache.shared.item(for: list[index].id) {
+          let ratings = TitleRatings(item)
+          if !ratings.isEmpty { list[index].ratings = ratings }
+        }
+      }
+    }
+    apply(&items)
+    apply(&allEntries)
+  }
+
   /// Runs `open` while marking the card busy; a second tap during that time does nothing.
   func opening(_ item: ContinueItem, _ open: (ContinueItem) async -> Void) async {
     guard openingId == nil else { return }
@@ -182,7 +204,10 @@ final class ContinueWatchingModel {
     // card finds them ready.
     let firstCards = Array(items)
     prefetchTask?.cancel()
-    prefetchTask = Task { await ContinueDetailsCache.shared.prefetch(firstCards, content: content) }
+    prefetchTask = Task { [weak self] in
+      await ContinueDetailsCache.shared.prefetch(firstCards, content: content)
+      self?.applyRatings()
+    }
 
     // Series: if the last episode is finished, offer the next one. Only episodes that may be finished need the
     // (slow) watch mark request; the history row already says where the others stand. Three at a time.
@@ -208,6 +233,7 @@ final class ContinueWatchingModel {
     if Task.isCancelled { return }
     await RequestPriority.runInBackground { await mergeSecondPage(firstPage: history, content: content, actions: actions) }
     if !Task.isCancelled {
+      applyRatings()
       snapshot.save(items, accountKey: RecoAccountEpoch.current())
       NotificationCenter.default.post(name: .watchStatusSourcesChanged, object: nil)
     }
@@ -368,10 +394,12 @@ struct ContinueWatchingView: View {
           .frame(width: hero)
       }
       if !others.isEmpty {
+        // One set of scores for every small card (the tightest one decides), so no card looks as if it lost them.
+        let scores = ContinueItem.scoresThatFit(others, width: cell - 24, fontSize: 12, spacing: 8)
         LazyVGrid(columns: [GridItem(.fixed(cell), spacing: spacing), GridItem(.fixed(cell), spacing: spacing)],
                   alignment: .leading, spacing: spacing) {
           ForEach(others) { item in
-            card(item, compactCaption: true)
+            card(item, compactCaption: true, maxScores: scores)
           }
         }
       }
@@ -407,7 +435,8 @@ struct ContinueWatchingView: View {
 
   /// The frame fills the card; the title and where you are sit on a dark scrim at the bottom, the progress line runs
   /// along the bottom edge. Tap plays; «…» (and a long press) offers another episode or hiding the card.
-  private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false, fullCaption: Bool = false) -> some View {
+  private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false, fullCaption: Bool = false,
+                    maxScores: Int = 2) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
       Color(uiColor: .secondarySystemFill)
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
@@ -422,38 +451,27 @@ struct ContinueWatchingView: View {
         }
         .overlay(alignment: .bottom) {
           // Keeps the caption readable over bright frames.
-          LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: .black.opacity(0.75), location: 0.85),
-                                 .init(color: .black.opacity(0.85), location: 1)],
+          // The big card's scrim starts higher: in portrait the scores sit beside the title, over the artwork.
+          LinearGradient(stops: [.init(color: .clear, location: hero ? 0.4 : 0.5),
+                                 .init(color: .black.opacity(0.75), location: hero ? 0.78 : 0.85),
+                                 .init(color: .black.opacity(0.86), location: 1)],
                          startPoint: .top, endPoint: .bottom)
         }
         .overlay(alignment: .bottomLeading) {
           // The title has the whole width; «Смотреть» sits on the line of where you are, not beside the title.
-          VStack(alignment: .leading, spacing: 3) {
-            Text(title(item))
-              .font(hero ? .system(size: 22, weight: .heavy) : (compactCaption ? .system(size: 15, weight: .bold) : .headline))
-              .foregroundStyle(.white)
-              .lineLimit(1)
-              .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(alignment: .center, spacing: 12) {
-              Text(subtitle(item, spoken: fullCaption))
-              .lineLimit(1)
-              .font(.system(size: compactCaption ? 12 : 14))
-              .foregroundStyle(.white.opacity(0.85))
-              .frame(maxWidth: .infinity, alignment: .leading)
-              if hero {
-                // Drawn only: the whole card is the button.
-                HStack(spacing: 7) {
-                  Image(systemName: "play.fill").font(.system(size: 12))
-                  Text("Continue_Watch")
-                }
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(.black)
-                .padding(.horizontal, screenInset)
-                .frame(height: 38)
-                .background(Color.white, in: Capsule())
-                .fixedSize()
-                .accessibilityHidden(true)
+          Group {
+            if hero {
+              // The big card: where you are and the scores on one line; when they do not fit beside «Смотреть»
+              // (portrait), the scores move up beside the title, where there is room.
+              ViewThatFits(in: .horizontal) {
+                if fullCaption { captionBlock(item, hero: true, compactCaption: compactCaption, caption: subtitle(item, spoken: true), scores: .belowFixed) }
+                captionBlock(item, hero: true, compactCaption: compactCaption, caption: subtitle(item), scores: .belowFixed)
+                captionBlock(item, hero: true, compactCaption: compactCaption, caption: subtitle(item), scores: .besideTitle)
+                captionBlock(item, hero: true, compactCaption: compactCaption, caption: subtitle(item), scores: .none)
               }
+            } else {
+              captionBlock(item, hero: false, compactCaption: compactCaption, caption: nil,
+                           scores: .below(full: fullCaption, maxScores: maxScores))
             }
           }
           .padding(.horizontal, compactCaption ? 12 : screenInset)
@@ -477,7 +495,9 @@ struct ContinueWatchingView: View {
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
     .buttonStyle(.plain)
-    .modifier(ContinueCardAccessibility(label: "\(title(item)), \(subtitle(item, spoken: true))", progress: item.progress,
+    .modifier(ContinueCardAccessibility(label: [title(item), subtitle(item, spoken: true), item.displayRatings.spokenText()]
+                                          .compactMap { $0 }.joined(separator: ", "),
+                                        progress: item.progress,
                                         menu: item.titleMenu(hide: { model.hide(item) })))
     // Outside the card's button, so a tap on it opens the menu instead of playing.
     .overlay(alignment: .topTrailing) {
@@ -504,6 +524,109 @@ struct ContinueWatchingView: View {
 
   private func title(_ item: ContinueItem) -> String { item.displayTitle }
   private func subtitle(_ item: ContinueItem, spoken: Bool = false) -> String { item.caption(spoken: spoken) }
+
+  private enum ScoresPlace {
+    /// On the caption line, the caption whole (the big card tries this first).
+    case belowFixed
+    /// Beside the title (the big card in portrait).
+    case besideTitle
+    /// The small cards: `ContinueCaptionLine` picks what fits.
+    case below(full: Bool, maxScores: Int)
+    case none
+  }
+
+  /// Title over «where you are» (and «Смотреть» on the big card), with the scores where `scores` says.
+  private func captionBlock(_ item: ContinueItem, hero: Bool, compactCaption: Bool, caption: String?,
+                            scores: ScoresPlace) -> some View {
+    let size: CGFloat = compactCaption ? 12 : 14
+    let ratings = item.displayRatings
+    let fixed: Bool = { if case .belowFixed = scores { return true }; if case .besideTitle = scores { return true }; return false }()
+    return VStack(alignment: .leading, spacing: 3) {
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text(title(item))
+          .font(hero ? .system(size: 22, weight: .heavy) : (compactCaption ? .system(size: 15, weight: .bold) : .headline))
+          .foregroundStyle(.white)
+          .lineLimit(1)
+          .fixedSize(horizontal: fixed, vertical: false)
+        if case .besideTitle = scores, !ratings.isEmpty {
+          // Over the artwork: a size up and the title's shadow, so «КП» does not sink into a bright frame.
+          TitleRatingsView(ratings, style: .caption, size: size + 1)
+            .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      HStack(alignment: .center, spacing: 12) {
+        Group {
+          switch scores {
+          case .below(let full, let maxScores):
+            ContinueCaptionLine(full: full ? subtitle(item, spoken: true) : nil, short: subtitle(item),
+                                ratings: ratings, size: size, spacing: compactCaption ? 8 : 10, maxScores: maxScores)
+          case .belowFixed:
+            HStack(spacing: 10) {
+              ContinueCaptionLine.caption(caption ?? "", size: size).fixedSize(horizontal: true, vertical: false)
+              if !ratings.isEmpty { TitleRatingsView(ratings, style: .caption, size: size) }
+            }
+          case .besideTitle:
+            ContinueCaptionLine.caption(caption ?? "", size: size).fixedSize(horizontal: true, vertical: false)
+          case .none:
+            ContinueCaptionLine.caption(caption ?? "", size: size)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if hero {
+          // Drawn only: the whole card is the button.
+          HStack(spacing: 7) {
+            Image(systemName: "play.fill").font(.system(size: 12))
+            Text("Continue_Watch")
+          }
+          .font(.system(size: 15, weight: .bold))
+          .foregroundStyle(.black)
+          .padding(.horizontal, screenInset)
+          .frame(height: 38)
+          .background(Color.white, in: Capsule())
+          .fixedSize()
+          .accessibilityHidden(true)
+        }
+      }
+    }
+  }
+}
+
+/// «Сезон 2, серия 4 · осталось 24 мин   КП 8,0  IMDb 8,7» on a card: the first that fits of the full caption with
+/// the scores, the short one with the scores, the short one with Kinopoisk only, the short one cut. Where you are
+/// is never cut for a score.
+private struct ContinueCaptionLine: View {
+  let full: String?
+  let short: String
+  let ratings: TitleRatings
+  let size: CGFloat
+  let spacing: CGFloat
+  /// 2: both scores, 1: Kinopoisk (else IMDb) only, 0: none; the same for every card of a grid.
+  var maxScores: Int = 2
+
+  var body: some View {
+    let shown = maxScores >= 2 ? ratings : (maxScores == 1 ? ratings.primaryOnly ?? ratings : TitleRatings(kinopoisk: nil, imdb: nil))
+    ViewThatFits(in: .horizontal) {
+      if let full { line(full, shown) }
+      line(short, shown)
+      if shown.scores.count > 1, let primary = shown.primaryOnly { line(short, primary) }
+      Self.caption(short, size: size)
+    }
+  }
+
+  static func caption(_ text: String, size: CGFloat) -> some View {
+    Text(verbatim: text)
+      .lineLimit(1)
+      .font(.system(size: size))
+      .foregroundStyle(.white.opacity(0.85))
+  }
+
+  private func line(_ text: String, _ ratings: TitleRatings) -> some View {
+    HStack(spacing: spacing) {
+      Self.caption(text, size: size).fixedSize(horizontal: true, vertical: false)
+      if !ratings.isEmpty { TitleRatingsView(ratings, style: .caption, size: size) }
+    }
+  }
 }
 
 /// What VoiceOver and the tests see on every «Продолжить» entry (big card, row or phone card): one element named
@@ -584,10 +707,37 @@ extension ContinueItem {
   var displayTitle: String { (entry.item.title ?? "").components(separatedBy: " / ")[0] }
 
   /// Whether every item's spelled-out caption fits in `width` at this font: lists and strips pick one form for all.
+  /// How many scores every small card can carry beside its (short) caption: 2, 1 (Kinopoisk) or 0. Cards without
+  /// scores do not count.
+  static func scoresThatFit(_ items: [ContinueItem], width: CGFloat, fontSize: CGFloat, spacing: CGFloat) -> Int {
+    guard width > 0 else { return 0 }
+    let font = UIFont.systemFont(ofSize: fontSize)
+    let scoreFont = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
+    func scoresWidth(_ ratings: TitleRatings) -> CGFloat {
+      let text = ratings.scores.map { "\($0.source.shortName) \(TitleRatings.format($0.value))" }.joined(separator: "  ")
+      return (text as NSString).size(withAttributes: [.font: scoreFont]).width + spacing
+    }
+    var level = 2
+    for item in items where !item.displayRatings.isEmpty {
+      let caption = (item.caption(spoken: false) as NSString).size(withAttributes: [.font: font]).width
+      let ratings = item.displayRatings
+      if level == 2, ratings.scores.count > 1, caption + scoresWidth(ratings) > width { level = 1 }
+      if level >= 1, let primary = ratings.primaryOnly, caption + scoresWidth(primary) > width { level = 0 }
+    }
+    return level
+  }
+
+  /// The scores at the end of the line take their room first.
   static func fullCaptionsFit(_ items: [ContinueItem], width: CGFloat, fontSize: CGFloat) -> Bool {
     guard width > 0 else { return false }
     let font = UIFont.systemFont(ofSize: fontSize)
-    return items.allSatisfy { ($0.caption(spoken: true) as NSString).size(withAttributes: [.font: font]).width <= width }
+    let scoreFont = UIFont.systemFont(ofSize: fontSize, weight: .semibold)
+    return items.allSatisfy { item in
+      let scores = item.displayRatings.scores
+        .map { "\($0.source.shortName) \(TitleRatings.format($0.value))" }.joined(separator: "  ")
+      let scoresWidth = scores.isEmpty ? 0 : (scores as NSString).size(withAttributes: [.font: scoreFont]).width + 10
+      return (item.caption(spoken: true) as NSString).size(withAttributes: [.font: font]).width <= width - scoresWidth
+    }
   }
 
   /// «С4 · Э3 · осталось 9 мин», «Далее: С4 · Э8», «Фильм · осталось 2 ч 50 мин»; `spoken`: «Сезон 4, серия 3 · …»,

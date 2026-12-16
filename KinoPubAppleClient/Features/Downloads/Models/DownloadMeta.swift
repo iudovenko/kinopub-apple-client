@@ -8,6 +8,7 @@
 import Foundation
 import KinoPubBackend
 import KinoPubKit
+import KinoPubUI
 
 /// Stored with every download (downloadedFiles.plist and Downloads/<id>/manifest.json). New fields must be
 /// optional: entries written by older versions do not have them.
@@ -23,6 +24,9 @@ public struct DownloadMeta: PlayableItem, Codable, Equatable {
   public var showTitle: String?
   /// Name of the episode as given by the catalog (`nil` when unknown or empty).
   public var episodeTitle: String?
+  /// The title's scores when it was downloaded, so the Downloads rows show them offline (`nil` in older entries).
+  public var kinopoiskRating: Double? = nil
+  public var imdbRating: Double? = nil
 }
 
 extension DownloadMeta {
@@ -52,8 +56,12 @@ extension DownloadMeta {
                         imageUrl: item.mediaItem.posters.small,
                         metadata: item.watchingMetadata,
                         showTitle: isSeries ? item.mediaItem.localizedTitle : nil,
-                        episodeTitle: episodeTitle)
+                        episodeTitle: episodeTitle,
+                        kinopoiskRating: item.mediaItem.kinopoiskRating,
+                        imdbRating: item.mediaItem.imdbRating)
   }
+
+  var ratings: TitleRatings { TitleRatings(kinopoisk: kinopoiskRating, imdb: imdbRating) }
 
   /// "Episode 6 · Rock Show" or "S1 · E6 · Rock Show" (with the season when the number alone is ambiguous or
   /// the episode has no name); `nil` for a movie. `spoken`: "Season 1, episode 6" for VoiceOver.

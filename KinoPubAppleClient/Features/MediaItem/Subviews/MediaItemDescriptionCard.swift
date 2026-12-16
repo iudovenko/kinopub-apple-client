@@ -77,7 +77,7 @@ struct MediaItemDescriptionCard: View {
 
   // MARK: - Meta line
 
-  /// "2019 · 2 сезона [4K] IMDb 8,7 КП 8,0"; the ratings wrap under it when narrow.
+  /// "2019 · 2 сезона [4K] КП 8,0  IMDb 8,7"; the ratings wrap under it when narrow.
   var metaLine: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 10) {
@@ -117,24 +117,16 @@ struct MediaItemDescriptionCard: View {
     }
   }
 
-  /// "IMDb 8,7  КП 8,0" as text, the scores bold.
+  /// «КП 8,0  IMDb 8,7» after the quality badge: the cards' text style, Kinopoisk first.
   @ViewBuilder
   private var ratings: some View {
-    let imdb = mediaItem.imdbRating ?? 0, kp = mediaItem.kinopoiskRating ?? 0
-    if imdb > 0 || kp > 0 {
-      HStack(spacing: 10) {
-        if imdb > 0 { rating("IMDb", imdb) }
-        if kp > 0 { rating(String(localized: "Rating_KP_Short"), kp) }
-      }
-      .fixedSize()
-      .accessibilityElement(children: .combine)
+    let ratings = TitleRatings(mediaItem)
+    if !ratings.isEmpty {
+      TitleRatingsView(ratings, style: .inline, size: 15)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: ratings.spokenText() ?? ""))
+        .accessibilityIdentifier("title.ratings")
     }
-  }
-
-  private func rating(_ name: String, _ score: Double) -> some View {
-    (Text(verbatim: name + " ").font(.subheadline.weight(.semibold))
-     + Text(score.formatted(.number.precision(.fractionLength(1)))).font(.subheadline.weight(.heavy)))
-      .foregroundStyle(Color.KinoPub.text)
   }
 
   var metaText: String {

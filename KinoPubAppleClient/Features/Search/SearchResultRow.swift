@@ -29,11 +29,16 @@ struct SearchResultRow: View {
           .font(.headline)
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
+        // «Original, 2019   КП 8,0  IMDb 8,7»: the scores end the line (the mockup's variant (а)).
+        let ratings = isSkeleton ? nil : TitleRatings(item)
         if let original = originalLine {
           Text(original)
             .font(.subheadline)
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(1)
+            .trailingRatings(ratings, style: .inline, size: 13)
+        } else if let ratings, !ratings.isEmpty {
+          TitleRatingsView(ratings, style: .inline, size: 13)
         }
         if let details = detailsLine {
           Text(details)
@@ -41,16 +46,13 @@ struct SearchResultRow: View {
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(2)
         }
-        if !isSkeleton {
-          ContentItemRatingView(imdbScore: item.imdbRating, kinopoiskScore: item.kinopoiskRating)
-            .padding(.top, 2)
-        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.vertical, 4)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
+    .accessibilityValue(Text.cardValue(nil, ratings: isSkeleton ? nil : TitleRatings(item)))
     .skeleton(enabled: isSkeleton)
   }
 

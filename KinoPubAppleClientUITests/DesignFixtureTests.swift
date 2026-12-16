@@ -310,6 +310,30 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertGreaterThan(plot.frame.height, collapsed, "Описание не стало длиннее")
   }
 
+  /// Kinopoisk and IMDb: the posters, the «Продолжить» cards and the title page say them (VoiceOver gets them in
+  /// words); a title without scores says none.
+  func testCardsAndTitlePageCarryTheRatings() throws {
+    let app = launchApp(seeded)
+    let shelf = element("main.shelf.hot", in: app)
+    XCTAssertTrue(shelf.waitForExistence(timeout: uiTimeout), "Нет «Сейчас смотрят»")
+    let posters = shelf.descendants(matching: .button).allElementsBoundByIndex
+    XCTAssertTrue(posters.contains { ($0.value as? String ?? "").contains("Кинопоиск") },
+                  "Постеры не называют Кинопоиск: \(posters.map { $0.value as? String ?? "" })")
+    XCTAssertTrue(posters.contains { ($0.value as? String ?? "").contains("IMDb") }, "Постеры не называют IMDb")
+    // The badge is drawn only: the name says the title first, the scores are in the value once.
+    for poster in posters where !poster.label.isEmpty {
+      XCTAssertFalse(poster.label.hasPrefix("КП") || poster.label.hasPrefix("IMDb"), "Бейдж попал в имя: «\(poster.label)»")
+    }
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "Нет «Продолжить»")
+    XCTAssertTrue(cards.allElementsBoundByIndex.contains { $0.label.contains("Кинопоиск") },
+                  "Карточки «Продолжить» без рейтинга: \(cards.allElementsBoundByIndex.map(\.label))")
+    cards.firstMatch.tap()
+    let ratings = element("title.ratings", in: app)
+    XCTAssertTrue(ratings.waitForExistence(timeout: uiTimeout), "На странице нет рейтингов")
+    XCTAssertTrue(ratings.label.hasPrefix("Кинопоиск"), "Кинопоиск не первым: «\(ratings.label)»")
+  }
+
   /// iPad: a plot of a few lines is shown whole (no «ещё» hiding a line or two), and the cut one keeps to the
   /// readable measure.
   func testShortPlotIsNotCutOnIPad() throws {
@@ -473,17 +497,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     for card in cards.allElementsBoundByIndex {
       XCTAssertLessThanOrEqual(card.frame.maxX, window.maxX + 1, "Карточка «Продолжить» уходит за край экрана")
     }
-    let sidebarEdge = cards.firstMatch.frame.minX - 40
-    let shelf = element("main.shelf.hot", in: app)
-    if shelf.exists {
-      shelf.swipeLeft()
-      Thread.sleep(forTimeInterval: 1.5)
-      let posters = shelf.descendants(matching: .button).allElementsBoundByIndex.filter { $0.isHittable }
-      XCTAssertFalse(posters.isEmpty, "Нет постеров на полке")
-      for poster in posters {
-        XCTAssertGreaterThanOrEqual(poster.frame.minX, sidebarEdge, "Постер заходит под боковую панель")
-      }
-    }
+    // The shelves clip at their leading edge (`shelfScrollClip`): a poster scrolled past it is cut at the sidebar.
+    // Accessibility frames ignore the clip, so that part is checked on screenshots only.
   }
 
   /// A pull on Home keeps the spinner while the shelves reload; with the server down it then says so, and the
@@ -492,6 +507,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let app = launchApp(seeded)
     let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
     XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiTimeout), "Нет «Продолжить»")
+    // Without the sidebar (a test before may leave it open; with it the pull is a rare case, not covered here).
+    if app.windows.firstMatch.frame.width > 700 { _ = setSidebar(open: false, in: app) }
     let feed = element("main.feed", in: app)
     // A slow, long pull (a quick swipe does not reach the refresh threshold).
     let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.15))

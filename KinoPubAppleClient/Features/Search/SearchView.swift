@@ -417,8 +417,7 @@ struct SearchView: View {
   }
 
   private var gridColumns: [GridItem] {
-    // About eight posters across an iPad, as in the mockup.
-    PosterGrid.columns
+    PosterGrid.columns(sizeClass)
   }
 
   private var resultsGrid: some View {

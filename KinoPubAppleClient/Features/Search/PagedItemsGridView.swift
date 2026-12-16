@@ -99,11 +99,12 @@ final class PagedItemsModel {
 struct PagedItemsGridView<Header: View>: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
+  @Environment(\.horizontalSizeClass) private var sizeClass
   var model: PagedItemsModel
   var errorIdentifier = "pagedItems.error"
   @ViewBuilder let header: () -> Header
 
-  private let columns = [GridItem(.adaptive(minimum: 100), spacing: 14, alignment: .top)]
+  private var columns: [GridItem] { PosterGrid.columns(sizeClass) }
 
   var body: some View {
     ScrollView {

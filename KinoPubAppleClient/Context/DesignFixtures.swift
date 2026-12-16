@@ -71,7 +71,10 @@ enum DesignFixtures {
       guard let data = try? JSONSerialization.data(withJSONObject: media),
             let decoded = try? JSONDecoder().decode(HistoryEntry.Media.self, from: data) else { return nil }
       let entry = HistoryEntry(time: row.time, counter: 1, lastSeen: Int(Date.now.timeIntervalSince1970) - order * 24 * 3600,
-                               item: .init(id: item.id, title: item.title, type: item.type, year: item.year, posters: item.posters),
+                               // The history rows carry the scores, except «Американская семейка» (shows none).
+                               item: .init(id: item.id, title: item.title, type: item.type, year: item.year, posters: item.posters,
+                                           imdbRating: row.index == 9 ? nil : item.imdbRating,
+                                           kinopoiskRating: row.index == 9 ? nil : item.kinopoiskRating),
                                media: decoded)
       let key = row.season.map { EpisodeKey(season: $0, episode: row.episode ?? 1) }
       return ContinueItem(entry: entry, episode: key, isNext: row.next, progress: row.next ? nil : row.time / row.duration)
@@ -165,7 +168,8 @@ enum DesignFixtures {
       let meta = DownloadMeta(id: item.id, files: [], originalTitle: item.originalTitle + label,
                               localizedTitle: item.localizedTitle + label, imageUrl: item.posters.medium,
                               metadata: WatchingMetadata(id: item.id * 100 + (episode ?? 0), video: episode, season: season),
-                              showTitle: season == nil ? nil : item.localizedTitle, episodeTitle: title)
+                              showTitle: season == nil ? nil : item.localizedTitle, episodeTitle: title,
+                              kinopoiskRating: item.kinopoiskRating, imdbRating: item.imdbRating)
       return DownloadedFileInfo(originalURL: URL(string: "https://example.invalid/\(meta.downloadID)")!,
                                 localFilename: meta.downloadID, downloadDate: Date(timeIntervalSince1970: 1_765_000_000),
                                 metadata: meta, sizeOnDisk: size)
@@ -265,12 +269,19 @@ enum DesignFixtures {
               "Филип Шпраунг, Эрик Крипке"),
       128746: ("Джеральд Батлер, Сэм Нил, Кейт Бланшетт", "Марк Форстер")
     ]
+    // Kinopoisk by kino.pub id. «Плетёный муж» has only Kinopoisk (its IMDb is dropped below), «Надежда» has neither:
+    // the cards show what there is and nothing in place of a missing score.
+    let kinopoisk: [Int: Double] = [9169: 8.1, 52759: 8.0, 128776: 7.9, 13333: 8.6, 128626: 6.5, 8738: 8.8, 16083: 8.5,
+                                    128746: 7.4, 129349: 6.9, 11113: 7.6, 14461: 7.8]
+    let noIMDb: Set<Int> = [129349, 128161]
     return titles.enumerated().map { index, entry in
       MediaItem.fixture(id: 990_000 + index, title: entry.title, year: entry.year, type: entry.type,
-                        poster: "https://m.staticpop.net/poster/item/big/\(entry.id).jpg", imdb: entry.imdb,
+                        poster: "https://m.staticpop.net/poster/item/big/\(entry.id).jpg",
+                        imdb: noIMDb.contains(entry.id) ? 0 : entry.imdb,
                         views: 2_000 - index * 120, plot: entry.plot,
                         wide: "https://m.staticpop.net/poster/item/wide/\(entry.id).jpg",
-                        cast: people[entry.id]?.cast ?? "", director: people[entry.id]?.director ?? "")
+                        cast: people[entry.id]?.cast ?? "", director: people[entry.id]?.director ?? "",
+                        kinopoisk: kinopoisk[entry.id])
     }
   }
 }

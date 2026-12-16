@@ -33,6 +33,8 @@ public struct ContentItemView: View {
 
   private var isSkeleton: Bool { mediaItem.skeleton ?? false }
   private var status: WatchStatus? { isSkeleton ? nil : watchStatus(mediaItem.id) }
+  /// Kinopoisk and IMDb on the poster (variant A of the ratings mockup); none on a skeleton.
+  private var ratings: TitleRatings? { isSkeleton ? nil : TitleRatings(mediaItem) }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: 5) {
@@ -47,7 +49,22 @@ public struct ContentItemView: View {
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
     .modifier(PosterOnlyLabel(title: showsTitle ? nil : mediaItem.title))
-    .accessibilityValue(status.flatMap(CardStatusOverlay.accessibilityValue) ?? Text(""))
+    .accessibilityValue(Text.cardValue(status.flatMap(CardStatusOverlay.accessibilityValue), ratings: ratings))
+    // The badge is drawn outside the combined element (inside it VoiceOver read «КП 8,1, IMDb 8,4» before the name,
+    // hidden or not); placed over the poster's bounds. The value above says the scores.
+    .overlayPreferenceValue(PosterBoundsKey.self) { anchor in
+      if let anchor, let ratings, !ratings.isEmpty {
+        GeometryReader { proxy in
+          let rect = proxy[anchor]
+          Color.clear
+            .frame(width: rect.width, height: rect.height)
+            .posterRatings(ratings, liftedForProgress: status?.progress != nil)
+            .offset(x: rect.minX, y: rect.minY)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      }
+    }
     .posterContextMenu(for: mediaItem, isEnabled: !isSkeleton && showsMenu)
   }
 
@@ -73,6 +90,7 @@ public struct ContentItemView: View {
         if let status { CardStatusOverlay(status: status) }
       }
       .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
                 size: CGSize(width: PosterStyle.Size.medium.width, height: PosterStyle.Size.medium.height))
   }
@@ -134,4 +152,9 @@ private struct PosterOnlyLabel: ViewModifier {
   func body(content: Content) -> some View {
     if let title { content.accessibilityLabel(Text(verbatim: title)) } else { content }
   }
+}
+
+private struct PosterBoundsKey: PreferenceKey {
+  static var defaultValue: Anchor<CGRect>? { nil }
+  static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }

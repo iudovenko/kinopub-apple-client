@@ -62,6 +62,7 @@ struct DownloadedItemView: View {
           .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
           .accessibilityLabel(spokenSummary)
+          .trailingRatings(mediaItem.ratings, style: .inline, size: 13, textFirst: true)
       }
       Spacer(minLength: 0)
       Image(systemName: "chevron.right")
@@ -81,7 +82,8 @@ extension DownloadedItemView {
 
   private var spokenSummary: String {
     [mediaItem.episodeLabel(spoken: true) ?? String(localized: "MediaType_One_movie"),
-     sizeOnDisk.flatMap { $0 > 0 ? formatBytes($0) : nil }].compactMap { $0 }.joined(separator: ", ")
+     sizeOnDisk.flatMap { $0 > 0 ? formatBytes($0) : nil }, mediaItem.ratings.spokenText()]
+      .compactMap { $0 }.joined(separator: ", ")
   }
 }
 
@@ -101,10 +103,17 @@ struct DownloadedShowRow: View {
         Text(summary)
           .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
+          .accessibilityLabel(Text(verbatim: [summary, ratings.spokenText()].compactMap { $0 }.joined(separator: ", ")))
+          .trailingRatings(ratings, style: .inline, size: 13, textFirst: true)
       }
       Spacer(minLength: 0)
     }
     .accessibilityElement(children: .combine)
+  }
+
+  /// Stored with the episodes when they were downloaded (the first one that has them).
+  private var ratings: TitleRatings {
+    group.episodes.lazy.map(\.metadata.ratings).first { !$0.isEmpty } ?? TitleRatings(kinopoisk: nil, imdb: nil)
   }
 
   private var summary: String {

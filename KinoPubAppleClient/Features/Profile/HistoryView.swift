@@ -94,10 +94,15 @@ struct HistoryView: View {
             .font(.subheadline)
             .foregroundStyle(Color.KinoPub.subtitle)
         }
+        // The scores end the date line, if the history row carries them (no extra requests for History).
+        let ratings = TitleRatings(kinopoisk: entry.item.kinopoiskRating, imdb: entry.item.imdbRating)
         if let date = lastSeen(entry) {
           Text(date, format: .dateTime.day().month().year().hour().minute())
             .font(.caption)
             .foregroundStyle(Color.KinoPub.subtitle)
+            .trailingRatings(ratings, style: .inline, size: 12, textFirst: true)
+        } else if !ratings.isEmpty {
+          TitleRatingsView(ratings, style: .inline, size: 12)
         }
       }
       Spacer(minLength: 0)

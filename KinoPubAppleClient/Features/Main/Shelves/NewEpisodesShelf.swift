@@ -193,12 +193,11 @@ struct NewEpisodesShelf: View {
         .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)
         .lineLimit(1)
     }
-    .containerRelativeFrame(.horizontal) { length, _ in
-      sizeClass == .compact ? min(max(length / 3.2, 96), 130) : 104
-    }
+    .containerRelativeFrame(.horizontal) { length, _ in PosterShelfWidth.width(length, sizeClass) }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
       + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))
+    .accessibilityValue(Text.cardValue(nil, ratings: TitleRatings(entry.item)))
     .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier("main.newEpisodes.card")
     .titleActions(entry.titleMenu(extras: [
@@ -315,14 +314,19 @@ struct NewEpisodesListView: View {
               .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle)
               .lineLimit(1)
-            // «Далее: Сезон 3, серия 8» fits every row; Accessibility text sizes keep «Далее: С3 · Э8» on all rows.
+            // «Далее: Сезон 3, серия 8   КП 8,8  IMDb 9,1» on an iPad; the phone (the scores need the room) and
+            // Accessibility text sizes keep «Далее: С3 · Э8» on all rows.
             let next = entry.summary.next
             let full = EpisodeLabel.full(season: next.season, episode: next.episode)
-            Text("NewEpisodes_NextLine \(dynamicTypeSize.isAccessibilitySize ? EpisodeLabel.short(season: next.season, episode: next.episode) : full)")
+            let short = sizeClass == .compact || dynamicTypeSize.isAccessibilitySize
+            let ratings = TitleRatings(entry.item)
+            Text("NewEpisodes_NextLine \(short ? EpisodeLabel.short(season: next.season, episode: next.episode) : full)")
               .font(.system(size: 13))
               .foregroundStyle(Color.KinoPub.subtitle)
               .lineLimit(1)
-              .accessibilityLabel(Text("NewEpisodes_NextLine \(full)"))
+              .accessibilityLabel(Text(verbatim: [String(localized: "NewEpisodes_NextLine \(full)"), ratings.spokenText()]
+                .compactMap { $0 }.joined(separator: ", ")))
+              .trailingRatings(ratings, style: .inline, size: 13, textFirst: true)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }

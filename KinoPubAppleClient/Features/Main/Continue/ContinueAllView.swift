@@ -137,7 +137,9 @@ private struct ContinueAllRow: View {
               .font(.system(size: captionSize))
               .foregroundStyle(Color.KinoPub.subtitle)
               .lineLimit(1)
-              .accessibilityLabel(Text(verbatim: item.caption(spoken: true)))
+              .accessibilityLabel(Text(verbatim: [item.caption(spoken: true), item.displayRatings.spokenText()]
+                .compactMap { $0 }.joined(separator: ", ")))
+              .trailingRatings(item.displayRatings, style: .inline, size: captionSize - 1, textFirst: true)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { onCaptionWidth($0) }

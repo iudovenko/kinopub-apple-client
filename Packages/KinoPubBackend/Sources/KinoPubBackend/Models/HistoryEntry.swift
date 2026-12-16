@@ -15,9 +15,20 @@ public struct HistoryEntry: Codable, Hashable {
     public let type: String?
     public let year: Int?
     public let posters: Posters?
+    /// Sent only if the history endpoint includes them; absent in older snapshots too.
+    public let imdbRating: Double?
+    public let kinopoiskRating: Double?
 
-    public init(id: Int, title: String?, type: String?, year: Int?, posters: Posters?) {
+    public init(id: Int, title: String?, type: String?, year: Int?, posters: Posters?,
+                imdbRating: Double? = nil, kinopoiskRating: Double? = nil) {
       self.id = id; self.title = title; self.type = type; self.year = year; self.posters = posters
+      self.imdbRating = imdbRating; self.kinopoiskRating = kinopoiskRating
+    }
+
+    private enum CodingKeys: String, CodingKey {
+      case id, title, type, year, posters
+      case imdbRating = "imdb_rating"
+      case kinopoiskRating = "kinopoisk_rating"
     }
   }
 
