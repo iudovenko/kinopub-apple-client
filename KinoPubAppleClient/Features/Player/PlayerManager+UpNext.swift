@@ -98,9 +98,6 @@ extension PlayerManager {
     resumedFrom = nil
     watchMark = nil
     nextOfferDismissed = false
-    introSkipped = false
-    introSkipOffered = false
-    resumedFromAtStart = nil
     setNextEpisodeOffer(nil)
     lastSavedPosition = 0
     startedOver = false

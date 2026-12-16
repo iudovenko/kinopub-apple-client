@@ -2,7 +2,7 @@
 //  PlayerManager+Features.swift
 //  KinoPubAppleClient
 //
-//  Sleep timer, intro skip and gestures.
+//  Sleep timer and gestures.
 //
 
 import Foundation
@@ -41,33 +41,6 @@ extension PlayerManager {
     } else {
       player.volume = sleepTimer.fadeVolume(now: now)
     }
-  }
-
-  // MARK: - Intro skip
-
-  var introShowId: Int { Self.watchMetadata(of: playItem).id }
-
-  func updateIntroSkip(position: TimeInterval) {
-    let duration = currentDuration ?? (playItem as? Episode).map { TimeInterval($0.duration) }
-    let offered = watchMode == .media && introPolicy.isOffered(position: position, duration: duration,
-                                                                 isEpisode: isPlayingEpisode,
-                                                                 alreadySkipped: introSkipped,
-                                                                 resumedFrom: resumedFromAtStart)
-    if offered != introSkipOffered { introSkipOffered = offered }
-  }
-
-  /// Where this item started, to tell a resumed episode (no intro to skip) from a fresh one.
-
-  func skipIntro() {
-    let position = player.currentTime().seconds
-    guard position.isFinite else { return }
-    let target = introPolicy.target(from: position, duration: currentDuration,
-                                    remembered: introMemory.rememberedTarget(forShow: introShowId))
-    introSkipped = true
-    introSkipOffered = false
-    introMemory.remember(target: target, forShow: introShowId)
-    resumedFrom = nil
-    performSeek(to: target)
   }
 
   // MARK: - Gestures

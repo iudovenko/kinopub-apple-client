@@ -171,8 +171,6 @@ final class ShowcaseTests: KinoPubUITestCase {
       _ = player.waitForExistence(timeout: 15)
     }
     XCTAssertTrue(player.exists, "Плеер не открылся")
-    let skip = element("player.skipIntro", in: app)
-    if skip.waitForExistence(timeout: 6) { shot("12-player-skip-intro", app) }
     revealControls(player: player, in: app)
     shot("13-player-controls", app)
     let settings = element("player.settings", in: app)

@@ -52,16 +52,10 @@ class PlayerManager: ObservableObject {
   @Published var isPictureInPictureActive: Bool = false
   /// Sleep timer state; changes only through `setSleepTimer`.
   @Published var sleepTimer = SleepTimerState()
-  /// "Skip intro" is on offer (early part of an episode, see `IntroSkipPolicy`).
-  @Published var introSkipOffered = false
   /// Transient feedback of a seek / speed gesture; cleared by the view after a moment.
   @Published var gestureHUD: GestureHUD?
-  var resumedFromAtStart: TimeInterval?
-  var introSkipped = false
   var seekAccumulator = SeekAccumulator()
   var speedBoost = SpeedBoostGuard()
-  let introPolicy = IntroSkipPolicy()
-  let introMemory = IntroSkipMemory()
   /// The item played to its end and nothing follows automatically: the end card is offered.
   /// Only set by the end-of-item notification, so pausing close to the end never shows it.
   @Published var playbackEnded: Bool = false
@@ -338,7 +332,6 @@ class PlayerManager: ObservableObject {
          !position.isFinite || position < 15 {
         self.seekWhenReady(to: resume)
         self.resumedFrom = resume
-        self.resumedFromAtStart = resume
       }
       self.playIfAwaiting()
     }
@@ -436,7 +429,6 @@ class PlayerManager: ObservableObject {
 
     updateNextEpisodeOffer(position: position)
     updateSleepTimer()
-    updateIntroSkip(position: position)
   }
 
   // MARK: - Quality

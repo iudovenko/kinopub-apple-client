@@ -1,39 +1,6 @@
 import XCTest
 @testable import KinoPubPlayer
 
-final class IntroSkipTests: XCTestCase {
-  let policy = IntroSkipPolicy()
-
-  func testOfferedOnlyInsideWindowForEpisodes() {
-    XCTAssertTrue(policy.isOffered(position: 10, duration: 2400, isEpisode: true, alreadySkipped: false, resumedFrom: nil))
-    XCTAssertFalse(policy.isOffered(position: 2, duration: 2400, isEpisode: true, alreadySkipped: false, resumedFrom: nil))
-    XCTAssertFalse(policy.isOffered(position: 200, duration: 2400, isEpisode: true, alreadySkipped: false, resumedFrom: nil))
-    XCTAssertFalse(policy.isOffered(position: 10, duration: 7200, isEpisode: false, alreadySkipped: false, resumedFrom: nil))
-    XCTAssertFalse(policy.isOffered(position: 10, duration: 2400, isEpisode: true, alreadySkipped: true, resumedFrom: nil))
-  }
-
-  func testNotOfferedWhenResumedPastWindowOrShortVideo() {
-    XCTAssertFalse(policy.isOffered(position: 10, duration: 2400, isEpisode: true, alreadySkipped: false, resumedFrom: 900))
-    XCTAssertFalse(policy.isOffered(position: 10, duration: 120, isEpisode: true, alreadySkipped: false, resumedFrom: nil))
-  }
-
-  func testTargetJumpsRemembersAndClamps() {
-    XCTAssertEqual(policy.target(from: 10, duration: 2400, remembered: nil), 95)
-    XCTAssertEqual(policy.target(from: 10, duration: 2400, remembered: 120), 120)
-    XCTAssertEqual(policy.target(from: 10, duration: 2400, remembered: 40), 95)
-    XCTAssertEqual(policy.target(from: 100, duration: 150, remembered: nil), 120)
-  }
-
-  func testMemoryRoundTrip() {
-    let defaults = UserDefaults(suiteName: "IntroSkipTests-\(UUID().uuidString)")!
-    let memory = IntroSkipMemory(defaults: defaults)
-    XCTAssertNil(memory.rememberedTarget(forShow: 7))
-    memory.remember(target: 95, forShow: 7)
-    XCTAssertEqual(memory.rememberedTarget(forShow: 7), 95)
-    XCTAssertNil(memory.rememberedTarget(forShow: 8))
-  }
-}
-
 final class SleepTimerTests: XCTestCase {
   let t0 = Date(timeIntervalSince1970: 1_000_000)
 

@@ -20,7 +20,7 @@ let package = Package(
       dependencies: [
         .product(name: "KinoPubBackend", package: "KinoPubBackend"),
       ]),
-    // Foundation-only player policies (sleep timer, intro skip, gesture math); tested with `swift test`.
+    // Foundation-only player policies (sleep timer, gesture math); tested with `swift test`.
     .target(name: "KinoPubPlayer"),
     .testTarget(
       name: "KinoPubUITests",

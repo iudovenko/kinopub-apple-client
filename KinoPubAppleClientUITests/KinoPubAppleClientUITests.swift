@@ -541,21 +541,6 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   // MARK: - 13. Player features (downloaded episode, offline, read-only)
 
-  /// "Skip intro" jumps ahead by at least 80 s and goes away.
-  func testSkipIntroJumpsAhead() throws {
-    let app = launchApp(["-simulateOffline", "YES"])
-    let player = try openDownloadedParksEpisode(in: app)
-    let skip = element("player.skipIntro", in: app)
-    guard skip.waitForExistence(timeout: uiTimeout) else {
-      throw XCTSkip("Кнопка пропуска заставки не показана (серия возобновлена дальше окна или слишком короткая)")
-    }
-    guard let (before, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
-    skip.tap()
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { !skip.exists }, "Кнопка осталась после нажатия")
-    guard let (after, _) = readPlayerTimes(player: player, in: app) else { return XCTFail("Нет времени плеера") }
-    XCTAssertGreaterThanOrEqual(after - before, 70, "Перемотка меньше 70 с: \(before) → \(after)")
-  }
-
   /// Double tap on the right third seeks forward, on the left third back.
   func testDoubleTapSeeksBothWays() throws {
     let app = launchApp(["-simulateOffline", "YES"])

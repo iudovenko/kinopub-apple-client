@@ -6066,23 +6066,6 @@
         }
       }
     },
-    "Player_SkipIntro": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skip intro"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пропустить заставку"
-          }
-        }
-      }
-    },
     "Player_SleepTimer": {
       "extractionState": "manual",
       "localizations": {

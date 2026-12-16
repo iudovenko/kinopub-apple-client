@@ -55,7 +55,6 @@ struct PlayerView: View {
     }
     .animation(.spring(duration: 0.35), value: showsEpisodes)
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
-    .animation(.spring(duration: 0.35), value: playerManager.introSkipOffered)
     .animation(.spring(duration: 0.35), value: playerManager.nextEpisodeOffer == nil)
     .animation(.spring(duration: 0.35), value: showsEndCard)
     .animation(.easeInOut(duration: 0.2), value: playerManager.gestureHUD)
@@ -410,19 +409,6 @@ struct PlayerView: View {
                               onWatchNow: { playerManager.watchNextEpisodeNow() },
                               onCancel: { playerManager.dismissNextEpisodeOffer() })
           .transition(.move(edge: .trailing).combined(with: .opacity))
-      } else if playerManager.introSkipOffered {
-        Button { playerManager.skipIntro() } label: {
-          Label("Player_SkipIntro", systemImage: "forward.fill")
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .accessibilityIdentifier("player.skipIntro")
-        .transition(.move(edge: .bottom).combined(with: .opacity))
       } else if let resumedFrom = playerManager.resumedFrom {
         PlayerStartOverCapsule(resumedFrom: resumedFrom) {
           playerManager.startOver()
