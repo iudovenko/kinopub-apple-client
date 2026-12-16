@@ -37,7 +37,11 @@ public enum UpNextResolver {
     }
     if marks[furthest].inProgress { return (furthest, .resume) }
     if furthest + 1 < marks.count { return (furthest + 1, .next) }
-    // The last episode is watched: offer the first one still missing (watched out of order / skipped).
+    // The last episode is watched: an episode left in the middle comes first (the history's «Продолжить»
+    // points there too), then the first one still missing (watched out of order / skipped).
+    if let started = marks.lastIndex(where: { $0.inProgress && !$0.isWatched }) {
+      return (started, .resume)
+    }
     if let gap = marks.firstIndex(where: { !$0.isWatched }) {
       return (gap, marks[gap].inProgress ? .resume : .next)
     }

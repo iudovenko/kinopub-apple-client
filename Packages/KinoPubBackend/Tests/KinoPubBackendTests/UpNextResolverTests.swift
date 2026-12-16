@@ -43,6 +43,13 @@ final class UpNextResolverTests: XCTestCase {
     XCTAssertEqual(result?.kind, .resume)
   }
 
+  /// Succession case: S3 E1–E5 never opened, S4 E8 left at 30 min, the finale watched.
+  func testLastWatchedWithEarlierGapAndLaterStarted_ResumesStarted() {
+    let result = UpNextResolver.resolve([fresh, fresh, watched, watched, started, watched])
+    XCTAssertEqual(result?.index, 4)
+    XCTAssertEqual(result?.kind, .resume)
+  }
+
   func testAllWatched_StartsOver() {
     let result = UpNextResolver.resolve([watched, watched])
     XCTAssertEqual(result?.index, 0)
