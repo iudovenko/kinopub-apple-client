@@ -602,6 +602,32 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 
+  /// «Новые серии»: the shelf card and the «Все» row have the shared title menu, with the shelf's own entries after it.
+  func testNewEpisodesMenusOfferOpenPageAndChooseEpisode() throws {
+    let app = launchApp(seeded)
+    let card = element("main.newEpisodes.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout) || scrollUntil(card, in: app), "Нет карточек «Новые серии»")
+    card.press(forDuration: 1.2)
+    let open = element("newEpisodes.openPage", in: app)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню карточки нет «Открыть страницу»")
+    XCTAssertTrue(element("newEpisodes.chooseEpisode", in: app).exists, "В меню карточки нет «Выбрать серию»")
+    XCTAssertTrue(element("newEpisodes.hide", in: app).exists, "В меню карточки нет «Больше не показывать»")
+    XCTAssertTrue(element("newEpisodes.hideShelf", in: app).exists, "В меню карточки нет «Скрыть «Новые серии»»")
+    tapNeutralArea(in: app)
+
+    let all = element("main.newEpisodes.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout) || scrollUntil(all, in: app), "Нет «Все ›» у «Новых серий»")
+    all.tap()
+    let row = element("newEpisodesList.card", in: app)
+    XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "«Все» пустой")
+    row.press(forDuration: 1.2)
+    XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню строки нет «Открыть страницу»")
+    XCTAssertTrue(element("newEpisodes.chooseEpisode", in: app).exists, "В меню строки нет «Выбрать серию»")
+    open.tap()
+    let page = element("title.randomEpisode", in: app)
+    XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница не открылась")
+  }
+
   /// «Продолжить» › «Все»: a row has the same menu as the Home card, in «⋯» and on the long press.
   func testContinueAllRowHasTheCardMenu() throws {
     let app = launchApp(seeded)

@@ -197,21 +197,10 @@ struct NewEpisodesShelf: View {
       + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))
     .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier("main.newEpisodes.card")
-    .contextMenu { cardActions(entry) }
-    .accessibilityAction(named: Text("NewEpisodes_Hide")) { model.hide(entry) }
-    .accessibilityAction(named: Text("NewEpisodes_HideShelf")) { hideShelf() }
-  }
-
-  @ViewBuilder
-  private func cardActions(_ entry: NewEpisodesEntry) -> some View {
-    Button(role: .destructive) { model.hide(entry) } label: { Label("NewEpisodes_Hide", systemImage: "eye.slash") }
-      .accessibilityIdentifier("newEpisodes.hide")
-    hideShelfButton
-  }
-
-  private var hideShelfButton: some View {
-    Button { hideShelf() } label: { Label("NewEpisodes_HideShelf", systemImage: "rectangle.stack.badge.minus") }
-      .accessibilityIdentifier("newEpisodes.hideShelf")
+    .titleActions(entry.titleMenu(extras: [
+      .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
+      .custom("hideShelf", "NewEpisodes_HideShelf", "rectangle.stack.badge.minus") { hideShelf() },
+    ]))
   }
 
   /// Turns the whole shelf off (a Profile switch brings it back).
@@ -353,9 +342,9 @@ struct NewEpisodesListView: View {
     .padding(.trailing, 4)
     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
-    .contextMenu {
-      Button(role: .destructive) { model.hide(entry) } label: { Label("NewEpisodes_Hide", systemImage: "eye.slash") }
-    }
+    .titleActions(entry.titleMenu(extras: [
+      .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
+    ]))
   }
 
   private func countLine(_ entry: NewEpisodesEntry) -> String {
@@ -395,5 +384,13 @@ private struct NewEpisodesMarks: ViewModifier {
       status.watched = false
       return status.isEmpty ? nil : status
     })
+  }
+}
+
+extension NewEpisodesEntry {
+  /// Shared title actions (always a series here) plus the shelf's own entries.
+  func titleMenu(extras: [TitleAction]) -> TitleMenu {
+    TitleMenu(subject: TitleSubject(id: item.id, isSeries: true, title: item.localizedTitle),
+              idPrefix: "newEpisodes", extras: extras)
   }
 }
