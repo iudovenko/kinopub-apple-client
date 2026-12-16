@@ -59,7 +59,8 @@ struct TabsNavigationView: View {
     // A floating capsule at the bottom: a strip across the top covered the iPad tab bar / sidebar toggle and the
     // navigation bar buttons. It takes no touches, so nothing under it is blocked.
     .overlay(alignment: .bottom) {
-      if !network.isOnline {
+      // Home says it in its own banner under the title.
+      if !network.isOnline, navigationState.selectedTab != .main {
         offlineBanner
           .padding(.bottom, sizeClass == .compact ? 64 : 20)
           .transition(.move(edge: .bottom).combined(with: .opacity))

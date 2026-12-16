@@ -12,6 +12,7 @@ struct MainView: View {
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
+  @Environment(NetworkMonitor.self) private var network
 
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
@@ -25,6 +26,32 @@ struct MainView: View {
 #endif
   }
 
+  /// The designer's offline state: a glass banner under the title (what loaded before stays) with a way to Downloads.
+  private var offlineBanner: some View {
+    HStack(spacing: 12) {
+      Image(systemName: "wifi.slash")
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .accessibilityHidden(true)
+      (Text("Home_Offline_Title").fontWeight(.semibold) + Text(verbatim: " ") + Text("Home_Offline_Hint").foregroundStyle(Color.KinoPub.subtitle))
+        .font(.subheadline)
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Button { navigationState.selectedTab = .downloads } label: {
+        Label("Home_Offline_Downloads", systemImage: "arrow.down.to.line")
+          .font(.subheadline.weight(.semibold))
+      }
+      .buttonStyle(.glass)
+      .tint(Color.KinoPub.text)
+      .accessibilityIdentifier("main.offline.downloads")
+    }
+    .padding(.leading, 16)
+    .padding(.trailing, 8)
+    .padding(.vertical, 8)
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("main.offline")
+  }
+
   /// Home holds the personal shelves and what is on now; the catalog of every kind is on Discover.
   var body: some View {
     @Bindable var errorHandler = errorHandler
@@ -32,6 +59,10 @@ struct MainView: View {
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 14) {
+          if !network.isOnline {
+            offlineBanner
+              .padding(.horizontal, 16)
+          }
           shelves
         }
         .padding(.vertical, 8)

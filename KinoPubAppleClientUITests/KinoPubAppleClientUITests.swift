@@ -397,6 +397,11 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   func testOfflineLaunchShowsBanner() throws {
     let app = launchApp(["-simulateOffline", "YES"])
+    // Home says it in a banner under the title with a way to Downloads; the other tabs keep the floating one.
+    XCTAssertTrue(element("main.offline", in: app).waitForExistence(timeout: uiTimeout), "На Главной нет баннера офлайна")
+    XCTAssertTrue(element("main.offline.downloads", in: app).exists, "В баннере нет «К загрузкам»")
+    XCTAssertFalse(element("offlineBanner", in: app).exists, "На Главной две плашки офлайна")
+    openTab("Обзор", in: app)
     let banner = element("offlineBanner", in: app)
     XCTAssertTrue(banner.waitForExistence(timeout: uiTimeout), "Нет плашки «нет интернета»")
     XCTAssertTrue(banner.label.hasPrefix("Нет интернета"), "Плашка: \(banner.label)")
