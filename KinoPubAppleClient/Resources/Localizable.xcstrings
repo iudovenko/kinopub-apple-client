@@ -8194,6 +8194,23 @@
           }
         }
       }
+    },
+    "Sidebar_NoConnection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "нет связи"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "offline"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

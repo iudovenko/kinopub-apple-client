@@ -148,11 +148,25 @@ struct TabsNavigationView: View {
 
   @TabContentBuilder<NavigationTabs>
   var profileTab: some TabContent<NavigationTabs> {
-    Tab("Profile", systemImage: "person.crop.circle", value: NavigationTabs.profile) {
+    Tab(value: NavigationTabs.profile) {
       ProfileView(model: ProfileModel(userService: appContext.userService,
                                       errorHandler: errorHandler,
                                       authState: authState))
         .modifier(TabContentTint(inSidebar: $tabsInSidebar))
+    } label: {
+      // In the sidebar, offline: «Профиль» over a grey «нет связи», as on the board.
+      Label {
+        if !network.isOnline && tabsInSidebar {
+          VStack(alignment: .leading, spacing: 1) {
+            Text("Profile")
+            Text("Sidebar_NoConnection").font(.caption).foregroundStyle(.secondary)
+          }
+        } else {
+          Text("Profile")
+        }
+      } icon: {
+        Image(systemName: "person.crop.circle")
+      }
     }
   }
 
