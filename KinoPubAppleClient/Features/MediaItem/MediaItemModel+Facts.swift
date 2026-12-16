@@ -33,8 +33,8 @@ extension MediaItemModel {
       (Locale.current.localizedString(forLanguageCode: code) ?? code).capitalized(with: .current)
     }
     guard !names.isEmpty else { return nil }
-    let shown = names.prefix(3).joined(separator: ", ")
-    return names.count > 3 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 3) : shown
+    let shown = names.prefix(2).joined(separator: ", ")
+    return names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown
   }
 
   /// "Дубляж. Red Head Sound": the item's voiceovers without the leading language.

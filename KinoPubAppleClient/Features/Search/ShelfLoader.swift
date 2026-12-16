@@ -173,8 +173,8 @@ struct ShelfHeader: View {
           .font(.system(size: 15, weight: .semibold))
           .foregroundStyle(Color.white.opacity(0.7))
           .padding(.leading, 12)
-          .frame(minHeight: 44)
-          .contentShape(Rectangle())
+          .frame(minHeight: 36)
+          .contentShape(Rectangle().inset(by: -6))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Shelf_All"))

@@ -153,7 +153,7 @@ struct MediaItemView: View {
             .padding(.top, 28)
         }
         if itemModel.itemLoaded, MediaItemPeopleSection.hasPeople(itemModel.mediaItem) {
-          MediaItemPeopleSection(mediaItem: itemModel.mediaItem, collapsedCount: isRegular ? 6 : 4)
+          MediaItemPeopleSection(mediaItem: itemModel.mediaItem, collapsedCount: isRegular ? 5 : 4)
             .padding(.horizontal, horizontalInset)
             .padding(.top, 32)
         }

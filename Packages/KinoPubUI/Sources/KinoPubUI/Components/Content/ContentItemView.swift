@@ -91,7 +91,9 @@ public struct ContentItemView: View {
   /// (a movie's progress is the bar on the poster, a finished title the ✓).
   var kind: some View {
     Group {
-      if showsStatus, let status {
+      if showsStatus {
+        // Nothing known on the device: the title has not been started.
+        let status = status ?? WatchStatus()
         if status.watched {
           Text("Card_Watched")
         } else if let seen = status.episodesWatched, let total = status.episodesTotal, seen > 0, total > 0 {

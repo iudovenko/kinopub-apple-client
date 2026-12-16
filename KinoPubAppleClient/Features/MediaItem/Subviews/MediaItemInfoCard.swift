@@ -25,7 +25,12 @@ struct MediaItemInfoCard: View {
   private var runtime: Fact? {
     fact("MediaItem_Duration", model.hasSeasons ? item.episodeRuntime : item.movieRuntime)
   }
-  private var country: Fact? { fact("MediaItem_Country", item.countries.compactMap(\.title).joined(separator: ", ")) }
+  private var country: Fact? {
+    // Whole names only: «США, Великобритания и ещё 1», never a name cut in the middle.
+    let names = item.countries.compactMap(\.title)
+    let shown = names.prefix(2).joined(separator: ", ")
+    return fact("MediaItem_Country", names.count > 2 ? shown + " " + String(format: String(localized: "MediaItem_AndMore %lld"), names.count - 2) : shown)
+  }
   private var genre: Fact? { fact("MediaItem_Genre", item.genres.compactMap(\.title).joined(separator: ", ")) }
   private var quality: Fact? { fact("MediaItem_Quality", model.qualities.joined(separator: ", ")) }
   private var subtitles: Fact? { fact("MediaItem_Subtitles", model.subtitleLanguages) }
@@ -84,10 +89,11 @@ struct MediaItemInfoCard: View {
       Text(fact.key)
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
-      Text(verbatim: fact.value)
+      // Soft hyphens: «Великобри-тания» in the narrow column instead of «Великобритани…».
+      Text(verbatim: Hyphenation.soft(fact.value))
         .font(.system(size: 14))
         .foregroundStyle(Color.KinoPub.text)
-        .lineLimit(fact.value.contains("\n") ? 3 : 2)
+        .lineLimit(3)
         .fixedSize(horizontal: false, vertical: true)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -148,10 +154,10 @@ private struct PeoplePills: View {
       ForEach(visible, id: \.self) { name in
         NavigationLink(value: AppRoute.person(PersonQuery(name: name, role: role))) {
           Text(name)
-            .font(.subheadline.weight(.semibold))
+            .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Color.KinoPub.text)
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .frame(height: 32)
             .background(Color.white.opacity(0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
             .contentShape(Capsule())
@@ -164,10 +170,14 @@ private struct PeoplePills: View {
           Group {
             if expanded { Text("Person_Less") } else { Text("Person_More \(names.count - collapsedCount)") }
           }
-          .font(.subheadline.weight(.semibold))
+          // «Ещё N» is a chip like the names, as in the mockup.
+          .font(.system(size: 14, weight: .semibold))
           .foregroundStyle(Color.KinoPub.subtitle)
           .padding(.horizontal, 14)
-          .padding(.vertical, 8)
+          .frame(height: 32)
+          .background(Color.white.opacity(0.05), in: Capsule())
+          .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
+          .contentShape(Capsule())
         }
         .buttonStyle(.plain)
       }

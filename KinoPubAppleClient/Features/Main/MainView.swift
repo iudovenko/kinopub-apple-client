@@ -59,7 +59,7 @@ struct MainView: View {
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 14) {
+        LazyVStack(alignment: .leading, spacing: 8) {  // the mockup's tighter rhythm between shelves
           if !network.isOnline {
             offlineBanner
               .padding(.horizontal, 16)
@@ -85,7 +85,7 @@ struct MainView: View {
             .buttonBorderShape(.circle)
             .labelStyle(.iconOnly)
             .padding(.trailing, 16)
-            .padding(.top, 6)
+            .padding(.top, 14)   // centred on the «Продолжить» row
         }
       }
       .toolbar {

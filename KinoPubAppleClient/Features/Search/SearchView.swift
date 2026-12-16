@@ -102,7 +102,7 @@ struct SearchView: View {
         }
       } label: {
         // Not the dice: that is Home's «what to watch tonight»; this is a random title from the catalog.
-        Label("Search_Random", systemImage: "shuffle")
+        Label("Search_Random", systemImage: "dice")
       }
       .disabled(model.isPicking)
       .accessibilityIdentifier("discover.random")
@@ -284,7 +284,7 @@ struct SearchView: View {
 
   private var feed: some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 14) {
+      LazyVStack(alignment: .leading, spacing: 8) {  // the mockup's tighter rhythm between shelves
         // «Всё»: what is new and popular, collections, the personal picks, then genres. What people watch right
         // now («Сейчас смотрят») is on Home. Recent searches show up under the focused search field.
         ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
