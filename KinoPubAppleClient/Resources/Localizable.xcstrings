@@ -8204,6 +8204,23 @@
         }
       }
     },
+    "Settings_PlayerWindow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player window"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Окно плеера"
+          }
+        }
+      }
+    },
     "Shelf_All": {
       "extractionState": "manual",
       "localizations": {

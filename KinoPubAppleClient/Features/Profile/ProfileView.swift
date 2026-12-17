@@ -22,15 +22,6 @@ struct ProfileView: View {
   @State private var showClearLogs = false
   /// «3 дня · 1,4 МБ», read when the screen appears.
   @State private var logsSummary = ""
-  /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero.
-  @State private var hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count
-  @AppStorage(DownloadQualityPreference.defaultsKey) private var defaultQuality = DownloadQualityPreference.fallbackHeight
-  @AppStorage(StreamQualityPreference.defaultsKey) private var streamQuality = StreamQualityPreference.automatic
-  @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
-  @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
-  @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
-  @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
-  @AppStorage(DownloadManager<DownloadMeta>.wifiOnlyDefaultsKey) private var wifiOnly = false
     
   init(model: @autoclosure @escaping () -> ProfileModel) {
     _modelHolder = State(wrappedValue: LazyModel(model))
@@ -77,7 +68,6 @@ struct ProfileView: View {
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
-      .onAppear { hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count }
       .refreshable { await model.reload() }
     }
   }
@@ -196,86 +186,15 @@ struct ProfileView: View {
   // MARK: - Groups
 
   private var watchingGroup: some View {
-    SettingsGroup("Profile_Section_Watching") {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("Profile_Row_Quality")
-        Picker("Profile_StreamQuality", selection: $streamQuality) {
-          ForEach(StreamQualityPreference.options, id: \.self) { height in
-            if height == StreamQualityPreference.automatic {
-              Text("Quality_Auto").tag(height)
-            } else {
-              Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
-            }
-          }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityIdentifier("profile.streamQuality")
-        Text("Profile_Row_QualityHint")
-          .font(.footnote)
-          .foregroundStyle(Color.KinoPub.subtitle)
-      }
-      .padding(.vertical, 14)
-      SettingsDivider()
-      SettingsToggle("Profile_Row_Autoplay", isOn: $autoplayNext)
-      SettingsDivider()
-      SettingsToggle("Profile_Row_Marks", isOn: $showWatchStatus)
-        .accessibilityIdentifier("profile.showWatchStatus")
-    }
+    SettingsGroup("Profile_Section_Watching") { PlaybackSettingsRows() }
   }
 
   private var downloadsGroup: some View {
-    SettingsGroup("Profile_Section_Downloads") {
-      HStack {
-        Text("Profile_Row_DownloadQuality")
-        Spacer(minLength: 8)
-        Picker("Profile_Row_DownloadQuality", selection: $defaultQuality) {
-          ForEach(DownloadQualityPreference.options, id: \.self) { height in
-            Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
-          }
-        }
-        .labelsHidden()
-        .tint(Color.KinoPub.subtitle)
-      }
-      .frame(minHeight: 52)
-      SettingsDivider()
-      SettingsToggle("Profile_Row_WiFi", isOn: wifiOnlyBinding)
-    }
+    SettingsGroup("Profile_Section_Downloads") { DownloadSettingsRows() }
   }
 
   private var homeGroup: some View {
-    SettingsGroup("Profile_Section_Home") {
-      SettingsToggle("Profile_Row_NewEpisodes", isOn: $showNewEpisodes)
-        .accessibilityIdentifier("profile.showNewEpisodes")
-      SettingsDivider()
-      SettingsToggle("Profile_Row_TV", isOn: $showTVTab)
-        .accessibilityIdentifier("profile.showTV")
-      SettingsDivider()
-      HStack {
-        Text("Profile_Row_Hidden")
-        Spacer(minLength: 8)
-        Button {
-          UserDefaultsContinueHiddenStore().reset()
-          NewEpisodesHidden.store().reset()
-          hiddenCount = 0
-          NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
-        } label: {
-          Group {
-            if hiddenCount > 0 { Text("Profile_Row_HiddenRestore \(hiddenCount)") } else { Text("Profile_Row_HiddenNone") }
-          }
-          .font(hiddenCount > 0 ? .subheadline.weight(.semibold) : .body)
-          .foregroundStyle(hiddenCount > 0 ? Color.KinoPub.text : Color.KinoPub.subtitle)
-          .padding(.horizontal, hiddenCount > 0 ? 14 : 0)
-          .frame(minHeight: 32)
-          // Nothing hidden: plain grey «Нет», not a dead capsule.
-          .background(Color.white.opacity(hiddenCount > 0 ? 0.12 : 0), in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(hiddenCount == 0)
-        .accessibilityIdentifier("profile.resetContinueHidden")
-      }
-      .frame(minHeight: 52)
-    }
+    SettingsGroup("Profile_Section_Home") { HomeSettingsRows() }
   }
 
   private var appGroup: some View {
@@ -381,66 +300,11 @@ struct ProfileView: View {
     return "\(String(localized: "Profile_SubscriptionDaysLeft \(period.daysLeft)")) · \(until)"
   }
 
-  /// Goes through the download manager: changing the policy restarts running transfers with the new flags.
-  private var wifiOnlyBinding: Binding<Bool> {
-    Binding(get: { wifiOnly }, set: { appContext.downloadManager.isWiFiOnly = $0 })
-  }
-
   /// Name of the language the app runs in, in that language's own locale ("Русский", "English").
   private var currentLanguageName: String {
     let code = Bundle.main.preferredLocalizations.first ?? Locale.current.language.languageCode?.identifier ?? "en"
     let name = Locale(identifier: code).localizedString(forLanguageCode: code) ?? code
     return name.prefix(1).uppercased() + name.dropFirst()
-  }
-}
-
-/// A titled group of rows on a dark card (the mockup's «ПРОСМОТР», «ЗАГРУЗКИ», …).
-private struct SettingsGroup<Content: View>: View {
-  let title: LocalizedStringKey
-  @ViewBuilder let content: Content
-
-  init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
-    self.title = title
-    self.content = content()
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text(title)
-        .font(.footnote.weight(.bold))
-        .textCase(.uppercase)
-        .foregroundStyle(Color.KinoPub.subtitle)
-        .padding(.leading, 6)
-        .accessibilityAddTraits(.isHeader)
-      VStack(alignment: .leading, spacing: 0) { content }
-        .font(.body)
-        .foregroundStyle(Color.KinoPub.text)
-        .padding(.horizontal, 18)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-  }
-}
-
-private struct SettingsDivider: View {
-  var body: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
-}
-
-/// A row with a switch; green is kept for switches.
-private struct SettingsToggle: View {
-  let title: LocalizedStringKey
-  @Binding var isOn: Bool
-
-  init(_ title: LocalizedStringKey, isOn: Binding<Bool>) {
-    self.title = title
-    _isOn = isOn
-  }
-
-  var body: some View {
-    Toggle(title, isOn: $isOn)
-      .tint(Color.KinoPub.accent)
-      .frame(minHeight: 52)
   }
 }
 

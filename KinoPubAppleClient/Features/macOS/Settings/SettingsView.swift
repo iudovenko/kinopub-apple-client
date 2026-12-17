@@ -2,23 +2,34 @@
 //  SettingsView.swift
 //  KinoPubAppleClient
 //
-//  Created by Kirill Kunst on 28.10.2023.
-//
 
 import Foundation
 import SwiftUI
 
 #if os(macOS)
+/// The Mac Settings window (docs/specs/mac.md §6): the same rows as Profile on iPhone / iPad, one tab per group.
+/// The account tab comes with the «Аккаунт» row (step 11 of docs/specs/mac-architecture.md).
 struct SettingsView: View {
   @EnvironmentObject var windowSettings: WindowSettings
-  @AppStorage("alwaysOnTop") var alwaysOnTop: Bool = false
-  
+
   var body: some View {
-    Form {
-      Toggle("AlwaysOnTop", isOn: $windowSettings.alwaysOnTop)
+    TabView {
+      tab("Profile_Section_Watching", "play.rectangle") { PlaybackSettingsRows() }
+      tab("Profile_Section_Downloads", "arrow.down.circle") { DownloadSettingsRows() }
+      tab("Profile_Section_Home", "house") { HomeSettingsRows() }
+      tab("Settings_PlayerWindow", "macwindow") {
+        SettingsToggle("AlwaysOnTop", isOn: $windowSettings.alwaysOnTop)
+      }
     }
-    .padding()
-    .frame(width: 300, height: 200)
+    .frame(width: 560)
+    .tint(.white)
+  }
+
+  private func tab<Content: View>(_ title: LocalizedStringKey, _ icon: String,
+                                  @ViewBuilder content: () -> Content) -> some View {
+    SettingsGroup(title, content: content)
+      .padding(24)
+      .tabItem { Label(title, systemImage: icon) }
   }
 }
 #endif
