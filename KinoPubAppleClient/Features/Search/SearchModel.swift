@@ -176,18 +176,16 @@ final class SearchModel {
     guard !facetsLoaded else { return }
     facetsLoaded = true
     #if DEBUG
-    if let fixture = DesignFixtures.facets() {
+    let fixture = DesignFixtures.facets()
+    #else
+    let fixture: (genres: [GenreGroup], countries: [Country])? = nil
+    #endif
+    if let fixture {
       genres = fixture.genres.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
       countries = fixture.countries.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
-      return
+    } else {
+      await loadFacetsFromServer()
     }
-    #endif
-    async let genres = Self.retry { try await SharedGenres.fetch(using: self.content) }
-    async let countries = Self.retry { try await self.content.fetchCountries() }
-    let (loadedGenres, loadedCountries) = await (genres, countries)
-    self.genres = GenreGroup.group(loadedGenres ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
-    self.countries = (loadedCountries ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
-    if loadedGenres == nil || loadedCountries == nil { facetsLoaded = false }   // try again on the next appearance
     #if DEBUG
     // Genre / country launch arguments given by title can be resolved only now.
     // Once: a later retry must not bring back a criterion the user has removed since.
@@ -198,6 +196,15 @@ final class SearchModel {
       launchArguments = [:]
     }
     #endif
+  }
+
+  private func loadFacetsFromServer() async {
+    async let genres = Self.retry { try await SharedGenres.fetch(using: self.content) }
+    async let countries = Self.retry { try await self.content.fetchCountries() }
+    let (loadedGenres, loadedCountries) = await (genres, countries)
+    self.genres = GenreGroup.group(loadedGenres ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+    self.countries = (loadedCountries ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+    if loadedGenres == nil || loadedCountries == nil { facetsLoaded = false }   // try again on the next appearance
   }
 
   private static func retry<T>(attempts: Int = 3, _ fetch: () async throws -> T) async -> T? {
