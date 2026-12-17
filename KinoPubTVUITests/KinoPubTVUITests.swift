@@ -82,17 +82,46 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "home-hero-hot")
   }
 
-  /// «О сериале» opens the title page (read-only).
+  /// «О сериале» opens the TV title page: art header with the title, meta, ratings, and «Продолжить» in focus.
   func testHeroAboutOpensTitle() {
+    let app = openTitleFromHero()
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» на странице тайтла не в фокусе")
+    XCTAssertTrue(primary.label.contains("Продолжить"), "Подпись: \(primary.label)")
+    for id in ["mediaItem.title", "mediaItem.meta"] {  // ratings are hidden from VoiceOver (the meta reads them)
+      XCTAssertTrue(app.descendants(matching: .any).matching(identifier: id).firstMatch.exists, "Нет \(id)")
+    }
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "title.download").firstMatch.exists,
+                   "Загрузки на ТВ не нужны")
+    attach(app, "title-header")
+    XCUIRemote.shared.press(.menu)
+  }
+
+  /// Up from the buttons to the plot; select opens the full text, Back closes it.
+  func testTitlePlotOpensFullText() {
+    let app = openTitleFromHero()
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+    let plot = app.buttons["title.plot.more"].firstMatch
+    XCUIRemote.shared.press(.up)
+    XCTAssertTrue(waitForFocus(plot), "Сюжет не взял фокус")
+    XCUIRemote.shared.press(.select)
+    let sheet = app.descendants(matching: .any).matching(identifier: "title.plot.sheet").firstMatch
+    XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Полный текст не открылся")
+    attach(app, "title-plot")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(waitForFocus(plot), "Фокус не вернулся на сюжет")
+  }
+
+  private func openTitleFromHero() -> XCUIApplication {
     let app = launch()
     let about = app.buttons["main.hero.about"].firstMatch
     XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")
     XCUIRemote.shared.press(.right)
     XCTAssertTrue(waitForFocus(about), "«О сериале» не в фокусе")
     XCUIRemote.shared.press(.select)
-    XCTAssertFalse(about.waitForExistence(timeout: 1) && about.isHittable && about.hasFocus, "Страница тайтла не открылась")
-    attach(app, "title")
-    XCUIRemote.shared.press(.menu)
+    return app
   }
 
   /// No «···» stop between cards: right from the big «Продолжить» card lands on the next card, and the remote's long

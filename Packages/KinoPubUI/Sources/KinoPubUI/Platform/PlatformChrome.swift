@@ -83,6 +83,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// Title of a regular «Продолжить» card; nil keeps `.headline`.
   public let continueTitleSize: CGFloat?
   public let continueCaptionSize: CGFloat
+  /// Title page: side margin, widest column, and whether a full-screen header (art, big title) replaces the card.
+  public let titleInset: CGFloat
+  public let titleMaxWidth: CGFloat
+  public let showsTitleHero: Bool
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -92,6 +96,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 16; posterBadgeCompactSize = 15; posterBadgeHeight = 28
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
+      titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false
@@ -100,6 +105,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20
       continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
       continueCaptionSize = 14
+      titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false
     }
   }
 }

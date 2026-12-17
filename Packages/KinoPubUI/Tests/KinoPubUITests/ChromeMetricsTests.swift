@@ -11,6 +11,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertEqual(m.posterTitleSize, 14); XCTAssertEqual(m.posterSubtitleSize, 13)
       XCTAssertEqual(m.posterCornerRadius, 12); XCTAssertEqual(m.posterBadgeHeight, 20)
       XCTAssertNil(m.continueCardWidth); XCTAssertFalse(m.showsHomeHero)
+      XCTAssertEqual(m.titleInset, 20); XCTAssertEqual(m.titleMaxWidth, 1400); XCTAssertFalse(m.showsTitleHero)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)

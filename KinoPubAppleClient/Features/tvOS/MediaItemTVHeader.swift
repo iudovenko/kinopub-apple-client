@@ -1,0 +1,197 @@
+//
+//  MediaItemTVHeader.swift
+//  KinoPubAppleClient
+//
+//  Apple TV title page header (docs/specs/tvos.md §1.4, board 5, ★A): the title's art across the screen, the text
+//  column on the left — title 96 pt, original title, year · seasons / runtime · genres, ratings and quality, three
+//  lines of the plot (the rest in a sheet) — and the actions. The primary button and the bookmarks menu are the
+//  ones the iPhone / iPad card uses (MediaItemActions.swift), in TV sizes.
+//
+
+#if os(tvOS)
+import SwiftUI
+import KinoPubUI
+import KinoPubBackend
+
+struct MediaItemTVHeader: View {
+  let model: MediaItemModel
+  let onPlayFromStart: (any PlayableItem) -> Void
+  @Environment(\.chromeMetrics) private var metrics
+  @FocusState private var focus: Focus?
+  @State private var showsPlot = false
+
+  private enum Focus: Hashable { case primary, fromStart, bookmarks, trailer, plot }
+
+  private var item: MediaItem { model.mediaItem }
+  private static let style = MediaItemActionStyle(labelFont: .system(size: 29, weight: .semibold), iconSide: 36,
+                                                  controlSize: .regular, fillsWidth: false, sizesToFit: true)
+
+  var body: some View {
+    ZStack(alignment: .bottomLeading) {
+      MediaItemBackdropView(mediaItem: item, height: 1080)
+        .overlay {
+          LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
+                                 .init(color: .clear, location: 0.7)],
+                         startPoint: .leading, endPoint: .trailing)
+        }
+        .accessibilityHidden(true)
+      column
+        .padding(.leading, metrics.titleInset)
+        .padding(.bottom, 56)
+    }
+    // A little short of the screen: the «Серии» row peeks at the bottom, so the page reads as one that scrolls.
+    .frame(height: 940, alignment: .bottom)
+    .frame(maxWidth: .infinity)
+    .clipped()
+    .defaultFocus($focus, .primary)
+    .task(id: model.itemLoaded) {
+      // The primary button changes identity once the item loads; asks for the focus a few times (as Home's hero).
+      guard model.itemLoaded else { return }
+      for _ in 0..<8 where focus == nil {
+        try? await Task.sleep(for: .milliseconds(250))
+        focus = model.playbackTarget == nil ? .bookmarks : .primary
+      }
+    }
+    .sheet(isPresented: $showsPlot) { plotSheet }
+  }
+
+  private var column: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Text(item.localizedTitle)
+        .font(.system(size: 96, weight: .heavy))
+        .foregroundStyle(.white)
+        .lineLimit(2)
+        .minimumScaleFactor(0.6)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("mediaItem.title")
+      if !item.originalTitle.isEmpty, item.originalTitle != item.localizedTitle {
+        Text(item.originalTitle)
+          .font(.system(size: 32, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .lineLimit(1)
+      }
+      Text(verbatim: metaText)
+        .font(.system(size: 28, weight: .medium))
+        .foregroundStyle(.white.opacity(0.85))
+        .lineLimit(1)
+        .accessibilityIdentifier("mediaItem.meta")
+      HStack(spacing: 20) {
+        TitleRatingsView(TitleRatings(kinopoisk: item.kinopoiskRating, imdb: item.imdbRating), style: .caption, size: 28)
+          .accessibilityIdentifier("title.ratings")
+        ForEach(chips, id: \.self) { chip in
+          Text(verbatim: chip)
+            .font(.system(size: 22, weight: .bold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.7), lineWidth: 2))
+        }
+      }
+      .accessibilityIdentifier("title.techChips")
+      if !item.plot.isEmpty {
+        Button { showsPlot = true } label: {
+          Text(verbatim: item.plot)
+            .font(.system(size: 29))
+            .lineSpacing(4)
+            .lineLimit(3)
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(.white.opacity(0.85))
+            .padding(12)
+        }
+        .buttonStyle(.plain)
+        .focused($focus, equals: .plot)
+        .accessibilityIdentifier("title.plot.more")
+      }
+      buttons
+        .focusSection()
+        .padding(.top, 12)
+      progress
+    }
+    .frame(maxWidth: 1000, alignment: .leading)
+  }
+
+  private var buttons: some View {
+    HStack(spacing: 24) {
+      MediaItemPrimaryButton(model: model, long: true, style: Self.style, onPlayFromStart: onPlayFromStart)
+        .focused($focus, equals: .primary)
+      if let target = model.playbackTarget, target.kind == .resume {
+        Button { onPlayFromStart(target.item) } label: {
+          Label("MediaItem_PlayFromStart", systemImage: "arrow.counterclockwise")
+            .labelStyle(.iconOnly)
+            .font(.system(size: 29, weight: .semibold))
+        }
+        .buttonBorderShape(.circle)
+        .focused($focus, equals: .fromStart)
+        .accessibilityIdentifier("title.playFromStart")
+      }
+      MediaItemBookmarkMenu(model: model, compact: true, style: Self.style)
+        .focused($focus, equals: .bookmarks)
+      if item.trailer?.url?.isEmpty == false {
+        PlayerLink(item: item, watchMode: .trailer) {
+          Label("Trailer", systemImage: "play.rectangle")
+            .labelStyle(.iconOnly)
+            .font(.system(size: 29, weight: .semibold))
+        }
+        .buttonBorderShape(.circle)
+        .focused($focus, equals: .trailer)
+        .accessibilityIdentifier("title.trailer")
+      }
+    }
+  }
+
+  /// The green line and «Чужие берега · осталось 24 мин» under the buttons.
+  @ViewBuilder
+  private var progress: some View {
+    let target = model.playbackTarget
+    if let caption = MediaItemDescriptionCard.caption(for: target) {
+      HStack(spacing: 16) {
+        if let value = target?.progress, value > 0 {
+          ProgressLine(progress: value, height: 6)
+            .frame(width: 520, height: 6)
+            .clipShape(Capsule())
+        }
+        Text(verbatim: caption)
+          .font(.system(size: 24))
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+    }
+  }
+
+  private var plotSheet: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 24) {
+        Text(item.localizedTitle)
+          .font(.system(size: 48, weight: .bold))
+        Text(verbatim: item.plot)
+          .font(.system(size: 29))
+          .lineSpacing(6)
+        MediaItemInfoCard(model: model)
+      }
+      .frame(maxWidth: 1200, alignment: .leading)
+      .padding(60)
+      // The remote scrolls only between focusable things: the whole block takes the focus.
+      .focusable()
+    }
+    .accessibilityIdentifier("title.plot.sheet")
+  }
+
+  /// «2019 · 2 сезона · Комедия, Фантастика · США».
+  private var metaText: String {
+    [item.year > 0 ? "\(item.year)" : nil,
+     item.seasonsSummary ?? item.movieRuntime,
+     item.genres.prefix(2).compactMap(\.title).joined(separator: ", "),
+     item.countries.first?.title]
+      .compactMap { $0 }
+      .filter { !$0.isEmpty }
+      .joined(separator: " · ")
+  }
+
+  /// Best quality, subtitles, AC3.
+  private var chips: [String] {
+    var result: [String] = []
+    if let best = model.qualities.first { result.append(best) }
+    if !model.subtitleNames.isEmpty { result.append("CC") }
+    if (item.ac3 ?? 0) > 0 { result.append("AC3") }
+    return result
+  }
+}
+#endif

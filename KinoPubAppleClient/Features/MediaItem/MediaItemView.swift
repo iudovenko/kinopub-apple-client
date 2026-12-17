@@ -39,6 +39,7 @@ struct MediaItemView: View {
   private let focusEpisodes: Bool
   @State private var episodesFocused = false
   /// iPad: room for the header (the facts card goes beside the details only when there is enough).
+  @Environment(\.chromeMetrics) private var metrics
   @State private var headerWidth: CGFloat = 1000
 
   init(focusEpisodes: Bool = false, model: @autoclosure @escaping () -> MediaItemModel) {
@@ -69,7 +70,7 @@ struct MediaItemView: View {
   }
 
   /// The same 20-pt margins as every other screen: the poster stands under the back button (as in the mockup).
-  private var horizontalInset: CGFloat { 20 }
+  private var horizontalInset: CGFloat { metrics.titleInset }
 
   var body: some View {
     @Bindable var errorHandler = errorHandler
@@ -118,7 +119,10 @@ struct MediaItemView: View {
     ScrollViewReader { proxy in
     ScrollView(.vertical) {
       VStack(alignment: .leading, spacing: 0) {
-        if isRegular {
+        if metrics.showsTitleHero {
+          // A TV: art across the whole screen with the title over it (docs/specs/tvos.md §1.4).
+          MediaItemHeroSlot(model: itemModel, onPlayFromStart: { playFromStart($0) })
+        } else if isRegular {
           regularHeader
         } else {
           compactHeader
@@ -152,10 +156,10 @@ struct MediaItemView: View {
         }
       }
       .padding(.bottom, 32)
-      .frame(maxWidth: 1400)
+      .frame(maxWidth: metrics.titleMaxWidth)
       .frame(maxWidth: .infinity)
       .background(alignment: .top) {
-        if isRegular {
+        if isRegular, !metrics.showsTitleHero {
           MediaItemAmbientBackdrop(mediaItem: itemModel.mediaItem, height: 560)
             .padding(.top, -200)
         }
@@ -168,7 +172,8 @@ struct MediaItemView: View {
       pastBackdrop = past
     }
     // Phone upright: the backdrop starts at the very top, under the status bar and the back button.
-    .ignoresSafeArea(.container, edges: isPhonePortrait ? .top : [])
+    // A TV: the header's art runs to every edge (under the tabs and the overscan margin).
+    .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .all : (isPhonePortrait ? .top : []))
     .task(id: itemModel.itemLoaded) { await focusEpisodesIfNeeded(proxy) }
     }
     .safeAreaInset(edge: .bottom) {
