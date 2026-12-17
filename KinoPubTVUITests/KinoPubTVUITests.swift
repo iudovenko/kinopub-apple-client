@@ -362,6 +362,33 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(app.buttons["Главная"].firstMatch.exists, "Нет вкладки «Главная»")
   }
 
+  /// The Top Shelf (the extension reads the snapshot the app saved): «Продолжить» with the fixture titles above the
+  /// KinoPub icon; selecting a card brings the same running app back on that title's page.
+  func testTopShelfShowsContinueAndOpensTitle() {
+    let app = launch()
+    XCTAssertTrue(app.buttons["Главная"].firstMatch.waitForExistence(timeout: 15), "Приложение не запустилось")
+    sleep(3)  // «Продолжить» is saved for the Top Shelf once Home shows it
+    XCUIRemote.shared.press(.home)
+    let home = XCUIApplication(bundleIdentifier: "com.apple.HeadBoard")
+    let icon = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'KinoPub'")).firstMatch
+    XCTAssertTrue(icon.waitForExistence(timeout: 10), "Нет значка KinoPub на главном экране")
+    let focus = home.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    for _ in 0..<8 where focus.label != "KinoPub" {
+      XCUIRemote.shared.press(focus.frame.midX < icon.frame.midX ? .right : .left)
+      sleep(1)
+    }
+    XCTAssertEqual(focus.label, "KinoPub", "Значок KinoPub не в фокусе")
+    let card = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Пацаны'")).firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 15), "На полке нет «Продолжить»")
+    attach(app, "topshelf")
+    XCUIRemote.shared.press(.up)
+    sleep(1)
+    XCUIRemote.shared.press(.select)
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 15), "Карточка полки не открыла тайтл")
+    XCTAssertTrue(title.label.contains("Пацаны"), "Открылся не тот тайтл: \(title.label)")
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {
