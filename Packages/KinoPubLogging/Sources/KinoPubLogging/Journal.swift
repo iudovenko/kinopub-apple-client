@@ -92,16 +92,9 @@ public enum Journal {
 
   // MARK: - Internals
 
-  /// Masks access tokens and passwords in URLs and headers («access_token=***», «Bearer ***»).
+  /// Masks secrets (see `Redactor`).
   static func redact(_ text: String) -> String {
-    var result = text
-    for pattern in [#"((?:access_|refresh_)?token|password|code)=[^&\s"']+"#, #"(Bearer) [A-Za-z0-9._\-]+"#] {
-      guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
-      let range = NSRange(result.startIndex..., in: result)
-      let template = pattern.hasPrefix("(Bearer") ? "$1 ***" : "$1=***"
-      result = regex.stringByReplacingMatches(in: result, range: range, withTemplate: template)
-    }
-    return result
+    Redactor.redact(text)
   }
 
   private static func append(_ line: String) {

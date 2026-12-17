@@ -20,10 +20,11 @@ public class ResponseLoggingPlugin: APIClientPlugin {
   public func willSend(_ request: URLRequest) {}
 
   public func didReceive(_ response: URLResponse, data: Data?) {
-    Logger.backend.debug("Response: \(response)")
-    if let data = data {
-      let str = String(data: data, encoding: .utf8)
-      Logger.backend.debug("Data: \(str ?? "")")
+    Logger.backend.debug("Response: \(Redactor.redact(String(describing: response)))")
+    // A token response is all secrets: its status says enough.
+    if response.url?.path.hasPrefix("/oauth2/") == true { return }
+    if let data, let text = String(data: data, encoding: .utf8) {
+      Logger.backend.debug("Data: \(Redactor.redact(text))")
     }
   }
 }

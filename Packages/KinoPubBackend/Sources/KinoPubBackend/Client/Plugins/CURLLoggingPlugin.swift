@@ -18,7 +18,7 @@ public class CURLLoggingPlugin: APIClientPlugin {
   }
 
   public func willSend(_ request: URLRequest) {
-    Logger.backend.debug("\(request.cURL(pretty: true))")
+    Logger.backend.debug("\(Redactor.redact(request.cURL(pretty: true)))")
   }
 
   public func didReceive(_ response: URLResponse, data: Data?) {

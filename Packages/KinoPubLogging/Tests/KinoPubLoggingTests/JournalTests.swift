@@ -60,3 +60,16 @@ final class JournalTests: XCTestCase {
     XCTAssertEqual(Journal.size(), 0)
   }
 }
+
+final class RedactorTests: XCTestCase {
+  func testMasksJSONAndFormSecrets() {
+    let body = #"{"grant_type":"refresh_token","refresh_token":"r3fr","client_id":"x","client_secret":"s3cr"}"#
+    let masked = Redactor.redact(body)
+    XCTAssertFalse(masked.contains("r3fr")); XCTAssertFalse(masked.contains("s3cr"))
+    XCTAssertTrue(masked.contains(#""client_id":"x""#))
+    XCTAssertTrue(masked.contains(#""grant_type":"refresh_token""#))
+    let form = Redactor.redact("grant_type=x&client_secret=abc&code=123&refresh_token=zz")
+    XCTAssertEqual(form, "grant_type=x&client_secret=***&code=***&refresh_token=***")
+    XCTAssertEqual(Redactor.redact(#"{"access_token" : "a1", "expires_in":3600}"#), #"{"access_token":"***", "expires_in":3600}"#)
+  }
+}
