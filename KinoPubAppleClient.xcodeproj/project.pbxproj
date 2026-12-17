@@ -21,14 +21,14 @@
 			remoteGlobalIDString = CC88E1E02A6586E600E9387F;
 			remoteInfo = KinoPubAppleClient;
 		};
-		CCAA00012B00000000000103 /* PBXContainerItemProxy */ = {
+		CCAA00012B00000000000101 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CC88E1D92A6586E600E9387F /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = CC88E1E02A6586E600E9387F;
 			remoteInfo = KinoPubAppleClient;
 		};
-		CCAA00012B00000000000101 /* PBXContainerItemProxy */ = {
+		CCAA00012B00000000000103 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CC88E1D92A6586E600E9387F /* Project object */;
 			proxyType = 1;
@@ -357,15 +357,15 @@
 			target = CC88E1E02A6586E600E9387F /* KinoPubAppleClient */;
 			targetProxy = CCAA00012B00000000000009 /* PBXContainerItemProxy */;
 		};
-		CCAA00012B00000000000104 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = CC88E1E02A6586E600E9387F /* KinoPubAppleClient */;
-			targetProxy = CCAA00012B00000000000103 /* PBXContainerItemProxy */;
-		};
 		CCAA00012B00000000000102 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = CC88E1E02A6586E600E9387F /* KinoPubAppleClient */;
 			targetProxy = CCAA00012B00000000000101 /* PBXContainerItemProxy */;
+		};
+		CCAA00012B00000000000104 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC88E1E02A6586E600E9387F /* KinoPubAppleClient */;
+			targetProxy = CCAA00012B00000000000103 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -378,7 +378,6 @@
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				TVOS_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.tvuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
@@ -388,6 +387,7 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
 				TEST_TARGET_NAME = KinoPubAppleClient;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Debug;
 		};
@@ -399,7 +399,6 @@
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				TVOS_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.tvuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
@@ -408,6 +407,7 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
 				TEST_TARGET_NAME = KinoPubAppleClient;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;
 		};
@@ -418,12 +418,12 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
-				SUPPORTED_PLATFORMS = "macosx";
+				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -438,12 +438,12 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
-				SUPPORTED_PLATFORMS = "macosx";
+				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TEST_TARGET_NAME = KinoPubAppleClient;
