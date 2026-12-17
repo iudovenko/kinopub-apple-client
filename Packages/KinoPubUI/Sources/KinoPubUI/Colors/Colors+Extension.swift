@@ -23,7 +23,13 @@ extension Color {
     public static let text = Color.primary
     public static let subtitle = Color.secondary
 
-#if canImport(UIKit)
+#if os(tvOS)
+    // tvOS has no system background / fill colors; the app is dark only, so the dark values are spelled out.
+    public static let background = Color.black
+    public static let selectionBackground = Color(white: 0.11)
+    public static let skeleton = Color(white: 1, opacity: 0.16)
+    public static let fill = Color(white: 1, opacity: 0.12)
+#elseif canImport(UIKit)
     public static let background = Color(uiColor: .systemBackground)
     public static let selectionBackground = Color(uiColor: .secondarySystemBackground)
     public static let skeleton = Color(uiColor: .secondarySystemFill)

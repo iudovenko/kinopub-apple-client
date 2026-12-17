@@ -146,10 +146,15 @@ private struct TitleActionItems: View {
         Button(role: action.role, action: run) { Label(action.title, systemImage: action.systemImage) }
           .accessibilityIdentifier(TitleActions.identifier(menu, action))
       case .share(let url):
+#if os(tvOS)
+        // No sharing on a TV.
+        let _ = url
+#else
         ShareLink(item: url, subject: Text(verbatim: menu.subject.title)) {
           Label(action.title, systemImage: action.systemImage)
         }
         .accessibilityIdentifier(TitleActions.identifier(menu, action))
+#endif
       }
     }
   }

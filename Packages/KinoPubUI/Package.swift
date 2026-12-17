@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
   name: "KinoPubUI",
-  platforms: [.macOS(.v26), .iOS(.v26)],
+  platforms: [.macOS(.v26), .iOS(.v26), .tvOS(.v26)],
   products: [
     .library(
       name: "KinoPubUI",

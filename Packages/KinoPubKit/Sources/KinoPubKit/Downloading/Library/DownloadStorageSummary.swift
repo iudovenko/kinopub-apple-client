@@ -44,8 +44,14 @@ public struct DownloadStorageSummary: Equatable, Sendable {
 
   /// Free / total space of the volume holding `url`.
   public static func volumeCapacity(at url: URL) -> (available: Int64?, total: Int64?) {
+#if os(tvOS)
+    // No downloads on a TV; the plain free space is enough for anything that asks.
+    let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTotalCapacityKey])
+    return (values?.volumeAvailableCapacity.map(Int64.init), values?.volumeTotalCapacity.map(Int64.init))
+#else
     let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey,
                                                    .volumeTotalCapacityKey])
     return (values?.volumeAvailableCapacityForImportantUsage, values?.volumeTotalCapacity.map(Int64.init))
+#endif
   }
 }
