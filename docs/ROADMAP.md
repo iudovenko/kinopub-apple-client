@@ -53,7 +53,7 @@
    - Шаг 1 сделан 17.12.2026: Mac собирается и запускается. Адаптеры лежат в `KinoPubUI/Platform/PlatformAdapters.swift`. iOS UI-тесты зелёные: iPad 48/48, iPhone 3/3.
    - Дальше шаг 2: таргет Mac UI-тестов. Он управляет мышью и клавиатурой на этом Mac, а скриншоты требуют разрешений «Универсальный доступ» и «Запись экрана».
 3. Складной iPhone (iPhone Duo): дизайн утверждён, в очереди после Mac. Холст «KinoPub — складной iPhone» (https://claude.ai/artifact/2HHfQkXJV5Mz4G2EAVWSd5), спека [specs/foldable.md](specs/foldable.md). Утверждено 17.12.2026: все варианты ★. Режим «на столе» делаем вторым заходом, страница тайтла — вариант А (шапка как на iPad). Берём после Mac. Главная правка: «телефон» определять по размеру экрана, а не по `idiom`.
-4. Apple TV: макеты на апруве. Холст «KinoPub — Apple TV» (https://claude.ai/artifact/2mhFQHrctMQiCPbtT3ViYV), спека [specs/tvos.md](specs/tvos.md). Общего кода ≈ 90 %. Начинать после Mac-шага 5.
+4. Apple TV: дизайн утверждён 17.12.2026, все варианты ★. Один вход на всю семью, вкладки сверху. В очереди после складного iPhone, начинать не раньше Mac-шага 5. Открыто: принимает ли kino.pub код в ссылке, чтобы QR сам подставлял код. Холст «KinoPub — Apple TV» (https://claude.ai/artifact/2mhFQHrctMQiCPbtT3ViYV), спека [specs/tvos.md](specs/tvos.md). Общего кода ≈ 90 %. Начинать после Mac-шага 5.
 
 ## Бэклог
 
