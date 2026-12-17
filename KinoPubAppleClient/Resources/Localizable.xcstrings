@@ -1,6 +1,144 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Auth_CodeActivationText_TV": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your phone or computer open kino.pub, find «Device activation» in your profile, enter the code and press «Add». This screen updates by itself."
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefone ar kompiuteryje atidarykite kino.pub, profilyje raskite «Įrenginio aktyvavimas», įveskite kodą ir paspauskite «Pridėti». Šis ekranas atsinaujins pats."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На телефоне или компьютере откройте kino.pub, в профиле найдите «Активация устройства», введите код и нажмите «Добавить». Экран обновится сам."
+          }
+        }
+      }
+    },
+    "Auth_CodeExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code has expired"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kodo galiojimas baigėsi"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код устарел"
+          }
+        }
+      }
+    },
+    "Auth_GetNewCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get a new code"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gauti naują kodą"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получить новый код"
+          }
+        }
+      }
+    },
+    "Auth_QR": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code for activation"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktyvavimo QR kodas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-код для активации"
+          }
+        }
+      }
+    },
+    "Auth_ScanQR": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or point your phone's camera here"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arba nukreipkite telefono kamerą čia"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Или наведите камеру телефона"
+          }
+        }
+      }
+    },
+    "Auth_Waiting %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for confirmation on the site… The code is valid for %@"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laukiame patvirtinimo svetainėje… Kodas galioja dar %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждём подтверждения на сайте… Код действует ещё %@"
+          }
+        }
+      }
+    },
     "Profile_Row_LogsInfo %lld %@": {
       "extractionState": "manual",
       "localizations": {

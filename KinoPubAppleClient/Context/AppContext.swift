@@ -71,9 +71,12 @@ struct AppContext: AppContextProtocol {
     DesignFixtures.seedIfRequested()
     if UserDefaults.standard.bool(forKey: "resetContinueHidden") { UserDefaultsContinueHiddenStore().reset(); NewEpisodesHidden.store().reset() }
     #endif
-    let authService = AuthorizationServiceImpl(apiClient: apiClient,
-                                               configuration: configuration,
-                                               accessTokenService: accessTokenService)
+    var authService: AuthorizationService = AuthorizationServiceImpl(apiClient: apiClient,
+                                                                     configuration: configuration,
+                                                                     accessTokenService: accessTokenService)
+    #if DEBUG
+    if FixtureActivation.isOn { authService = FixtureAuthorizationService() }
+    #endif
     return AppContext(configuration: configuration,
                       authService: authService,
                       contentService: VideoContentServiceImpl(apiClient: apiClient, isWriteBlocked: { ReadOnlyGuards.isEnabled }),

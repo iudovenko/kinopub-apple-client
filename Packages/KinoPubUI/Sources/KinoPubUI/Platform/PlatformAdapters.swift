@@ -127,6 +127,43 @@ public extension View {
 #endif
   }
 
+  /// The sign-in screen's outlined button. A TV uses the system button (its focus platter); a Mac a plain button
+  /// in the same outline as iOS.
+  @ViewBuilder
+  func outlinedActionButton() -> some View {
+#if os(tvOS)
+    self
+#else
+    outlinedAction()
+#endif
+  }
+
+#if !os(tvOS)
+  private func outlinedAction() -> some View {
+#if os(macOS)
+    buttonStyle(PlainButtonStyle())
+      .foregroundColor(Color.KinoPub.text)
+      .padding(.all, 20.0)
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2))
+#else
+    foregroundColor(Color.KinoPub.text)
+      .padding(.all, 20.0)
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2))
+#endif
+  }
+#endif
+
+  /// A screen that must not be left with Back (the sign-in sheet: closing it would leave an empty signed-out app).
+  /// A TV's Menu button closes sheets on its own; elsewhere `interactiveDismissDisabled` already holds it.
+  @ViewBuilder
+  func keepsOnBack() -> some View {
+#if os(tvOS)
+    onExitCommand {}
+#else
+    self
+#endif
+  }
+
   /// One focus area for the remote (Up from anywhere below lands in it, not past it); nothing on touch screens.
   @ViewBuilder
   func focusGroup() -> some View {

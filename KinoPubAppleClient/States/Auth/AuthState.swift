@@ -47,6 +47,12 @@ final class AuthState {
   func check() async {
     Logger.app.debug("Start auth state checking...")
     #if DEBUG
+    // The sign-in screen with fixed codes (before the seeded sign-in below: the TV tests always seed).
+    if FixtureActivation.isOn {
+      userState = .unauthorized
+      shouldShowAuthentication = true
+      return
+    }
     // Design fixtures on a simulated sick server: the screens are made of seeded snapshots, no account is needed
     // (a fresh simulator, e.g. an iPhone, can show them without signing in). Never in release builds.
     if UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.integer(forKey: "simulateHTTPStatus") >= 400 {

@@ -312,6 +312,42 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "filter-applied")
   }
 
+  /// Sign-in on a TV (fixed offline codes, no account touched): the big code, the address, the QR code, waiting with
+  /// a countdown, «Получить новый код» in focus, no «Активировать» (a TV cannot open the site). Back keeps it.
+  func testActivationShowsCodeAndQR() {
+    let app = launch(["-fixtureActivation", "YES"])
+    let code = app.descendants(matching: .any).matching(identifier: "auth.code").firstMatch
+    XCTAssertTrue(code.waitForExistence(timeout: 10), "Нет экрана активации")
+    let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == '8K3QXT'"), object: code)
+    XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 6), .completed, "Код: \(code.label)")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "auth.qr").firstMatch.exists, "Нет QR-кода")
+    XCTAssertTrue(app.staticTexts["kino.pub/device"].exists, "Нет адреса")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "auth.status").firstMatch.label.contains("Ждём"),
+                  "Нет статуса ожидания")
+    XCTAssertFalse(app.buttons["auth.activate"].exists, "«Активировать» на ТВ не нужна")
+    XCTAssertTrue(waitForFocus(app.buttons["auth.newCode"].firstMatch, timeout: 5), "«Получить новый код» не в фокусе")
+    attach(app, "activation")
+    XCUIRemote.shared.press(.menu)
+    sleep(2)
+    XCTAssertTrue(code.exists, "«Назад» закрыл экран активации")
+  }
+
+  /// A code that ran out says so; «Получить новый код» brings the next one and waiting again.
+  func testExpiredCodeOffersNewCode() {
+    let app = launch(["-fixtureActivation", "YES", "-fixtureActivationExpiresIn", "4"])
+    let status = app.descendants(matching: .any).matching(identifier: "auth.status").firstMatch
+    let expired = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'устарел'"), object: status)
+    XCTAssertEqual(XCTWaiter.wait(for: [expired], timeout: 15), .completed, "Код не устарел")
+    attach(app, "activation-expired")
+    let newCode = app.buttons["auth.newCode"].firstMatch
+    XCTAssertTrue(waitForFocus(newCode, timeout: 5), "«Получить новый код» не в фокусе")
+    XCUIRemote.shared.press(.select)
+    let code = app.descendants(matching: .any).matching(identifier: "auth.code").firstMatch
+    let next = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == '4ZP7MN'"), object: code)
+    XCTAssertEqual(XCTWaiter.wait(for: [next], timeout: 6), .completed, "Новый код: \(code.label)")
+    XCTAssertTrue(status.label.contains("Ждём"), "Не ждём снова: \(status.label)")
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {

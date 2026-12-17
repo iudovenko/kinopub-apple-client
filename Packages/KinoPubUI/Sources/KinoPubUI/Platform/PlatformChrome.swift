@@ -117,6 +117,17 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let collectionCardWidth: CGFloat?
   public let collectionCardHeight: CGFloat?
   public let collectionCoverSize: CGSize?
+  /// Activation (sign-in) screen: sizes, a monospaced code, a QR code of the link (nil: none), and whether the
+  /// screen offers to open the link here (a TV cannot: it shows the address, the QR, a countdown and a new code).
+  public let activationTitleSize: CGFloat
+  public let activationTextSize: CGFloat
+  public let activationCodeSize: CGFloat
+  public let activationCodeHeight: CGFloat
+  public let activationCodeMonospaced: Bool
+  public let activationSpacing: CGFloat
+  public let activationInset: CGFloat
+  public let activationQRSize: CGFloat?
+  public let activationOpensLink: Bool
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -132,6 +143,9 @@ public struct ChromeMetrics: Sendable, Equatable {
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
       tileHeight = 88; tileSpacing = 40
       collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
+      activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
+      activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
+      activationOpensLink = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false
@@ -146,6 +160,9 @@ public struct ChromeMetrics: Sendable, Equatable {
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
       tileHeight = nil; tileSpacing = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
+      activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
+      activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
+      activationOpensLink = true
     }
   }
 }
