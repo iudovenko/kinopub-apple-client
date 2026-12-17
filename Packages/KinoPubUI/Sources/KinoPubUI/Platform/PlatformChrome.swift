@@ -117,6 +117,12 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let collectionCardWidth: CGFloat?
   public let collectionCardHeight: CGFloat?
   public let collectionCoverSize: CGSize?
+  /// The title page's episodes: one row of 16:9 cards this wide (nil: the rows list, two to a line on an iPad).
+  public let episodeCardWidth: CGFloat?
+  /// Section titles on the title page («Серии», «В ролях»; nil: `.title2` heavy).
+  public let sectionTitleSize: CGFloat?
+  /// The «Режиссёр» / «В ролях» column (nil: 96, scaled with the text).
+  public let peopleLabelWidth: CGFloat?
   /// Activation (sign-in) screen: sizes, a monospaced code, a QR code of the link (nil: none), and whether the
   /// screen offers to open the link here (a TV cannot: it shows the address, the QR, a countdown and a new code).
   public let activationTitleSize: CGFloat
@@ -143,6 +149,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
       tileHeight = 88; tileSpacing = 40
       collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
+      episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
       activationOpensLink = false
@@ -160,6 +167,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
       tileHeight = nil; tileSpacing = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
+      episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
       activationOpensLink = true

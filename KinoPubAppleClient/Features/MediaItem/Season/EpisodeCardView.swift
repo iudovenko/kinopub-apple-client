@@ -190,7 +190,7 @@ struct EpisodeCardView: View {
         if !isRow {
           RoundedRectangle(cornerRadius: 12, style: .continuous)
             .strokeBorder(Color.white, lineWidth: 2)
-            .opacity(isHighlighted ? 1 : 0)
+            .opacity(isHighlighted || isUpNext ? 1 : 0)
         }
       }
       // Cards of watched episodes step back a little, like in the TV app; rows carry a ✓ instead.

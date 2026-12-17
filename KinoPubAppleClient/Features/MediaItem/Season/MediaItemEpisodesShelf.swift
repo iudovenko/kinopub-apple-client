@@ -19,6 +19,7 @@ struct MediaItemEpisodesShelf: View {
   @Bindable var model: MediaItemModel
   @Environment(\.appContext) private var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   /// Horizontal inset of the page, so the first card lines up with the text while the shelf scrolls edge to edge.
   var horizontalInset: CGFloat
   /// Opened to pick another episode: outline the up-next episode for a moment.
@@ -39,12 +40,24 @@ struct MediaItemEpisodesShelf: View {
   }
 
   @State private var highlighted: Episode.ID?
+  /// Some card of the card row has focus.
+  @State private var cardFocused = false
+  private static let headerAnchor = "mediaItem.episodes.headerAnchor"
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      header
-        .padding(.horizontal, horizontalInset)
-      rows
+    ScrollViewReader { proxy in
+      VStack(alignment: .leading, spacing: 14) {
+        header
+          .padding(.horizontal, horizontalInset)
+          .id(Self.headerAnchor)
+        rows
+      }
+      // A card row (TV): when focus comes down into it, bring «Серии» into view with it (the system scrolls just
+      // enough to show the focused card, which hides the header).
+      .onChange(of: cardFocused) { _, focused in
+        guard focused else { return }
+        withAnimation(.snappy) { proxy.scrollTo(Self.headerAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+      }
     }
     .task {
       guard highlightUpNext, let next = model.upNext else { return }
@@ -56,8 +69,30 @@ struct MediaItemEpisodesShelf: View {
     }
   }
 
-  /// The season's episodes as rows: two to a line on an iPad, one on a phone.
+  /// The season's episodes: as rows, two to a line on an iPad and one on a phone; as one row of 16:9 cards where
+  /// the metrics say so (a TV).
+  @ViewBuilder
   private var rows: some View {
+    if let width = metrics.episodeCardWidth {
+      ScrollView(.horizontal, showsIndicators: false) {
+        LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
+          ForEach(episodes) { episode in
+            card(episode, reportsFocus: true)
+              .frame(width: width)
+              .id(episode.id)
+          }
+        }
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, metrics.chipFocusRoom)
+      }
+      .shelfScrollClip()
+      .focusGroup()
+    } else {
+      rowsList
+    }
+  }
+
+  private var rowsList: some View {
     let columns = sizeClass == .regular
       ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
       : [GridItem(.flexible())]
@@ -88,14 +123,14 @@ struct MediaItemEpisodesShelf: View {
                     .accessibilityHidden(true)
                 }
               }
-              .font(.subheadline.weight(.semibold))
+              .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
               .foregroundStyle(selected ? Color.black : Color.KinoPub.text)
-              .padding(.horizontal, 14)
-              .frame(minHeight: 32)
+              .padding(.horizontal, metrics.chipPadding ?? 14)
+              .frame(minHeight: metrics.chipHeight ?? 32)
               .background { if selected { Capsule().fill(Color.white) } }
               .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .chipButtonStyle()
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("mediaItem.seasonTab")
             .id(season.number)
@@ -140,11 +175,12 @@ struct MediaItemEpisodesShelf: View {
 
   private var title: some View {
     Text("MediaItem_Episodes")
-      .font(.title2.weight(.heavy))
+      .font(metrics.sectionTitleSize.map { .system(size: $0, weight: .heavy) } ?? .title2.weight(.heavy))
       .foregroundStyle(Color.KinoPub.text)
       .lineLimit(1)
       .fixedSize()
       .accessibilityAddTraits(.isHeader)
+      .accessibilityIdentifier("mediaItem.episodes.header")
   }
 
   @ViewBuilder
@@ -178,7 +214,7 @@ struct MediaItemEpisodesShelf: View {
           .foregroundStyle(Color.KinoPub.text)
           .labelStyle(RandomLabelStyle(compact: sizeClass == .compact))
           .padding(.horizontal, sizeClass == .compact ? 10 : 14)
-          .frame(height: 36)
+          .frame(height: metrics.chipHeight ?? 36)
           .glassEffect(.regular.interactive(), in: Capsule())
           .contentShape(Capsule())
       }
@@ -215,13 +251,15 @@ struct MediaItemEpisodesShelf: View {
 
   // MARK: - Card
 
-  private func card(_ episode: Episode) -> some View {
+  private func card(_ episode: Episode, reportsFocus: Bool = false) -> some View {
     let state = model.state(of: episode)
     let downloaded = model.isDownloaded(episode: episode)
     return PlayerLink(item: episode) {
-      EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: true,
+      FocusReporter(isOn: reportsFocus, focused: $cardFocused) {
+      EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: metrics.episodeCardWidth == nil,
                       isHighlighted: highlighted == episode.id,
                       isUpNext: state.inProgress && model.upNext?.id == episode.id)
+      }
     }
     .buttonStyle(.plain)
     .contextMenu {
@@ -257,6 +295,21 @@ private struct RandomLabelStyle: LabelStyle {
     HStack(spacing: 7) {
       configuration.icon
       if !compact { configuration.title }
+    }
+  }
+}
+
+/// Tells whether the button around it has focus (a TV); does nothing when off.
+private struct FocusReporter<Content: View>: View {
+  let isOn: Bool
+  @Binding var focused: Bool
+  @ViewBuilder let content: Content
+  @Environment(\.isFocused) private var isFocused
+
+  var body: some View {
+    content.onChange(of: isFocused) { _, now in
+      guard isOn else { return }
+      focused = now
     }
   }
 }

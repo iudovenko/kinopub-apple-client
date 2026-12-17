@@ -110,6 +110,7 @@ struct MediaItemPeopleSection: View {
   var collapsedCount: Int
   @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 96
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.chromeMetrics) private var metrics
 
   static func hasPeople(_ item: MediaItem) -> Bool {
     !PeopleParser.names(from: item.director).isEmpty || !PeopleParser.names(from: item.cast).isEmpty
@@ -118,7 +119,7 @@ struct MediaItemPeopleSection: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("MediaItem_People")
-        .font(.title2.weight(.heavy))
+        .font(metrics.sectionTitleSize.map { .system(size: $0, weight: .heavy) } ?? .title2.weight(.heavy))
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityAddTraits(.isHeader)
       let directors = PeopleParser.names(from: mediaItem.director)
@@ -134,9 +135,9 @@ struct MediaItemPeopleSection: View {
       : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
     return layout {
       Text(label)
-        .font(.subheadline.weight(.semibold))
+        .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : (metrics.peopleLabelWidth ?? labelWidth), alignment: .leading)
       PeoplePills(names: names, role: role, collapsedCount: collapsedCount)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -149,6 +150,9 @@ private struct PeoplePills: View {
   let role: PersonQuery.Role
   let collapsedCount: Int
   @State private var expanded = false
+  @Environment(\.chromeMetrics) private var metrics
+
+  private var font: Font { .system(size: metrics.chipTextSize ?? 14, weight: .semibold) }
 
   var body: some View {
     let visible = expanded ? names : Array(names.prefix(collapsedCount))
@@ -156,15 +160,15 @@ private struct PeoplePills: View {
       ForEach(visible, id: \.self) { name in
         NavigationLink(value: AppRoute.person(PersonQuery(name: name, role: role))) {
           Text(name)
-            .font(.system(size: 14, weight: .semibold))
+            .font(font)
             .foregroundStyle(Color.KinoPub.text)
-            .padding(.horizontal, 14)
-            .frame(height: 32)
+            .padding(.horizontal, metrics.chipPadding ?? 14)
+            .frame(height: metrics.chipHeight ?? 32)
             .background(Color.white.opacity(0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .chipButtonStyle()
         .accessibilityIdentifier("title.person")
       }
       if names.count > collapsedCount {
@@ -173,15 +177,15 @@ private struct PeoplePills: View {
             if expanded { Text("Person_Less") } else { Text("Person_More \(names.count - collapsedCount)") }
           }
           // «Ещё N» is a chip like the names, as in the mockup.
-          .font(.system(size: 14, weight: .semibold))
+          .font(font)
           .foregroundStyle(Color.KinoPub.subtitle)
-          .padding(.horizontal, 14)
-          .frame(height: 32)
+          .padding(.horizontal, metrics.chipPadding ?? 14)
+          .frame(height: metrics.chipHeight ?? 32)
           .background(Color.white.opacity(0.05), in: Capsule())
           .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
           .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .chipButtonStyle()
       }
     }
   }

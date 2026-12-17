@@ -26,6 +26,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertTrue(m.activationOpensLink)
       XCTAssertNil(m.tileHeight)
       XCTAssertNil(m.collectionCardWidth)
+      XCTAssertNil(m.episodeCardWidth); XCTAssertNil(m.sectionTitleSize); XCTAssertNil(m.peopleLabelWidth)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -46,6 +47,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertNotNil(m.activationQRSize)
     XCTAssertFalse(m.activationOpensLink)
     XCTAssertTrue(m.activationCodeMonospaced)
+    XCTAssertEqual(m.episodeCardWidth, 360); XCTAssertEqual(m.sectionTitleSize, 38); XCTAssertEqual(m.peopleLabelWidth, 220)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.

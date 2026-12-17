@@ -389,6 +389,51 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(title.label.contains("Пацаны"), "Открылся не тот тайтл: \(title.label)")
   }
 
+  /// The title page's episodes on a TV: one row of 16:9 cards (not the iPad's two-column list), the «Серии» header
+  /// fully above the focused card.
+  func testTitleEpisodesRowIsCards() {
+    let app = openTitleFromHero()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    var card = focused(app)
+    for _ in 0..<8 where card.identifier != "episode.card" {
+      XCUIRemote.shared.press(.down)
+      sleep(1)
+      card = focused(app)
+    }
+    XCTAssertEqual(card.identifier, "episode.card", "Фокус не дошёл до серий")
+    sleep(1)
+    attach(app, "title-episodes")
+    let frame = card.frame
+    let cards = app.descendants(matching: .any).matching(identifier: "episode.card").allElementsBoundByIndex
+    let sameRow = cards.filter { abs($0.frame.minY - frame.minY) < 40 && $0.frame.minX > frame.maxX }
+    XCTAssertGreaterThanOrEqual(sameRow.count, 2, "Серии не одним рядом")
+    if let next = sameRow.first {  // the button's frame: the 360 card plus the room the system keeps for its focus lift
+      XCTAssertEqual(next.frame.width, 400, accuracy: 40, "Серия не карточкой 16:9: \(next.frame)")
+    }
+    let header = app.descendants(matching: .any).matching(identifier: "mediaItem.episodes.header").firstMatch
+    XCTAssertTrue(header.exists, "Нет заголовка «Серии»")
+    XCTAssertGreaterThanOrEqual(header.frame.minY, 0, "Заголовок «Серии» ушёл за край")
+    XCTAssertLessThanOrEqual(header.frame.maxY, frame.minY, "Заголовок «Серии» наезжает на карточку")
+  }
+
+  /// «Режиссёр и актёры» on a TV: name chips at chip size (56), labels on one line, under a page-section title.
+  func testTitlePeopleChipsReadable() {
+    let app = openTitleFromHero()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    var current = focused(app)
+    for _ in 0..<10 where current.identifier != "title.person" {
+      XCUIRemote.shared.press(.down)
+      sleep(1)
+      current = focused(app)
+    }
+    XCTAssertEqual(current.identifier, "title.person", "Фокус не дошёл до актёров")
+    attach(app, "title-people")
+    XCTAssertGreaterThanOrEqual(current.frame.height, 50, "Чип актёра мелкий: \(current.frame)")
+    let label = app.staticTexts["В ролях"].firstMatch
+    XCTAssertTrue(label.exists, "Нет подписи «В ролях»")
+    XCTAssertLessThan(label.frame.height, 60, "«В ролях» переносится: \(label.frame)")
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {
