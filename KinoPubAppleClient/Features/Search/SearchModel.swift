@@ -439,6 +439,7 @@ final class SearchModel {
       if Self.simulatesEmptyCatalog, filter.criteriaCount > 0 {
         return ItemsPage(items: [], pagination: nil)
       }
+      if let fixture = DesignFixtures.catalog(type: filter.type) { return fixture }
       #endif
       let query = safe ? filter.safeDiscoverQuery : (key.discover ?? filter.discoverQuery)
       return try await content.discoverItems(type: query.type, genreIds: query.genreIds, countryIds: query.countryIds,

@@ -46,7 +46,9 @@ public struct CatalogFilterSheet: View {
         }
         Section {
           ratingPicker("Filter_Kinopoisk", lower: \.kinopoiskFrom, upper: \.kinopoiskTo) { Text("Filter_KPMin \($0)") }
+            .accessibilityIdentifier("filter.kinopoisk")
           ratingPicker("Filter_IMDb", lower: \.imdbFrom, upper: \.imdbTo) { Text("Filter_IMDbMin \($0)") }
+            .accessibilityIdentifier("filter.imdb")
           Picker("Filter_Quality", selection: $filter.quality) {
             Text("Filter_Any").tag(QualityFilter?.none)
             ForEach(QualityFilter.allCases) { quality in

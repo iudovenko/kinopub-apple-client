@@ -148,12 +148,17 @@ final class KinoPubTVUITests: XCTestCase {
     }
     // Show the bar and walk to «Серии» (the bar hides after a while: show it again if needed).
     let episodes = app.cells["Серии"].firstMatch
-    for _ in 0..<12 where !episodes.hasFocus {
-      if focusedLabel(app).isEmpty || focusedLabel(app) == "Повторить" { XCUIRemote.shared.press(.select); usleep(500_000)
-        XCUIRemote.shared.press(.up) } else { XCUIRemote.shared.press(.right) }
+    let barShown = { episodes.exists && episodes.frame.height > 0 }
+    let barFocused = { app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists }
+    for _ in 0..<12 where !(barShown() && episodes.hasFocus) {
+      if !barShown() || !barFocused() {
+        XCUIRemote.shared.press(.select); usleep(500_000); XCUIRemote.shared.press(.up)
+      } else {
+        XCUIRemote.shared.press(.right)
+      }
       usleep(500_000)
     }
-    XCTAssertTrue(episodes.hasFocus, "«Серии» на панели не в фокусе (фокус: \(focusedLabel(app)))")
+    XCTAssertTrue(barShown() && episodes.hasFocus, "«Серии» на панели не в фокусе (фокус: \(focusedLabel(app)))")
     XCUIRemote.shared.press(.select)
     let next = app.cells["Следующая серия сама"].firstMatch
     XCTAssertTrue(next.waitForExistence(timeout: 5), "Меню «Серии» не открылось")
@@ -170,7 +175,11 @@ final class KinoPubTVUITests: XCTestCase {
 
   private func focusedLabel(_ app: XCUIApplication) -> String {
     let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    return focused.exists ? focused.label : ""
+    guard focused.exists else { return "" }
+    // Menu rows carry their text in a child, not in their own label.
+    if !focused.label.isEmpty { return focused.label }
+    return focused.descendants(matching: .any).allElementsBoundByIndex.prefix(12)
+      .map { $0.label.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
   }
 
   /// Typing on the system keyboard finds titles: «пац» → «Пацаны» (seeded search, offline).
@@ -246,6 +255,61 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "discover-genres")
     XCTAssertTrue(genre.exists, "Нет жанров")
     XCTAssertGreaterThanOrEqual(genre.frame.height, 70, "Жанры мелкие")
+  }
+
+  /// A kind chip opens its catalog as a poster grid; down reaches a result, up returns to the bar.
+  func testKindChipOpensCatalog() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openDiscover(app)
+    let movies = app.buttons["discover.type.movie"].firstMatch
+    XCTAssertTrue(movies.waitForExistence(timeout: 8), "Нет чипа «Фильмы»")
+    walkFocus(app, to: movies)
+    XCTAssertTrue(movies.hasFocus, "«Фильмы» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    let results = app.descendants(matching: .any).matching(identifier: "search.result")
+    XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 8), "Каталог не открылся")
+    XCTAssertTrue(movies.isSelected, "«Фильмы» не выбран")
+    XCTAssertEqual(results.count, 5, "В фикстуре пять фильмов")
+    for _ in 0..<4 where !results.firstMatch.hasFocus && !focusedLabel(app).contains("·") {
+      XCUIRemote.shared.press(.down); usleep(500_000)
+    }
+    let onResult = focused(app).identifier == "search.result"
+    XCTAssertTrue(onResult, "Фокус не на результате (фокус: \(focusedLabel(app)))")
+    attach(app, "discover-catalog")
+    for _ in 0..<4 where focused(app).identifier == "search.result" { XCUIRemote.shared.press(.up); usleep(500_000) }
+    XCTAssertNotEqual(focused(app).identifier, "search.result", "Вверх не ушёл с сетки")
+    XCTAssertFalse(focusedLabel(app).isEmpty, "Фокус потерялся")
+  }
+
+  /// The filter sheet applies at once: Качество 4K narrows the movies to three; Back closes, the chip shows.
+  func testFilterSheetAppliesAtOnce() {
+    let app = launch(["-fixtureCatalog", "YES", "-searchType", "movie"])
+    openDiscover(app)
+    let results = app.descendants(matching: .any).matching(identifier: "search.result")
+    XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 8), "Каталог фильмов не открылся")
+    let filters = app.buttons["discover.filters"].firstMatch
+    walkFocus(app, to: filters)
+    XCUIRemote.shared.press(.select)
+    let quality = app.descendants(matching: .any).matching(identifier: "filter.quality").firstMatch
+    XCTAssertTrue(quality.waitForExistence(timeout: 8), "Нет строки «Качество»")
+    for _ in 0..<10 where !focusedLabel(app).contains("Качество") && !quality.hasFocus {
+      XCUIRemote.shared.press(.down); usleep(400_000)
+    }
+    XCUIRemote.shared.press(.select)
+    sleep(1)
+    for _ in 0..<6 where focusedLabel(app) != "4K" { XCUIRemote.shared.press(.down); usleep(400_000) }
+    XCTAssertEqual(focusedLabel(app), "4K", "Не дошли до 4K")
+    attach(app, "filter-quality-menu")
+    XCUIRemote.shared.press(.select)
+    sleep(1)
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(waitForFocus(filters, timeout: 8), "Фокус не вернулся на «Фильтры»")
+    XCTAssertTrue(app.buttons["discover.activeFilter"].firstMatch.waitForExistence(timeout: 5), "Нет чипа фильтра")
+    let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 3"), object: results)
+    XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 6), .completed, "Найдено \(results.count), ждали 3")
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "search.result")
+      .matching(NSPredicate(format: "label CONTAINS 'Плетёный'")).firstMatch.exists, "Не-4K фильм остался")
+    attach(app, "filter-applied")
   }
 
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.

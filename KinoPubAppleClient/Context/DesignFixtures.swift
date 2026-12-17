@@ -235,6 +235,14 @@ enum DesignFixtures {
     return makeItems().filter { $0.id != id }
   }
 
+  /// A catalog of the seeded titles of one kind (`-fixtureCatalog YES` with `-seedFixtures`): the catalog grid and
+  /// its filters are checked offline. Its own flag: the seeded iPad tests expect the catalog to fail.
+  static func catalog(type: MediaType?) -> ItemsPage? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
+    else { return nil }
+    return ItemsPage(items: makeItems().filter { type == nil || $0.type == type?.rawValue }, pagination: nil)
+  }
+
   /// Search over the seeded titles (by either title, case ignored), so the search screen is checked offline.
   static func search(query: String, type: MediaType?) -> ItemsPage? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
