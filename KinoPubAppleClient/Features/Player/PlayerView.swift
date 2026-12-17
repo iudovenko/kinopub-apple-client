@@ -270,7 +270,7 @@ struct PlayerView: View {
   var previousEpisodeButton: some View {
     if !isPhone, playerManager.showId != nil, let previous = playerManager.previousEpisode {
       Button { playerManager.skipToPreviousEpisode() } label: {
-        Image(systemName: "backward.end.fill")
+        Image(systemName: "backward.end")
           .font(Self.glyph)
           .frame(width: 44, height: 44)
           .contentShape(Circle())
@@ -294,12 +294,12 @@ struct PlayerView: View {
        !isPhone || playerManager.hasNextEpisode {
       Button { playerManager.skipToNextEpisode() } label: {
         if isPhone {
-          Image(systemName: "forward.end.fill")
+          Image(systemName: "forward.end")
             .font(Self.glyph)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         } else {
-          Label { Text("Player_NextEpisode") } icon: { Image(systemName: "forward.end.fill").font(Self.glyph) }
+          Label { Text("Player_NextEpisode") } icon: { Image(systemName: "forward.end").font(Self.glyph) }
             .font(.body.weight(.semibold))
             .padding(.horizontal, 16)
             

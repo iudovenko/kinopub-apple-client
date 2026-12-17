@@ -100,7 +100,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     // «С начала» lives here now (not tapped: it writes the position 0).
     XCTAssertTrue(app.buttons["С начала"].firstMatch.exists, "В меню нет «С начала»")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.exists, "В меню нет таймера сна")
-    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Следующая серия сама")).firstMatch.exists, "В меню нет «Следующая серия сама»")
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Автопереход")).firstMatch.exists, "В меню нет «Автопереход»")
     // The timer's durations are one level down.
     app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.tap()
     XCTAssertTrue(app.buttons["15 мин"].firstMatch.waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")

@@ -163,7 +163,7 @@ final class KinoPubTVUITests: XCTestCase {
     }
     XCTAssertTrue(barShown() && episodes.hasFocus, "«Серии» на панели не в фокусе (фокус: \(focusedLabel(app)))")
     XCUIRemote.shared.press(.select)
-    let next = app.cells["Следующая серия сама"].firstMatch
+    let next = app.cells["Автопереход"].firstMatch
     XCTAssertTrue(next.waitForExistence(timeout: 5), "Меню «Серии» не открылось")
     attach(app, "player-menu")
     XCUIRemote.shared.press(.select)   // «Серии»: the list
