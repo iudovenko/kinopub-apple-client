@@ -13,6 +13,7 @@ import OSLog
 struct CollectionsShelfView: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
 
   @State private var loader = ShelfLoader<[MediaCollection]>(snapshot: .init(name: "discover.collections", maxAge: 7 * 24 * 3600), freshFor: 3600)
   let content: VideoContentService
@@ -37,13 +38,13 @@ struct CollectionsShelfView: View {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Collections", seeAll: .collections, seeAllIdentifier: "discover.collections.all")
           ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 14) {
+            LazyHStack(spacing: metrics.cardSpacing) {
               ForEach(collections) { collection in
                 NavigationLink(value: AppRoute.collection(collection)) {
                   CollectionRowCard(collection: collection)
                     .containerRelativeFrame(.horizontal) { length, _ in
                       // Three across an iPad (as in the mockup), one and a bit on a phone.
-                      sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3
+                      metrics.collectionCardWidth ?? (sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3)
                     }
                 }
                 .buttonStyle(.plain)

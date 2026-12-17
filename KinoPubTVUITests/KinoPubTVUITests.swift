@@ -221,6 +221,57 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(result, timeout: 8), "Фокус не вернулся на результат")
   }
 
+  /// Обзор: the feed, then «Фильтры» opens the filter sheet and Back closes it.
+  func testDiscoverBaseline() {
+    let app = launch()
+    openDiscover(app)
+    attach(app, "discover-feed")
+    let filters = app.buttons["discover.filters"].firstMatch
+    XCTAssertTrue(filters.waitForExistence(timeout: 8), "Нет «Фильтры»")
+    // 10-foot sizes: chips and genre tiles readable from the sofa.
+    XCTAssertGreaterThanOrEqual(app.buttons["discover.type.all"].firstMatch.frame.height, 50, "Чипы мелкие")
+    XCTAssertGreaterThanOrEqual(filters.frame.height, 50, "«Фильтры» мелкие")
+    attach(app, "discover-bar")
+    walkFocus(app, to: filters)
+    XCTAssertTrue(waitForFocus(filters), "«Фильтры» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "filter.genre").firstMatch
+      .waitForExistence(timeout: 8), "Шторка фильтров не открылась")
+    attach(app, "discover-filters-sheet")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(waitForFocus(filters, timeout: 8), "Фокус не вернулся на «Фильтры»")
+    // Down the feed to the genre tiles: big enough to read from the sofa.
+    let genre = app.descendants(matching: .any).matching(identifier: "discover.genre").firstMatch
+    for _ in 0..<14 where !genre.exists || !genre.isHittable { XCUIRemote.shared.press(.down); usleep(500_000) }
+    attach(app, "discover-genres")
+    XCTAssertTrue(genre.exists, "Нет жанров")
+    XCTAssertGreaterThanOrEqual(genre.frame.height, 70, "Жанры мелкие")
+  }
+
+  /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
+  private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
+    for _ in 0..<presses where !target.hasFocus {
+      let now = focused(app).frame, goal = target.frame
+      if now.midY > goal.maxY { XCUIRemote.shared.press(.up) }
+      else if now.midY < goal.minY { XCUIRemote.shared.press(.down) }
+      else { XCUIRemote.shared.press(now.midX < goal.midX ? .right : .left) }
+      usleep(400_000)
+    }
+  }
+
+  /// From Home: up to the tabs, right to «Обзор», down into the screen.
+  private func openDiscover(_ app: XCUIApplication) {
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { XCUIRemote.shared.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["Обзор"].firstMatch), "«Обзор» не в фокусе")
+    sleep(1)
+    XCUIRemote.shared.press(.down)
+    sleep(1)
+  }
+
   /// From Home: up to the tabs, left to «Поиск», down to the keyboard.
   private func openSearch(_ app: XCUIApplication) {
     let home = app.buttons["Главная"].firstMatch

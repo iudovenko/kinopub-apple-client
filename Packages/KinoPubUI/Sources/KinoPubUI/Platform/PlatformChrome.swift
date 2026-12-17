@@ -101,6 +101,22 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let offersListLayout: Bool
   /// Text of the recent-query chips; nil: `.subheadline`.
   public let chipTextSize: CGFloat?
+  /// Kind segments, «Фильтры» and filter chips: height and side padding (nil: the touch sizes), room above and
+  /// below for the focus lift, and whether the kind bar fades at its trailing edge.
+  public let chipHeight: CGFloat?
+  public let chipPadding: CGFloat?
+  public let chipFocusRoom: CGFloat
+  public let fadesTypeBarEdge: Bool
+  /// The pinned kind bar sits on the screen's background (a TV has no glass bar behind it, so content would show
+  /// through under the chips).
+  public let opaqueTypeBar: Bool
+  /// Genre tiles (nil: 44 / 48 tall, 10 apart) and the collection cards on Обзор (nil: a third of the width, 100 tall,
+  /// 112 × 72 cover).
+  public let tileHeight: CGFloat?
+  public let tileSpacing: CGFloat?
+  public let collectionCardWidth: CGFloat?
+  public let collectionCardHeight: CGFloat?
+  public let collectionCoverSize: CGSize?
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -113,6 +129,9 @@ public struct ChromeMetrics: Sendable, Equatable {
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
+      chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
+      tileHeight = 88; tileSpacing = 40
+      collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false
@@ -124,6 +143,9 @@ public struct ChromeMetrics: Sendable, Equatable {
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
       posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
       searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
+      chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
+      tileHeight = nil; tileSpacing = nil
+      collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
     }
   }
 }

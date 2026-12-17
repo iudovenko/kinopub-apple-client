@@ -144,7 +144,8 @@ struct SearchView: View {
       HStack(spacing: 8) {
         DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
                         onSelect: { model.select(type: $0) })
-          .mask(LinearGradient(stops: [.init(color: .black, location: 0.92), .init(color: .clear, location: 1)],
+          .mask(LinearGradient(stops: [.init(color: .black, location: metrics.fadesTypeBarEdge ? 0.92 : 1),
+                                       .init(color: metrics.fadesTypeBarEdge ? .clear : .black, location: 1)],
                                startPoint: .leading, endPoint: .trailing))
         filtersButton
       }
@@ -154,6 +155,8 @@ struct SearchView: View {
     }
     .padding(.horizontal, screenInset)
     .padding(.vertical, 6)
+    .background(metrics.opaqueTypeBar ? Color.KinoPub.background : Color.clear)
+    .focusGroup()
   }
 
   /// The picked criteria under the segments, each with ✕, then «Сбросить».
@@ -177,24 +180,26 @@ struct SearchView: View {
           } label: {
             HStack(spacing: 6) {
               chip.text
-              Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.KinoPub.subtitle)
+              Image(systemName: "xmark").font(.system(size: metrics.chipTextSize.map { $0 * 0.72 } ?? 10, weight: .bold))
+                .foregroundStyle(Color.KinoPub.subtitle)
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
             .foregroundStyle(Color.KinoPub.text)
-            .padding(.horizontal, 12)
-            .frame(height: 32)
+            .padding(.horizontal, metrics.chipPadding ?? 12)
+            .frame(height: metrics.chipHeight ?? 32)
             .background(Color.white.opacity(0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
           }
-          .buttonStyle(.plain)
+          .chipButtonStyle()
           .accessibilityHint(Text("Filter_RemoveHint"))
           .accessibilityIdentifier("discover.activeFilter")
         }
         Button("Filter_ResetShort") { resetCriteria() }
-          .font(.system(size: 14, weight: .semibold))
+          .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
           .foregroundStyle(Color.KinoPub.subtitle)
           .accessibilityIdentifier("discover.resetFilters")
       }
+      .padding(metrics.chipFocusRoom)
     }
     .shelfScrollClip()
   }
@@ -217,15 +222,15 @@ struct SearchView: View {
           if count > 0 { Text("Discover_FiltersCount \(count)") } else { Text("Discover_Filters") }
         }
       }
-      .font(.system(size: 14, weight: .semibold))
+      .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
       // Picked criteria turn it white, as in the mockup.
       .foregroundStyle(count > 0 ? Color.black : Color.KinoPub.text)
-      .padding(.horizontal, 14)
-      .frame(height: 36)
+      .padding(.horizontal, metrics.chipPadding ?? 14)
+      .frame(height: metrics.chipHeight ?? 36)
       .glassEffect(count > 0 ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
       .contentShape(Capsule())
     }
-    .buttonStyle(.plain)
+    .chipButtonStyle()
     .fixedSize()
     .accessibilityLabel(count > 0 ? Text("Discover_FiltersCount \(count)") : Text("Discover_Filters"))
     .accessibilityIdentifier("discover.filters")
@@ -595,7 +600,7 @@ private struct RecentSearchesView: View {
                   .padding(.vertical, 8)
                   .background(.regularMaterial, in: Capsule())
               }
-              .buttonStyle(.plain)
+              .chipButtonStyle()
               .contextMenu {
                 Button("Search_Remove", role: .destructive) { model.removeRecent(recent) }
               }

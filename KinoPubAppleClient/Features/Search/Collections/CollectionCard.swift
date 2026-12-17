@@ -66,11 +66,12 @@ struct CollectionCard: View {
 struct CollectionRowCard: View {
 
   let collection: MediaCollection
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     HStack(spacing: 12) {
       Color.KinoPub.skeleton
-        .frame(width: 112, height: 72)
+        .frame(width: metrics.collectionCoverSize?.width ?? 112, height: metrics.collectionCoverSize?.height ?? 72)
         .overlay {
           CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
             switch phase {
@@ -83,13 +84,13 @@ struct CollectionRowCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
       VStack(alignment: .leading, spacing: 3) {
         Text(collection.title)
-          .font(.system(size: 14, weight: .semibold))
+          .font(.system(size: metrics.posterTitleSize, weight: .semibold))
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
           .multilineTextAlignment(.leading)
         if let stats = CollectionCard.stats(collection) {
           Text(stats)
-            .font(.system(size: 13))
+            .font(.system(size: metrics.posterSubtitleSize))
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(1)
         }
@@ -97,7 +98,7 @@ struct CollectionRowCard: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(14)
-    .frame(height: 100)
+    .frame(height: metrics.collectionCardHeight ?? 100)
     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
     .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

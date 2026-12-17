@@ -54,6 +54,7 @@ public struct CatalogFilterSheet: View {
             }
           }
           .pickerStyle(.menu)
+          .titledMenuRow("Filter_Quality")
           .accessibilityIdentifier("filter.quality")
         }
         if hasQuery {
@@ -64,6 +65,7 @@ public struct CatalogFilterSheet: View {
               }
             }
             .pickerStyle(.menu)
+            .titledMenuRow("Sort_Title")
           }
         }
         Section {
@@ -73,9 +75,7 @@ public struct CatalogFilterSheet: View {
         }
       }
       .navigationTitle(Text("Discover_Filters"))
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
+      .inlineNavigationTitle()
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Filter_Done") { dismiss() }
@@ -151,6 +151,7 @@ public struct CatalogFilterSheet: View {
       filter.yearValue ?? Text("Filter_Any")
     }
     .pickerStyle(.menu)
+    .titledMenuRow("Filter_Year")
     .accessibilityIdentifier("filter.year")
   }
 
@@ -168,5 +169,6 @@ public struct CatalogFilterSheet: View {
       }
     }
     .pickerStyle(.menu)
+    .titledMenuRow(title)
   }
 }

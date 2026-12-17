@@ -16,6 +16,12 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.posterGridMinimum)
       XCTAssertTrue(m.searchOffersRefinements)
       XCTAssertNil(m.chipTextSize)
+      XCTAssertNil(m.chipHeight)
+      XCTAssertEqual(m.chipFocusRoom, 0)
+      XCTAssertTrue(m.fadesTypeBarEdge)
+      XCTAssertFalse(m.opaqueTypeBar)
+      XCTAssertNil(m.tileHeight)
+      XCTAssertNil(m.collectionCardWidth)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -30,6 +36,9 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.posterGridMinimum, 248)
     XCTAssertTrue(m.searchStartShowsPopular)
     XCTAssertFalse(m.offersListLayout)
+    XCTAssertEqual(m.chipHeight, 56)
+    XCTAssertFalse(m.fadesTypeBarEdge)
+    XCTAssertEqual(m.tileHeight, 88)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.

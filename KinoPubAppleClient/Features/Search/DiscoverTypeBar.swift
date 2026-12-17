@@ -15,6 +15,7 @@ struct DiscoverTypeBar: View {
   let onSelectAll: () -> Void
   let onSelect: (MediaType) -> Void
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   /// Segments are hidden past the trailing edge.
   @State private var moreToTheRight = false
 
@@ -30,6 +31,9 @@ struct DiscoverTypeBar: View {
       }
       .padding(3)
       .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+      // Room for the focus lift inside the clipped scroll view (a TV).
+      .padding(.vertical, metrics.chipFocusRoom)
+      .padding(.horizontal, metrics.chipFocusRoom)
     }
     .shelfScrollClip()
     // Whenever segments run past the edge (a phone, an unfolded foldable, a narrow iPad window), the last visible one
@@ -57,16 +61,16 @@ struct DiscoverTypeBar: View {
                        action: @escaping () -> Void) -> some View {
     Button(action: action) {
       title
-        .font(.system(size: 14, weight: .semibold))
+        .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
         .lineLimit(1)
         .fixedSize()
         .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-        .padding(.horizontal, 12)
-        .frame(minHeight: sizeClass == .compact ? 36 : 32)
+        .padding(.horizontal, metrics.chipPadding ?? 12)
+        .frame(minHeight: metrics.chipHeight ?? (sizeClass == .compact ? 36 : 32))
         .background(isSelected ? Color.white : Color.clear, in: Capsule())
         .contentShape(Capsule())
     }
-    .buttonStyle(.plain)
+    .chipButtonStyle()
     .accessibilityAddTraits(isSelected ? .isSelected : [])
     .accessibilityIdentifier(identifier)
   }

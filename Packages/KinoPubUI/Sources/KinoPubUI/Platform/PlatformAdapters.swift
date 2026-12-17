@@ -105,6 +105,38 @@ public extension View {
 }
 
 public extension View {
+  /// A capsule chip button (kind segments, «Фильтры», filter and recent-query chips). A TV lifts and lights the
+  /// focused one (a clear chip would show no focus otherwise); touch screens keep the plain style.
+  @ViewBuilder
+  func chipButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVChipButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// A menu picker in a form row. A TV draws such a picker as its value alone, so the row puts the title beside it;
+  /// elsewhere the picker shows its own title.
+  @ViewBuilder
+  func titledMenuRow(_ title: LocalizedStringKey) -> some View {
+#if os(tvOS)
+    LabeledContent { labelsHidden() } label: { Text(title) }
+#else
+    self
+#endif
+  }
+
+  /// One focus area for the remote (Up from anywhere below lands in it, not past it); nothing on touch screens.
+  @ViewBuilder
+  func focusGroup() -> some View {
+#if os(tvOS)
+    focusSection()
+#else
+    self
+#endif
+  }
+
   /// A loading placeholder in a grid of links. A TV's focus would land on it (and open a mock title), so there it
   /// is disabled; touch screens already block taps on the loading grid.
   @ViewBuilder
@@ -233,3 +265,25 @@ public struct PlatformShareLink<Label: View>: View {
 #endif
   }
 }
+
+#if os(tvOS)
+/// The focused chip grows a little, gets a light fill behind its label and a shadow.
+private struct TVChipButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Chip(configuration: configuration)
+  }
+
+  private struct Chip: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+      configuration.label
+        .background(Capsule().fill(Color.white.opacity(isFocused ? 0.22 : 0)))
+        .scaleEffect(configuration.isPressed ? 1.02 : (isFocused ? 1.08 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 12, y: 6)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+#endif

@@ -19,6 +19,7 @@ struct GenresShelfView: View {
   var reloadToken = 0
   @State private var retryCount = 0
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   private var tileRadius: CGFloat { sizeClass == .compact ? 14 : 12 }
   private var token: Int { reloadToken &+ retryCount &* 1000 }
 
@@ -38,13 +39,14 @@ struct GenresShelfView: View {
           ShelfHeader(title: "Shelf_Genres", seeAll: .genres, seeAllIdentifier: "discover.genres.all")
           // Two rows of tiles, name on the left and › on the right, as in the mockup: six across an iPad, three on a
           // phone (three cut «Фантастика»); the rest is behind «Все ›».
-          LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: sizeClass == .compact ? 2 : 6),
-                    spacing: 10) {
+          LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: metrics.tileSpacing ?? 10),
+                                   count: sizeClass == .compact ? 2 : 6),
+                    spacing: metrics.tileSpacing ?? 10) {
             ForEach(groups.prefix(sizeClass == .compact ? 6 : 12)) { group in
               NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
                 HStack(spacing: 6) {
                   Text(group.title)
-                    .font(.system(size: sizeClass == .compact ? 16 : 14, weight: .semibold))
+                    .font(.system(size: metrics.chipTextSize ?? (sizeClass == .compact ? 16 : 14), weight: .semibold))
                     .foregroundStyle(Color.KinoPub.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -54,12 +56,13 @@ struct GenresShelfView: View {
                     .foregroundStyle(Color.KinoPub.subtitle)
                 }
                 .padding(.horizontal, 14)
-                .frame(height: sizeClass == .compact ? 48 : 44)
+                .frame(height: metrics.tileHeight ?? (sizeClass == .compact ? 48 : 44))
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: tileRadius, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
                 .contentShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
               }
               .buttonStyle(.plain)
+              .accessibilityIdentifier("discover.genre")
             }
           }
           .padding(.horizontal, screenInset)
