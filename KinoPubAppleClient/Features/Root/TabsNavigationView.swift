@@ -50,7 +50,7 @@ struct TabsNavigationView: View {
     // each tab white is the tint again.
     .tint(tabsInSidebar ? Color(white: 0.45) : Color.KinoPub.text)
     .minimizesTabBarOnScroll()
-    .environment(\.screenInset, sizeClass == .regular ? 20 : 16)
+    .platformChrome(.resolved(sizeClass: sizeClass))
     // Content scrolling under the bars fades softly into the glass, with no hairline under the toolbar (as in the
     // mockups).
     .scrollEdgeEffectStyle(.soft, for: .top)

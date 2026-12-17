@@ -1,0 +1,36 @@
+import XCTest
+import SwiftUI
+@testable import KinoPubUI
+
+/// Phone, pad and Mac keep the sizes the screens had before the metrics existed; a TV gets the 10-foot ones.
+final class ChromeMetricsTests: XCTestCase {
+  func testPhonePadMacKeepTodaysSizes() {
+    for chrome in [PlatformChrome.phone, .pad, .mac] {
+      let m = chrome.metrics
+      XCTAssertEqual(m.posterWidth, 132); XCTAssertEqual(m.cardSpacing, 14); XCTAssertEqual(m.shelfTitleSize, 20)
+      XCTAssertEqual(m.posterTitleSize, 14); XCTAssertEqual(m.posterSubtitleSize, 13)
+      XCTAssertEqual(m.posterCornerRadius, 12); XCTAssertEqual(m.posterBadgeHeight, 20)
+      XCTAssertNil(m.continueCardWidth); XCTAssertFalse(m.showsHomeHero)
+    }
+    XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
+    XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
+    XCTAssertEqual(PlatformChrome.mac.metrics.screenInset, 20)
+  }
+
+  func testTVUsesTenFootSizes() {
+    let m = PlatformChrome.tv.metrics
+    XCTAssertEqual(m.screenInset, 80); XCTAssertEqual(m.posterWidth, 248); XCTAssertEqual(m.continueCardWidth, 430)
+    XCTAssertTrue(m.showsHomeHero)
+  }
+
+  /// iOS follows the width class; a Mac and a TV are what they are whatever the class.
+  func testResolvedChrome() {
+#if os(iOS)
+    XCTAssertEqual(PlatformChrome.resolved(sizeClass: .compact), .phone)
+    XCTAssertEqual(PlatformChrome.resolved(sizeClass: .regular), .pad)
+#elseif os(macOS)
+    XCTAssertEqual(PlatformChrome.resolved(sizeClass: .compact), .mac)
+    XCTAssertEqual(PlatformChrome.resolved(sizeClass: .regular), .mac)
+#endif
+  }
+}

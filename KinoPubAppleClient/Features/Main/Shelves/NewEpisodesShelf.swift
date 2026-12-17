@@ -131,6 +131,7 @@ final class NewEpisodesModel {
 
 struct NewEpisodesShelf: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
 
   /// Owned by Home, which also hands it to the «Все» screen.
   var model: NewEpisodesModel
@@ -156,7 +157,7 @@ struct NewEpisodesShelf: View {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
                     count: visible.count)
         ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(alignment: .top, spacing: 14) {
+          LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
               NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
                 .buttonStyle(.plain)
@@ -192,7 +193,7 @@ struct NewEpisodesShelf: View {
             .padding(6)
         }
     }
-    .containerRelativeFrame(.horizontal) { length, _ in PosterShelfWidth.width(length, sizeClass) }
+    .frame(width: metrics.posterWidth)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
       + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))

@@ -29,7 +29,7 @@ struct RootView: View {
     // Every shared screen takes its iPad (regular) layout in a Mac window.
     SidebarView()
       .environment(\.horizontalSizeClass, .regular)
-      .environment(\.screenInset, 20)
+      .platformChrome(.mac)
 #endif
   }
 }

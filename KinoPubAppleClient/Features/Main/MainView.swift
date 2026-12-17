@@ -10,6 +10,7 @@ import KinoPubBackend
 
 struct MainView: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
@@ -27,14 +28,6 @@ struct MainView: View {
   /// A pull to refresh is running. The iPad hides the navigation bar on Home and the system spinner does not show
   /// there, so Home draws its own under the tab bar.
   @State private var isRefreshing = false
-
-  var toolbarItemPlacement: ToolbarItemPlacement {
-#if os(macOS)
-    .navigation
-#else
-    .primaryAction
-#endif
-  }
 
   /// «Не удалось обновить» after a pull that could not reach the server; what was shown stays.
   private var refreshFailedCapsule: some View {
@@ -80,14 +73,14 @@ struct MainView: View {
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 8) {  // the mockup's tighter rhythm between shelves
+        LazyVStack(alignment: .leading, spacing: metrics.shelfSpacing) {  // the mockup's tighter rhythm between shelves
           if !network.isOnline {
             offlineBanner
               .padding(.horizontal, screenInset)
           }
           shelves
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, metrics.screenVerticalInset)
       }
       .accessibilityIdentifier("main.feed")
       // Clamped: once the haze is off screen further scrolling changes nothing, so nothing is redrawn.

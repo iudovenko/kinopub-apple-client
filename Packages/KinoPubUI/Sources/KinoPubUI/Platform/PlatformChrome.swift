@@ -1,0 +1,100 @@
+//
+//  PlatformChrome.swift
+//  KinoPubUI
+//
+//  Which kind of screen the shared views are drawn on, and the sizes that follow from it (docs/specs/tvos.md §3).
+//  Screens read `\.chromeMetrics` instead of asking which platform they run on. Phone, pad and Mac carry today's
+//  values; a TV gets the 10-foot ones.
+//
+
+import SwiftUI
+
+public enum PlatformChrome: Sendable, Hashable {
+  case phone, pad, mac, tv
+
+  /// A TV and a Mac are what they are; on iOS the width class decides (an unfolded foldable or a Slide Over window
+  /// follow their width, not the device).
+  public static func resolved(sizeClass: UserInterfaceSizeClass?) -> PlatformChrome {
+#if os(tvOS)
+    .tv
+#elseif os(macOS)
+    .mac
+#else
+    sizeClass == .compact ? .phone : .pad
+#endif
+  }
+
+  /// What a view gets before a root sets the chrome (sheets, previews).
+  public static var platformDefault: PlatformChrome {
+#if os(tvOS)
+    .tv
+#elseif os(macOS)
+    .mac
+#else
+    .phone
+#endif
+  }
+
+  public var metrics: ChromeMetrics { ChromeMetrics(self) }
+}
+
+/// Sizes of the shared screens per chrome.
+public struct ChromeMetrics: Sendable, Equatable {
+  /// Left and right margin of a screen's content.
+  public let screenInset: CGFloat
+  /// Top and bottom padding of Home's feed.
+  public let screenVerticalInset: CGFloat
+  /// Home's feed runs under the horizontal safe area (a TV's overscan margin) and keeps its own inset.
+  public let fullBleedFeed: Bool
+  /// Home's blurred backdrop behind the feed.
+  public let showsHomeHaze: Bool
+  /// A big title on top of Home.
+  public let showsHomeHero: Bool
+  /// Between Home's shelves.
+  public let shelfSpacing: CGFloat
+  /// Between cards in a shelf.
+  public let cardSpacing: CGFloat
+  public let shelfTitleSize: CGFloat
+  public let seeAllSize: CGFloat
+  public let posterWidth: CGFloat
+  public let posterCornerRadius: CGFloat
+  /// Between the poster and its caption.
+  public let posterStackSpacing: CGFloat
+  public let posterTitleSize: CGFloat
+  public let posterSubtitleSize: CGFloat
+  /// Ratings badge on a poster: the full line, the tighter fallback, its height.
+  public let posterBadgeSize: CGFloat
+  public let posterBadgeCompactSize: CGFloat
+  public let posterBadgeHeight: CGFloat
+  /// «Продолжить» cards in one row of this width; nil keeps the phone strip / iPad grid.
+  public let continueCardWidth: CGFloat?
+  /// Padding of the caption inside a «Продолжить» card.
+  public let continueCaptionInset: CGFloat
+  /// Title of a regular «Продолжить» card; nil keeps `.headline`.
+  public let continueTitleSize: CGFloat?
+  public let continueCaptionSize: CGFloat
+
+  public init(_ chrome: PlatformChrome) {
+    switch chrome {
+    case .tv:
+      screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
+      shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24
+      posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
+      posterBadgeSize = 16; posterBadgeCompactSize = 15; posterBadgeHeight = 28
+      continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
+    case .phone, .pad, .mac:
+      screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
+      showsHomeHero = false
+      shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15
+      posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
+      posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20
+      continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
+      continueCaptionSize = 14
+    }
+  }
+}
+
+public extension EnvironmentValues {
+  @Entry var platformChrome: PlatformChrome = .platformDefault
+  var chromeMetrics: ChromeMetrics { platformChrome.metrics }
+}

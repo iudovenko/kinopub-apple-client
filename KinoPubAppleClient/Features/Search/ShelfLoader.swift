@@ -126,6 +126,7 @@ struct ShelfPlaceholder: View {
 /// A shelf that failed to load: its header and a Retry button, small enough not to push the feed around.
 struct ShelfRetryRow: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   let title: LocalizedStringKey
   let identifier: String
   let action: () -> Void
@@ -134,7 +135,7 @@ struct ShelfRetryRow: View {
     // The shelf keeps its title; the card takes the place of its row.
     VStack(alignment: .leading, spacing: 10) {
       Text(title)
-        .font(.system(size: 20, weight: .bold))
+        .font(.system(size: metrics.shelfTitleSize, weight: .bold))
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityAddTraits(.isHeader)
       InlineErrorCard(identifier: identifier, action: action)
@@ -158,6 +159,7 @@ struct ShelfHeader: View {
   /// nil: the screen's margin.
   var inset: CGFloat?
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   /// Controls on the right of the title row (the kind switch of the personal picks), before «All ›».
   var accessory: AnyView?
   /// Room on the right for a control floating over the row (Home's dice on an iPad).
@@ -174,7 +176,7 @@ struct ShelfHeader: View {
             if let count { Text("Shelf_AllCount \(count)") } else { Text("Shelf_All") }
             Image(systemName: "chevron.right").imageScale(.small)
           }
-          .font(.system(size: 15, weight: .semibold))
+          .font(.system(size: metrics.seeAllSize, weight: .semibold))
           .foregroundStyle(Color.white.opacity(0.7))
           .padding(.leading, 12)
           .frame(minHeight: 36)
@@ -194,7 +196,7 @@ struct ShelfHeader: View {
   private var titles: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title)
-        .font(.system(size: 20, weight: .bold))
+        .font(.system(size: metrics.shelfTitleSize, weight: .bold))
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .foregroundStyle(Color.KinoPub.text)

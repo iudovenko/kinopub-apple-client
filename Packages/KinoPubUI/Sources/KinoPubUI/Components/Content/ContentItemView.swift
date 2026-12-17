@@ -28,6 +28,7 @@ public struct ContentItemView: View {
   /// A line of the shelf's own in place of the kind («Далее: С3 · Э8» on «Новые серии»), right under the title.
   private let caption: Text?
   @Environment(\.watchStatus) private var watchStatus
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true,
               showsStatus: Bool = false, showsOriginalTitle: Bool = false, showsQuality: Bool = true,
@@ -68,14 +69,14 @@ public struct ContentItemView: View {
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
+    VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
       poster
       if showsTitle {
         // «сериал» right under a one-line title, while every card keeps the height of a two-line one (an invisible
         // copy reserves it), so posters in a row stay the same size.
         ZStack(alignment: .topLeading) {
           VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: "1\n2").font(.system(size: 14, weight: .semibold)).lineLimit(2)
+            Text(verbatim: "1\n2").font(.system(size: metrics.posterTitleSize, weight: .semibold)).lineLimit(2)
             if hasSubtitle { kind }
           }
           .hidden()
@@ -133,7 +134,7 @@ public struct ContentItemView: View {
       .overlay(alignment: .topLeading) {
         if showsQuality, !isSkeleton, mediaItem.quality >= QualityFilter.uhd.minimumValue { QualityBadge() }
       }
-      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .clipShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
       .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
                 size: CGSize(width: PosterStyle.Size.medium.width, height: PosterStyle.Size.medium.height))
@@ -147,7 +148,7 @@ public struct ContentItemView: View {
       // No reserved second line: «сериал» sits right under a one-line title (cells are top-aligned in rows).
       .lineLimit(2)
       .multilineTextAlignment(.leading)
-      .font(.system(size: 14, weight: .semibold))
+      .font(.system(size: metrics.posterTitleSize, weight: .semibold))
       .foregroundStyle(Color.KinoPub.text)
       .skeleton(enabled: isSkeleton)
   }
@@ -190,7 +191,7 @@ public struct ContentItemView: View {
       }
     }
     .lineLimit(1)
-    .font(.system(size: 13))
+    .font(.system(size: metrics.posterSubtitleSize))
     .foregroundStyle(Color.KinoPub.subtitle)
     .skeleton(enabled: isSkeleton)
   }

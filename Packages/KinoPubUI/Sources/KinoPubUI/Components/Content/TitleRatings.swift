@@ -114,6 +114,8 @@ public struct TitleRatingsView: View {
     self.size = size ?? (style == .inline ? 13 : 12)
   }
 
+  @Environment(\.chromeMetrics) private var metrics
+
   public var body: some View {
     if !ratings.isEmpty {
       Group {
@@ -122,9 +124,9 @@ public struct TitleRatingsView: View {
           // Always one line in a capsule: both scores, smaller on a narrow poster (the phone's 116 pt grid), and the
           // first score alone only if even that does not fit.
           ViewThatFits(in: .horizontal) {
-            posterLine(ratings.scores, size: 11, gap: 6)
-            posterLine(ratings.scores, size: 10, gap: 5)
-            if let primary = ratings.primary { posterLine([primary], size: 10, gap: 5) }
+            posterLine(ratings.scores, size: metrics.posterBadgeSize, gap: 6)
+            posterLine(ratings.scores, size: metrics.posterBadgeCompactSize, gap: 5)
+            if let primary = ratings.primary { posterLine([primary], size: metrics.posterBadgeCompactSize, gap: 5) }
           }
         case .caption, .inline:
           HStack(spacing: size * 0.55) {
@@ -162,7 +164,7 @@ public struct TitleRatingsView: View {
       ForEach(scores, id: \.source) { label($0, size: size, weight: .bold) }
     }
     .padding(.horizontal, 6)
-    .frame(height: 20)
+    .frame(height: metrics.posterBadgeHeight)
     // On artwork, not on a themed surface: always dark so it stays readable on a white poster.
     .background(.black.opacity(0.62), in: Capsule())
     .background(.ultraThinMaterial, in: Capsule())
