@@ -208,6 +208,7 @@ private struct ContinueAllRow: View {
     .buttonStyle(.plain)
     .accessibilityLabel(Text("Continue_More"))
     .accessibilityIdentifier("continue.row.more")
+    .duplicatesLongPressMenu()
   }
 
   private var padBody: some View {

@@ -172,6 +172,17 @@ public extension View {
 #endif
   }
 
+  /// A corner «···» that repeats the card's long-press menu. On a TV it would be a second focus stop on every card;
+  /// the remote's long press opens the same menu (docs/specs/tvos.md §1.2), so the button goes.
+  @ViewBuilder
+  func duplicatesLongPressMenu() -> some View {
+#if os(tvOS)
+    EmptyView()
+#else
+    self
+#endif
+  }
+
   /// Hides a list's or form's own background (not available on a TV, whose lists have none).
   func hidesScrollBackground() -> some View {
 #if os(tvOS)

@@ -520,6 +520,7 @@ struct ContinueWatchingView: View {
     .buttonStyle(.plain)
     .accessibilityLabel(Text("Continue_More"))
     .accessibilityIdentifier("continueWatching.more")
+    .duplicatesLongPressMenu()
   }
 
   private func title(_ item: ContinueItem) -> String { item.displayTitle }
