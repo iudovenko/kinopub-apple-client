@@ -111,7 +111,8 @@ enum DesignFixtures {
     let wide = base.posters.wide ?? base.posters.big
     // Three qualities so the player offers «Качество»; `.invalid` never resolves, so nothing leaves the device.
     let fixtureFiles: [[String: Any]] = [("1080p", 1920, 1080, 3), ("720p", 1280, 720, 2), ("480p", 854, 480, 1)].map { quality, w, h, qid in
-      let url = "https://fixture.invalid/\(quality).m3u8"
+      // `-fixtureVideoURL <file URL>`: a local video instead, so AVKit draws its controls (layout reviews).
+      let url = UserDefaults.standard.string(forKey: "fixtureVideoURL") ?? "https://fixture.invalid/\(quality).m3u8"
       return ["codec": "h264", "w": w, "h": h, "quality": quality, "quality_id": qid,
               "url": ["http": url, "hls": url, "hls4": url, "hls2": url]]
     }

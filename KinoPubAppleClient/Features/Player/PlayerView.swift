@@ -255,12 +255,13 @@ struct PlayerView: View {
   /// AVKit's glyph size and weight (its audio / subtitles icons).
   static let glyph = Font.system(size: 20, weight: .medium)
   /// On AVKit's lines: its title and scrubber (20 pt from the edge upright and on iPad), its audio / subtitles
-  /// capsule (iPad 12 pt; on a phone on its side flush with the safe area).
+  /// capsule (iPad 12 pt; on a phone on its side its scrubber's right end).
   private var edgeLeading: CGFloat { isPhone && !isPhonePortrait ? 0 : 20 }
-  private var edgeTrailing: CGFloat { isPhonePortrait ? 20 : isPhone ? 0 : 12 }
+  /// A phone on its side: AVKit's bar keeps 38 pt from the screen edge, inside the 62 pt safe area, hence −24.
+  private var edgeTrailing: CGFloat { isPhonePortrait ? 20 : isPhone ? -24 : 12 }
   /// Above AVKit's bottom block (title with its subtitle, the audio / subtitles capsule, the scrubber), from the
   /// safe area. Measured on an iPhone 18 Pro and an iPad; see testPlayerNextEpisodeAndControlsClearOfSystemControls.
-  private var controlsBottom: CGFloat { isPhonePortrait ? 140 : isPhone ? 105 : 122 }
+  private var controlsBottom: CGFloat { isPhonePortrait ? 140 : isPhone ? 101 : 122 }
   /// The row's height plus the gap to the cards above it.
   private static let controlsRowRoom: CGFloat = 56
 

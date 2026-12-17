@@ -263,7 +263,11 @@ final class DesignFixtureTests: KinoPubUITestCase {
   /// every control of ours away from the top band (the system volume HUD, AVKit's corner buttons) and clear of
   /// AVKit's own buttons and title at the bottom. Nothing is tapped in the row (a skip stores a position).
   func testPlayerNextEpisodeAndControlsClearOfSystemControls() throws {
-    let app = launchApp(seeded)
+    // With TEST_RUNNER_FIXTURE_VIDEO (a local file URL) the video plays and AVKit draws its controls, so the
+    // overlap check below has something to measure.
+    var arguments = seeded
+    if let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] { arguments += ["-fixtureVideoURL", video] }
+    let app = launchApp(arguments)
     let card = element("continueWatching.card", in: app)
     XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
     card.tap()
