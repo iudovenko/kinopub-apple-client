@@ -62,6 +62,9 @@ struct AppContext: AppContextProtocol {
     let downloadedFilesDatabase = DownloadedFilesDatabase<DownloadMeta>(fileSaver: fileSaver)
     let downloadManager = DownloadManager<DownloadMeta>(fileSaver: fileSaver, database: downloadedFilesDatabase)
     // Api Client
+    // Closed from the start when a stored token is about to be refreshed (`AuthState.check` opens it).
+    let storedToken: AccessToken? = accessTokenService.token()
+    SessionStart.gate = SessionGate(closed: storedToken != nil)
     let apiClient = makeApiClient(with: configuration.baseURL, accessTokenService: accessTokenService)
     
     #if DEBUG
@@ -99,14 +102,19 @@ struct AppContext: AppContextProtocol {
     ]
     #if DEBUG
     if NetworkMonitor.isOfflineSimulated {
-      return APIClient(baseUrl: baseURL, plugins: plugins, session: OfflineURLSession())
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: OfflineURLSession(), sessionGate: SessionStart.gate)
     }
     if let status = UserDefaults.standard.object(forKey: "simulateHTTPStatus") as? Int ?? Int(UserDefaults.standard.string(forKey: "simulateHTTPStatus") ?? "") {
-      return APIClient(baseUrl: baseURL, plugins: plugins, session: FaultyURLSession(status: status))
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: FaultyURLSession(status: status), sessionGate: SessionStart.gate)
     }
     #endif
-    return APIClient(baseUrl: baseURL, plugins: plugins)
+    return APIClient(baseUrl: baseURL, plugins: plugins, sessionGate: SessionStart.gate)
   }
+}
+
+/// The session's request gate: requests wait while the token is refreshed (see `SessionGate`).
+enum SessionStart {
+  nonisolated(unsafe) static var gate = SessionGate()
 }
 
 /// Debug switch behind `-readOnlyAccount YES`: writes to the user's account (watch marks, bookmarks) become no-ops,

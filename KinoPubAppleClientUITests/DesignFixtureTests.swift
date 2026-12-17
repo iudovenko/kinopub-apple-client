@@ -941,4 +941,25 @@ final class DesignFixtureTests: KinoPubUITestCase {
     open.tap()
     XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница сериала не открылась из долгого нажатия")
   }
+
+  /// Sign-in: a tap on «Скопировать» (or on the code) copies it and says «Скопировано» for a while (the pasteboard is
+  /// not read here: that would ask for paste permission; checked by hand with `simctl pbpaste`).
+  func testActivationCodeCopies() {
+    let app = launchApp(["-seedFixtures", "YES", "-fixtureActivation", "YES"])
+    let copy = app.buttons["auth.copyCode"].firstMatch
+    XCTAssertTrue(copy.waitForExistence(timeout: uiTimeout), "Нет «Скопировать» под кодом")
+    let enabled = NSPredicate(format: "isEnabled == true")
+    expectation(for: enabled, evaluatedWith: copy)
+    waitForExpectations(timeout: 10)
+    XCTAssertEqual(copy.value as? String, "idle")
+    copy.tap()
+    XCTAssertEqual(copy.value as? String, "copied", "После копирования нет «Скопировано»")
+    XCTAssertTrue(copy.label.contains("Скопировано"), "Подпись не сменилась: \(copy.label)")
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "auth-copied"; shot.lifetime = .keepAlways; add(shot)
+    let idle = NSPredicate(format: "value == 'idle'")
+    expectation(for: idle, evaluatedWith: copy)
+    waitForExpectations(timeout: 5)
+    app.buttons["auth.code"].firstMatch.tap()
+    XCTAssertEqual(copy.value as? String, "copied", "Тап по коду не скопировал")
+  }
 }

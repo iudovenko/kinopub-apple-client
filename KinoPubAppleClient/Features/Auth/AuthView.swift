@@ -15,6 +15,9 @@ struct AuthView: View {
   @Environment(\.dismiss) var dismiss
   @Environment(\.openURL) private var openURL
   @Environment(\.chromeMetrics) private var metrics
+  /// «Скопировано» for two seconds after a copy; the count drives the haptic.
+  @State private var codeCopied = false
+  @State private var copyCount = 0
   
   init(model: @autoclosure @escaping () -> AuthModel) {
     _modelHolder = State(wrappedValue: LazyModel(model))
@@ -87,16 +90,22 @@ struct AuthView: View {
   
   var deviceCodeView: some View {
     VStack(spacing: 5) {
-      Text(model.deviceCode)
-        .font(.system(size: metrics.activationCodeSize, weight: Font.Weight.bold,
-                      design: metrics.activationCodeMonospaced ? .monospaced : .default))
-        .foregroundColor(Color.KinoPub.text)
-        .frame(minHeight: metrics.activationCodeHeight, idealHeight: metrics.activationCodeHeight,
-               maxHeight: metrics.activationCodeHeight)
-        .accessibilityIdentifier("auth.code")
-      Text("Auth_DeviceCode")
-        .foregroundColor(Color.KinoPub.text)
-        .font(.system(size: metrics.activationTextSize, weight: Font.Weight.regular))
+      if metrics.activationCopiesCode {
+        // The site does not take the code from the link: a tap on the code (or «Скопировать») copies it to paste there.
+        Button(action: copyCode) { codeText }
+          .buttonStyle(.plain)
+          .disabled(!canCopy)
+          .accessibilityLabel(Text("Auth_DeviceCode") + Text(verbatim: ", " + model.deviceCode.map(String.init).joined(separator: " ")))
+          .accessibilityHint(Text("Auth_CopyCode"))
+          .accessibilityIdentifier("auth.code")
+        copyButton
+      } else {
+        codeText
+          .accessibilityIdentifier("auth.code")
+        Text("Auth_DeviceCode")
+          .foregroundColor(Color.KinoPub.text)
+          .font(.system(size: metrics.activationTextSize, weight: Font.Weight.regular))
+      }
       if !metrics.activationOpensLink, !model.displayURL.isEmpty {
         Text(verbatim: model.displayURL)
           .font(.system(size: metrics.activationTextSize, weight: .semibold))
@@ -106,6 +115,46 @@ struct AuthView: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private var codeText: some View {
+    Text(model.deviceCode)
+      .font(.system(size: metrics.activationCodeSize, weight: Font.Weight.bold,
+                    design: metrics.activationCodeMonospaced ? .monospaced : .default))
+      .foregroundColor(Color.KinoPub.text)
+      .frame(minHeight: metrics.activationCodeHeight, idealHeight: metrics.activationCodeHeight,
+             maxHeight: metrics.activationCodeHeight)
+  }
+
+  private var canCopy: Bool { !model.deviceCode.isEmpty && model.phase != .expired }
+
+  /// In place of the «Код устройства» caption: «Скопировать», «Скопировано ✓» for two seconds after a copy.
+  private var copyButton: some View {
+    Button(action: copyCode) {
+      Label(codeCopied ? "Auth_CodeCopied" : "Auth_CopyCode", systemImage: codeCopied ? "checkmark" : "doc.on.doc")
+        .font(.system(size: metrics.activationTextSize * 0.9, weight: .semibold))
+        .contentTransition(.symbolEffect(.replace))
+    }
+    .buttonStyle(.glass)
+    .controlSize(.small)
+    .disabled(!canCopy)
+    .sensoryFeedback(.success, trigger: copyCount)
+    .accessibilityValue(Text(verbatim: codeCopied ? "copied" : "idle"))
+    .accessibilityIdentifier("auth.copyCode")
+    .onChange(of: model.deviceCode) { codeCopied = false }
+  }
+
+  private func copyCode() {
+    guard canCopy else { return }
+    PlatformPasteboard.copy(model.deviceCode)
+    copyCount += 1
+    withAnimation(.snappy) { codeCopied = true }
+    AccessibilityNotification.Announcement(String(localized: "Auth_CodeCopiedAnnouncement")).post()
+    let count = copyCount
+    Task {
+      try? await Task.sleep(for: .seconds(2))
+      if count == copyCount { withAnimation(.snappy) { codeCopied = false } }
+    }
   }
 
   /// Waiting for the site, with the time the code has left; or that it ran out.

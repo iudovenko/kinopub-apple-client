@@ -14,12 +14,15 @@ public class APIClient {
   private var plugins: [APIClientPlugin]
   public let health: ServerHealth
   private let gate: BackgroundGate
+  /// Closed while the token is refreshed: other requests wait for the new token (the token requests themselves go).
+  public let sessionGate: SessionGate
   private let sleeper: @Sendable (TimeInterval) async throws -> Void
   private let now: @Sendable () -> Date
   private let jitter: @Sendable () -> Double
 
   public init(baseUrl: String, plugins: [APIClientPlugin] = [], session: URLSessionProtocol = URLSessionImpl(session: .shared),
               health: ServerHealth = ServerHealth(), gate: BackgroundGate = BackgroundGate(),
+              sessionGate: SessionGate = SessionGate(),
               sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
               now: @escaping @Sendable () -> Date = { .now },
               jitter: @escaping @Sendable () -> Double = { .random(in: 0..<0.5) }) {
@@ -28,6 +31,7 @@ public class APIClient {
     self.session = session
     self.health = health
     self.gate = gate
+    self.sessionGate = sessionGate
     self.sleeper = sleeper
     self.now = now
     self.jitter = jitter
@@ -37,6 +41,10 @@ public class APIClient {
   public func performRequest<T: Decodable>(with requestData: Endpoint, decodingType: T.Type) async throws -> T {
     guard let request = requestBuilder.build(with: requestData) else {
       throw APIClientError.invalidUrlParams
+    }
+    // Before the token is read (plugins): a request sent during a refresh would carry the old one.
+    if !requestData.path.hasPrefix("/oauth2/") {
+      await sessionGate.wait()
     }
 
     // Each plugin prepares the result of the previous one (it used to start again from the bare request).

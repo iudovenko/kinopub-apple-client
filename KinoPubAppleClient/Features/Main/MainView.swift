@@ -146,7 +146,9 @@ struct MainView: View {
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
       .hidesNavigationBar(sizeClass == .regular)
       .background(Color.KinoPub.background)
-      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
+      .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
+                            home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel,
+                                                        continueOpen: { item in await openContinue(item) }))
       .handleError(state: $errorHandler.state)
     }
     // Outside the stack, so the pushed «Все» screens get them too: Home's models and its ways to open a title.

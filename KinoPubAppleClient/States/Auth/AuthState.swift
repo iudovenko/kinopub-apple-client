@@ -46,6 +46,9 @@ final class AuthState {
   /// Checks the authentication state of the user.
   func check() async {
     Logger.app.debug("Start auth state checking...")
+    // Whatever the outcome, requests stop waiting once the check is over.
+    let gate = SessionStart.gate
+    defer { Task { await gate.open() } }
     #if DEBUG
     // The sign-in screen with fixed codes (before the seeded sign-in below: the TV tests always seed).
     if FixtureActivation.isOn {
@@ -68,6 +71,8 @@ final class AuthState {
       return
     }
     
+    // Requests made meanwhile wait for the new token instead of being turned down with the old one.
+    await gate.close()
     await refreshToken()
   }
   

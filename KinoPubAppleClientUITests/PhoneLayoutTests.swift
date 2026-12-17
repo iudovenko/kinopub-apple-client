@@ -42,6 +42,54 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     XCTAssertTrue(app.buttons["Фильмы"].exists, "Пустые чипы")
   }
 
+  /// «Все ›»: the segment, «Фильтр» and the posters stay inside the screen (on a 402 pt phone the row was wider and
+  /// cut the grid on both sides).
+  func testSeeAllListFitsTheScreen() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(["-seedFixtures", "YES", "-readOnlyAccount", "YES"])
+    let all = element("main.shelf.hot.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›»")
+    all.tap()
+    let filter = element("shelfList.filter", in: app)
+    XCTAssertTrue(filter.waitForExistence(timeout: uiTimeout), "Нет «Фильтр»")
+    Thread.sleep(forTimeInterval: 2)
+    let screen = app.windows.firstMatch.frame
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "phone-see-all"
+    shot.lifetime = .keepAlways
+    add(shot)
+    for id in ["shelfList.sort.popular", "shelfList.sort.hot", "shelfList.filter"] {
+      let frame = element(id, in: app).frame
+      XCTAssertGreaterThanOrEqual(frame.minX, screen.minX, "\(id) уходит за левый край")
+      XCTAssertLessThanOrEqual(frame.maxX, screen.maxX, "\(id) уходит за правый край")
+    }
+    // The poster cards: the big buttons under the header.
+    let cards = app.buttons.allElementsBoundByIndex.map(\.frame)
+      .filter { $0.width > 60 && $0.height > 100 && $0.minY > filter.frame.maxY && $0.minY < screen.maxY }
+    XCTAssertFalse(cards.isEmpty, "Нет постеров в списке")
+    for frame in cards {
+      XCTAssertGreaterThanOrEqual(frame.minX, screen.minX, "Постер обрезан слева: \(frame)")
+      XCTAssertLessThanOrEqual(frame.maxX, screen.maxX, "Постер обрезан справа: \(frame)")
+    }
+  }
+
+  /// Discover opens with the first shelf's title under the kinds bar, not behind it (on an iPhone Duo the bar
+  /// covered «Новинки»).
+  func testDiscoverFirstShelfStartsBelowTheKindsBar() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(["-seedFixtures", "YES", "-readOnlyAccount", "YES"])
+    openTab("Обзор", in: app)
+    let filters = element("discover.filters", in: app)
+    XCTAssertTrue(filters.waitForExistence(timeout: uiTimeout), "Нет полосы «Всё / Фильмы / …»")
+    let title = app.staticTexts["Новинки"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: uiTimeout), "Нет полки «Новинки»")
+    Thread.sleep(forTimeInterval: 1.5)
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "phone-discover-start"
+    shot.lifetime = .keepAlways; add(shot)
+    XCTAssertGreaterThanOrEqual(title.frame.minY, filters.frame.maxY,
+                                "«Новинки» под полосой видов: \(title.frame) / \(filters.frame)")
+  }
+
   func testUprightPlayerOpensEpisodesAsASheet() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)

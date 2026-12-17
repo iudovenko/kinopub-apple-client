@@ -26,8 +26,7 @@ struct Sidebar: View {
       if showTVTab { row("Tab_TV", "tv", .tv) }
       Section("Tab_Library") {
         row("Bookmarks", "bookmark", .bookmarks)
-        row("Downloads", "arrow.down.circle", .downloads)
-          .badge(activeDownloads)
+        row("Downloads", "arrow.down.circle", .downloads, badge: activeDownloads)
         row("History_Title", "clock.arrow.circlepath", .history)
       }
     }
@@ -41,10 +40,12 @@ struct Sidebar: View {
     Binding(get: { selection }, set: { if let tab = $0 { selection = tab } })
   }
 
-  private func row(_ title: LocalizedStringKey, _ icon: String, _ tab: NavigationTabs) -> some View {
+  /// The tag goes last: with `.badge` after it, «Загрузки» could not be selected (the row lost its tag).
+  private func row(_ title: LocalizedStringKey, _ icon: String, _ tab: NavigationTabs, badge: Int = 0) -> some View {
     Label(title, systemImage: icon)
-      .tag(tab)
+      .badge(badge)
       .accessibilityIdentifier("sidebar.\(tab)")
+      .tag(tab)
   }
 
   private var accountRow: some View {

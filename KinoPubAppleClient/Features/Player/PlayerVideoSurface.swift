@@ -11,7 +11,7 @@ import SwiftUI
 
 struct PlayerVideoSurface: View {
   @ObservedObject var manager: PlayerManager
-  /// Any tap on the video (iOS).
+  /// Any tap on the video (iOS); the pointer moving over it (Mac), as AVPlayerView shows its own bar then.
   var onInteraction: () -> Void
   /// A swipe down on the video closes the player (iOS).
   var onSwipeDown: () -> Void
@@ -25,7 +25,8 @@ struct PlayerVideoSurface: View {
 #elseif os(tvOS)
     TVAVPlayerView(manager: manager, onOpenShow: onOpenShow)
 #else
-    MacAVPlayerView(player: manager.player)
+    // Without this our buttons hid after the first seconds and never came back: AVPlayerView keeps its clicks.
+    MacAVPlayerView(player: manager.player, onPointerActivity: onInteraction)
 #endif
   }
 }

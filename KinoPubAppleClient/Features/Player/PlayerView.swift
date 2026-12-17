@@ -522,6 +522,10 @@ struct PlayerView: View {
         .contentShape(Rectangle())
         .glassEffect(buttonGlass, in: .circle)
     }
+    // Only our glass circle: a Mac drew its popup bezel and a chevron beside it.
+    .menuStyle(.button)
+    .buttonStyle(.plain)
+    .menuIndicator(.hidden)
     .foregroundStyle(.white)
     .accessibilityIdentifier("player.settings")
     .accessibilityLabel(Text("Player_Settings"))

@@ -142,6 +142,8 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let activationInset: CGFloat
   public let activationQRSize: CGFloat?
   public let activationOpensLink: Bool
+  /// «Скопировать» under the activation code (no pasteboard on a TV).
+  public let activationCopiesCode: Bool
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -161,7 +163,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       tabRootShowsTitle = false; randomInFilterBar = true; factsScale = 2
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
-      activationOpensLink = false
+      activationOpensLink = false; activationCopiesCode = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false
@@ -180,7 +182,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
-      activationOpensLink = true
+      activationOpensLink = true; activationCopiesCode = true
     }
   }
 }

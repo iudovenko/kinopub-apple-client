@@ -35,10 +35,11 @@ struct ShelfListView: View {
 
   var body: some View {
     ShelfListGrid(shortcut: shortcut, type: type, filter: filter, content: content) {
-      HStack(spacing: 10) {
-        ShortcutSegment(selected: $shortcut)
-        Spacer(minLength: 0)
-        filterButton
+      // The segment and «Фильтр» do not shrink: on a narrow phone the row was wider than the screen and widened the
+      // whole scroll content (grid cut on both sides). Too narrow: «Фильтр» keeps only its icon.
+      ViewThatFits(in: .horizontal) {
+        headerRow(compactFilter: false)
+        headerRow(compactFilter: true)
       }
       .padding(.horizontal, screenInset)
       .padding(.vertical, 8)
@@ -68,9 +69,18 @@ struct ShelfListView: View {
     .accessibilityIdentifier("shelfList.\(shortcut.rawValue)")
   }
 
-  private var filterButton: some View {
+  private func headerRow(compactFilter: Bool) -> some View {
+    HStack(spacing: 10) {
+      ShortcutSegment(selected: $shortcut)
+      Spacer(minLength: 0)
+      filterButton(compact: compactFilter)
+    }
+  }
+
+  private func filterButton(compact: Bool) -> some View {
     Button { showFilters = true } label: {
       Label("Filter_Title", systemImage: "line.3.horizontal.decrease")
+        .labelStyle(FilterLabelStyle(iconOnly: compact))
         .font(.system(size: 14, weight: .semibold))
         .lineLimit(1)
         .fixedSize()
@@ -89,6 +99,19 @@ struct ShelfListView: View {
     let shortcut: MediaShortcut
     let type: MediaType
     let filter: Int
+  }
+}
+
+/// «Фильтр» with its title, or only the icon when the row is too narrow (the title stays for VoiceOver).
+private struct FilterLabelStyle: LabelStyle {
+  let iconOnly: Bool
+  @ViewBuilder
+  func makeBody(configuration: LabelStyleConfiguration) -> some View {
+    if iconOnly {
+      configuration.icon.frame(minWidth: 16)
+    } else {
+      Label(configuration)
+    }
   }
 }
 

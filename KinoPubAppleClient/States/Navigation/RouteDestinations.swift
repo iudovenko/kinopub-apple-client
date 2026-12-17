@@ -46,8 +46,39 @@ enum RouteDestinations {
 
 extension View {
   /// Registers every `AppRoute` destination; replaces the per-tab copies of the same `switch`.
-  func appRouteDestinations(appContext: AppContextProtocol, errorHandler: ErrorHandler) -> some View {
+  /// `home`: Home's models, given to the pushed «Все» screens on the destination itself. On the Mac (a stack in a
+  /// split view's detail) a destination did not inherit them from above the stack: «Продолжить › Все» was empty.
+  func appRouteDestinations(appContext: AppContextProtocol, errorHandler: ErrorHandler,
+                            home: HomeDestinationModels? = nil) -> some View {
     navigationDestination(for: AppRoute.self) { route in
+      appRouteDestination(route, appContext: appContext, errorHandler: errorHandler)
+        .homeModels(home)
+    }
+  }
+}
+
+/// Home's shared state for the screens pushed from it.
+struct HomeDestinationModels {
+  let continueModel: ContinueWatchingModel
+  let newEpisodesModel: NewEpisodesModel
+  let continueOpen: (ContinueItem) async -> Void
+}
+
+private extension View {
+  @ViewBuilder
+  func homeModels(_ home: HomeDestinationModels?) -> some View {
+    if let home {
+      environment(home.continueModel)
+        .environment(home.newEpisodesModel)
+        .environment(\.continueOpen, home.continueOpen)
+    } else {
+      self
+    }
+  }
+}
+
+@MainActor @ViewBuilder
+private func appRouteDestination(_ route: AppRoute, appContext: AppContextProtocol, errorHandler: ErrorHandler) -> some View {
       switch route {
       case .details(let item):
         RouteDestinations.mediaItem(id: item.id, appContext: appContext, errorHandler: errorHandler)
@@ -80,6 +111,4 @@ extension View {
       case .person(let query):
         PersonFilmographyView(query: query, content: appContext.contentService)
       }
-    }
-  }
 }

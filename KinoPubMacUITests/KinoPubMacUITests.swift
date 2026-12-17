@@ -69,4 +69,53 @@ final class KinoPubMacUITests: XCTestCase {
     XCTAssertTrue(app.descendants(matching: .any)["Одиссея"].firstMatch.waitForExistence(timeout: 15), "Страница фильма не открылась")
     shot("mac-06-movie", app)
   }
+
+  /// «Загрузки» in the sidebar opens Downloads, and «Продолжить» › «Все» lists the titles Home shows (it was empty on
+  /// the Mac: «0 фильмов и сериалов»).
+  func testDownloadsAndContinueAllOpen() {
+    let app = launch()
+    XCTAssertTrue(app.descendants(matching: .any)["Продолжить"].firstMatch.waitForExistence(timeout: 15), "Главная пустая")
+    let all = app.descendants(matching: .any)["main.continue.all"].firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 15), "Нет «Все» у «Продолжить»")
+    all.click()
+    let row = app.descendants(matching: .any)["continue.row"].firstMatch
+    if !row.waitForExistence(timeout: 10) { shot("mac-continue-all-empty", app) }
+    XCTAssertTrue(row.exists, "«Продолжить › Все» пустой")
+    app.descendants(matching: .any)["sidebar.downloads"].firstMatch.click()
+    // The sidebar row's selection is not exposed to the test: the Downloads list itself must show.
+    let downloaded = app.descendants(matching: .any).matching(identifier: "downloads.show").firstMatch
+    if !downloaded.waitForExistence(timeout: 10) { shot("mac-downloads-not-opened", app) }
+    XCTAssertTrue(downloaded.exists, "«Загрузки» не открылись по клику")
+    shot("mac-downloads", app)
+  }
+
+  /// The player window: our buttons hide while the video plays and come back when the pointer moves over the video
+  /// (they hid after the first seconds and never came back). Runs with TEST_RUNNER_FIXTURE_VIDEO (a local file URL).
+  func testPlayerControlsComeBackOnHover() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else { throw XCTSkip("FIXTURE_VIDEO not set") }
+    let app = launch(["-fixtureVideoURL", video])
+    let card = app.descendants(matching: .any)["continueWatching.card"].firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 15), "Нет карточки «Продолжить»")
+    card.click()
+    let episode = app.descendants(matching: .any)["episode.card"].firstMatch
+    if episode.waitForExistence(timeout: 8) { episode.click() }
+    let next = app.descendants(matching: .any)["player.next"].firstMatch
+    XCTAssertTrue(next.waitForExistence(timeout: 15), "Плеер не открылся с нашими кнопками")
+    shot("mac-player-start", app)
+    // Pointer still: the buttons go away with AVKit's bar.
+    let gone = NSPredicate(format: "exists == false")
+    expectation(for: gone, evaluatedWith: next)
+    waitForExpectations(timeout: 12)
+    // The player's own window (the one with the close button), not the main window behind it.
+    let player = app.windows.containing(.any, identifier: "player.close").firstMatch
+    add(XCTAttachment(string: app.windows.allElementsBoundByIndex.map { "\($0.identifier) \($0.title) \($0.frame)" }.joined(separator: "\n")))
+    let target = player.exists ? player : app.windows.firstMatch
+    for dx in stride(from: 0.4, through: 0.6, by: 0.05) {
+      target.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)).hover()
+    }
+    if !next.waitForExistence(timeout: 3) { shot("mac-player-hover-missing", app) }
+    XCTAssertTrue(next.exists, "Кнопки не вернулись при наведении мыши")
+    shot("mac-player-hover", app)
+    app.typeKey(.escape, modifierFlags: [])
+  }
 }
