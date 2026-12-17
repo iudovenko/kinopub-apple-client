@@ -252,7 +252,7 @@ struct DownloadsView: View {
   }
 
   private func singleRow(_ fileInfo: DownloadedFileInfo<DownloadMeta>) -> some View {
-    PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
+    PlayerLink(item: fileInfo.metadata) {
       DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
     }
     .accessibilityIdentifier("downloads.single")
@@ -268,7 +268,7 @@ struct DownloadsView: View {
     DisclosureGroup(isExpanded: Binding(get: { expandedShows.contains(group.groupID) },
                                         set: { if $0 { expandedShows.insert(group.groupID) } else { expandedShows.remove(group.groupID) } })) {
       ForEach(group.episodes, id: \.localFilename) { fileInfo in
-        PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
+        PlayerLink(item: fileInfo.metadata) {
           DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
         }
         .accessibilityIdentifier("downloads.episode")
@@ -345,7 +345,7 @@ struct DownloadsView: View {
   private func libraryCard(_ entry: DownloadLibraryEntry<DownloadMeta>) -> some View {
     switch entry {
     case .single(let fileInfo):
-      PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
+      PlayerLink(item: fileInfo.metadata) {
         DownloadedItemView(mediaItem: fileInfo.metadata, sizeOnDisk: fileInfo.sizeOnDisk)
           .padding(.horizontal, 10)
           .padding(.vertical, 8)
@@ -380,7 +380,7 @@ struct DownloadsView: View {
         if expanded {
           ForEach(group.episodes, id: \.localFilename) { fileInfo in
             Divider().overlay(Color.white.opacity(0.06))
-            PlayerLink(item: fileInfo.metadata, route: AppRoute.player(fileInfo.metadata)) {
+            PlayerLink(item: fileInfo.metadata) {
               DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)

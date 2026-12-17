@@ -58,23 +58,6 @@ struct TabsNavigationView: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
-#if os(iOS)
-    .fullScreenCover(item: $navigationState.player, onDismiss: {
-      errorHandler.isSuppressed = false
-      navigationState.playerDidDismiss()
-    }) { presentation in
-      RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
-                               appContext: appContext)
-        .id(presentation.id)
-        .environment(navigationState)
-        .environment(errorHandler)
-        .environment(network)
-    }
-    // No error toasts (or their announcement / haptic) from the screens underneath while the video plays.
-    .onChange(of: navigationState.player != nil) { _, presented in
-      if presented { errorHandler.isSuppressed = true }
-    }
-#endif
     .onChange(of: network.isOnline) { _, isOnline in
       // VoiceOver users cannot see the banner appear: announce connectivity changes.
       AccessibilityNotification.Announcement(String(localized: isOnline ? "Online_Restored" : "Offline_Banner")).post()

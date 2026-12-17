@@ -17,6 +17,7 @@ struct RootView: View {
   var body: some View {
     container
       .appChrome()
+      .playerPresentation()
       .environment(navigationState)
   }
 
@@ -65,6 +66,47 @@ private struct AppChrome: ViewModifier {
   }
 }
 
+/// The one way a player appears (docs/specs/mac-architecture.md §3.4): every caller sets `NavigationState.player`;
+/// iOS covers the whole screen. A Mac shows a sheet until it gets its own player window.
+private struct PlayerPresenter: ViewModifier {
+  @Environment(\.appContext) private var appContext
+  @Environment(NavigationState.self) private var navigationState
+  @Environment(ErrorHandler.self) private var errorHandler
+  @Environment(NetworkMonitor.self) private var network
+
+  func body(content: Content) -> some View {
+    @Bindable var navigationState = navigationState
+    content
+#if os(iOS)
+      .fullScreenCover(item: $navigationState.player, onDismiss: dismissed, content: player)
+#else
+      .sheet(item: $navigationState.player, onDismiss: dismissed) { presentation in
+        player(presentation)
+          .frame(minWidth: 960, idealWidth: 1280, minHeight: 540, idealHeight: 720)
+      }
+#endif
+      // No error toasts (or their announcement / haptic) from the screens underneath while the video plays.
+      .onChange(of: navigationState.player != nil) { _, presented in
+        if presented { errorHandler.isSuppressed = true }
+      }
+  }
+
+  private func dismissed() {
+    errorHandler.isSuppressed = false
+    navigationState.playerDidDismiss()
+  }
+
+  private func player(_ presentation: PlayerPresentation) -> some View {
+    RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
+                             appContext: appContext)
+      .id(presentation.id)
+      .environment(navigationState)
+      .environment(errorHandler)
+      .environment(network)
+  }
+}
+
 extension View {
   func appChrome() -> some View { modifier(AppChrome()) }
+  func playerPresentation() -> some View { modifier(PlayerPresenter()) }
 }

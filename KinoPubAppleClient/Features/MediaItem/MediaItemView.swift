@@ -12,14 +12,6 @@ import KinoPubBackend
 import KinoPubKit
 
 /// A player push that does not go through the tab's route enum (context menu actions cannot hold a `NavigationLink`).
-private struct PlayRequest: Hashable, Identifiable {
-  let id = UUID()
-  let item: any PlayableItem
-
-  static func == (lhs: PlayRequest, rhs: PlayRequest) -> Bool { lhs.id == rhs.id }
-  func hash(into hasher: inout Hasher) { hasher.combine(id) }
-}
-
 /// Download sheet presentation, optionally with episodes ticked in advance.
 private struct DownloadRequest: Identifiable {
   let id = UUID()
@@ -36,7 +28,6 @@ struct MediaItemView: View {
   @Environment(\.appContext) private var appContext
   @State private var itemModelHolder: LazyModel<MediaItemModel>
   private var itemModel: MediaItemModel { itemModelHolder.value }
-  @State private var playRequest: PlayRequest?
   @State private var downloadRequest: DownloadRequest?
   /// Phone: the primary button has scrolled away, show the sticky resume bar.
   @State private var primaryHidden = false
@@ -111,12 +102,6 @@ struct MediaItemView: View {
     // Back from a pushed screen or from the full screen player (a cover does not trigger `onAppear`).
     .onAppear { refreshAfterReturn() }
     .onChange(of: navigationState.playerDismissals) { refreshAfterReturn() }
-    .navigationDestination(item: $playRequest) { request in
-      PlayerView(manager: PlayerManager(playItem: request.item,
-                                        watchMode: .media,
-                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase,
-                                        actionsService: appContext.actionsService))
-    }
     // One sheet for series (pick episodes) and movies: quality, audio tracks, subtitles.
     .sheet(item: $downloadRequest) { request in
       EpisodesDownloadSheet(mediaItem: itemModel.mediaItem,
@@ -287,11 +272,7 @@ struct MediaItemView: View {
   private func playFromStart(_ item: any PlayableItem, shuffle: Bool = false) {
     Task {
       await itemModel.resetPosition(of: item, using: appContext.actionsService)
-#if os(iOS)
       navigationState.player = PlayerPresentation(item: item, watchMode: .media, shuffle: shuffle)
-#else
-      playRequest = PlayRequest(item: item)
-#endif
     }
   }
 

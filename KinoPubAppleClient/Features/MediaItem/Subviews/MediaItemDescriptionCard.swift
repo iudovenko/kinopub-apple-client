@@ -272,7 +272,7 @@ struct MediaItemDescriptionCard: View {
       .layoutPriority(1)
     Group {
       if hasTrailer || isSkeleton {
-        PlayerLink(item: mediaItem, watchMode: .trailer, route: AppRoute.trailerPlayer(mediaItem)) {
+        PlayerLink(item: mediaItem, watchMode: .trailer) {
           roundLabel("Trailer", systemImage: "play.rectangle")
         }
         .help(Text("Trailer"))
@@ -311,7 +311,7 @@ struct MediaItemDescriptionCard: View {
     let target = model.playbackTarget
     Group {
       if let target {
-        PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
+        PlayerLink(item: target.item) {
           primaryLabel(for: target, long: long)
         }
         .contextMenu {
@@ -717,7 +717,7 @@ struct MediaItemResumeBar: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
-      PlayerLink(item: target.item, route: AppRoute.player(target.item)) {
+      PlayerLink(item: target.item) {
         Image(systemName: "play.fill")
           .font(.system(size: 18, weight: .bold))
           .foregroundStyle(Color.black)

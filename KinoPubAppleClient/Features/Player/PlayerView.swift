@@ -92,10 +92,19 @@ struct PlayerView: View {
       controlsVisible = false
     }
 #if os(macOS)
-    .toolbar(.hidden, for: .windowToolbar)
-    .onAppear(perform: {
-      toggleSidebar()
-    })
+    // Until the Mac player window (step 6): a sheet with a close button; Esc closes it too. Closing stops playback
+    // and stores the position, as the iOS cover does.
+    .overlay(alignment: .topLeading) {
+      Button { navigationState.player = nil } label: {
+        Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 36)
+      }
+      .buttonStyle(.glass)
+      .keyboardShortcut(.cancelAction)
+      .padding(16)
+      .accessibilityLabel(Text("Player_Close"))
+      .accessibilityIdentifier("player.close")
+    }
+    .onDisappear { playerManager.stop() }
 #endif
 #if os(iOS)
     .navigationBarHidden(true)
@@ -573,9 +582,4 @@ struct PlayerView: View {
     }
   }
 
-#if os(macOS)
-  private func toggleSidebar() {
-    navigationState.columnVisibility = .detailOnly
-  }
-#endif
 }

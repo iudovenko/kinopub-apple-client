@@ -218,7 +218,7 @@ struct MediaItemEpisodesShelf: View {
   private func card(_ episode: Episode) -> some View {
     let state = model.state(of: episode)
     let downloaded = model.isDownloaded(episode: episode)
-    return PlayerLink(item: episode, route: AppRoute.player(episode)) {
+    return PlayerLink(item: episode) {
       EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: true,
                       isHighlighted: highlighted == episode.id,
                       isUpNext: state.inProgress && model.upNext?.id == episode.id)
