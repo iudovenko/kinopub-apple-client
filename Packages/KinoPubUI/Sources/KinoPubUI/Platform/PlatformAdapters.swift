@@ -58,7 +58,7 @@ public extension View {
 
   /// Hides the navigation bar on iOS. A Mac keeps its window toolbar: back and search live there.
   func hidesNavigationBar(_ hidden: Bool) -> some View {
-#if os(iOS)
+#if os(iOS) || os(tvOS)
     toolbar(hidden ? .hidden : .automatic, for: .navigationBar)
 #else
     self

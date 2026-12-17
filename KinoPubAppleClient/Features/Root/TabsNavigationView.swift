@@ -28,12 +28,18 @@ struct TabsNavigationView: View {
   var body: some View {
     @Bindable var navigationState = navigationState
     TabView(selection: $navigationState.selectedTab) {
+#if os(tvOS)
+      // A TV puts the search first, as the system apps do (docs/specs/tvos.md §1.1).
+      findTab
+#endif
       mainTab
       searchTab
       if showTVTab { tvTab }
       libraryTab
       profileTab
+#if !os(tvOS)
       findTab
+#endif
     }
     .sidebarAdaptableTabs()
     .onChange(of: showTVTab) { _, shown in
