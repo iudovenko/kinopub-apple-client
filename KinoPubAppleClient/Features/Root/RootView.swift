@@ -67,12 +67,16 @@ private struct AppChrome: ViewModifier {
 }
 
 /// The one way a player appears (docs/specs/mac-architecture.md §3.4): every caller sets `NavigationState.player`;
-/// iOS covers the whole screen. A Mac shows a sheet until it gets its own player window.
+/// iOS covers the whole screen, a Mac opens a player window.
 private struct PlayerPresenter: ViewModifier {
   @Environment(\.appContext) private var appContext
   @Environment(NavigationState.self) private var navigationState
   @Environment(ErrorHandler.self) private var errorHandler
   @Environment(NetworkMonitor.self) private var network
+#if os(macOS)
+  @Environment(PlayerSessions.self) private var sessions
+  @Environment(\.openWindow) private var openWindow
+#endif
 
   func body(content: Content) -> some View {
     @Bindable var navigationState = navigationState
@@ -80,10 +84,13 @@ private struct PlayerPresenter: ViewModifier {
 #if os(iOS)
       .fullScreenCover(item: $navigationState.player, onDismiss: dismissed, content: player)
 #else
-      .sheet(item: $navigationState.player, onDismiss: dismissed) { presentation in
-        player(presentation)
-          .frame(minWidth: 960, idealWidth: 1280, minHeight: 540, idealHeight: 720)
+      // A Mac player gets its own window; the request is handed over and cleared at once.
+      .onChange(of: navigationState.player?.id) {
+        guard let presentation = navigationState.player else { return }
+        openWindow(id: "player", value: sessions.register(presentation))
+        navigationState.player = nil
       }
+      .onChange(of: sessions.dismissals) { navigationState.playerDidDismiss() }
 #endif
       // No error toasts (or their announcement / haptic) from the screens underneath while the video plays.
       .onChange(of: navigationState.player != nil) { _, presented in
@@ -96,6 +103,7 @@ private struct PlayerPresenter: ViewModifier {
     navigationState.playerDidDismiss()
   }
 
+#if os(iOS)
   private func player(_ presentation: PlayerPresentation) -> some View {
     RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
                              appContext: appContext)
@@ -104,6 +112,7 @@ private struct PlayerPresenter: ViewModifier {
       .environment(errorHandler)
       .environment(network)
   }
+#endif
 }
 
 extension View {

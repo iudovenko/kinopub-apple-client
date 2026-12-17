@@ -23,6 +23,7 @@ struct KinoPubAppleClientApp: App {
   
 #if os(macOS)
   @State var windowSettings = WindowSettings()
+  @State var playerSessions = PlayerSessions()
 #endif
   
 #if os(iOS)
@@ -51,6 +52,9 @@ struct KinoPubAppleClientApp: App {
         .environment(authState)
         .environment(errorHandler)
         .environment(networkMonitor)
+#if os(macOS)
+        .environment(playerSessions)
+#endif
         .task {
           errorHandler.sessionIsAlive = { authState.userState == .authorized }
           errorHandler.refreshSession = { Task { await authState.check() } }
@@ -61,6 +65,22 @@ struct KinoPubAppleClientApp: App {
     }
 #if os(macOS)
     .defaultSize(width: WindowSize.macos.width, height: WindowSize.macos.height)
+#endif
+
+#if os(macOS)
+    WindowGroup(id: "player", for: UUID.self) { $id in
+      MacPlayerWindow(id: id)
+        .environment(\.appContext, AppContext.shared)
+        .environment(authState)
+        .environment(errorHandler)
+        .environment(networkMonitor)
+        .environment(playerSessions)
+        .environmentObject(windowSettings)
+        .onAppear { windowSettings.updateWindowLevel() }
+        .frame(minWidth: 480, minHeight: 270)
+    }
+    .windowStyle(.hiddenTitleBar)
+    .defaultSize(width: 1280, height: 720)
 #endif
     
 #if os(macOS)

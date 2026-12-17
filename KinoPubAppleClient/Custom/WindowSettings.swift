@@ -19,16 +19,12 @@ class WindowSettings: ObservableObject {
         }
     }
     
-    /// Updates the window level based on the "always on top" setting.
+    /// «Поверх всех окон» applies to player windows only (docs/specs/mac.md §5), never to the main window.
     func updateWindowLevel() {
-        if alwaysOnTop {
-            NSApp.windows.forEach { window in
-                window.level = .floating
-            }
-        } else {
-            NSApp.windows.forEach { window in
-                window.level = .normal
-            }
+        DispatchQueue.main.async { [alwaysOnTop] in
+            NSApp.windows
+                .filter { $0.identifier?.rawValue.hasPrefix("player") == true }
+                .forEach { $0.level = alwaysOnTop ? .floating : .normal }
         }
     }
 }

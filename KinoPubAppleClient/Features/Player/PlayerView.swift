@@ -34,6 +34,22 @@ struct PlayerView: View {
 #if os(iOS)
   @State private var forcedOrientation: UIInterfaceOrientationMask?
 #endif
+#if os(macOS)
+  @Environment(\.closePlayer) private var closePlayer
+  /// Keeps the display awake while the video plays.
+  @State private var displayActivity: NSObjectProtocol?
+
+  private func beginDisplayActivity() {
+    guard displayActivity == nil else { return }
+    displayActivity = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated],
+                                                            reason: "Video playback")
+  }
+
+  private func endDisplayActivity() {
+    if let displayActivity { ProcessInfo.processInfo.endActivity(displayActivity) }
+    displayActivity = nil
+  }
+#endif
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())
@@ -92,10 +108,10 @@ struct PlayerView: View {
       controlsVisible = false
     }
 #if os(macOS)
-    // Until the Mac player window (step 6): a sheet with a close button; Esc closes it too. Closing stops playback
-    // and stores the position, as the iOS cover does.
+    // The player window: a close button and Esc (⌘W closes the window anyway). Closing stops playback and stores
+    // the position, as the iOS cover does; playing keeps the display awake.
     .overlay(alignment: .topLeading) {
-      Button { navigationState.player = nil } label: {
+      Button { closePlayer() } label: {
         Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 36)
       }
       .buttonStyle(.glass)
@@ -104,7 +120,13 @@ struct PlayerView: View {
       .accessibilityLabel(Text("Player_Close"))
       .accessibilityIdentifier("player.close")
     }
-    .onDisappear { playerManager.stop() }
+    .onDisappear {
+      playerManager.stop()
+      endDisplayActivity()
+    }
+    .onChange(of: playerManager.isPlaying, initial: true) { _, playing in
+      if playing { beginDisplayActivity() } else { endDisplayActivity() }
+    }
 #endif
 #if os(iOS)
     .navigationBarHidden(true)
@@ -176,7 +198,8 @@ struct PlayerView: View {
         playerManager.start()
       })
 #else
-    VideoPlayer(player: playerManager.player)
+    MacAVPlayerView(player: playerManager.player)
+      .accessibilityIdentifier("player.container")
       .onAppear(perform: {
         playerManager.start()
       })
