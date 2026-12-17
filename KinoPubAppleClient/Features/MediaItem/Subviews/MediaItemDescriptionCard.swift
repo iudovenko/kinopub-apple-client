@@ -29,8 +29,6 @@ struct MediaItemDescriptionCard: View {
   /// iPad: every action in one row beside the poster; phone: the primary button gets a row of its own.
   var layout: Layout = .compact
   @ScaledMetric(relativeTo: .largeTitle) private var regularTitleSize: CGFloat = 34
-  /// Bumped on every folder tap (not on load / rollback) to drive the haptic.
-  @State private var bookmarkTapCount: Int = 0
   /// Icon area of the round buttons (44 pt circles at the default size); grows with Dynamic Type.
   @ScaledMetric(relativeTo: .body) private var actionSide: CGFloat = 18
   @State private var plotExpanded = false
@@ -305,82 +303,21 @@ struct MediaItemDescriptionCard: View {
       .frame(width: actionSide, height: actionSide)
   }
 
+  /// How the shared action views are drawn here: iPad 40-pt buttons with 15-pt text, phone large controls.
+  private var actionStyle: MediaItemActionStyle {
+    MediaItemActionStyle(labelFont: layout == .regular ? .system(size: 15, weight: .semibold) : .headline,
+                         iconSide: actionSide, controlSize: actionControlSize,
+                         fillsWidth: layout == .compact, sizesToFit: layout == .regular)
+  }
+
   /// `long`: the spelled-out episode or the short code; nil (phone, the button fills its row) picks what fits.
-  @ViewBuilder
   func primaryButton(long: Bool?) -> some View {
-    let target = model.playbackTarget
-    Group {
-      if let target {
-        PlayerLink(item: target.item) {
-          primaryLabel(for: target, long: long)
-        }
-        .contextMenu {
-          if target.kind == .resume {
-            Button {
-              onPlayFromStart(target.item)
-            } label: {
-              Label("MediaItem_PlayFromStart", systemImage: "arrow.counterclockwise")
-            }
-          }
-        }
-      } else if hasNoVideo {
-        noVideoLabel
-      } else {
-        // Loading: same size as the real button.
-        Button {} label: { primaryLabel(for: nil, long: long) }
-          .disabled(true)
-      }
-    }
-    .buttonStyle(.glassProminent)
-    .tint(Color.white)
-    .controlSize(actionControlSize)
-    .skeleton(enabled: isSkeleton)
-    .accessibilityIdentifier("mediaItem.primary")
-    .onScrollVisibilityChange(threshold: 0.2) { onPrimaryVisible($0) }
+    MediaItemPrimaryButton(model: model, long: long, style: actionStyle, onPlayFromStart: onPlayFromStart,
+                           onPrimaryVisible: onPrimaryVisible)
   }
 
-  /// «Видео пока нет» on a dim capsule: not a button, nothing to press.
-  private var noVideoLabel: some View {
-    Label("MediaItem_NoVideo", systemImage: "clock")
-      .font(.headline)
-      .foregroundStyle(Color.white.opacity(0.55))
-      .padding(.horizontal, 20)
-      .frame(minHeight: 50)
-      .frame(maxWidth: layout == .compact ? .infinity : nil)
-      .background(Color.white.opacity(0.12), in: Capsule())
-      .accessibilityElement(children: .combine)
-      .accessibilityIdentifier("title.noVideo")
-  }
-
-  private func primaryLabel(for target: PlaybackTarget?, long: Bool?) -> some View {
-    Label {
-      if layout == .compact {
-        // «Продолжить: С2 · Э4»: the short form always, as in the phone mockup.
-        Text(Self.primaryTitle(for: target))
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
-      } else if let long {
-        Text(Self.primaryTitle(for: target, long: long))
-          .lineLimit(1)
-      } else {
-        ViewThatFits(in: .horizontal) {
-          Text(Self.primaryTitle(for: target, long: true))
-            .lineLimit(1)
-          Text(Self.primaryTitle(for: target))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-        }
-      }
-    } icon: {
-      Image(systemName: "play.fill")
-    }
-    .font(layout == .regular ? .system(size: 15, weight: .semibold) : .headline)
-    .foregroundStyle(Color.black)
-    .padding(.horizontal, 6)
-    .frame(maxWidth: layout == .compact ? .infinity : nil)
-    .fixedSize(horizontal: layout == .regular, vertical: false)
-    // VoiceOver reads «Продолжить: сезон 1, серия 6» instead of the abbreviated «С1 · Э6».
-    .accessibilityLabel(Text(Self.primaryTitle(for: target, spoken: true)))
+  func bookmarkMenu(compact: Bool) -> some View {
+    MediaItemBookmarkMenu(model: model, compact: compact, style: actionStyle)
   }
 
   /// A thin green line and «Чужие берега · осталось 24 мин» under the actions.
@@ -499,65 +436,6 @@ struct MediaItemDescriptionCard: View {
 
   private var isMovieDownloaded: Bool {
     !model.hasSeasons && !model.downloadedIDs.isEmpty
-  }
-
-  /// «Смотрю», «Смотрю +1» or «В закладки».
-  private var bookmarkTitle: String {
-    let members = model.bookmarkFolders.filter(\.isMember)
-    guard let first = members.first else { return String(localized: "Bookmark_Add") }
-    let name = BookmarkFolderTitle.localized(first.title)
-    return members.count == 1 ? name : String(localized: "Bookmark_FolderAndMore \(name) \(members.count - 1)")
-  }
-
-  /// Folder picker in the spirit of Apple TV's "Add to Up Next": a checkmark per folder, the menu stays open so
-  /// several folders can be toggled in a row. The capsule names the folder the title is in.
-  var bookmarkMenu: some View { bookmarkMenu(compact: false) }
-
-  func bookmarkMenu(compact: Bool) -> some View {
-    let members = model.bookmarkFolders.filter(\.isMember)
-    return Menu {
-      if model.bookmarkFolders.isEmpty {
-        Text("Bookmark_NoFolders")
-      } else {
-        Section("Bookmark_MenuTitle") {
-          ForEach(model.bookmarkFolders) { folder in
-            // `StringProtocol` init: folder titles come from the server (default folders localized like the Bookmarks tab).
-            Toggle(BookmarkFolderTitle.localized(folder.title), isOn: Binding(get: { folder.isMember },
-                                               set: { _ in
-                                                 bookmarkTapCount += 1
-                                                 model.toggleBookmark(folderId: folder.id)
-                                               }))
-          }
-        }
-      }
-    } label: {
-      HStack(spacing: 6) {
-        Image(systemName: members.isEmpty ? "bookmark" : "bookmark.fill")
-        if !compact {
-          Text(verbatim: bookmarkTitle)
-            .lineLimit(1)
-            .fixedSize(horizontal: layout == .regular, vertical: false)
-          Image(systemName: "chevron.down")
-            .font(.caption.weight(.semibold))
-        }
-      }
-      .font(.subheadline.weight(.semibold))
-      .frame(minHeight: actionSide)
-    }
-    .menuStyle(.button)
-    .buttonStyle(.glass)
-    .buttonBorderShape(.capsule)
-    .controlSize(actionControlSize)
-    .tint(Color.KinoPub.text)
-    .keepsMenuOpenOnAction()
-    .disabled(isSkeleton || !(model.bookmarkFoldersLoaded && network.isOnline))
-    .help(Text(members.isEmpty ? "Bookmark_Add" : "Bookmark_Saved"))
-    .accessibilityLabel(Text("Bookmark_Accessibility_Label"))
-    .accessibilityValue(members.isEmpty ? Text("Bookmark_NotInFolders")
-                        : Text(verbatim: members.map { BookmarkFolderTitle.localized($0.title) }.joined(separator: ", ")))
-    .accessibilityHint(Text("Bookmark_Accessibility_Hint"))
-    .accessibilityIdentifier("mediaItem.bookmarks")
-    .sensoryFeedback(.selection, trigger: bookmarkTapCount)
   }
 
   // MARK: - Plot
