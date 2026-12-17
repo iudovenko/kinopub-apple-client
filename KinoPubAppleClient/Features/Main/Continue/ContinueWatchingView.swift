@@ -330,6 +330,7 @@ final class ContinueWatchingModel {
 
 struct ContinueWatchingView: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
 
   var model: ContinueWatchingModel
   @Environment(NavigationState.self) private var navigationState: NavigationState
@@ -359,8 +360,10 @@ struct ContinueWatchingView: View {
           // «Все N» always, like «Новые серии»: the list has the last-seen dates and every started title.
           ShelfHeader(title: "Continue_Title", seeAll: .continueAll, seeAllIdentifier: "main.continue.all",
                       titleIdentifier: "continueWatching.title", count: model.allTitles.count)
-          if sizeClass == .compact {
-            strip
+          if let width = metrics.continueCardWidth {
+            strip(fixedWidth: width)   // a TV: one row of cards of one size
+          } else if sizeClass == .compact {
+            strip(fixedWidth: nil)
           } else {
             heroAndRows
           }
@@ -410,16 +413,18 @@ struct ContinueWatchingView: View {
 
   /// Phone: big cards in a row that scrolls sideways. One caption form for the whole row: spelled out when every
   /// card's fits, so «Сезон 12, серия 104» never sits beside «С1 · Э3».
-  private var strip: some View {
-          let cardWidth = min(max(containerWidth / 1.2, 260), 420)
-          let fullCaption = ContinueItem.fullCaptionsFit(model.items, width: cardWidth - 2 * screenInset, fontSize: 14)
+  /// `fixedWidth`: every card this wide (a TV's 430 pt) instead of a share of the screen.
+  private func strip(fixedWidth: CGFloat?) -> some View {
+          let cardWidth = fixedWidth ?? min(max(containerWidth / 1.2, 260), 420)
+          let fullCaption = ContinueItem.fullCaptionsFit(model.items, width: cardWidth - 2 * metrics.continueCaptionInset,
+                                                         fontSize: metrics.continueCaptionSize)
           return ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 14) {
+            LazyHStack(spacing: metrics.cardSpacing) {
               ForEach(model.items) { item in
                 card(item, fullCaption: fullCaption)
                   .containerRelativeFrame(.horizontal) { length, _ in
                     // Big 16:9 cards (design A): about 1.2 on a phone, 2.1 on an iPad.
-                    min(max(length / (sizeClass == .compact ? 1.2 : 2.1), 260), 420)
+                    fixedWidth ?? min(max(length / (sizeClass == .compact ? 1.2 : 2.1), 260), 420)
                   }
               }
             }
@@ -474,7 +479,7 @@ struct ContinueWatchingView: View {
                            scores: .below(full: fullCaption, maxScores: maxScores))
             }
           }
-          .padding(.horizontal, compactCaption ? 12 : screenInset)
+          .padding(.horizontal, compactCaption ? 12 : metrics.continueCaptionInset)
           .padding(.bottom, compactCaption ? 16 : 24)
         }
         .overlay {
@@ -486,7 +491,7 @@ struct ContinueWatchingView: View {
           if let progress = item.progress, progress > 0 {
             ProgressLine(progress: progress, height: compactCaption ? 3 : 4)
               .clipShape(Capsule())
-              .padding(.horizontal, compactCaption ? 12 : screenInset)
+              .padding(.horizontal, compactCaption ? 12 : metrics.continueCaptionInset)
               .padding(.bottom, compactCaption ? 8 : 12)
           }
         }
@@ -539,13 +544,15 @@ struct ContinueWatchingView: View {
   /// Title over «where you are» (and «Смотреть» on the big card), with the scores where `scores` says.
   private func captionBlock(_ item: ContinueItem, hero: Bool, compactCaption: Bool, caption: String?,
                             scores: ScoresPlace) -> some View {
-    let size: CGFloat = compactCaption ? 12 : 14
+    let size: CGFloat = compactCaption ? 12 : metrics.continueCaptionSize
     let ratings = item.displayRatings
     let fixed: Bool = { if case .belowFixed = scores { return true }; if case .besideTitle = scores { return true }; return false }()
     return VStack(alignment: .leading, spacing: 3) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
         Text(title(item))
-          .font(hero ? .system(size: 22, weight: .heavy) : (compactCaption ? .system(size: 15, weight: .bold) : .headline))
+          .font(hero ? .system(size: 22, weight: .heavy)
+                : (compactCaption ? .system(size: 15, weight: .bold)
+                   : metrics.continueTitleSize.map { .system(size: $0, weight: .bold) } ?? .headline))
           .foregroundStyle(.white)
           .lineLimit(1)
           .fixedSize(horizontal: fixed, vertical: false)

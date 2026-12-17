@@ -38,10 +38,10 @@ final class KinoPubTVUITests: XCTestCase {
       XCTAssertTrue(app.buttons[title].firstMatch.waitForExistence(timeout: 15), "Нет вкладки «\(title)»")
     }
     let remote = XCUIRemote.shared
-    // From the content up into the tab bar, then one step right.
-    remote.press(.up)
-    remote.press(.up)
-    XCTAssertTrue(waitForFocus(app.buttons["Главная"].firstMatch), "Фокус не на вкладке «Главная»")
+    // Up into the tab bar (from the hero once it has taken the focus), then one step right.
+    let home = app.buttons["Главная"].firstMatch
+    for _ in 0..<3 where !waitForFocus(home, timeout: 2) { remote.press(.up) }
+    XCTAssertTrue(waitForFocus(home), "Фокус не на вкладке «Главная»")
     remote.press(.right)
     XCTAssertTrue(waitForFocus(app.buttons["Обзор"].firstMatch), "Фокус не перешёл на «Обзор»")
     attach(app, "tabs")
@@ -57,12 +57,42 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "home")
   }
 
+  /// Home opens on the hero with «Продолжить» in focus; Down goes to the «Продолжить» row and Up comes back.
+  func testHeroHasDefaultFocus() {
+    let app = launch()
+    let play = app.buttons["main.hero.continue"].firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: 15), "Нет героя на Главной")
+    XCTAssertTrue(waitForFocus(play), "«Продолжить» в герое не в фокусе при открытии")
+    XCTAssertTrue(play.label.contains("Продолжить"), "Подпись кнопки: \(play.label)")
+    attach(app, "home-hero")
+    XCUIRemote.shared.press(.down)
+    let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == false"), object: play)
+    XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 5), .completed, "Фокус не ушёл из героя вниз")
+    XCUIRemote.shared.press(.up)
+    XCTAssertTrue(waitForFocus(play), "Фокус не вернулся в героя")
+  }
+
+  /// «О сериале» opens the title page (read-only).
+  func testHeroAboutOpensTitle() {
+    let app = launch()
+    let about = app.buttons["main.hero.about"].firstMatch
+    XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
+    XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(about), "«О сериале» не в фокусе")
+    XCUIRemote.shared.press(.select)
+    XCTAssertFalse(about.waitForExistence(timeout: 1) && about.isHittable && about.hasFocus, "Страница тайтла не открылась")
+    attach(app, "title")
+    XCUIRemote.shared.press(.menu)
+  }
+
   /// No «···» stop between cards: right from the big «Продолжить» card lands on the next card, and the remote's long
   /// press opens the card's menu.
   func testLongPressOpensCardMenu() {
     let app = launch()
     XCTAssertTrue(app.staticTexts["Продолжить"].firstMatch.waitForExistence(timeout: 15), "Нет полки «Продолжить»")
     let remote = XCUIRemote.shared
+    // Home starts on the hero: down to the «Продолжить» row (first card), then right.
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")
     remote.press(.down)
     remote.press(.right)
     XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "continueWatching.more").firstMatch.exists,
