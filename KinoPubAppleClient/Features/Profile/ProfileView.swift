@@ -28,6 +28,7 @@ struct ProfileView: View {
   }
   
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     @Bindable var errorHandler = errorHandler
@@ -39,11 +40,16 @@ struct ProfileView: View {
           // As in the mockup: two columns of groups on an iPad, one on a phone.
           if sizeClass == .regular {
             HStack(alignment: .top, spacing: 24) {
-              VStack(alignment: .leading, spacing: 26) { watchingGroup; downloadsGroup }
+              VStack(alignment: .leading, spacing: 26) { watchingGroup; if PlatformChrome.supportsDownloads { downloadsGroup } }
               VStack(alignment: .leading, spacing: 26) { homeGroup; appGroup }
             }
           } else {
-            VStack(alignment: .leading, spacing: 26) { watchingGroup; downloadsGroup; homeGroup; appGroup }
+            VStack(alignment: .leading, spacing: 26) {
+              watchingGroup
+              if PlatformChrome.supportsDownloads { downloadsGroup }
+              homeGroup
+              appGroup
+            }
           }
         }
         .padding(.horizontal, sizeClass == .regular ? 32 : 16)
@@ -54,6 +60,8 @@ struct ProfileView: View {
       }
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
+      // TV: the tab bar names the tab; the grey bar title is not shown (as on Обзор).
+      .hidesNavigationBar(!metrics.tabRootShowsTitle)
 #if os(iOS)
       // Phone: a big title like the other tabs; iPad keeps the small one over its two columns.
       .navigationBarTitleDisplayMode(sizeClass == .compact ? .large : .inline)

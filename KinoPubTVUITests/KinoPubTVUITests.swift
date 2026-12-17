@@ -452,6 +452,48 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertLessThan(label.frame.height, 60, "«В ролях» переносится: \(label.frame)")
   }
 
+  /// Down from the cast reaches «Похожее» (a poster under its title), and Up comes back to a cast chip.
+  func testTitleFocusWalksPeopleToSimilarAndBack() {
+    let app = openTitleFromHero()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    var current = focused(app)
+    for _ in 0..<10 where current.identifier != "title.person" {
+      XCUIRemote.shared.press(.down); sleep(1); current = focused(app)
+    }
+    XCTAssertEqual(current.identifier, "title.person", "Фокус не дошёл до актёров")
+    let similarTitle = app.staticTexts["Похожее"].firstMatch
+    XCTAssertTrue(similarTitle.exists, "Нет полки «Похожее»")
+    for _ in 0..<3 where current.identifier == "title.person" {
+      XCUIRemote.shared.press(.down); sleep(1); current = focused(app)
+    }
+    XCTAssertNotEqual(current.identifier, "title.person", "Фокус не ушёл с актёров вниз")
+    XCTAssertGreaterThan(current.frame.minY, similarTitle.frame.minY, "Фокус не на полке «Похожее»: \(current.frame)")
+    XCTAssertGreaterThanOrEqual(similarTitle.frame.minY, 0, "Заголовок «Похожее» ушёл за верх экрана")
+    attach(app, "title-similar")
+    XCUIRemote.shared.press(.up); sleep(1)
+    XCTAssertEqual(focused(app).identifier, "title.person", "«Вверх» с «Похожего» не вернул на актёров")
+  }
+
+  /// «Библиотека» and «Профиль» open from the tab bar; screenshots for the board sweep (no grey nav title).
+  func testLibraryAndProfileTabs() {
+    let app = launch()
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { XCUIRemote.shared.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    XCUIRemote.shared.press(.right); XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["Библиотека"].firstMatch), "«Библиотека» не в фокусе")
+    sleep(3)
+    attach(app, "library")
+    XCTAssertFalse(app.staticTexts["Закладки"].exists, "Серый заголовок «Закладки» над экраном")
+    XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["Профиль"].firstMatch), "«Профиль» не в фокусе")
+    sleep(3)
+    attach(app, "profile")
+    XCTAssertTrue(app.staticTexts["kinofan"].exists, "Профиль не открылся")
+    XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Загрузки'")).firstMatch.exists, "На ТВ нет загрузок, а раздел есть")
+  }
+
   /// «Жанр» in the filter sheet lists the genres (offline fixture); one picked shows as a chip over the catalog.
   func testFilterGenreRowListsGenres() {
     let app = launch(["-fixtureCatalog", "YES", "-searchType", "movie"])

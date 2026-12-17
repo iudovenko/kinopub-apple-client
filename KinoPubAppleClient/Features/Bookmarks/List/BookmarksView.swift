@@ -39,6 +39,8 @@ struct BookmarksView: View {
           .navigationTitle("Bookmarks")
           // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
           .inlineLargeTitle()
+          // TV: the tab bar names the tab; the grey bar title is not shown (as on Обзор).
+          .hidesNavigationBar(!metrics.tabRootShowsTitle)
           .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       }
     }
