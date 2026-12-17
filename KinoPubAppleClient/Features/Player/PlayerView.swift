@@ -176,6 +176,12 @@ struct PlayerView: View {
       .onAppear(perform: {
         playerManager.start()
       })
+#elseif os(tvOS)
+    TVAVPlayerView(player: playerManager.player)
+      .accessibilityIdentifier("player.container")
+      .onAppear(perform: {
+        playerManager.start()
+      })
 #else
     MacAVPlayerView(player: playerManager.player)
       .accessibilityIdentifier("player.container")
@@ -348,9 +354,7 @@ struct PlayerView: View {
                               onOpenShow: { openShowPage() },
                               compact: true, asSheet: true)
           .frame(height: EpisodesSheetLayout.sheetHeight(height: proxy.size.height, width: proxy.size.width))
-          .gesture(DragGesture(minimumDistance: 30).onEnded { value in
-            if value.translation.height > 80 { closeEpisodes(resume: true) }
-          })
+          .swipeToClose(.bottom) { closeEpisodes(resume: true) }
         }
       }
       .ignoresSafeArea(edges: .bottom)
@@ -369,9 +373,7 @@ struct PlayerView: View {
             .frame(width: min(370, proxy.size.width * 0.9))
             .padding(12)
             .padding(.top, 20)   // clear of the status bar
-            .gesture(DragGesture(minimumDistance: 30).onEnded { value in
-              if value.translation.width > 80 { closeEpisodes(resume: true) }
-            })
+            .swipeToClose(.trailing) { closeEpisodes(resume: true) }
         }
         .background(Color.black.opacity(0.25))
       }

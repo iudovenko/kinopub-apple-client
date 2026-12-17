@@ -44,7 +44,7 @@ struct TVChannelsView: View {
       .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in Task { await model.load() } }
     }
     .task { await model.load() }
-    #if os(iOS)
+    #if os(iOS) || os(tvOS)
     .fullScreenCover(item: $playing) { channel in LivePlayerView(channel: channel) }
     #else
     .sheet(item: $playing) { channel in LivePlayerView(channel: channel) }

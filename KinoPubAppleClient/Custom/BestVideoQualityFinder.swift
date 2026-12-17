@@ -7,14 +7,14 @@
 //
 
 import Foundation
-#if os(iOS)
+#if os(iOS) || os(tvOS)
 import UIKit
 #endif
 import KinoPubBackend
 
 struct BestVideoQualityFinder {
   
-  #if os(iOS)
+  #if os(iOS) || os(tvOS)
   /// The longer side of the screen in points; the video height is compared against it.
   private static var deviceCapabilitySize: CGFloat {
     let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen
@@ -35,7 +35,7 @@ struct BestVideoQualityFinder {
     bestURL = files.first?.url.hls4 ?? ""
 #endif
     
-    #if os(iOS)
+    #if os(iOS) || os(tvOS)
     guard isConnectionGood() else {
       return bestURL
     }

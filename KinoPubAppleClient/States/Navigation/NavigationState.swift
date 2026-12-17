@@ -74,7 +74,7 @@ class NavigationState {
 
   /// «Библиотека» at its downloads (iOS); the downloads tab on macOS.
   func openDownloads() {
-#if os(iOS)
+#if os(iOS) || os(tvOS)
     librarySegment = .downloads
     selectedTab = .bookmarks
 #else

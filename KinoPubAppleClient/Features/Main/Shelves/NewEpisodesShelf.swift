@@ -277,7 +277,7 @@ struct NewEpisodesListView: View {
     .newEpisodesMarks()
     .background(Color.KinoPub.background)
     .navigationTitle("NewEpisodes_Title")
-    .toolbarTitleDisplayMode(.inlineLarge)
+    .inlineLargeTitle()
     .accessibilityIdentifier("newEpisodesList")
     .task {
       // Opened without Home's model, or before it finished: load (the shared history makes it cheap).

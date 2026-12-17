@@ -10,7 +10,7 @@
 
 import AVFoundation
 import KinoPubLogging
-#if os(iOS)
+#if os(iOS) || os(tvOS)
 import UIKit
 #endif
 
@@ -58,7 +58,7 @@ extension PlayerManager {
       guard (note.object as? AVPlayerItem) === player.currentItem else { return }
       Journal.log("player", "stalled at \(Self.clock(player.currentTime().seconds))\(Self.buffered(player))")
     })
-    #if os(iOS)
+    #if os(iOS) || os(tvOS)
     journalObservers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { note in
       let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
       Journal.log("audio", "interruption \(type == .began ? "began" : "ended") \(note.userInfo?[AVAudioSessionInterruptionReasonKey] ?? "")")
@@ -71,7 +71,7 @@ extension PlayerManager {
     #endif
     journalTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
       var state = ""
-      #if os(iOS)
+      #if os(iOS) || os(tvOS)
       state = MainActor.assumeIsolated {
         switch UIApplication.shared.applicationState {
         case .active: "active"

@@ -438,7 +438,7 @@ struct ContinueWatchingView: View {
   private func card(_ item: ContinueItem, hero: Bool = false, compactCaption: Bool = false, fullCaption: Bool = false,
                     maxScores: Int = 2) -> some View {
     Button { Task { await model.opening(item, onOpen) } } label: {
-      Color(platform: .secondarySystemFill)
+      Color.KinoPub.skeleton
         .aspectRatio(16.0 / 9.0, contentMode: .fit)
         .overlay {
           CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")) { phase in

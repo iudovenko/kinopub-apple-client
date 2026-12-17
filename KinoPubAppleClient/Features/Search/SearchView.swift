@@ -84,7 +84,7 @@ struct SearchView: View {
       .background(Color.KinoPub.background)
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
-      .toolbarTitleDisplayMode(.inlineLarge)
+      .inlineLargeTitle()
       .modifier(SearchFieldModifier(isEnabled: role == .search, query: $model.query, isPresented: $searchPresented) {
         suggestions
       })
@@ -609,7 +609,7 @@ private struct SearchFieldModifier<Suggestions: View>: ViewModifier {
   func body(content: Content) -> some View {
     if isEnabled {
       content
-        .searchable(text: $query, isPresented: $isPresented, prompt: Text("Search_Prompt"))
+        .searchField(text: $query, isPresented: $isPresented, prompt: Text("Search_Prompt"))
         .searchSuggestions { suggestions() }
     } else {
       content

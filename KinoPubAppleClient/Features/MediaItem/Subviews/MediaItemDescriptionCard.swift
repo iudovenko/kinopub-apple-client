@@ -453,7 +453,7 @@ struct MediaItemDescriptionCard: View {
         .accessibilityIdentifier("title.watched")
       }
       if let url = URL(string: "https://kino.pub/item/view/\(model.mediaItemId)") {
-        ShareLink(item: url) {
+        PlatformShareLink(item: url) {
           Label("MediaItem_Share", systemImage: "square.and.arrow.up")
         }
         .accessibilityIdentifier("title.share")

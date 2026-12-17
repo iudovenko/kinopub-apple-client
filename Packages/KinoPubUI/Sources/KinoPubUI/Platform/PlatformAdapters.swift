@@ -104,6 +104,84 @@ public extension View {
   }
 }
 
+public extension View {
+  /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a TV and a Mac keep their own.
+  func inlineLargeTitle() -> some View {
+#if os(iOS)
+    toolbarTitleDisplayMode(.inlineLarge)
+#else
+    self
+#endif
+  }
+
+  /// `.inlineLarge` on a phone, `.inline` elsewhere.
+  func inlineLargeTitle(when compact: Bool) -> some View {
+#if os(iOS)
+    toolbarTitleDisplayMode(compact ? .inlineLarge : .inline)
+#else
+    self
+#endif
+  }
+
+  /// iPad: the tab bar turns into a sidebar on request. A TV keeps its system tab bar at the top.
+  func sidebarAdaptableTabs() -> some View {
+#if os(iOS) || os(macOS)
+    tabViewStyle(.sidebarAdaptable)
+#else
+    self
+#endif
+  }
+
+  /// The phone's tab bar shrinks while scrolling down; nothing to shrink elsewhere.
+  func minimizesTabBarOnScroll() -> some View {
+#if os(iOS)
+    tabBarMinimizeBehavior(.onScrollDown)
+#else
+    self
+#endif
+  }
+
+  /// A drag of 80 pt towards `edge` (down or trailing) runs `action`: a panel pushed away. A TV has no touch; its
+  /// panels close with the remote's Back button.
+  func swipeToClose(_ edge: Edge, perform action: @escaping () -> Void) -> some View {
+#if os(tvOS)
+    self
+#else
+    gesture(DragGesture(minimumDistance: 30).onEnded { value in
+      let distance = edge == .bottom || edge == .top ? value.translation.height : value.translation.width
+      if distance > 80 { action() }
+    })
+#endif
+  }
+
+  /// The system bar material under a bottom button row; a TV has no bars, a thick material stands in.
+  func barBackground() -> some View {
+#if os(tvOS)
+    background(.thickMaterial)
+#else
+    background(.bar)
+#endif
+  }
+
+  /// The system search field. A TV's field is its own screen, so it cannot be raised from code.
+  func searchField(text: Binding<String>, isPresented: Binding<Bool>, prompt: Text) -> some View {
+#if os(tvOS)
+    searchable(text: text, prompt: prompt)
+#else
+    searchable(text: text, isPresented: isPresented, prompt: prompt)
+#endif
+  }
+
+  /// Hides a list's or form's own background (not available on a TV, whose lists have none).
+  func hidesScrollBackground() -> some View {
+#if os(tvOS)
+    self
+#else
+    scrollContentBackground(.hidden)
+#endif
+  }
+}
+
 public extension Color {
   /// A platform color (`UIColor` / `NSColor`) as a SwiftUI color.
   init(platform color: PlatformColor) {
@@ -111,6 +189,25 @@ public extension Color {
     self.init(uiColor: color)
 #else
     self.init(nsColor: color)
+#endif
+  }
+}
+
+/// The system share button; nothing on a TV, which has nowhere to share to (docs/specs/tvos.md §3).
+public struct PlatformShareLink<Label: View>: View {
+  let url: URL
+  let label: Label
+
+  public init(item url: URL, @ViewBuilder label: () -> Label) {
+    self.url = url
+    self.label = label()
+  }
+
+  public var body: some View {
+#if os(tvOS)
+    EmptyView()
+#else
+    ShareLink(item: url) { label }
 #endif
   }
 }

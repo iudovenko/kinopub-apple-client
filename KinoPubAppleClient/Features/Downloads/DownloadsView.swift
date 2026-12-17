@@ -5,6 +5,8 @@
 //  Created by Kirill Kunst on 22.07.2023.
 //
 
+#if !os(tvOS)
+// No downloads on a TV (docs/specs/tvos.md §1.9).
 import SwiftUI
 import KinoPubBackend
 import KinoPubKit
@@ -54,7 +56,7 @@ struct DownloadsView: View {
         content
           .navigationTitle("Downloads")
           // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
-          .toolbarTitleDisplayMode(.inlineLarge)
+          .inlineLargeTitle()
           .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       }
     }
@@ -157,7 +159,7 @@ struct DownloadsView: View {
     }
     .listStyle(.plain)
     .rowSpacing(10)
-    .scrollContentBackground(.hidden)
+    .hidesScrollBackground()
     .background(Color.KinoPub.background)
     .listEditing(isEditing)
   }
@@ -483,3 +485,4 @@ struct DownloadsView_Previews: PreviewProvider {
                                             downloadManager: downloadManager))
   }
 }
+#endif

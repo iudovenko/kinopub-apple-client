@@ -143,6 +143,13 @@ private struct LiveVideoView: UIViewControllerRepresentable {
     if controller.player !== player { controller.player = player }
   }
 }
+#elseif os(tvOS)
+/// Apple TV: the system player.
+private struct LiveVideoView: View {
+  let player: AVPlayer
+  let title: String
+  var body: some View { TVAVPlayerView(player: player) }
+}
 #else
 /// Mac: the shared AVKit view (native controls, AirPlay, Picture in Picture).
 private struct LiveVideoView: View {

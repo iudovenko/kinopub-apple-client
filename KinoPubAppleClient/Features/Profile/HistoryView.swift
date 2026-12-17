@@ -46,7 +46,7 @@ struct HistoryView: View {
         NavigationLink(value: AppRoute.detailsById(entry.item.id)) { row(entry) }
       }
     }
-    .scrollContentBackground(.hidden)
+    .hidesScrollBackground()
     .background(Color.KinoPub.background)
     .overlay {
       if model.isLoading && model.entries.isEmpty {
@@ -72,7 +72,7 @@ struct HistoryView: View {
 
   private func row(_ entry: HistoryEntry) -> some View {
     HStack(spacing: 12) {
-      Color(platform: .secondarySystemFill)
+      Color.KinoPub.skeleton
         .frame(width: 128, height: 72)
         .overlay {
           CachedImage(url: URL(string: entry.media?.thumbnail ?? entry.item.posters?.wide ?? entry.item.posters?.medium ?? "")) { phase in

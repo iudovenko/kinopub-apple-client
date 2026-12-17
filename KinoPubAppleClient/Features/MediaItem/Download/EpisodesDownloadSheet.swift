@@ -101,7 +101,7 @@ struct EpisodesDownloadSheet: View {
         .tint(Color.white)
         .disabled(!canConfirm)
         .padding()
-        .background(.bar)
+        .barBackground()
       }
     }
     .task { await loadOptions() }

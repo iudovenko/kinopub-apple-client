@@ -5,7 +5,7 @@
 //  Created by Kirill Kunst on 11.08.2023.
 //
 
-#if os(iOS)
+#if os(iOS) || os(tvOS)
 import Foundation
 import SwiftUI
 import KinoPubUI
@@ -35,7 +35,7 @@ struct TabsNavigationView: View {
       profileTab
       findTab
     }
-    .tabViewStyle(.sidebarAdaptable)
+    .sidebarAdaptableTabs()
     .onChange(of: showTVTab) { _, shown in
       if !shown, navigationState.selectedTab == .tv { navigationState.selectedTab = .main }
     }
@@ -43,7 +43,7 @@ struct TabsNavigationView: View {
     // fill keeps «Главная» readable; the tab bar draws the selected name in the tint, so there it stays white. Inside
     // each tab white is the tint again.
     .tint(tabsInSidebar ? Color(white: 0.45) : Color.KinoPub.text)
-    .tabBarMinimizeBehavior(.onScrollDown)
+    .minimizesTabBarOnScroll()
     .environment(\.screenInset, sizeClass == .regular ? 20 : 16)
     // Content scrolling under the bars fades softly into the glass, with no hairline under the toolbar (as in the
     // mockups).
@@ -98,13 +98,23 @@ struct TabsNavigationView: View {
   @TabContentBuilder<NavigationTabs>
   var libraryTab: some TabContent<NavigationTabs> {
     Tab("Tab_Library", systemImage: "books.vertical", value: NavigationTabs.bookmarks) {
-      LibraryView(bookmarks: BookmarksCatalog(itemsService: appContext.contentService,
-                                              authState: authState,
-                                              errorHandler: errorHandler),
-                  downloads: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase,
-                                              downloadManager: appContext.downloadManager))
+      libraryContent
         .modifier(TabContentTint(inSidebar: $tabsInSidebar))
     }
+  }
+
+  @ViewBuilder
+  private var libraryContent: some View {
+    let bookmarks = BookmarksCatalog(itemsService: appContext.contentService, authState: authState,
+                                     errorHandler: errorHandler)
+#if os(tvOS)
+    // A TV has no downloads (docs/specs/tvos.md §1.1): the library is the bookmarks.
+    BookmarksView(catalog: bookmarks)
+#else
+    LibraryView(bookmarks: bookmarks,
+                downloads: DownloadsCatalog(downloadsDatabase: appContext.downloadedFilesDatabase,
+                                            downloadManager: appContext.downloadManager))
+#endif
   }
 
   /// One search for the whole app: the system's search tab (a round magnifier at the end of the tab bar).

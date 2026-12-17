@@ -475,7 +475,7 @@ class PlayerManager: ObservableObject {
   func makeItem(url: URL) -> AVPlayerItem {
     let item = AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
-#if os(iOS)
+#if os(iOS) || os(tvOS)
     item.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
 #endif
     return item
@@ -483,7 +483,7 @@ class PlayerManager: ObservableObject {
 
   /// Title and «С2 · Э4 · Чужие берега» over the system scrubber (and on the Now Playing screen).
   func applyTitleMetadata() {
-#if os(iOS)
+#if os(iOS) || os(tvOS)
     player.currentItem?.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
 #endif
   }
@@ -626,7 +626,7 @@ private actor PlaybackAudioSession {
 
   private func activate() {
     users += 1
-    #if os(iOS)
+    #if os(iOS) || os(tvOS)
     let session = AVAudioSession.sharedInstance()
     do {
       try session.setCategory(.playback, mode: .moviePlayback)
@@ -640,7 +640,7 @@ private actor PlaybackAudioSession {
   private func deactivate() {
     users = max(0, users - 1)
     guard users == 0 else { return }
-    #if os(iOS)
+    #if os(iOS) || os(tvOS)
     do {
       try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     } catch {

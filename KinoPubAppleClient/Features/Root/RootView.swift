@@ -23,7 +23,7 @@ struct RootView: View {
 
   @ViewBuilder
   private var container: some View {
-#if os(iOS)
+#if os(iOS) || os(tvOS)
     TabsNavigationView()
 #else
     // Every shared screen takes its iPad (regular) layout in a Mac window.
@@ -81,7 +81,7 @@ private struct PlayerPresenter: ViewModifier {
   func body(content: Content) -> some View {
     @Bindable var navigationState = navigationState
     content
-#if os(iOS)
+#if os(iOS) || os(tvOS)
       .fullScreenCover(item: $navigationState.player, onDismiss: dismissed, content: player)
 #else
       // A Mac player gets its own window; the request is handed over and cleared at once.
@@ -112,7 +112,7 @@ private struct PlayerPresenter: ViewModifier {
     navigationState.playerDidDismiss()
   }
 
-#if os(iOS)
+#if os(iOS) || os(tvOS)
   private func player(_ presentation: PlayerPresentation) -> some View {
     RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
                              appContext: appContext)

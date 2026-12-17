@@ -7,6 +7,8 @@
 //  so switching back and forth reloads nothing.
 //
 
+#if !os(tvOS)
+// No downloads on a TV (docs/specs/tvos.md §1.9).
 import SwiftUI
 import KinoPubUI
 import KinoPubBackend
@@ -47,7 +49,7 @@ struct LibraryView: View {
       }
       .navigationTitle("Tab_Library")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
-      .toolbarTitleDisplayMode(.inlineLarge)
+      .inlineLargeTitle()
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
     }
@@ -101,3 +103,4 @@ private struct LibrarySegments: View {
     .accessibilityIdentifier(identifier)
   }
 }
+#endif

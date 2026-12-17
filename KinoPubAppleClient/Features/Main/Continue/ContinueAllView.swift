@@ -83,7 +83,7 @@ struct ContinueAllView: View {
     }
     .background(Color.KinoPub.background)
     .navigationTitle("Continue_Title")
-    .toolbarTitleDisplayMode(.inlineLarge)
+    .inlineLargeTitle()
     .accessibilityIdentifier("continue.all")
   }
 

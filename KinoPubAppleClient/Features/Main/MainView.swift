@@ -29,10 +29,10 @@ struct MainView: View {
   @State private var isRefreshing = false
 
   var toolbarItemPlacement: ToolbarItemPlacement {
-#if os(iOS)
-    .topBarTrailing
-#elseif os(macOS)
+#if os(macOS)
     .navigation
+#else
+    .primaryAction
 #endif
   }
 

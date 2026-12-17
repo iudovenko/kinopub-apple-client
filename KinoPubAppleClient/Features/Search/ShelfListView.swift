@@ -47,7 +47,7 @@ struct ShelfListView: View {
     .onChange(of: filter) { filterVersion += 1 } // another list: a fresh model, a fresh first page
     .background(Color.KinoPub.background)
     .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
-    .toolbarTitleDisplayMode(sizeClass == .compact ? .inlineLarge : .inline)
+    .inlineLargeTitle(when: sizeClass == .compact)
     // Movies / Series in the title's menu («Фильмы ▾»).
     .toolbarTitleMenu {
       Picker("Shelf_All", selection: $typeRaw) {
