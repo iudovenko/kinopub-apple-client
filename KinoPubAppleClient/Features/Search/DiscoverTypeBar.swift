@@ -15,6 +15,8 @@ struct DiscoverTypeBar: View {
   let onSelectAll: () -> Void
   let onSelect: (MediaType) -> Void
   @Environment(\.horizontalSizeClass) private var sizeClass
+  /// Segments are hidden past the trailing edge.
+  @State private var moreToTheRight = false
 
   var body: some View {
     ScrollView(.horizontal, showsIndicators: false) {
@@ -30,9 +32,15 @@ struct DiscoverTypeBar: View {
       .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     }
     .shelfScrollClip()
-    // Phone: the last visible segment slides under a fade instead of being cut at the edge («Документа»).
+    // Whenever segments run past the edge (a phone, an unfolded foldable, a narrow iPad window), the last visible one
+    // slides under a fade instead of being cut («Документа»); scrolled to the end, the fade goes.
+    .onScrollGeometryChange(for: Bool.self) { geometry in
+      geometry.contentSize.width - geometry.contentOffset.x - geometry.containerSize.width > 1
+    } action: { _, more in
+      moreToTheRight = more
+    }
     .mask {
-      if sizeClass == .compact {
+      if moreToTheRight {
         HStack(spacing: 0) {
           Color.black
           LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 32)
