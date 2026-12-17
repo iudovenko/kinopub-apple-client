@@ -29,6 +29,9 @@ struct PlayerView: View {
   /// Playing when the panel opened: closing it without a pick resumes.
   @State private var wasPlayingBeforeEpisodes = false
   @Environment(\.verticalSizeClass) private var verticalSizeClass
+  /// The player's width and the status bar's height: where the video goes while the episodes sheet is open.
+  @State private var screenWidth: CGFloat = 0
+  @State private var topInset: CGFloat = 0
   /// Phone: the rotate button forced this orientation; physical rotation takes over again once the phone is held
   /// that way (or turned back), as in YouTube.
 #if os(iOS)
@@ -44,7 +47,11 @@ struct PlayerView: View {
   var body: some View {
     ZStack(alignment: .top) {
       // Only the video bleeds under the system bars; controls respect the safe area (notch, home indicator, rounded corners).
+      // Upright with the episodes sheet open, the video moves to the top edge so the sheet never covers it.
       videoPlayer
+        .frame(height: phoneSheetOpen ? EpisodesSheetLayout.videoHeight(width: screenWidth) : nil)
+        .padding(.top, phoneSheetOpen ? topInset : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
       Group {
         // No own back button: AVKit's native close button (top left) already closes the player.
@@ -62,6 +69,10 @@ struct PlayerView: View {
       bottomOverlays
       gestureHUDOverlay
       episodesPanelOverlay
+    }
+    .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width, height: $0.safeAreaInsets.top) } action: {
+      screenWidth = $0.width
+      topInset = $0.height
     }
     .animation(.spring(duration: 0.35), value: showsEpisodes)
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
@@ -268,6 +279,9 @@ struct PlayerView: View {
 #endif
   }
 
+  /// The upright episodes sheet is open: the video sits at the top.
+  private var phoneSheetOpen: Bool { showsEpisodes && isPhonePortrait }
+
   /// Phone held upright (the player is the one screen of a phone that rotates).
   private var isPhonePortrait: Bool {
 #if os(iOS)
@@ -333,7 +347,7 @@ struct PlayerView: View {
                               onClose: { closeEpisodes(resume: false) },
                               onOpenShow: { openShowPage() },
                               compact: true, asSheet: true)
-          .frame(height: proxy.size.height * 0.57)
+          .frame(height: EpisodesSheetLayout.sheetHeight(height: proxy.size.height, width: proxy.size.width))
           .gesture(DragGesture(minimumDistance: 30).onEnded { value in
             if value.translation.height > 80 { closeEpisodes(resume: true) }
           })
