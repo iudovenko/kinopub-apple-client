@@ -50,6 +50,8 @@ class AuthModel {
         let response = try await authService.fetchDeviceCode()
         guard current == session else { return }
         self.deviceCode = response.userCode
+        // The sign-in text promises it: the code is ready to paste on the site.
+        PlatformPasteboard.copy(response.userCode)
         self.tempVerificationResponse = response
         Logger.app.debug("receive device code: \(response.userCode)")
         let expiresAt = Date().addingTimeInterval(TimeInterval(max(response.expiresIn, 1)))

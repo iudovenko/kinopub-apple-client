@@ -324,3 +324,16 @@ private struct TVChipButtonStyle: ButtonStyle {
   }
 }
 #endif
+
+/// The system clipboard where there is one (a TV has none).
+public enum PlatformPasteboard {
+  @MainActor
+  public static func copy(_ text: String) {
+#if os(iOS)
+    UIPasteboard.general.string = text
+#elseif os(macOS)
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+#endif
+  }
+}
