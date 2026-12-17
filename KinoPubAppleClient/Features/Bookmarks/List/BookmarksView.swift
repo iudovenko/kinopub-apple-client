@@ -12,6 +12,7 @@ import KinoPubBackend
 struct BookmarksView: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(AuthState.self) var authState: AuthState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
@@ -102,7 +103,7 @@ struct BookmarksView: View {
     } else {
       header
         .padding(.horizontal, screenInset)
-      LazyVGrid(columns: PosterGrid.columns(sizeClass), spacing: PosterGrid.rowSpacing(sizeClass)) {
+      LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
         ForEach(catalog.sortedItems) { item in
           if item.skeleton ?? false {
             ContentItemView(mediaItem: item, showsStatus: true)

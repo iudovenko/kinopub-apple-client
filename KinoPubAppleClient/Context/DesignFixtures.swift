@@ -235,6 +235,17 @@ enum DesignFixtures {
     return makeItems().filter { $0.id != id }
   }
 
+  /// Search over the seeded titles (by either title, case ignored), so the search screen is checked offline.
+  static func search(query: String, type: MediaType?) -> ItemsPage? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let needle = query.lowercased()
+    let items = makeItems().filter { item in
+      (type == nil || item.type == type?.rawValue)
+        && (item.localizedTitle.lowercased().contains(needle) || item.originalTitle.lowercased().contains(needle))
+    }
+    return ItemsPage(items: items, pagination: nil)
+  }
+
   /// Marks on some of the seeded posters, one of each kind, so the overlay can be looked at.
   static func statuses() -> [Int: WatchStatus] {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return [:] }

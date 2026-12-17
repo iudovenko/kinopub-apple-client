@@ -12,6 +12,7 @@ import KinoPubBackend
 struct RecommendedForYouShelf: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
 
   private var store = RecommendationsStore.shared
   @Environment(AuthState.self) private var authState: AuthState
@@ -106,6 +107,7 @@ struct RecommendationsListView: View {
   private var store = RecommendationsStore.shared
   @AppStorage("mainRecoKind") private var kind: ContentKind = .all
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     ScrollView {
@@ -125,9 +127,9 @@ struct RecommendationsListView: View {
           .foregroundStyle(Color.KinoPub.subtitle)
           .padding(.vertical, 40)
       } else {
-        LazyVGrid(columns: sizeClass == .compact ? PosterGrid.columns(sizeClass)
+        LazyVGrid(columns: sizeClass == .compact ? PosterGrid.columns(sizeClass, metrics: metrics)
                                                  : [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)],
-                  spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass) : 18) {
+                  spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
           ForEach(items) { item in
             NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
               .buttonStyle(.plain)

@@ -89,6 +89,18 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let showsTitleHero: Bool
   /// The player draws its own buttons and cards over the video. A TV leaves it all to the system transport bar.
   public let showsPlayerOverlays: Bool
+  /// Poster grids (search results, catalogs, bookmarks): smallest column and the gaps. nil keeps the phone / iPad
+  /// grid (three across / 180 pt columns).
+  public let posterGridMinimum: CGFloat?
+  public let posterGridSpacing: CGFloat?
+  public let posterGridRowSpacing: CGFloat?
+  /// Search tab: «Популярное» under recent queries instead of the genre tiles; kinds, filters and the list layout
+  /// on the results (a TV keeps the keyboard and a plain grid of results).
+  public let searchStartShowsPopular: Bool
+  public let searchOffersRefinements: Bool
+  public let offersListLayout: Bool
+  /// Text of the recent-query chips; nil: `.subheadline`.
+  public let chipTextSize: CGFloat?
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -99,6 +111,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       posterBadgeSize = 16; posterBadgeCompactSize = 15; posterBadgeHeight = 28
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
+      posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
+      searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false
@@ -108,6 +122,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
       continueCaptionSize = 14
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
+      posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
+      searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
     }
   }
 }

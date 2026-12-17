@@ -427,6 +427,9 @@ final class SearchModel {
     case .feed:
       return ItemsPage(items: [], pagination: nil)
     case .search:
+      #if DEBUG
+      if let fixture = DesignFixtures.search(query: key.query, type: key.searchType) { return fixture }
+      #endif
       return try await content.searchItems(query: key.query, type: key.searchType, page: page)
     case .browse:
       #if DEBUG

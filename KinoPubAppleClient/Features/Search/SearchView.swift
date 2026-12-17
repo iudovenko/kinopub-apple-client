@@ -30,6 +30,7 @@ struct SearchView: View {
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
 
   @State private var modelHolder: LazyModel<SearchModel>
   private var model: SearchModel { modelHolder.value }
@@ -79,7 +80,7 @@ struct SearchView: View {
       }
       .safeAreaBar(edge: .top, spacing: 0) {
         // The search tab shows the kinds and filters once there are results to narrow.
-        if role == .discover || model.isSearching { discoverBar }
+        if role == .discover || (model.isSearching && metrics.searchOffersRefinements) { discoverBar }
       }
       .background(Color.KinoPub.background)
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
@@ -254,6 +255,7 @@ struct SearchView: View {
       }
       summary
       Spacer(minLength: 0)
+      if metrics.offersListLayout {
       Button {
         layout = layout == .grid ? .list : .grid
       } label: {
@@ -268,6 +270,7 @@ struct SearchView: View {
       .buttonStyle(.plain)
       .accessibilityLabel(Text(layout == .grid ? "Search_Layout_List" : "Search_Layout_Grid"))
       .accessibilityIdentifier("discover.layout")
+      }
     }
     .textCase(nil)
   }
@@ -314,7 +317,12 @@ struct SearchView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 8) {
         RecentSearchesView(model: model)
-        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+        if metrics.searchStartShowsPopular {
+          ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
+                         reloadToken: feedReloadToken, identifierPrefix: "search")
+        } else {
+          GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+        }
       }
       .padding(.vertical, 8)
     }
@@ -381,7 +389,7 @@ struct SearchView: View {
             .padding(.top, 4)
           noResultsView
         }
-      } else if layout == .grid {
+      } else if layout == .grid || !metrics.offersListLayout {
         resultsGrid
       } else {
         resultsList
@@ -417,7 +425,7 @@ struct SearchView: View {
   }
 
   private var gridColumns: [GridItem] {
-    PosterGrid.columns(sizeClass)
+    PosterGrid.columns(sizeClass, metrics: metrics)
   }
 
   private var resultsGrid: some View {
@@ -425,13 +433,14 @@ struct SearchView: View {
       catalogHeader
         .padding(.horizontal, screenInset)
         .padding(.top, 4)
-      LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing(sizeClass)) {
+      LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
         ForEach(model.visible) { item in
           NavigationLink(value: AppRoute.details(item)) {
             // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
             ContentItemView(mediaItem: item, showsKind: model.mode == .search, showsOriginalTitle: true)
           }
           .buttonStyle(.plain)
+          .inertPlaceholder(item.skeleton ?? false)
           .accessibilityIdentifier("search.result")
           .onAppear { model.loadMore(after: item) }
         }
@@ -562,6 +571,7 @@ struct SearchView: View {
 /// Recent queries as chips, with a "clear" action.
 private struct RecentSearchesView: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   var model: SearchModel
 
   var body: some View {
@@ -579,7 +589,7 @@ private struct RecentSearchesView: View {
             ForEach(model.recents, id: \.self) { recent in
               Button { model.select(recent: recent) } label: {
                 Text(recent)
-                  .font(.subheadline)
+                  .font(metrics.chipTextSize.map { .system(size: $0, weight: .medium) } ?? .subheadline)
                   .foregroundStyle(Color.KinoPub.text)
                   .padding(.horizontal, 14)
                   .padding(.vertical, 8)

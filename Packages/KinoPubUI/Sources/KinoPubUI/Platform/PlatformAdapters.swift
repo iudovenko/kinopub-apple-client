@@ -105,6 +105,17 @@ public extension View {
 }
 
 public extension View {
+  /// A loading placeholder in a grid of links. A TV's focus would land on it (and open a mock title), so there it
+  /// is disabled; touch screens already block taps on the loading grid.
+  @ViewBuilder
+  func inertPlaceholder(_ isPlaceholder: Bool) -> some View {
+#if os(tvOS)
+    disabled(isPlaceholder)
+#else
+    self
+#endif
+  }
+
   /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a TV and a Mac keep their own.
   func inlineLargeTitle() -> some View {
 #if os(iOS)

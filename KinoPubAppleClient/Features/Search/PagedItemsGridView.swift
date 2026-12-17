@@ -101,11 +101,12 @@ struct PagedItemsGridView<Header: View>: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   var model: PagedItemsModel
   var errorIdentifier = "pagedItems.error"
   @ViewBuilder let header: () -> Header
 
-  private var columns: [GridItem] { PosterGrid.columns(sizeClass) }
+  private var columns: [GridItem] { PosterGrid.columns(sizeClass, metrics: metrics) }
 
   var body: some View {
     ScrollView {

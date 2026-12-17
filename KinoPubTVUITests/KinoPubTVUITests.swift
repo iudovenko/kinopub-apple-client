@@ -173,6 +173,67 @@ final class KinoPubTVUITests: XCTestCase {
     return focused.exists ? focused.label : ""
   }
 
+  /// Typing on the system keyboard finds titles: «пац» → «Пацаны» (seeded search, offline).
+  func testSearchTypingShowsResults() {
+    let app = launch()
+    openSearch(app)
+    attach(app, "search-start")
+    let field = app.searchFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 8), "Нет поля поиска")
+    field.typeText("пац")
+    let result = app.descendants(matching: .any).matching(identifier: "search.result")
+      .matching(NSPredicate(format: "label CONTAINS 'Пацаны'")).firstMatch
+    XCTAssertTrue(result.waitForExistence(timeout: 8), "«Пацаны» не нашлись")
+    attach(app, "search-results")
+  }
+
+  /// Before typing: recent queries in big chips and «Популярное» (no small genre tiles on a TV).
+  func testSearchStartShowsRecentAndPopular() {
+    let app = launch(["-recentSearches", "(\"Пацаны\", \"Офис\")"])
+    openSearch(app)
+    XCTAssertTrue(app.buttons["Пацаны"].firstMatch.waitForExistence(timeout: 8), "Нет недавнего запроса")
+    let popular = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'search.shelf'"))
+      .firstMatch
+    XCTAssertTrue(popular.waitForExistence(timeout: 8), "Нет «Популярного»")
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "discover.genres.all").firstMatch.exists,
+                   "Жанры на ТВ не нужны в поиске")
+    attach(app, "search-start-recent")
+  }
+
+  /// Down from the keyboard to a result (no kinds / filters / layout toggle in between), select opens the title,
+  /// Back returns to it.
+  func testSearchResultFocusAndOpen() {
+    let app = launch(["-searchQuery", "пац"])
+    openSearch(app)
+    let result = app.descendants(matching: .any).matching(identifier: "search.result")
+      .matching(NSPredicate(format: "label CONTAINS 'Пацаны'")).firstMatch
+    XCTAssertTrue(result.waitForExistence(timeout: 8), "Нет результата")
+    for id in ["discover.filters", "discover.layout"] {
+      XCTAssertFalse(app.descendants(matching: .any).matching(identifier: id).firstMatch.exists, "\(id) на ТВ не нужен")
+    }
+    for _ in 0..<4 where !result.hasFocus { XCUIRemote.shared.press(.down); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(result), "Результат не взял фокус")
+    attach(app, "search-result-focus")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+      .waitForExistence(timeout: 8), "Страница тайтла не открылась")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(waitForFocus(result, timeout: 8), "Фокус не вернулся на результат")
+  }
+
+  /// From Home: up to the tabs, left to «Поиск», down to the keyboard.
+  private func openSearch(_ app: XCUIApplication) {
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { XCUIRemote.shared.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    XCUIRemote.shared.press(.left)
+    XCTAssertTrue(waitForFocus(app.buttons["Поиск"].firstMatch), "«Поиск» не в фокусе")
+    sleep(1)
+    XCUIRemote.shared.press(.down)
+    XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 8), "Поиск не открылся")
+  }
+
   private func openTitleFromHero() -> XCUIApplication {
     let app = launch()
     let about = app.buttons["main.hero.about"].firstMatch
