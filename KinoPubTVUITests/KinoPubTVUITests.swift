@@ -348,6 +348,20 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(status.label.contains("Ждём"), "Не ждём снова: \(status.label)")
   }
 
+  /// A `kinopub://item/…` link (990001 = the fixture «Пацаны»; the Top Shelf's «select») opens the title page over Home; Back returns to Home.
+  /// The link comes as `-openURL` (DEBUG, the same path as `onOpenURL`): `XCUIApplication.open` relaunches the app
+  /// without the fixtures and the read-only guard.
+  func testDeepLinkOpensTitle() {
+    let app = launch(["-openURL", "kinopub://item/990001"])
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 15), "Страница тайтла не открылась")
+    XCTAssertTrue(title.label.contains("Пацаны"), "Открылся не тот тайтл: \(title.label)")
+    attach(app, "deeplink-title")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(title.waitForNonExistence(timeout: 8), "«Назад» не вернул на Главную")
+    XCTAssertTrue(app.buttons["Главная"].firstMatch.exists, "Нет вкладки «Главная»")
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {

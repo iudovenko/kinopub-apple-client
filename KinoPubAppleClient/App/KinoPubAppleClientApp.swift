@@ -61,9 +61,12 @@ struct KinoPubAppleClientApp: App {
         }
 #if os(macOS)
         .frame(minWidth: WindowSize.macosMinimum.width, minHeight: WindowSize.macosMinimum.height)
+        // A `kinopub://` link goes to the main window, never opens a second one.
+        .handlesExternalEvents(preferring: ["kinopub"], allowing: ["kinopub"])
 #endif
     }
 #if os(macOS)
+    .handlesExternalEvents(matching: ["kinopub"])
     .defaultSize(width: WindowSize.macos.width, height: WindowSize.macos.height)
     // One main window in v1 (docs/specs/mac-architecture.md §7): no ⌘N, so no second sign-in sheet.
     .commands { CommandGroup(replacing: .newItem) {} }
@@ -85,6 +88,7 @@ struct KinoPubAppleClientApp: App {
     .defaultSize(width: 1280, height: 720)
     // A player window has no session after a relaunch: do not bring it back.
     .restorationBehavior(.disabled)
+    .handlesExternalEvents(matching: [])
 #endif
     
 #if os(macOS)

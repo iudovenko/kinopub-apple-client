@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import KinoPubKit
 import KinoPubUI
 import KinoPubBackend
 
@@ -42,6 +43,7 @@ private struct AppChrome: ViewModifier {
   @Environment(ErrorHandler.self) private var errorHandler
   @Environment(AuthState.self) private var authState
   @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
+  @State private var pendingLink: DeepLink?
 
   func body(content: Content) -> some View {
     @Bindable var authState = authState
@@ -63,7 +65,20 @@ private struct AppChrome: ViewModifier {
 #endif
       }
       .task { await authState.check() }
+      // `kinopub://` links (the Apple TV Top Shelf): followed once signed in.
+      .onOpenURL { url in pendingLink = DeepLink(url: url) }
+      .task { if let url = DeepLinkLaunch.url { pendingLink = DeepLink(url: url) } }
+      .task(id: DeepLinkTrigger(link: pendingLink, signedIn: authState.userState == .authorized)) {
+        guard let link = pendingLink, authState.userState == .authorized else { return }
+        pendingLink = nil
+        await navigationState.open(link, content: appContext.contentService)
+      }
   }
+}
+
+private struct DeepLinkTrigger: Equatable {
+  let link: DeepLink?
+  let signedIn: Bool
 }
 
 /// The one way a player appears (docs/specs/mac-architecture.md §3.4): every caller sets `NavigationState.player`;

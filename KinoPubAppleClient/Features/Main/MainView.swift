@@ -159,26 +159,7 @@ struct MainView: View {
   /// position. The backend is flaky, so loading the title is retried a few times (the card shows a spinner) before
   /// falling back to the title page, which would otherwise open as an empty skeleton.
   private func openContinue(_ item: ContinueItem) async {
-    guard navigationState.player == nil else { return }
-    var loaded: MediaItem?
-    for attempt in 1...2 where loaded == nil {
-      loaded = await ContinueDetailsCache.shared.details(for: item.id, content: appContext.contentService)
-      if loaded == nil, attempt < 2 { try? await Task.sleep(for: .seconds(1)) }
-      if Task.isCancelled { return }
-    }
-    guard let loaded else {
-      navigationState.mainRoutes.append(.detailsById(item.id))
-      return
-    }
-    if let key = item.episode {
-      guard let episode = ContinueTarget.episode(in: loaded, key: key) else {
-        navigationState.mainRoutes.append(.details(loaded))
-        return
-      }
-      navigationState.player = PlayerPresentation(item: episode, watchMode: .media)
-    } else {
-      navigationState.player = PlayerPresentation(item: loaded, watchMode: .media)
-    }
+    await navigationState.play(id: item.id, episode: item.episode, content: appContext.contentService)
   }
   
   private var shelves: some View {
