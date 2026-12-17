@@ -86,11 +86,12 @@ struct SearchView: View {
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
       .inlineLargeTitle()
+      .hidesNavigationBar(role == .discover && !metrics.tabRootShowsTitle)
       .modifier(SearchFieldModifier(isEnabled: role == .search, query: $model.query, isPresented: $searchPresented) {
         suggestions
       })
       .onSubmit(of: .search) { model.commitQuery() }
-      .toolbar { if role == .discover { toolbar } }
+      .toolbar { if role == .discover, !metrics.randomInFilterBar { toolbar } }
       .sensoryFeedback(.selection, trigger: model.filter)
       .task { await model.loadFacets() }
       .alert("Search_Random_Nothing", isPresented: $pickFailed) {
@@ -115,25 +116,45 @@ struct SearchView: View {
   @ToolbarContentBuilder
   private var toolbar: some ToolbarContent {
     ToolbarItem(placement: .primaryTrailing) {
-      Button {
-        Task {
-          do {
-            if let item = try await model.randomPick() {
-              open(.details(item))
-            } else {
-              pickFailed = true
-            }
-          } catch {
-            errorHandler.setError(error)
-          }
-        }
-      } label: {
+      Button(action: pickRandom) {
         // Not the dice: that is Home's «what to watch tonight»; this is a random title from the catalog.
         Label("Search_Random", systemImage: "dice")
       }
       .disabled(model.isPicking)
       .accessibilityIdentifier("discover.random")
     }
+  }
+
+  /// A random title from the catalog (with the picked kind and criteria), opened at once.
+  private func pickRandom() {
+    Task {
+      do {
+        if let item = try await model.randomPick() {
+          open(.details(item))
+        } else {
+          pickFailed = true
+        }
+      } catch {
+        errorHandler.setError(error)
+      }
+    }
+  }
+
+  /// «Случайный» as a chip of the kinds bar (a TV: a toolbar is not where the remote goes).
+  private var randomChip: some View {
+    Button(action: pickRandom) {
+      Label("Search_Random", systemImage: "dice")
+        .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
+        .foregroundStyle(Color.KinoPub.text)
+        .padding(.horizontal, metrics.chipPadding ?? 14)
+        .frame(height: metrics.chipHeight ?? 36)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .contentShape(Capsule())
+    }
+    .chipButtonStyle()
+    .fixedSize()
+    .disabled(model.isPicking)
+    .accessibilityIdentifier("discover.random")
   }
 
   // MARK: Type segments and filters
@@ -148,6 +169,7 @@ struct SearchView: View {
                                        .init(color: metrics.fadesTypeBarEdge ? .clear : .black, location: 1)],
                                startPoint: .leading, endPoint: .trailing))
         filtersButton
+        if role == .discover, metrics.randomInFilterBar { randomChip }
       }
       if model.mode != .feed, model.filter.criteriaCount > 0 {
         activeFilterChips
