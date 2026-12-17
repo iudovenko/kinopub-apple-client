@@ -134,6 +134,45 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(primary, timeout: 8), "Фокус не вернулся на «Продолжить»")
   }
 
+  /// The transport bar carries the player's own menus: Качество (Авто first), Таймер сна, Серии; «Серии» opens
+  /// the episodes list over the video and Back closes it. Nothing is picked (read-only).
+  func testPlayerTransportMenus() {
+    let app = openTitleFromHero()
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+      .waitForExistence(timeout: 10), "Плеер не открылся")
+    for label in ["Качество", "Таймер сна", "Серии"] {
+      XCTAssertTrue(app.cells[label].firstMatch.waitForExistence(timeout: 8), "Нет меню «\(label)» на панели")
+    }
+    // Show the bar and walk to «Серии» (the bar hides after a while: show it again if needed).
+    let episodes = app.cells["Серии"].firstMatch
+    for _ in 0..<12 where !episodes.hasFocus {
+      if focusedLabel(app).isEmpty || focusedLabel(app) == "Повторить" { XCUIRemote.shared.press(.select); usleep(500_000)
+        XCUIRemote.shared.press(.up) } else { XCUIRemote.shared.press(.right) }
+      usleep(500_000)
+    }
+    XCTAssertTrue(episodes.hasFocus, "«Серии» на панели не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    let next = app.cells["Следующая серия сама"].firstMatch
+    XCTAssertTrue(next.waitForExistence(timeout: 5), "Меню «Серии» не открылось")
+    attach(app, "player-menu")
+    XCUIRemote.shared.press(.select)   // «Серии»: the list
+    let list = app.descendants(matching: .any).matching(identifier: "player.episodes").firstMatch
+    XCTAssertTrue(list.waitForExistence(timeout: 6), "Список серий не открылся")
+    attach(app, "player-episodes")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(list.waitForNonExistence(timeout: 5), "«Назад» не закрыл список")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "player.container").firstMatch.exists,
+                  "Плеер закрылся вместе со списком")
+  }
+
+  private func focusedLabel(_ app: XCUIApplication) -> String {
+    let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    return focused.exists ? focused.label : ""
+  }
+
   private func openTitleFromHero() -> XCUIApplication {
     let app = launch()
     let about = app.buttons["main.hero.about"].firstMatch
@@ -169,7 +208,7 @@ final class KinoPubTVUITests: XCTestCase {
   }
 
   private func attach(_ app: XCUIApplication, _ name: String) {
-    let attachment = XCTAttachment(screenshot: app.screenshot())
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())  // the whole screen: menus too
     attachment.name = name
     attachment.lifetime = .keepAlways
     add(attachment)

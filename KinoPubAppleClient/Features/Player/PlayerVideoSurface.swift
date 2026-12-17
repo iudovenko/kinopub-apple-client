@@ -15,13 +15,15 @@ struct PlayerVideoSurface: View {
   var onInteraction: () -> Void
   /// A swipe down on the video closes the player (iOS).
   var onSwipeDown: () -> Void
+  /// «Страница сериала» from the episodes list (TV; iOS has its own panel over the video).
+  var onOpenShow: () -> Void
 
   var body: some View {
 #if os(iOS)
     // AVPlayerViewController (not SwiftUI's VideoPlayer) for native controls plus speed menu and Picture in Picture.
     NativePlayerView(manager: manager, onInteraction: onInteraction, onSwipeDown: onSwipeDown)
 #elseif os(tvOS)
-    TVAVPlayerView(manager: manager)
+    TVAVPlayerView(manager: manager, onOpenShow: onOpenShow)
 #else
     MacAVPlayerView(player: manager.player)
 #endif

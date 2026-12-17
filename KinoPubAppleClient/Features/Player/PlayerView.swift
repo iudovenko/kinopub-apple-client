@@ -176,7 +176,8 @@ struct PlayerView: View {
 #endif
 
   var videoPlayer: some View {
-    PlayerVideoSurface(manager: playerManager, onInteraction: { controlsInteraction() }, onSwipeDown: { dismiss() })
+    PlayerVideoSurface(manager: playerManager, onInteraction: { controlsInteraction() }, onSwipeDown: { dismiss() },
+                       onOpenShow: { openShowPage() })
       .accessibilityIdentifier("player.container")
       .onAppear(perform: {
         playerManager.start()
