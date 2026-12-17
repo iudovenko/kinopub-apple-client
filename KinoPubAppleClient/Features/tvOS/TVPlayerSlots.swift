@@ -119,8 +119,9 @@ final class TVPlayerSlots {
     manager.loadEpisodesForPanel()
     weak var host: UIViewController?
     let close: () -> Void = { host?.dismiss(animated: true) }
+    // The one-line header: Back closes the panel (no «Готово»), «Страница сериала» sits beside the title.
     let panel = PlayerEpisodesPanel(manager: manager, onClose: close,
-                                    onOpenShow: { [weak self] in close(); self?.onOpenShow() })
+                                    onOpenShow: { [weak self] in close(); self?.onOpenShow() }, compact: true)
       .frame(width: 760)
       .padding(60)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

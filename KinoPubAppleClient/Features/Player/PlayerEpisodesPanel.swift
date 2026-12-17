@@ -17,7 +17,9 @@ struct PlayerEpisodesPanel: View {
   @ObservedObject var manager: PlayerManager
   let onClose: () -> Void
   let onOpenShow: () -> Void
-  /// Phone: one header line («Пацаны … Страница сериала ›», no «Готово»: a tap on the video or a swipe closes it).
+  @Environment(\.chromeMetrics) private var metrics
+  /// Phone and TV: one header line («Пацаны … Страница сериала ›», no «Готово»: a tap on the video, a swipe or
+  /// Back closes it).
   var compact = false
   /// Phone upright: a sheet from the bottom edge (grabber, top corners only), not a floating card.
   var asSheet = false
@@ -94,8 +96,9 @@ struct PlayerEpisodesPanel: View {
     if compact {
       HStack(alignment: .center, spacing: 12) {
         Text(verbatim: (manager.catalogTitle ?? "").components(separatedBy: " / ")[0])
-          .font(.system(size: 20, weight: .bold))
+          .font(.system(size: metrics.episodesPanelTitleSize, weight: .bold))
           .lineLimit(1)
+          .accessibilityIdentifier("player.episodes.title")
         Spacer(minLength: 0)
         showPageButton
       }
@@ -114,10 +117,11 @@ struct PlayerEpisodesPanel: View {
       .foregroundStyle(Color.KinoPub.text)
       .lineLimit(1)
       .fixedSize()
-      .frame(minHeight: 44)
+      .padding(.horizontal, metrics.chipPadding ?? 0)
+      .frame(minHeight: metrics.chipHeight ?? 44)
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .chipButtonStyle()
     .accessibilityIdentifier("player.episodes.showPage")
   }
 
@@ -173,7 +177,7 @@ struct PlayerEpisodesPanel: View {
               .padding(.horizontal, 14)
               .frame(minHeight: 36)
           }
-          .buttonStyle(.plain)
+          .chipButtonStyle()
           .glassEffect(selected ? .regular.tint(Color.white).interactive() : .regular.interactive(), in: Capsule())
           .accessibilityAddTraits(selected ? .isSelected : [])
         }
