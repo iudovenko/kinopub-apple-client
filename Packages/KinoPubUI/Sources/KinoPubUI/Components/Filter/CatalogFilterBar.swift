@@ -418,7 +418,7 @@ struct MultiSelectSheet: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
           }
-          .searchable(text: $text, prompt: Text(searchPrompt))
+          .listSearchable(text: $text, prompt: Text(searchPrompt))
         }
       }
       .navigationTitle(title)

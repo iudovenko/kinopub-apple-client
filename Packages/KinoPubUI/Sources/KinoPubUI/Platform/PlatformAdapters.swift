@@ -164,6 +164,17 @@ public extension View {
 #endif
   }
 
+  /// A search field over a short pick list. Not on a TV: there it takes Back for itself (the list could not be left
+  /// with the remote), and a few dozen rows are quicker to scroll than to type.
+  @ViewBuilder
+  func listSearchable(text: Binding<String>, prompt: Text) -> some View {
+#if os(tvOS)
+    self
+#else
+    searchable(text: text, prompt: prompt)
+#endif
+  }
+
   /// One focus area for the remote (Up from anywhere below lands in it, not past it); nothing on touch screens.
   @ViewBuilder
   func focusGroup() -> some View {

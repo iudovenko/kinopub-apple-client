@@ -48,9 +48,7 @@ enum DesignFixtures {
         return try? JSONDecoder().decode(MediaCollection.self, from: data)
       }
     SnapshotCache<[MediaCollection]>(name: "discover.collections", maxAge: week).save(collections, accountKey: account)
-    let genres = ["Драма", "Комедия", "Детектив", "Фантастика", "Триллер", "Боевик", "Мелодрама", "Ужасы", "Приключения",
-                  "Семейный"].enumerated().map { GenreGroup(title: $0.element, ids: [100 + $0.offset]) }
-    SnapshotCache<[GenreGroup]>(name: "discover.genres", maxAge: 14 * 24 * 3600).save(genres, accountKey: account)
+    SnapshotCache<[GenreGroup]>(name: "discover.genres", maxAge: 14 * 24 * 3600).save(fixtureGenres, accountKey: account)
     SnapshotCache<[ContinueItem]>(name: "continue", maxAge: 3 * 24 * 3600).save(continueItems(items), accountKey: account)
     SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
   }
@@ -237,6 +235,19 @@ enum DesignFixtures {
 
   /// A catalog of the seeded titles of one kind (`-fixtureCatalog YES` with `-seedFixtures`): the catalog grid and
   /// its filters are checked offline. Its own flag: the seeded iPad tests expect the catalog to fail.
+  static let fixtureGenres = ["Драма", "Комедия", "Детектив", "Фантастика", "Триллер", "Боевик", "Мелодрама", "Ужасы",
+                              "Приключения", "Семейный"].enumerated().map { GenreGroup(title: $0.element, ids: [100 + $0.offset]) }
+
+  /// The filter sheet's genres and countries offline (with the catalog fixture only: under plain `-seedFixtures` the
+  /// iPad tests expect them to fail).
+  static func facets() -> (genres: [GenreGroup], countries: [Country])? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
+    else { return nil }
+    let countries = ["США", "Великобритания", "Россия", "Франция", "Германия"].enumerated()
+      .map { Country(id: 200 + $0.offset, title: $0.element) }
+    return (fixtureGenres, countries)
+  }
+
   static func catalog(type: MediaType?) -> ItemsPage? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
     else { return nil }

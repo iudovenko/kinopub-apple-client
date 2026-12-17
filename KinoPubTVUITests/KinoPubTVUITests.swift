@@ -167,6 +167,12 @@ final class KinoPubTVUITests: XCTestCase {
     let list = app.descendants(matching: .any).matching(identifier: "player.episodes").firstMatch
     XCTAssertTrue(list.waitForExistence(timeout: 6), "Список серий не открылся")
     attach(app, "player-episodes")
+    // One-line header: the show's name and «Страница сериала» side by side, no «Готово» (Back closes).
+    let title = app.descendants(matching: .any).matching(identifier: "player.episodes.title").firstMatch
+    let showPage = app.buttons["player.episodes.showPage"].firstMatch
+    XCTAssertTrue(title.exists && showPage.exists, "Нет заголовка списка серий")
+    XCTAssertFalse(title.frame.intersects(showPage.frame), "«Страница сериала» перекрывает название")
+    XCTAssertFalse(app.buttons["player.episodes.done"].exists, "«Готово» на ТВ не нужна")
     XCUIRemote.shared.press(.menu)
     XCTAssertTrue(list.waitForNonExistence(timeout: 5), "«Назад» не закрыл список")
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "player.container").firstMatch.exists,
@@ -240,6 +246,15 @@ final class KinoPubTVUITests: XCTestCase {
     // 10-foot sizes: chips and genre tiles readable from the sofa.
     XCTAssertGreaterThanOrEqual(app.buttons["discover.type.all"].firstMatch.frame.height, 50, "Чипы мелкие")
     XCTAssertGreaterThanOrEqual(filters.frame.height, 50, "«Фильтры» мелкие")
+    // «Что посмотреть?» (a random title) beside «Фильтры», whole; no grey «Обзор» title above the bar (the tab bar names it).
+    let random = app.buttons["discover.random"].firstMatch
+    XCTAssertTrue(random.exists, "Нет «Случайный»")
+    XCTAssertEqual(random.frame.midY, filters.frame.midY, accuracy: 10, "«Случайный» не рядом с «Фильтры»")
+    XCTAssertTrue(random.label.contains("Что посмотреть"), "Подпись кнопки: \(random.label)")
+    XCTAssertGreaterThanOrEqual(random.frame.width, 180, "«Случайный» обрезан: \(random.frame)")
+    let title = app.staticTexts.matching(NSPredicate(format: "label == 'Обзор'")).allElementsBoundByIndex
+      .filter { $0.frame.minY > 120 || $0.frame.height > 50 }
+    XCTAssertTrue(title.isEmpty, "Серый заголовок «Обзор» на месте")
     attach(app, "discover-bar")
     walkFocus(app, to: filters)
     XCTAssertTrue(waitForFocus(filters), "«Фильтры» не в фокусе (фокус: \(focusedLabel(app)))")
@@ -432,6 +447,43 @@ final class KinoPubTVUITests: XCTestCase {
     let label = app.staticTexts["В ролях"].firstMatch
     XCTAssertTrue(label.exists, "Нет подписи «В ролях»")
     XCTAssertLessThan(label.frame.height, 60, "«В ролях» переносится: \(label.frame)")
+  }
+
+  /// «Жанр» in the filter sheet lists the genres (offline fixture); one picked shows as a chip over the catalog.
+  func testFilterGenreRowListsGenres() {
+    let app = launch(["-fixtureCatalog", "YES", "-searchType", "movie"])
+    openDiscover(app)
+    let results = app.descendants(matching: .any).matching(identifier: "search.result")
+    XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 8), "Каталог фильмов не открылся")
+    let filters = app.buttons["discover.filters"].firstMatch
+    walkFocus(app, to: filters)
+    XCUIRemote.shared.press(.select)
+    let genreRow = app.descendants(matching: .any).matching(identifier: "filter.genre").firstMatch
+    XCTAssertTrue(genreRow.waitForExistence(timeout: 8), "Нет строки «Жанр»")
+    for _ in 0..<6 where !genreRow.hasFocus && !focusedLabel(app).contains("Жанр") {
+      XCUIRemote.shared.press(.up); usleep(400_000)
+    }
+    XCUIRemote.shared.press(.select)
+    let comedy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Комедия'")).firstMatch
+    XCTAssertTrue(comedy.waitForExistence(timeout: 8), "В списке жанров нет «Комедия»")
+    attach(app, "filter-genres")
+    for _ in 0..<12 where !comedy.hasFocus { XCUIRemote.shared.press(.down); usleep(400_000) }
+    XCTAssertTrue(comedy.hasFocus, "«Комедия» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    sleep(1)
+    attach(app, "filter-genre-picked")
+    // Back closes the genre list, then the filter sheet (one press each).
+    // (Not «Комедия»: the applied filter's chip carries that name too.)
+    let action = app.buttons.matching(NSPredicate(format: "label == 'Боевик'")).firstMatch
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(action.waitForNonExistence(timeout: 5), "«Назад» не закрыл список жанров")
+    XCTAssertTrue(genreRow.exists, "Вместе со списком закрылась и шторка фильтров")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(genreRow.waitForNonExistence(timeout: 5), "«Назад» не закрыл шторку фильтров")
+    attach(app, "filter-genre-back")
+    let chip = app.buttons["discover.activeFilter"].firstMatch
+    XCTAssertTrue(chip.waitForExistence(timeout: 5), "Нет чипа жанра")
+    attach(app, "filter-genre-applied")
   }
 
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.

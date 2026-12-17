@@ -26,7 +26,8 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertTrue(m.activationOpensLink)
       XCTAssertNil(m.tileHeight)
       XCTAssertNil(m.collectionCardWidth)
-      XCTAssertNil(m.episodeCardWidth); XCTAssertNil(m.sectionTitleSize); XCTAssertNil(m.peopleLabelWidth)
+      XCTAssertNil(m.episodeCardWidth); XCTAssertNil(m.sectionTitleSize); XCTAssertNil(m.peopleLabelWidth); XCTAssertEqual(m.episodesPanelTitleSize, 20)
+      XCTAssertTrue(m.tabRootShowsTitle); XCTAssertFalse(m.randomInFilterBar)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -47,7 +48,8 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertNotNil(m.activationQRSize)
     XCTAssertFalse(m.activationOpensLink)
     XCTAssertTrue(m.activationCodeMonospaced)
-    XCTAssertEqual(m.episodeCardWidth, 360); XCTAssertEqual(m.sectionTitleSize, 38); XCTAssertEqual(m.peopleLabelWidth, 220)
+    XCTAssertEqual(m.episodeCardWidth, 360); XCTAssertEqual(m.sectionTitleSize, 38); XCTAssertEqual(m.peopleLabelWidth, 220); XCTAssertEqual(m.episodesPanelTitleSize, 38)
+    XCTAssertFalse(m.tabRootShowsTitle); XCTAssertTrue(m.randomInFilterBar)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.

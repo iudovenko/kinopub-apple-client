@@ -175,6 +175,13 @@ final class SearchModel {
   func loadFacets() async {
     guard !facetsLoaded else { return }
     facetsLoaded = true
+    #if DEBUG
+    if let fixture = DesignFixtures.facets() {
+      genres = fixture.genres.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+      countries = fixture.countries.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
+      return
+    }
+    #endif
     async let genres = Self.retry { try await SharedGenres.fetch(using: self.content) }
     async let countries = Self.retry { try await self.content.fetchCountries() }
     let (loadedGenres, loadedCountries) = await (genres, countries)
