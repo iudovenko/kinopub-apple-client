@@ -129,6 +129,8 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let tabRootShowsTitle: Bool
   /// Обзор's «Случайный» sits in the kinds bar beside «Фильтры» instead of the toolbar.
   public let randomInFilterBar: Bool
+  /// The title's facts card (running time, genre, voiceovers…): its 12 / 14 pt text, spacing and corners times this.
+  public let factsScale: CGFloat
   /// Activation (sign-in) screen: sizes, a monospaced code, a QR code of the link (nil: none), and whether the
   /// screen offers to open the link here (a TV cannot: it shows the address, the QR, a countdown and a new code).
   public let activationTitleSize: CGFloat
@@ -156,7 +158,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       tileHeight = 88; tileSpacing = 40
       collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
       episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
-      tabRootShowsTitle = false; randomInFilterBar = true
+      tabRootShowsTitle = false; randomInFilterBar = true; factsScale = 2
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
       activationOpensLink = false
@@ -175,7 +177,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       tileHeight = nil; tileSpacing = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
       episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20
-      tabRootShowsTitle = true; randomInFilterBar = false
+      tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
       activationOpensLink = true

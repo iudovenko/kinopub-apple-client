@@ -13,6 +13,8 @@ struct MediaItemInfoCard: View {
 
   var model: MediaItemModel
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.chromeMetrics) private var metrics
+  private var scale: CGFloat { metrics.factsScale }
 
   private struct Fact: Identifiable {
     let key: LocalizedStringKey
@@ -53,11 +55,11 @@ struct MediaItemInfoCard: View {
   var body: some View {
     Group {
       if dynamicTypeSize.isAccessibilitySize {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 14 * scale) {
           ForEach([runtime, country, genre, quality, subtitles, voice].compactMap { $0 }) { cell($0) }
         }
       } else {
-        Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 14) {
+        Grid(alignment: .topLeading, horizontalSpacing: 14 * scale, verticalSpacing: 14 * scale) {
           pair(runtime, country)
           if let genre { GridRow { cell(genre).gridCellColumns(2) } }
           pair(quality, subtitles)
@@ -66,8 +68,8 @@ struct MediaItemInfoCard: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(16)
-    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    .padding(16 * scale)
+    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20 * scale, style: .continuous))
     .skeleton(enabled: !model.itemLoaded)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("mediaItem.info")
@@ -90,13 +92,13 @@ struct MediaItemInfoCard: View {
   }
 
   private func cell(_ fact: Fact) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 2 * scale) {
       Text(fact.key)
-        .font(.system(size: 12, weight: .semibold))
+        .font(.system(size: 12 * scale, weight: .semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
       // Soft hyphens in long words only: «Великобри-тания» instead of «Великобритани…», but «Русский, / английский»
       // breaks at the comma.
-      FactValue(values: fact.values.map { Hyphenation.soft($0, minLength: 12) })
+      FactValue(values: fact.values.map { Hyphenation.soft($0, minLength: 12) }, size: 14 * scale)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
@@ -196,11 +198,13 @@ private struct PeoplePills: View {
 /// the voiceovers); the last one otherwise.
 private struct FactValue: View {
   let values: [String]
+  /// The text size; the «fits in two lines» measure uses the same.
+  var size: CGFloat = 14
   @State private var width: CGFloat = 0
 
   var body: some View {
     Text(verbatim: chosen)
-      .font(.system(size: 14))
+      .font(.system(size: size))
       .foregroundStyle(Color.KinoPub.text)
       .lineLimit(3)
       .fixedSize(horizontal: false, vertical: true)
@@ -210,7 +214,7 @@ private struct FactValue: View {
 
   private var chosen: String {
     guard width > 0, values.count > 1 else { return values.first ?? "" }
-    let font = PlotTruncation.Font.systemFont(ofSize: 14)
+    let font = PlotTruncation.Font.systemFont(ofSize: size)
     let attributes: [NSAttributedString.Key: Any] = [.font: font]
     func height(_ text: String) -> CGFloat {
       NSAttributedString(string: text, attributes: attributes)

@@ -108,6 +108,9 @@ final class KinoPubTVUITests: XCTestCase {
     XCUIRemote.shared.press(.select)
     let sheet = app.descendants(matching: .any).matching(identifier: "title.plot.sheet").firstMatch
     XCTAssertTrue(sheet.waitForExistence(timeout: 5), "Полный текст не открылся")
+    let info = app.descendants(matching: .any).matching(identifier: "mediaItem.info").firstMatch
+    XCTAssertTrue(info.exists, "Нет карточки фактов в окне сюжета")
+    XCTAssertGreaterThanOrEqual(info.frame.height, 300, "Карточка фактов мелкая: \(info.frame)")
     attach(app, "title-plot")
     XCUIRemote.shared.press(.menu)
     XCTAssertTrue(waitForFocus(plot), "Фокус не вернулся на сюжет")
