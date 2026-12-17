@@ -39,6 +39,7 @@ struct PlayerView: View {
 #endif
   /// Set by a window that hosts the player elsewhere (a Mac player window): «Страница сериала» goes there.
   @Environment(\.openShowFromPlayer) private var openShowFromPlayer
+  @Environment(\.chromeMetrics) private var metrics
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())
@@ -53,6 +54,7 @@ struct PlayerView: View {
         .padding(.top, phoneSheetOpen ? topInset : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
+      if metrics.showsPlayerOverlays {
       Group {
         // No own back button: AVKit's native close button (top left) already closes the player.
         topTrailingControls
@@ -65,10 +67,22 @@ struct PlayerView: View {
       .allowsHitTesting(!hidesControls && !phoneEpisodesOpen)
       .accessibilityHidden(hidesControls || phoneEpisodesOpen)
       .animation(.easeInOut(duration: 0.25), value: hidesControls)
+      }
       statusOverlay
-      bottomOverlays
-      gestureHUDOverlay
-      episodesPanelOverlay
+      if metrics.showsPlayerOverlays {
+        // A TV has none of these: the transport bar and its prompts cover them (docs/specs/tvos.md §1.5).
+        bottomOverlays
+        gestureHUDOverlay
+        episodesPanelOverlay
+      }
+    }
+    // «Начать сначала?» goes away after a while, shown or not (a TV offers it in the transport bar); VoiceOver
+    // users get more time to reach it.
+    .task(id: playerManager.resumedFrom) {
+      guard let resumedFrom = playerManager.resumedFrom else { return }
+      try? await Task.sleep(for: .seconds(voiceOverEnabled ? 20 : 6))
+      guard !Task.isCancelled, playerManager.resumedFrom == resumedFrom else { return }
+      playerManager.dismissStartOver()
     }
     .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width, height: $0.safeAreaInsets.top) } action: {
       screenWidth = $0.width
@@ -118,13 +132,6 @@ struct PlayerView: View {
       }
     })
     .onDisappear(perform: {
-      // Closing clears `player` before the cover goes away: then stop for good. Anything else covering the
-      // player only pauses, and `start()` resumes on the way back.
-      if navigationState.player == nil {
-        playerManager.stop()
-      } else {
-        playerManager.pause()
-      }
       UIApplication.shared.isIdleTimerDisabled = false
       if isPhone {
         AppDelegate.orientationLock = AppDelegate.screensOrientations
@@ -169,26 +176,11 @@ struct PlayerView: View {
 #endif
 
   var videoPlayer: some View {
-#if os(iOS)
-    // AVPlayerViewController (not SwiftUI's VideoPlayer) for native controls plus speed menu and Picture in Picture.
-    NativePlayerView(manager: playerManager, onInteraction: { controlsInteraction() }, onSwipeDown: { dismiss() })
+    PlayerVideoSurface(manager: playerManager, onInteraction: { controlsInteraction() }, onSwipeDown: { dismiss() })
       .accessibilityIdentifier("player.container")
       .onAppear(perform: {
         playerManager.start()
       })
-#elseif os(tvOS)
-    TVAVPlayerView(player: playerManager.player)
-      .accessibilityIdentifier("player.container")
-      .onAppear(perform: {
-        playerManager.start()
-      })
-#else
-    MacAVPlayerView(player: playerManager.player)
-      .accessibilityIdentifier("player.container")
-      .onAppear(perform: {
-        playerManager.start()
-      })
-#endif
   }
   
   /// Spinner while buffering and a retry prompt if recovery failed.
@@ -543,12 +535,6 @@ struct PlayerView: View {
           playerManager.startOver()
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
-        // Hidden again after a while; VoiceOver users get more time to reach it.
-        .task(id: resumedFrom) {
-          try? await Task.sleep(for: .seconds(voiceOverEnabled ? 20 : 6))
-          guard !Task.isCancelled, playerManager.resumedFrom == resumedFrom else { return }
-          playerManager.dismissStartOver()
-        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)

@@ -113,6 +113,27 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(plot), "Фокус не вернулся на сюжет")
   }
 
+  /// The player on a TV is the system one: none of the iPhone / iPad buttons over the video, and Back closes it
+  /// (the fixture stream does not load; the player still opens and closes). Read-only: nothing is sent.
+  func testPlayerOpensWithSystemUIAndBackCloses() {
+    let app = openTitleFromHero()
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+    XCUIRemote.shared.press(.select)
+    let container = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    XCTAssertTrue(container.waitForExistence(timeout: 10), "Плеер не открылся")
+    for id in ["player.settings", "player.episodes.open", "player.rotate"] {
+      XCTAssertFalse(app.descendants(matching: .any).matching(identifier: id).firstMatch.exists, "\(id) на ТВ не нужен")
+    }
+    attach(app, "player")
+    for _ in 0..<3 where container.exists {
+      XCUIRemote.shared.press(.menu)
+      _ = container.waitForNonExistence(timeout: 3)
+    }
+    XCTAssertFalse(container.exists, "«Назад» не закрыл плеер")
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "Фокус не вернулся на «Продолжить»")
+  }
+
   private func openTitleFromHero() -> XCUIApplication {
     let app = launch()
     let about = app.buttons["main.hero.about"].firstMatch

@@ -12,6 +12,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertEqual(m.posterCornerRadius, 12); XCTAssertEqual(m.posterBadgeHeight, 20)
       XCTAssertNil(m.continueCardWidth); XCTAssertFalse(m.showsHomeHero)
       XCTAssertEqual(m.titleInset, 20); XCTAssertEqual(m.titleMaxWidth, 1400); XCTAssertFalse(m.showsTitleHero)
+      XCTAssertTrue(m.showsPlayerOverlays)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -22,6 +23,7 @@ final class ChromeMetricsTests: XCTestCase {
     let m = PlatformChrome.tv.metrics
     XCTAssertEqual(m.screenInset, 80); XCTAssertEqual(m.posterWidth, 248); XCTAssertEqual(m.continueCardWidth, 430)
     XCTAssertTrue(m.showsHomeHero)
+    XCTAssertFalse(m.showsPlayerOverlays)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.

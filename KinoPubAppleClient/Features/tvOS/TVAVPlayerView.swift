@@ -12,6 +12,18 @@ import SwiftUI
 
 struct TVAVPlayerView: UIViewControllerRepresentable {
   let player: AVPlayer
+  /// The title player's state, for its menus; nil for a live channel. `PlayerVideoSurface` observes it, so every
+  /// change reaches `updateUIViewController`.
+  var manager: PlayerManager?
+
+  init(manager: PlayerManager) {
+    self.player = manager.player
+    self.manager = manager
+  }
+
+  init(player: AVPlayer) {
+    self.player = player
+  }
 
   func makeUIViewController(context: Context) -> AVPlayerViewController {
     let controller = AVPlayerViewController()
@@ -21,6 +33,7 @@ struct TVAVPlayerView: UIViewControllerRepresentable {
   }
 
   func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+    // Reassigning the same player would reset the transport bar.
     if controller.player !== player { controller.player = player }
   }
 }
