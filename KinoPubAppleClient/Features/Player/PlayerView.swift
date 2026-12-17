@@ -135,7 +135,9 @@ struct PlayerView: View {
   }
 
 #if os(iOS)
-  private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+  /// A phone screen (an iPhone, a foldable folded): portrait lock, the rotate button, the episodes sheet. An
+  /// unfolded foldable takes the iPad path.
+  private var isPhone: Bool { AppDelegate.isPhoneScreen() }
 #else
   private var isPhone: Bool { false }
 #endif

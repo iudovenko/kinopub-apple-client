@@ -7,17 +7,27 @@
 
 import Foundation
 import SwiftUI
+import KinoPubUI
 
 #if os(iOS)
 class AppDelegate: NSObject, UIApplicationDelegate {
   
-  /// Orientations of every screen but the player: portrait on a phone, any on iPad.
-  static var screensOrientations: UIInterfaceOrientationMask {
-    UIDevice.current.userInterfaceIdiom == .phone ? .portrait : .all
-  }
+  /// Orientations of every screen but the player on a phone screen. Other screens (iPad, a foldable unfolded)
+  /// always rotate freely: see `application(_:supportedInterfaceOrientationsFor:)`.
+  static let screensOrientations: UIInterfaceOrientationMask = .portrait
 
-  /// What the window may rotate to now: the player widens it on a phone while it is open.
+  /// What a phone screen may rotate to now: the player widens it while it is open.
   static var orientationLock = screensOrientations
+
+  /// A small screen (an iPhone, a foldable folded), not the phone idiom: an unfolded foldable is a phone idiom
+  /// with an iPad-sized screen (docs/specs/foldable.md §2).
+  static func isPhoneScreen(_ window: UIWindow? = nil) -> Bool {
+    let scene = window?.windowScene
+      ?? UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene
+      ?? UIApplication.shared.connectedScenes.first as? UIWindowScene
+    let size = scene?.screen.bounds.size ?? .zero
+    return ScreenClass.isPhoneScreen(isPhoneIdiom: UIDevice.current.userInterfaceIdiom == .phone, screenSize: size)
+  }
   
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -46,7 +56,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   }
 
   func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-    return AppDelegate.orientationLock
+#if DEBUG
+    if UserDefaults.standard.bool(forKey: "forceLandscape") { return AppDelegate.orientationLock }
+#endif
+    return AppDelegate.isPhoneScreen(window) ? AppDelegate.orientationLock : .all
   }
 }
 #endif
