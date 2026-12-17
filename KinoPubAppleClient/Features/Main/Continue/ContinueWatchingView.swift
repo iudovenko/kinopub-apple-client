@@ -86,7 +86,7 @@ struct ContinueReloadKey: Hashable {
 @Observable
 final class ContinueWatchingModel {
 
-  private(set) var items: [ContinueItem] = []
+  private(set) var items: [ContinueItem] = [] { didSet { TopShelfPublisher.publish(items) } }
   private var loaded = false
   /// Set after all attempts failed, so re-appearing does not restart the retry loop until a refresh / network restore.
   private var gaveUp = false

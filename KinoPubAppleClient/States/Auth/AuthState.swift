@@ -126,6 +126,7 @@ final class AuthState {
   func logout() {
     authService.logout()
     RecommendationsStore.wipePersisted()
+    TopShelfPublisher.clear()
     userState = .unauthorized
     shouldShowAuthentication = true
   }
