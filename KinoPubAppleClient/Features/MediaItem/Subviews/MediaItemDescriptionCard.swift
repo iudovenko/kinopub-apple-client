@@ -279,7 +279,7 @@ struct MediaItemDescriptionCard: View {
         .accessibilityIdentifier("title.trailer")
         .disabled(isSkeleton)
       }
-      if !hasNoVideo {
+      if !hasNoVideo, PlatformChrome.supportsDownloads {
         Button(action: onDownload) {
           roundLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
                      systemImage: isMovieDownloaded ? "checkmark.circle" : "arrow.down.to.line")

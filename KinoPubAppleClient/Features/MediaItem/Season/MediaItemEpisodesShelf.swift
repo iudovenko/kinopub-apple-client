@@ -238,7 +238,7 @@ struct MediaItemEpisodesShelf: View {
       }
       if downloaded {
         Label("MediaItem_Downloaded", systemImage: "checkmark.circle")
-      } else if model.downloadable(for: episode) != nil {
+      } else if PlatformChrome.supportsDownloads, model.downloadable(for: episode) != nil {
         Button {
           onDownload(episode)
         } label: {

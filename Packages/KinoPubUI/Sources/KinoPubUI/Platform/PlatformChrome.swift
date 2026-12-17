@@ -36,6 +36,16 @@ public enum PlatformChrome: Sendable, Hashable {
   }
 
   public var metrics: ChromeMetrics { ChromeMetrics(self) }
+
+  /// Titles can be saved for offline viewing. Not on a TV (docs/specs/tvos.md §1.9): its storage is a cache the
+  /// system may purge.
+  public static var supportsDownloads: Bool {
+#if os(tvOS)
+    false
+#else
+    true
+#endif
+  }
 }
 
 /// Sizes of the shared screens per chrome.
