@@ -58,6 +58,8 @@ enum DesignFixtures {
   /// "Continue": two episodes, a movie, an episode up next, then three older ones (more than the iPad's five, so
   /// «Все» shows); the titles' wide frames, watched a day apart.
   private static func continueItems(_ items: [MediaItem]) -> [ContinueItem] {
+    // `-fixtureNoHistory YES`: nothing to continue (the TV hero then takes a «Сейчас смотрят» title).
+    if UserDefaults.standard.bool(forKey: "fixtureNoHistory") { return [] }
     let rows: [(index: Int, season: Int?, episode: Int?, time: Double, duration: Double, next: Bool)] = [
       (1, 2, 4, 1_440, 2_880, false), (7, nil, nil, 1_860, 5_760, false), (3, 1, 7, 2_160, 2_880, false), (11, 4, 2, 0, 2_700, true),
       (2, 3, 1, 600, 2_700, false), (5, 1, 3, 1_500, 2_700, false), (9, 2, 6, 2_000, 2_700, false)

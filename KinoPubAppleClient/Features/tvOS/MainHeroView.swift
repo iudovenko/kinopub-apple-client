@@ -3,7 +3,8 @@
 //  KinoPubAppleClient
 //
 //  Apple TV Home's hero (docs/specs/tvos.md §1.2, board 1): the latest «Продолжить» title over full-width art that
-//  fades to the left and down, with «Продолжить» in focus on launch and «О сериале» beside it.
+//  fades to the left and down, with «Продолжить» in focus on launch and «О сериале» beside it. Nothing to continue:
+//  the first «Сейчас смотрят» title with «Смотреть».
 //  Reuses the Continue item's caption, ratings and progress line; opening goes through Home's `continueOpen`.
 //
 
@@ -15,44 +16,83 @@ import KinoPubBackend
 struct MainHeroView: View {
   let continueModel: ContinueWatchingModel
   @Environment(\.continueOpen) private var open
+  @Environment(\.appContext) private var appContext
   @Environment(NavigationState.self) private var navigationState
   @Environment(\.screenInset) private var screenInset
   @FocusState private var focus: HeroButton?
   @State private var isOpening = false
   @State private var didTakeFocus = false
+  /// «Сейчас смотрят» from the snapshot the shelf below keeps: the hero when nothing is being watched.
+  @State private var hot = ShelfLoader<[MediaItem]>(snapshot: .init(name: "discover.\(MediaShortcut.hot.rawValue)",
+                                                                     maxAge: 7 * 24 * 3600),
+                                                     freshFor: 6 * 3600)
 
   private enum HeroButton: Hashable { case primary, about }
   /// The feed's top padding plus the tab bar's safe area above the hero.
   private static let riseUnderTabs: CGFloat = 260
 
+  /// What the hero shows: the latest «Продолжить» title, else the first «Сейчас смотрят» one.
+  private enum Subject {
+    case resume(ContinueItem)
+    case hot(MediaItem)
+  }
+
+  private var subject: Subject? {
+    if let item = continueModel.items.first { return .resume(item) }
+    if let item = hot.value?.first { return .hot(item) }
+    return nil
+  }
+
   var body: some View {
-    if let item = continueModel.items.first {
-      ZStack(alignment: .bottomLeading) {
-        art(item)
-        text(item)
-          .padding(.leading, screenInset)
-          .padding(.bottom, 40)
-      }
-      .frame(height: 760, alignment: .bottom)
-      .frame(maxWidth: .infinity)
-      .defaultFocus($focus, .primary)
-      .task {
-        // The system starts in the tab bar; Home's first screen hands the focus to «Продолжить» once (board 1).
-        // The tab bar may still be settling and refuse the first request: asks a few times, and stops once the focus
-        // is in the hero (where the user's own press would also have put it).
-        guard !didTakeFocus else { return }
-        didTakeFocus = true
-        for _ in 0..<8 where focus == nil {
-          try? await Task.sleep(for: .milliseconds(250))
-          focus = .primary
+    VStack(spacing: 0) {
+      if let subject {
+        ZStack(alignment: .bottomLeading) {
+          art(subject)
+          text(subject)
+            .padding(.leading, screenInset)
+            .padding(.bottom, 40)
         }
+        .frame(height: 760, alignment: .bottom)
+        .frame(maxWidth: .infinity)
+        .defaultFocus($focus, .primary)
+        .task {
+          // The system starts in the tab bar; Home's first screen hands the focus to the hero's first button once
+          // (board 1). The tab bar may still be settling and refuse the first request: asks a few times, and stops
+          // once the focus is in the hero (where the user's own press would also have put it).
+          guard !didTakeFocus else { return }
+          didTakeFocus = true
+          for _ in 0..<8 where focus == nil {
+            try? await Task.sleep(for: .milliseconds(250))
+            focus = .primary
+          }
+        }
+      }
+    }
+    .task(id: continueModel.items.isEmpty) {
+      // Only when there is nothing to continue; the shelf below loads the same list, so normally from its snapshot.
+      guard continueModel.items.isEmpty, hot.value == nil else { return }
+      let content = appContext.contentService
+      await hot.load(label: "hero.hot") {
+        async let movies = try? await content.fetchShelf(shortcut: .hot, type: .movie).items
+        async let series = try? await content.fetchShelf(shortcut: .hot, type: .serial).items
+        let lists = [await movies, await series]
+        guard lists.contains(where: { $0 != nil }) else { throw URLError(.cannotConnectToHost) }
+        return ShelfMerge.interleave(lists.map { $0 ?? [] }, id: \.id, limit: 20)
       }
     }
   }
 
-  private func art(_ item: ContinueItem) -> some View {
-    CachedImage(url: URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide
-                         ?? item.entry.item.posters?.medium ?? "")) { phase in
+  private func artURL(_ subject: Subject) -> URL? {
+    switch subject {
+    case .resume(let item):
+      URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")
+    case .hot(let item):
+      URL(string: item.posters.wide ?? item.posters.big)
+    }
+  }
+
+  private func art(_ subject: Subject) -> some View {
+    CachedImage(url: artURL(subject)) { phase in
       if case .success(let image) = phase { image.resizable().scaledToFill() } else { Color.KinoPub.skeleton }
     }
     // Taller than the hero: the art runs up under the tab bar to the screen's top edge (board 1).
@@ -72,32 +112,45 @@ struct MainHeroView: View {
     .accessibilityIdentifier("main.hero")
   }
 
-  private func text(_ item: ContinueItem) -> some View {
+  private func text(_ subject: Subject) -> some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text("Hero_ContinueWatching")
+      Text(eyebrow(subject))
         .font(.callout.weight(.semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
-      Text(verbatim: item.displayTitle)
+      Text(verbatim: title(subject))
         .font(.system(size: 92, weight: .heavy))
         .foregroundStyle(.white)
         .lineLimit(2)
         .minimumScaleFactor(0.6)
       HStack(spacing: 20) {
-        Text(verbatim: item.caption())
-          .foregroundStyle(.white.opacity(0.85))
-          .lineLimit(1)
-        TitleRatingsView(item.displayRatings, style: .caption, size: 24)
+        if let caption = caption(subject) {
+          caption
+            .foregroundStyle(.white.opacity(0.85))
+            .lineLimit(1)
+        }
+        TitleRatingsView(ratings(subject), style: .caption, size: 24)
       }
       .font(.system(size: 24, weight: .medium))
-      if let progress = item.progress, progress > 0 {
+      if case .resume(let item) = subject, let progress = item.progress, progress > 0 {
         ProgressLine(progress: progress, height: 6)
           .frame(width: 520, height: 6)
           .clipShape(Capsule())
       }
-      HStack(spacing: 24) {
+      buttons(subject)
+        .focusSection()
+        .padding(.top, 12)
+        .disabled(isOpening)
+    }
+    .frame(maxWidth: 900, alignment: .leading)
+  }
+
+  @ViewBuilder
+  private func buttons(_ subject: Subject) -> some View {
+    HStack(spacing: 24) {
+      switch subject {
+      case .resume(let item):
         Button { play(item) } label: {
-          Label(primaryTitle(item), systemImage: "play.fill")
-            .foregroundStyle(.black)
+          Label(primaryTitle(item), systemImage: "play.fill").foregroundStyle(.black)
         }
         .buttonStyle(.borderedProminent)
         .tint(.white)
@@ -111,12 +164,51 @@ struct MainHeroView: View {
         .buttonStyle(.bordered)
         .focused($focus, equals: .about)
         .accessibilityIdentifier("main.hero.about")
+      case .hot(let item):
+        Button { watch(item) } label: {
+          Label("Hero_Watch", systemImage: "play.fill").foregroundStyle(.black)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.white)
+        .focused($focus, equals: .primary)
+        .accessibilityIdentifier("main.hero.watch")
       }
-      .focusSection()
-      .padding(.top, 12)
-      .disabled(isOpening)
     }
-    .frame(maxWidth: 900, alignment: .leading)
+  }
+
+  private func eyebrow(_ subject: Subject) -> LocalizedStringKey {
+    if case .resume = subject { return "Hero_ContinueWatching" }
+    return "Shelf_Hot"
+  }
+
+  private func title(_ subject: Subject) -> String {
+    switch subject {
+    case .resume(let item): item.displayTitle
+    case .hot(let item): item.localizedTitle
+    }
+  }
+
+  /// «С2 · Э4 · осталось 24 мин» for a title being watched; «2019 · сериал» for one from «Сейчас смотрят».
+  private func caption(_ subject: Subject) -> Text? {
+    switch subject {
+    case .resume(let item):
+      return Text(verbatim: item.caption())
+    case .hot(let item):
+      let kind = MediaType(rawValue: item.type).map { Text($0.singularTitle) }
+      switch (item.year > 0, kind) {
+      case (true, let kind?): return Text("\(String(item.year)) · \(kind)")
+      case (true, nil): return Text(verbatim: String(item.year))
+      case (false, let kind?): return kind
+      case (false, nil): return nil
+      }
+    }
+  }
+
+  private func ratings(_ subject: Subject) -> TitleRatings {
+    switch subject {
+    case .resume(let item): item.displayRatings
+    case .hot(let item): TitleRatings(kinopoisk: item.kinopoiskRating, imdb: item.imdbRating)
+    }
   }
 
   private func primaryTitle(_ item: ContinueItem) -> String {
@@ -132,5 +224,25 @@ struct MainHeroView: View {
       isOpening = false
     }
   }
+
+  /// A movie starts at once; a series opens its page to pick the episode (and so does a movie whose details fail).
+  private func watch(_ item: MediaItem) {
+    guard !isOpening else { return }
+    guard Self.movieTypes.contains(item.type) else {
+      navigationState.mainRoutes.append(.details(item))
+      return
+    }
+    isOpening = true
+    Task {
+      defer { isOpening = false }
+      if let loaded = await ContinueDetailsCache.shared.details(for: item.id, content: appContext.contentService) {
+        navigationState.player = PlayerPresentation(item: loaded, watchMode: .media)
+      } else {
+        navigationState.mainRoutes.append(.details(item))
+      }
+    }
+  }
+
+  private static let movieTypes: Set<String> = ["movie", "documovie", "3D", "concert"]
 }
 #endif

@@ -14,10 +14,10 @@ final class KinoPubTVUITests: XCTestCase {
     continueAfterFailure = false
   }
 
-  private func launch() -> XCUIApplication {
+  private func launch(_ extra: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
-                           "-seedFixtures", "YES", "-simulateHTTPStatus", "500"]
+                           "-seedFixtures", "YES", "-simulateHTTPStatus", "500"] + extra
     app.launch()
     return app
   }
@@ -70,6 +70,16 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 5), .completed, "Фокус не ушёл из героя вниз")
     XCUIRemote.shared.press(.up)
     XCTAssertTrue(waitForFocus(play), "Фокус не вернулся в героя")
+  }
+
+  /// Nothing to continue: the hero shows the first «Сейчас смотрят» title with «Смотреть» in focus.
+  func testHeroFallsBackToWatchingNow() {
+    let app = launch(["-fixtureNoHistory", "YES"])
+    let watch = app.buttons["main.hero.watch"].firstMatch
+    XCTAssertTrue(watch.waitForExistence(timeout: 15), "Нет героя из «Сейчас смотрят»")
+    XCTAssertFalse(app.buttons["main.hero.continue"].exists, "Герой «Продолжить» без истории")
+    XCTAssertTrue(waitForFocus(watch), "«Смотреть» не в фокусе")
+    attach(app, "home-hero-hot")
   }
 
   /// «О сериале» opens the title page (read-only).

@@ -4312,6 +4312,23 @@
         }
       }
     },
+    "Hero_Watch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watch"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смотреть"
+          }
+        }
+      }
+    },
     "Hero_Weekly": {
       "extractionState": "manual",
       "localizations": {
