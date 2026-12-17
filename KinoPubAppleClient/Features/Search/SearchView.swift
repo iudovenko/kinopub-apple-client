@@ -544,26 +544,31 @@ struct SearchView: View {
     }
   }
 
+  @ScaledMetric(relativeTo: .title2) private var emptyCircle: CGFloat = 64
+  @ScaledMetric(relativeTo: .subheadline) private var emptyTextWidth: CGFloat = 420
+
   /// A circle with the magnifier, «Ничего не найдено», what to do, and white «Сбросить фильтры» with a glass
   /// «Изменить фильтры» when criteria are what hide everything.
   private var noResultsView: some View {
     let criteria = model.mode != .search && model.filter.criteriaCount > 0
     return VStack(spacing: 10) {
+      // Text styles, not fixed points: 22 pt is `.title2` on iOS (unchanged there); on a TV the title is then
+      // bigger than the hint under it again, and the circle grows with it.
       Image(systemName: "magnifyingglass")
-        .font(.system(size: 22, weight: .semibold))
+        .font(.title2.weight(.semibold))
         .foregroundStyle(Color.KinoPub.text)
-        .frame(width: 64, height: 64)
+        .frame(width: emptyCircle, height: emptyCircle)
         .background(Color.white.opacity(0.08), in: Circle())
         .padding(.bottom, 6)
       Text("Search_NoResults")
-        .font(.system(size: 22, weight: .bold))
+        .font(.title2.bold())
         .foregroundStyle(Color.KinoPub.text)
         .accessibilityIdentifier("discover.empty")
       Text(criteria ? "Filter_NoMatches" : "Search_NoResults_Hint")
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.subtitle)
         .multilineTextAlignment(.center)
-        .frame(maxWidth: 420)
+        .frame(maxWidth: emptyTextWidth)
       HStack(spacing: 10) {
         if model.hasMore {
           Button { model.loadMoreManually() } label: { Text("Search_LoadMore").foregroundStyle(Color.black) }

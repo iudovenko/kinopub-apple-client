@@ -31,6 +31,8 @@ struct RootView: View {
     SidebarView()
       .environment(\.horizontalSizeClass, .regular)
       .platformChrome(.mac)
+      // The shared menus draw their own chevron (as on iOS); the Mac would add its indicator next to it.
+      .menuIndicator(.hidden)
 #endif
   }
 }

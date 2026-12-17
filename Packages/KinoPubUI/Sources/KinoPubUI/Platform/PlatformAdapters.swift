@@ -164,6 +164,17 @@ public extension View {
 #endif
   }
 
+  /// The «on» colour of a switch. Not on a TV: there a Toggle is a button showing «Вкл.» / «Выкл.», and the tint
+  /// fills the whole button whatever its state, so «off» read as «on».
+  @ViewBuilder
+  func switchTint(_ color: Color) -> some View {
+#if os(tvOS)
+    self
+#else
+    tint(color)
+#endif
+  }
+
   /// A search field over a short pick list. Not on a TV: there it takes Back for itself (the list could not be left
   /// with the remote), and a few dozen rows are quicker to scroll than to type.
   @ViewBuilder

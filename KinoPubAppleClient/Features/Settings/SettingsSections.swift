@@ -163,8 +163,13 @@ struct SettingsToggle: View {
   }
 
   var body: some View {
-    Toggle(title, isOn: $isOn)
-      .tint(Color.KinoPub.accent)
+    Toggle(isOn: $isOn) {
+      // Leading also when it wraps (a TV draws the toggle as a button and centres a two-line label).
+      Text(title)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .switchTint(Color.KinoPub.accent)
       .frame(minHeight: 52)
   }
 }
