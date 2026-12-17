@@ -6544,6 +6544,23 @@
         }
       }
     },
+    "Player_PreviousEpisode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous episode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущая серия"
+          }
+        }
+      }
+    },
     "Player_NextEpisode": {
       "extractionState": "manual",
       "localizations": {

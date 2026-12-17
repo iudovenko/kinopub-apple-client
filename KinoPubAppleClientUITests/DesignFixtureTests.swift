@@ -97,6 +97,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     settings.tap()
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Скорость'")).firstMatch
                     .waitForExistence(timeout: uiTimeout), "В меню нет скорости")
+    // «С начала» lives here now (not tapped: it writes the position 0).
+    XCTAssertTrue(app.buttons["С начала"].firstMatch.exists, "В меню нет «С начала»")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.exists, "В меню нет таймера сна")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Следующая серия сама")).firstMatch.exists, "В меню нет «Следующая серия сама»")
     // The timer's durations are one level down.
@@ -255,6 +257,79 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("player.container", in: app).waitForNonExistence(timeout: uiTimeout), "Плеер не закрылся")
     XCTAssertTrue(element("mediaItem.seasonTab", in: app).waitForExistence(timeout: uiTimeout),
                   "Страница сериала не открылась на сериях")
+  }
+
+  /// «Следующая серия» / «Предыдущая серия» in the player of an episode mid-season, and (iPad, a phone on its side)
+  /// every control of ours away from the top band (the system volume HUD, AVKit's corner buttons) and clear of
+  /// AVKit's own buttons and title at the bottom. Nothing is tapped in the row (a skip stores a position).
+  func testPlayerNextEpisodeAndControlsClearOfSystemControls() throws {
+    let app = launchApp(seeded)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let next = element("player.next", in: app)
+    if !next.waitForExistence(timeout: uiTimeout) { element("player.container", in: app).tap() }
+    XCTAssertTrue(next.waitForExistence(timeout: uiTimeout), "В плеере нет «Следующая серия»")
+    XCTAssertEqual(next.label, "Следующая серия")
+    XCTAssertTrue(next.isEnabled, "«Следующая серия» неактивна в середине сезона")
+    try assertControlsClearOfSystemControls(app, shot: "player-row")
+    // A phone on its side: the row is level with AVKit's ⟲ ▶ ⟳ and must stay clear of them too.
+    let rotate = element("player.rotate", in: app)
+    if rotate.exists {
+      rotate.tap()
+      _ = app.windows.firstMatch.waitForExistence(timeout: 2)
+      Thread.sleep(forTimeInterval: 1.5)
+      if !next.exists { element("player.container", in: app).tap() }
+      XCTAssertTrue(next.waitForExistence(timeout: uiTimeout), "После поворота нет «Следующая серия»")
+      try assertControlsClearOfSystemControls(app, shot: "player-row-landscape")
+      XCTAssertFalse(element("player.startOver", in: app).exists, "Плавающая «С начала» вернулась (она в меню ⚙)")
+    }
+  }
+
+  /// Every control of ours in the lower half, and none crosses an AVKit button, slider or text.
+  private func assertControlsClearOfSystemControls(_ app: XCUIApplication, shot: String) throws {
+    let ours = ["player.previous", "player.next", "player.episodes.open", "player.settings", "player.rotate"]
+    let window = app.windows.firstMatch.frame
+    if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+      try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/\(shot).png"))
+    }
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = shot
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    let ourFrames = ours.map { element($0, in: app) }.filter(\.exists).map(\.frame)
+    XCTAssertGreaterThanOrEqual(ourFrames.count, 3, "\(shot): мало наших кнопок")
+    for frame in ourFrames {
+      XCTAssertGreaterThan(frame.minY, window.height * 0.5, "\(shot): кнопка в верхней половине: \(frame)")
+    }
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      // One capsule on the right: no ⏮, the segments in one row side by side.
+      XCTAssertFalse(element("player.previous", in: app).exists, "\(shot): ⏮ на телефоне")
+      let sorted = ourFrames.sorted { $0.minX < $1.minX }
+      for (left, right) in zip(sorted, sorted.dropFirst()) {
+        XCTAssertEqual(left.minY, right.minY, accuracy: 1, "\(shot): кнопки капсулы не в один ряд")
+        XCTAssertLessThanOrEqual(right.minX - left.maxX, 11, "\(shot): кнопки капсулы разъехались")
+      }
+      XCTAssertGreaterThan(sorted.first?.minX ?? 0, window.width * 0.4, "\(shot): капсула не справа")
+    }
+    // Only what is inside the player (the title page stays in the tree under the full-screen cover). With the
+    // fixtures the stream never loads, so AVKit may draw few controls here: the real layout is checked on a device.
+    let system = element("player.container", in: app).descendants(matching: .any).allElementsBoundByIndex.filter { element in
+      guard element.exists, !ours.contains(element.identifier), element.identifier != "player.container" else { return false }
+      let type = element.elementType
+      guard type == .button || type == .slider || type == .staticText else { return false }
+      let frame = element.frame
+      // Containers (the player view, AVKit's bar) span the screen; only real controls and texts count.
+      return !frame.isEmpty && frame.width < window.width * 0.6 && frame.height < window.height * 0.3
+    }
+    for element in system where element.elementType != .other {
+      for frame in ourFrames where frame.intersects(element.frame) && !frame.contains(element.frame) {
+        XCTFail("\(shot): наша кнопка \(frame) пересекает «\(element.label)» (\(element.elementType.rawValue)) \(element.frame)")
+      }
+    }
   }
 
   /// «All ›» of the personal picks on Home opens the grid of every recommended title.

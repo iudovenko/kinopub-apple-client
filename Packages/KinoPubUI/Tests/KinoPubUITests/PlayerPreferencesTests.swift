@@ -133,4 +133,15 @@ final class PlayerPreferencesTests: XCTestCase {
     XCTAssertFalse(countdown.shouldRearm(currentTime: 2376, duration: 2400))
     XCTAssertTrue(countdown.shouldRearm(currentTime: 2300, duration: 2400))
   }
+
+  func testSkipMidEpisodeKeepsItUnwatched() {
+    XCTAssertFalse(EpisodeSkipPolicy.marksFinished(position: 1200, duration: 2400, countdownVisible: false, ended: false))
+    XCTAssertFalse(EpisodeSkipPolicy.marksFinished(position: 0, duration: nil, countdownVisible: false, ended: false))
+  }
+
+  func testSkipNearTheEndCountdownOrEndedMarksWatched() {
+    XCTAssertTrue(EpisodeSkipPolicy.marksFinished(position: 2300, duration: 2400, countdownVisible: false, ended: false))
+    XCTAssertTrue(EpisodeSkipPolicy.marksFinished(position: 100, duration: 2400, countdownVisible: true, ended: false))
+    XCTAssertTrue(EpisodeSkipPolicy.marksFinished(position: .nan, duration: nil, countdownVisible: false, ended: true))
+  }
 }

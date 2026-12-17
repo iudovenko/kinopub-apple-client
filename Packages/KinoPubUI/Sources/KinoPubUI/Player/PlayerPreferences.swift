@@ -195,6 +195,21 @@ public enum PlayerClosePolicy {
   }
 }
 
+// MARK: - Skipping to the next episode
+
+/// The «Следующая серия» button in the player: skipping near the end (or after it, or while the countdown is up)
+/// counts the current episode as watched, like the countdown card; skipping mid-episode only stores its position.
+public enum EpisodeSkipPolicy {
+  public static func marksFinished(position: TimeInterval, duration: TimeInterval?, countdownVisible: Bool,
+                                   ended: Bool) -> Bool {
+    ended || PlayerClosePolicy.isFinished(position: position, duration: duration, countdownVisible: countdownVisible)
+  }
+
+  /// A second tap within this time after a skip is ignored: the next-of-next is already resolved by then, so it
+  /// would skip two episodes.
+  public static let repeatGuard: TimeInterval = 1
+}
+
 // MARK: - Next episode card
 
 /// When the "next episode" card is visible: during the last `leadTime` seconds of an episode.

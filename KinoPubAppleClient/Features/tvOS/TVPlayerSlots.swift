@@ -104,7 +104,7 @@ final class TVPlayerSlots {
     case .speed(let rate): manager.setPlaybackSpeed(rate)
     case .sleepTimer(let option): manager.setSleepTimer(option)
     case .showEpisodes: showEpisodes()
-    case .nextEpisode: manager.playNextEpisode()
+    case .nextEpisode: manager.skipToNextEpisode()  // mid-episode it keeps the position, not "watched"
     case .autoplay(let on):
       UserDefaults.standard.set(on, forKey: PlayerManager.autoplayDefaultsKey)
       // Not published: redraw now so the check mark follows.

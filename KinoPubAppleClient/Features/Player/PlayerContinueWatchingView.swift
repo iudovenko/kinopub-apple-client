@@ -9,48 +9,12 @@ import Foundation
 import SwiftUI
 import KinoPubUI
 
-/// Non-blocking glass capsule shown after playback resumed from the saved position: tap to start over.
-struct PlayerStartOverCapsule: View {
-
-  var resumedFrom: TimeInterval
-  var onStartOver: () -> Void
-
-  var body: some View {
-    Button(action: onStartOver) {
-      HStack(spacing: 10) {
-        Image(systemName: "gobackward")
-          .font(.subheadline.weight(.semibold))
-        Text("Player_StartOver")
-          .font(.subheadline.weight(.semibold))
-        Text("Player_ResumedAt \(Self.format(resumedFrom))")
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-          .monospacedDigit()
-      }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 10)
-      .contentShape(.capsule)
-    }
-    .buttonStyle(.plain)
-    .foregroundStyle(.white)
-    .glassEffect(.regular.interactive(), in: .capsule)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("Player_StartOver"))
-    .accessibilityValue(Text("Player_ResumedAt \(Self.format(resumedFrom))"))
-    .accessibilityHint(Text("Player_StartOver_Hint"))
-    .accessibilityAddTraits(.isButton)
-  }
-
-  static func format(_ interval: TimeInterval) -> String {
-    let seconds = max(0, interval.isFinite ? interval : 0)
-    return Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
-  }
-}
-
 /// Glass card offered during the last seconds of an episode that has a successor.
 struct PlayerNextEpisodeCard: View {
 
   var offer: NextEpisodeOffer
+  /// A phone on its side: one-line title and tighter padding, so it fits above AVKit's ▶.
+  var compact = false
   var onWatchNow: () -> Void
   var onCancel: () -> Void
 
@@ -62,7 +26,7 @@ struct PlayerNextEpisodeCard: View {
       VStack(alignment: .leading, spacing: 4) {
         Text("Player_NextEpisodeTitle \(episodeTitle)")
           .font(.headline)
-          .lineLimit(2)
+          .lineLimit(compact ? 1 : 2)
         if let season = offer.season {
           Text("Player_SeasonEpisode \(season) \(offer.episode)")
             .font(.footnote)
@@ -88,8 +52,8 @@ struct PlayerNextEpisodeCard: View {
       }
     }
     .foregroundStyle(.white)
-    .padding(16)
-    .frame(maxWidth: 420, alignment: .leading)
+    .padding(compact ? 12 : 16)
+    .frame(maxWidth: compact ? 340 : 420, alignment: .leading)
     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .accessibilityElement(children: .contain)
   }

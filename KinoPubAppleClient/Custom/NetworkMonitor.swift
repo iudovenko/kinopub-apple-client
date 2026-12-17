@@ -12,6 +12,8 @@ import Combine
 extension Notification.Name {
   /// Posted when the connection comes back, so screens that failed to load can retry by themselves.
   static let networkRestored = Notification.Name("KinoPubNetworkRestored")
+  /// The connection went away (the player greys out what now needs it).
+  static let networkLost = Notification.Name("KinoPubNetworkLost")
 }
 
 /// Tracks whether the device is online.
@@ -56,6 +58,6 @@ final class NetworkMonitor {
   private func update(online: Bool) {
     guard online != isOnline else { return }
     isOnline = online
-    if online { NotificationCenter.default.post(name: .networkRestored, object: nil) }
+    NotificationCenter.default.post(name: online ? .networkRestored : .networkLost, object: nil)
   }
 }

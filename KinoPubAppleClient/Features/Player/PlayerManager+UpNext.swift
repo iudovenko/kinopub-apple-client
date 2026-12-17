@@ -61,6 +61,53 @@ extension PlayerManager {
     advance(to: next.item)
   }
 
+  /// «Следующая серия» in the player controls, at any moment. Near the end it is the card's action (the episode
+  /// counts as watched); mid-episode the position is kept and nothing is marked, as when picking in «Серии».
+  func skipToNextEpisode() {
+    guard watchMode == .media, !stopped, let next = upNext else { return }
+    if let lastSkipAt, Date().timeIntervalSince(lastSkipAt) < EpisodeSkipPolicy.repeatGuard { return }
+    lastSkipAt = Date()
+    let position = player.currentTime().seconds
+    if EpisodeSkipPolicy.marksFinished(position: position, duration: currentDuration,
+                                       countdownVisible: nextEpisodeOffer != nil, ended: playbackEnded) {
+      playNextEpisode()
+    } else {
+      saveCurrentPosition()
+      advance(to: next.item)
+    }
+  }
+
+  /// The episode before the current one in the show's order (across seasons), while it is playable: downloaded, or
+  /// streamable because we are online. None in shuffle or until the show's episodes are loaded.
+  var previousEpisode: Episode? {
+    guard watchMode == .media, !shuffle, let current = Self.showPosition(of: playItem),
+          let all = catalogEpisodes,
+          let index = all.firstIndex(where: { $0.seasonNumber == current.position.season && $0.number == current.position.episode }),
+          index > 0 else { return nil }
+    let previous = all[index - 1]
+    return isOnline || downloadedCopy(of: previous, inShow: current.show) != nil ? previous : nil
+  }
+
+  /// «Предыдущая серия»: as picking it in «Серии» (the current position is kept, nothing is marked watched); a
+  /// downloaded copy plays from disk, as the next episode does.
+  func skipToPreviousEpisode() {
+    guard let previous = previousEpisode, let show = Self.showPosition(of: playItem)?.show else { return }
+    if let lastSkipAt, Date().timeIntervalSince(lastSkipAt) < EpisodeSkipPolicy.repeatGuard { return }
+    lastSkipAt = Date()
+    if let file = downloadedCopy(of: previous, inShow: show) {
+      saveCurrentPosition()
+      advance(to: file.metadata)
+    } else {
+      switchToEpisode(previous)
+    }
+  }
+
+  private func downloadedCopy(of episode: Episode, inShow show: Int) -> DownloadedFileInfo<DownloadMeta>? {
+    guard let season = episode.seasonNumber else { return nil }
+    return NextDownloadedEpisode.entry(at: EpisodePosition(season: season, episode: episode.number), inShow: show,
+                                       among: availableDownloads())
+  }
+
   /// "Cancel" on the card: hides it and suppresses the automatic switch for this episode.
   func dismissNextEpisodeOffer() {
     nextOfferDismissed = true
@@ -80,6 +127,17 @@ extension PlayerManager {
   func handleNetworkRestored() {
     if playbackFailed { retryPlayback() }
     if catalogEpisodes == nil { resolveUpNext() }
+    refreshNetworkDependentControls()
+  }
+
+  /// The connection went away: «Следующая / Предыдущая серия» follow at once, also while paused (no ticks).
+  func handleNetworkLost() {
+    refreshNetworkDependentControls()
+  }
+
+  private func refreshNetworkDependentControls() {
+    hasNextEpisode = watchMode == .media && upNext != nil
+    objectWillChange.send()  // `previousEpisode` is computed
   }
 
   /// `true` while a series episode is playing (the end card names it accordingly).

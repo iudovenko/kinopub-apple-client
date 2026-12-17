@@ -101,6 +101,8 @@ class PlayerManager: ObservableObject {
   var pendingSeek: TimeInterval?
   /// Incremented for every new episode, so late async results for the previous one are dropped.
   var itemGeneration = 0
+  /// When «Следующая серия» last switched the episode (a quick second tap is ignored).
+  var lastSkipAt: Date?
 
   // Periodic tick
   var lastSavedPosition: TimeInterval = 0
