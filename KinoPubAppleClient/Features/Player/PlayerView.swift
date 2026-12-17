@@ -34,22 +34,8 @@ struct PlayerView: View {
 #if os(iOS)
   @State private var forcedOrientation: UIInterfaceOrientationMask?
 #endif
-#if os(macOS)
-  @Environment(\.closePlayer) private var closePlayer
-  /// Keeps the display awake while the video plays.
-  @State private var displayActivity: NSObjectProtocol?
-
-  private func beginDisplayActivity() {
-    guard displayActivity == nil else { return }
-    displayActivity = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated],
-                                                            reason: "Video playback")
-  }
-
-  private func endDisplayActivity() {
-    if let displayActivity { ProcessInfo.processInfo.endActivity(displayActivity) }
-    displayActivity = nil
-  }
-#endif
+  /// Set by a window that hosts the player elsewhere (a Mac player window): «Страница сериала» goes there.
+  @Environment(\.openShowFromPlayer) private var openShowFromPlayer
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
     _playerManager = StateObject(wrappedValue: manager())
@@ -107,27 +93,7 @@ struct PlayerView: View {
       guard !Task.isCancelled, playerManager.isPlaying else { return }
       controlsVisible = false
     }
-#if os(macOS)
-    // The player window: a close button and Esc (⌘W closes the window anyway). Closing stops playback and stores
-    // the position, as the iOS cover does; playing keeps the display awake.
-    .overlay(alignment: .topLeading) {
-      Button { closePlayer() } label: {
-        Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 36)
-      }
-      .buttonStyle(.glass)
-      .keyboardShortcut(.cancelAction)
-      .padding(16)
-      .accessibilityLabel(Text("Player_Close"))
-      .accessibilityIdentifier("player.close")
-    }
-    .onDisappear {
-      playerManager.stop()
-      endDisplayActivity()
-    }
-    .onChange(of: playerManager.isPlaying, initial: true) { _, playing in
-      if playing { beginDisplayActivity() } else { endDisplayActivity() }
-    }
-#endif
+    .playerWindowChrome(manager: playerManager)
 #if os(iOS)
     .navigationBarHidden(true)
     .toolbar(.hidden, for: .tabBar)
@@ -402,6 +368,7 @@ struct PlayerView: View {
   private func openShowPage() {
     guard let show = playerManager.showId else { return }
     showsEpisodes = false
+    if let openShowFromPlayer { openShowFromPlayer(show); return }
     navigationState.player = nil
     navigationState.push(.episodes(show))
   }

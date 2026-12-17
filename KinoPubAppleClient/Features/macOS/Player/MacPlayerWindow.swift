@@ -23,6 +23,10 @@ struct MacPlayerWindow: View {
                                appContext: appContext)
         .environment(navigationState)
         .environment(\.closePlayer) { dismissWindow() }
+        .environment(\.openShowFromPlayer) { show in
+          sessions.pendingShow = show
+          dismissWindow()
+        }
         .background(Color.black)
         .onDisappear { sessions.remove(id) }
     } else {

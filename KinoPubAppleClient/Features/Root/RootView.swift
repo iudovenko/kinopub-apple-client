@@ -90,7 +90,16 @@ private struct PlayerPresenter: ViewModifier {
         openWindow(id: "player", value: sessions.register(presentation))
         navigationState.player = nil
       }
-      .onChange(of: sessions.dismissals) { navigationState.playerDidDismiss() }
+      .onChange(of: sessions.dismissals) {
+        // Error toasts stay quiet only while some player window is open.
+        errorHandler.isSuppressed = !sessions.isEmpty
+        navigationState.playerDidDismiss()
+      }
+      .onChange(of: sessions.pendingShow) {
+        guard let show = sessions.pendingShow else { return }
+        sessions.pendingShow = nil
+        navigationState.push(.episodes(show))
+      }
 #endif
       // No error toasts (or their announcement / haptic) from the screens underneath while the video plays.
       .onChange(of: navigationState.player != nil) { _, presented in

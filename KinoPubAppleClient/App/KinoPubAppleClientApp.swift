@@ -65,6 +65,8 @@ struct KinoPubAppleClientApp: App {
     }
 #if os(macOS)
     .defaultSize(width: WindowSize.macos.width, height: WindowSize.macos.height)
+    // One main window in v1 (docs/specs/mac-architecture.md §7): no ⌘N, so no second sign-in sheet.
+    .commands { CommandGroup(replacing: .newItem) {} }
 #endif
 
 #if os(macOS)
@@ -81,6 +83,8 @@ struct KinoPubAppleClientApp: App {
     }
     .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 1280, height: 720)
+    // A player window has no session after a relaunch: do not bring it back.
+    .restorationBehavior(.disabled)
 #endif
     
 #if os(macOS)

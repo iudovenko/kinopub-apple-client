@@ -81,9 +81,7 @@ struct EpisodesDownloadSheet: View {
         }
       }
       .navigationTitle("Download")
-      #if os(iOS)
       .inlineNavigationTitle()
-      #endif
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }

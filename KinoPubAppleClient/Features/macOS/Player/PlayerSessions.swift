@@ -17,7 +17,17 @@ final class PlayerSessions {
   /// Bumped when a player window closes: main windows refresh their watch marks.
   private(set) var dismissals = 0
 
+  /// «Страница сериала» asked from a player window: the main window opens it.
+  var pendingShow: Int?
+
+  var isEmpty: Bool { sessions.isEmpty }
+
+  /// The same title already playing keeps its window (opening it again brings that window forward) instead of a
+  /// second player playing over it.
   func register(_ presentation: PlayerPresentation) -> UUID {
+    if let existing = sessions.first(where: { $0.value.item.id == presentation.item.id && $0.value.watchMode == presentation.watchMode }) {
+      return existing.key
+    }
     sessions[presentation.id] = presentation
     return presentation.id
   }
@@ -31,11 +41,3 @@ final class PlayerSessions {
 }
 #endif
 
-#if os(macOS)
-import SwiftUI
-
-extension EnvironmentValues {
-  /// Closes the player on screen: the player window's own dismiss.
-  @Entry var closePlayer: () -> Void = {}
-}
-#endif

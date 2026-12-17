@@ -16,8 +16,12 @@ import KinoPubBackend
 struct SidebarView: View {
   @Environment(NavigationState.self) var navigationState: NavigationState
   /// One catalog for the window: the sidebar badge and the downloads screen read the same list.
-  @State private var downloads = DownloadsCatalog(downloadsDatabase: AppContext.shared.downloadedFilesDatabase,
-                                                  downloadManager: AppContext.shared.downloadManager)
+  /// Built once, on first use (a struct init runs on every redraw; `LazyModel` keeps only the first).
+  @State private var downloadsHolder = LazyModel {
+    DownloadsCatalog(downloadsDatabase: AppContext.shared.downloadedFilesDatabase,
+                     downloadManager: AppContext.shared.downloadManager)
+  }
+  private var downloads: DownloadsCatalog { downloadsHolder.value }
   /// Set once the user toggles the sidebar: the width no longer decides.
   @State private var userToggledSidebar = false
   @State private var settingVisibility = false
