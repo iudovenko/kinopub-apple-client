@@ -90,6 +90,25 @@ final class PhoneLayoutTests: KinoPubUITestCase {
                                 "«Новинки» под полосой видов: \(title.frame) / \(filters.frame)")
   }
 
+  /// The same on the real account from a cold cache (the shelves arrive late, the bar may settle after them):
+  /// checked as soon as «Новинки» shows and again once things settle. Skips on a simulator that is not signed in.
+  func testDiscoverFirstShelfStartsBelowTheKindsBarLive() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(["-clearSnapshots", "YES", "-readOnlyAccount", "YES"])
+    try skipIfSignedOut(app)
+    openTab("Обзор", in: app)
+    let filters = element("discover.filters", in: app)
+    let title = app.staticTexts["Новинки"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: networkTimeout), "Нет полки «Новинки»")
+    for (moment, pause) in [("early", 0.0), ("settled", 3.0)] {
+      Thread.sleep(forTimeInterval: pause)
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "discover-live-\(moment)"
+      shot.lifetime = .keepAlways; add(shot)
+      XCTAssertGreaterThanOrEqual(title.frame.minY, filters.frame.maxY - 1,
+                                  "\(moment): «Новинки» под полосой видов: \(title.frame) / \(filters.frame)")
+    }
+  }
+
   func testUprightPlayerOpensEpisodesAsASheet() throws {
     XCUIDevice.shared.orientation = .portrait
     let app = launchApp(seeded)
