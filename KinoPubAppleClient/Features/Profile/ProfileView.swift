@@ -52,10 +52,10 @@ struct ProfileView: View {
             }
           }
         }
-        .padding(.horizontal, sizeClass == .regular ? 32 : 16)
+        .padding(.horizontal, metrics.settingsInset ?? (sizeClass == .regular ? 32 : 16))
         .padding(.top, 8)
         .padding(.bottom, 32)
-        .frame(maxWidth: 1100, alignment: .leading)
+        .frame(maxWidth: metrics.settingsMaxWidth, alignment: .leading)
         .frame(maxWidth: .infinity)
       }
       .background(Color.KinoPub.background)
@@ -230,8 +230,10 @@ struct ProfileView: View {
         .buttonStyle(.plain)
         SettingsDivider()
 #endif
-        logsRow
-        SettingsDivider()
+        if metrics.offersLogExport {
+          logsRow
+          SettingsDivider()
+        }
         // No skeleton: logging out must work even when the profile failed to load.
         Button {
           showLogoutAlert = true
@@ -241,7 +243,7 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .settingsRowButtonStyle()
         .accessibilityIdentifier("profile.logout")
       }
       Text(verbatim: "KinoPub \(Bundle.main.appVersionLong)")
@@ -261,6 +263,8 @@ struct ProfileView: View {
         Spacer(minLength: 8)
         HStack(spacing: 6) {
           Text(verbatim: logsSummary)
+            .lineLimit(1)
+            .fixedSize()
           if logExport.isPreparing {
             ProgressView().controlSize(.small)
           } else {

@@ -62,6 +62,7 @@ struct PosterShelf<Route: Hashable>: View {
           }
         }
         .padding(.horizontal, inset ?? screenInset)
+        .padding(.top, metrics.cardFocusRoom)
       }
       .shelfScrollClip()
       .scrollDisabled(isPlaceholder)

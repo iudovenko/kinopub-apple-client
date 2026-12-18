@@ -116,6 +116,17 @@ public extension View {
 #endif
   }
 
+  /// A button that is a whole settings row (logout, «Скрытые тайтлы»). A TV draws the system platter, as around its
+  /// toggles (a plain button there shows no row and a faint focus); touch screens keep the plain row.
+  @ViewBuilder
+  func settingsRowButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(.bordered)
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
   /// A menu picker in a form row. A TV draws such a picker as its value alone, so the row puts the title beside it;
   /// elsewhere the picker shows its own title.
   @ViewBuilder

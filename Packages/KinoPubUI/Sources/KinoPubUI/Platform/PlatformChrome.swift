@@ -144,6 +144,16 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let activationOpensLink: Bool
   /// «Скопировать» under the activation code (no pasteboard on a TV).
   public let activationCopiesCode: Bool
+  /// Room above a horizontal row of cards for the focused card's lift (a TV's focus grows the card over the shelf
+  /// title otherwise).
+  public let cardFocusRoom: CGFloat
+  /// Width of the kind bar's fade at its trailing edge, over the chips that scroll on under «Фильтры».
+  public let typeBarFadeWidth: CGFloat
+  /// Settings / profile columns: the widest they grow and their side inset (nil: the screen inset).
+  public let settingsMaxWidth: CGFloat
+  public let settingsInset: CGFloat?
+  /// «Отправить логи» (a share sheet; a TV has none).
+  public let offersLogExport: Bool
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -151,7 +161,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24
       posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
-      posterBadgeSize = 16; posterBadgeCompactSize = 15; posterBadgeHeight = 28
+      posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
@@ -164,6 +174,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
       activationOpensLink = false; activationCopiesCode = false
+      cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 80; offersLogExport = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false
@@ -183,6 +194,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
       activationOpensLink = true; activationCopiesCode = true
+      cardFocusRoom = 0; typeBarFadeWidth = 32; settingsMaxWidth = 1100; settingsInset = nil; offersLogExport = true
     }
   }
 }

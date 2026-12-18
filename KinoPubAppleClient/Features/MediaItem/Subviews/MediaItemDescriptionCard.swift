@@ -364,7 +364,13 @@ struct MediaItemDescriptionCard: View {
     if let episode = target.item as? Episode {
       let episodeLabel = spoken ? target.episodeAccessibilityLabel : target.episodeLabel
       if target.kind == .start, let label = episodeLabel { parts.append(label) }
-      parts.append(Self.title(of: episode))
+      // Alone under «Смотреть: сезон 1, серия 6» a bare name («Звёздное качество») read as a label of the title;
+      // in quotes it is the episode's name.
+      if target.kind != .start, !episode.title.isEmpty {
+        parts.append(String(localized: "MediaItem_EpisodeNameQuoted \(episode.title)"))
+      } else {
+        parts.append(Self.title(of: episode))
+      }
     }
     if let remaining = target.remaining, remaining >= 60 {
       parts.append(String(format: String(localized: "MediaItem_TimeLeftInline"), Self.minutes(remaining)))

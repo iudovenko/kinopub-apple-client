@@ -164,6 +164,7 @@ struct NewEpisodesShelf: View {
             }
           }
           .padding(.horizontal, screenInset)
+          .padding(.top, metrics.cardFocusRoom)
         }
         .shelfScrollClip()
         .newEpisodesMarks()

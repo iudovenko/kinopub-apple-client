@@ -5056,6 +5056,29 @@
         }
       }
     },
+    "MediaItem_EpisodeNameQuoted %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@»"
+          }
+        }
+      }
+    },
     "MediaItem_EpisodeRuntime %lld": {
       "extractionState": "manual",
       "localizations": {

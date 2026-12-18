@@ -177,7 +177,20 @@ struct SearchView: View {
     }
     .padding(.horizontal, screenInset)
     .padding(.vertical, 6)
-    .background(metrics.opaqueTypeBar ? Color.KinoPub.background : Color.clear)
+    .background {
+      if metrics.opaqueTypeBar {
+        // Opaque up to the screen's top, and a short fade below, so the shelves scrolling under the bar slide out
+        // of sight instead of ending at a hard edge.
+        Color.KinoPub.background.ignoresSafeArea(edges: .top)
+          .overlay(alignment: .bottom) {
+            LinearGradient(colors: [Color.KinoPub.background, Color.KinoPub.background.opacity(0)],
+                           startPoint: .top, endPoint: .bottom)
+              .frame(height: 40)
+              .offset(y: 40)
+              .allowsHitTesting(false)
+          }
+      }
+    }
     .focusGroup()
   }
 

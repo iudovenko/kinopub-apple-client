@@ -159,7 +159,9 @@ struct MainHeroView: View {
         Button {
           navigationState.mainRoutes.append(.detailsById(item.id))
         } label: {
+          // The tab's white tint would paint the label white on the focused (white) platter.
           Text(item.episode == nil ? "Hero_AboutMovie" : "Hero_AboutSeries")
+            .foregroundStyle(focus == .about ? Color.black : Color.white)
         }
         .buttonStyle(.bordered)
         .focused($focus, equals: .about)

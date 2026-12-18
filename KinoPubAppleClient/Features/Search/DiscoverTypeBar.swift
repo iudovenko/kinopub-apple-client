@@ -47,7 +47,8 @@ struct DiscoverTypeBar: View {
       if moreToTheRight {
         HStack(spacing: 0) {
           Color.black
-          LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing).frame(width: 32)
+          LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+            .frame(width: metrics.typeBarFadeWidth)
         }
       } else {
         Color.black

@@ -137,7 +137,7 @@ struct BookmarksView: View {
           Text(Self.title(of: catalog.order))
           Image(systemName: "chevron.down").font(.caption.weight(.bold))
         }
-        .font(.title3.weight(.bold))
+        .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
         .foregroundStyle(Color.KinoPub.text)
       }
       .accessibilityIdentifier("bookmarks.sort")
@@ -162,6 +162,7 @@ struct BookmarksView: View {
 /// Bookmark folders as a segmented control with their counts: the shown one is a white pill with black text.
 private struct BookmarkFolderSegments: View {
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   let folders: [Bookmark]
   let selected: Int?
   let onSelect: (Int) -> Void
@@ -176,19 +177,20 @@ private struct BookmarkFolderSegments: View {
               onSelect(folder.id)
             } label: {
               HStack(spacing: 5) {
+                // A TV takes the kind chips' sizes (the touch sizes are lost beside its big sort menu).
                 Text(verbatim: BookmarkFolderTitle.localized(folder.title))
-                  .font(.subheadline.weight(.semibold))
+                  .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
                 Text(verbatim: folder.count)
-                  .font(.subheadline)
+                  .font(metrics.chipTextSize.map { .system(size: $0) } ?? .subheadline)
                   .foregroundStyle(isSelected ? Color.black.opacity(0.55) : Color.KinoPub.subtitle)
               }
               .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-              .padding(.horizontal, 14)
-              .frame(minHeight: 34)
+              .padding(.horizontal, metrics.chipPadding ?? 14)
+              .frame(minHeight: metrics.chipHeight ?? 34)
               .background { if isSelected { Capsule().fill(Color.white) } }
               .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .chipButtonStyle()
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("bookmarks.folder")
             .id(folder.id)

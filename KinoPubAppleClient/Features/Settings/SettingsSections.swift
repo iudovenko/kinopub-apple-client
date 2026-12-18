@@ -90,15 +90,16 @@ struct HomeSettingsRows: View {
     SettingsToggle("Profile_Row_TV", isOn: $showTVTab)
       .accessibilityIdentifier("profile.showTV")
     SettingsDivider()
-    HStack {
-      Text("Profile_Row_Hidden")
-      Spacer(minLength: 8)
-      Button {
-        UserDefaultsContinueHiddenStore().reset()
-        NewEpisodesHidden.store().reset()
-        hiddenCount = 0
-        NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
-      } label: {
+    // The whole row is the button (a TV draws its focus platter around the row, like the toggles above).
+    Button {
+      UserDefaultsContinueHiddenStore().reset()
+      NewEpisodesHidden.store().reset()
+      hiddenCount = 0
+      NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
+    } label: {
+      HStack {
+        Text("Profile_Row_Hidden").foregroundStyle(Color.KinoPub.text)
+        Spacer(minLength: 8)
         Group {
           if hiddenCount > 0 { Text("Profile_Row_HiddenRestore \(hiddenCount)") } else { Text("Profile_Row_HiddenNone") }
         }
@@ -109,11 +110,12 @@ struct HomeSettingsRows: View {
         // Nothing hidden: plain grey «Нет», not a dead capsule.
         .background(Color.white.opacity(hiddenCount > 0 ? 0.12 : 0), in: Capsule())
       }
-      .buttonStyle(.plain)
-      .disabled(hiddenCount == 0)
-      .accessibilityIdentifier("profile.resetContinueHidden")
+      .frame(minHeight: 52)
+      .contentShape(Rectangle())
     }
-    .frame(minHeight: 52)
+    .settingsRowButtonStyle()
+    .disabled(hiddenCount == 0)
+    .accessibilityIdentifier("profile.resetContinueHidden")
     }
     .onAppear { hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count }
   }

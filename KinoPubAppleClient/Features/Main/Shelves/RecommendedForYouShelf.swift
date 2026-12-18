@@ -76,17 +76,18 @@ struct RecommendedForYouShelf: View {
                (.series, "Reco_Kind_Series")], id: \.0) { value, title in
         Button { kind = value } label: {
           Text(title)
-            .font(.system(size: sizeClass == .compact ? 15 : 14, weight: .semibold))
+            // A TV takes the kind chips' sizes (the touch ones are unreadable from the sofa).
+            .font(.system(size: metrics.chipTextSize ?? (sizeClass == .compact ? 15 : 14), weight: .semibold))
             .foregroundStyle(kind == value ? Color.black : Color.KinoPub.text)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 14)
-            .frame(height: sizeClass == .compact ? 34 : 30)
+            .padding(.horizontal, metrics.chipPadding ?? 14)
+            .frame(height: metrics.chipHeight ?? (sizeClass == .compact ? 34 : 30))
             .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .chipButtonStyle()
         .accessibilityAddTraits(kind == value ? .isSelected : [])
       }
     }
