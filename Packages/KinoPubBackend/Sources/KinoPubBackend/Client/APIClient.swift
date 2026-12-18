@@ -16,6 +16,8 @@ public class APIClient {
   private let gate: BackgroundGate
   /// Closed while the token is refreshed: other requests wait for the new token (the token requests themselves go).
   public let sessionGate: SessionGate
+  /// 401 answers in a row (see `UnauthorizedStreak`).
+  public let unauthorizedStreak: UnauthorizedStreak
   private let sleeper: @Sendable (TimeInterval) async throws -> Void
   private let now: @Sendable () -> Date
   private let jitter: @Sendable () -> Double
@@ -23,6 +25,7 @@ public class APIClient {
   public init(baseUrl: String, plugins: [APIClientPlugin] = [], session: URLSessionProtocol = URLSessionImpl(session: .shared),
               health: ServerHealth = ServerHealth(), gate: BackgroundGate = BackgroundGate(),
               sessionGate: SessionGate = SessionGate(),
+              unauthorizedStreak: UnauthorizedStreak = UnauthorizedStreak(),
               sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
               now: @escaping @Sendable () -> Date = { .now },
               jitter: @escaping @Sendable () -> Double = { .random(in: 0..<0.5) }) {
@@ -32,6 +35,7 @@ public class APIClient {
     self.health = health
     self.gate = gate
     self.sessionGate = sessionGate
+    self.unauthorizedStreak = unauthorizedStreak
     self.sleeper = sleeper
     self.now = now
     self.jitter = jitter
@@ -64,6 +68,9 @@ public class APIClient {
 
     // Notify plugins
     plugins.forEach { $0.didReceive(response, data: data) }
+    if !requestData.path.hasPrefix("/oauth2/") {
+      await unauthorizedStreak.record(status: (response as? HTTPURLResponse)?.statusCode)
+    }
 
     // A rejected call (401 "unauthorized", a 5xx with a JSON body) must not reach the lenient decoders: they accept
     // almost any object and turned such a body into an empty page, which screens showed as "nothing found".

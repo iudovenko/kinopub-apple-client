@@ -9397,6 +9397,29 @@
         }
       }
     },
+    "Auth_SessionExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session ended — sign in again"
+          }
+        },
+        "lt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesija baigėsi — prisijunkite iš naujo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс завершён — войдите снова"
+          }
+        }
+      }
+    },
     "Auth_CodeCopied": {
       "extractionState": "manual",
       "localizations": {

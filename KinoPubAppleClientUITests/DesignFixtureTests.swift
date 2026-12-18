@@ -962,4 +962,17 @@ final class DesignFixtureTests: KinoPubUITestCase {
     app.buttons["auth.code"].firstMatch.tap()
     XCTAssertEqual(copy.value as? String, "copied", "Тап по коду не скопировал")
   }
+
+  /// A stored session the server no longer takes (simulated in memory; the simulator's own sign-in is untouched):
+  /// the refused refresh, or calls refused right after a fresh token, end on the sign-in screen saying why,
+  /// not on shelves of «Сервер не отвечает».
+  func testRevokedSessionAsksToSignIn() {
+    for mode in ["reject", "ok"] {
+      let app = launchApp(["-simulateRevokedSession", mode])
+      let expired = app.descendants(matching: .any)["auth.sessionExpired"].firstMatch
+      XCTAssertTrue(expired.waitForExistence(timeout: 40), "\(mode): нет экрана входа с «Сеанс завершён»")
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "revoked-\(mode)"; shot.lifetime = .keepAlways; add(shot)
+      app.terminate()
+    }
+  }
 }

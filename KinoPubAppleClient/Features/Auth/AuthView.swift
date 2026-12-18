@@ -12,6 +12,7 @@ struct AuthView: View {
   @State var modelHolder: LazyModel<AuthModel>
   private var model: AuthModel { modelHolder.value }
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
+  @Environment(AuthState.self) private var authState
   @Environment(\.dismiss) var dismiss
   @Environment(\.openURL) private var openURL
   @Environment(\.chromeMetrics) private var metrics
@@ -54,6 +55,14 @@ struct AuthView: View {
   
   var titleView: some View {
     VStack(spacing: 20) {
+      // The stored session stopped working: say why the code is asked for again.
+      if authState.sessionExpired {
+        Label("Auth_SessionExpired", systemImage: "person.crop.circle.badge.exclamationmark")
+          .font(.system(size: metrics.activationTextSize, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .multilineTextAlignment(.center)
+          .accessibilityIdentifier("auth.sessionExpired")
+      }
       Text("Auth_CodeActivationTitle")
         .font(.system(size: metrics.activationTitleSize, weight: Font.Weight.semibold))
         .frame(alignment: .leading)

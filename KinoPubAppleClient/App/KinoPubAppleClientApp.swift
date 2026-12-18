@@ -57,7 +57,8 @@ struct KinoPubAppleClientApp: App {
 #endif
         .task {
           errorHandler.sessionIsAlive = { authState.userState == .authorized }
-          errorHandler.refreshSession = { Task { await authState.check() } }
+          errorHandler.refreshSession = { Task { await authState.revalidate() } }
+          await SessionStart.rejections.setHandler { Task { @MainActor in await authState.revalidate(afterStreak: true) } }
         }
 #if os(macOS)
         .frame(minWidth: WindowSize.macosMinimum.width, minHeight: WindowSize.macosMinimum.height)

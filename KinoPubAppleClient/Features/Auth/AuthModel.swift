@@ -113,8 +113,7 @@ class AuthModel {
     do {
       try await authService.fetchToken(by: response)
       RecoAccountEpoch.renew()
-      authState.userState = .authorized
-      authState.shouldShowAuthentication = false
+      authState.signedIn()
       stop()
       Logger.app.debug("token requested")
     } catch is CancellationError {

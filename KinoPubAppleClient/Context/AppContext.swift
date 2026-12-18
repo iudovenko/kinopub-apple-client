@@ -53,7 +53,11 @@ struct AppContext: AppContextProtocol {
   
   static let shared: AppContext = {
     let configuration = BundleConfiguration()
-    let keychainStorage = KeychainStorageImpl()
+    var keychainStorage: KeychainStorage = KeychainStorageImpl()
+    #if DEBUG
+    // A made-up session in memory: the real keychain (the tester's own sign-in) is never read or wiped.
+    if let revoked = RevokedSessionSimulation.current { keychainStorage = revoked.storage() }
+    #endif
     let accessTokenService = AccessTokenServiceImpl(storage: keychainStorage)
     
     // Downloads
@@ -102,19 +106,28 @@ struct AppContext: AppContextProtocol {
     ]
     #if DEBUG
     if NetworkMonitor.isOfflineSimulated {
-      return APIClient(baseUrl: baseURL, plugins: plugins, session: OfflineURLSession(), sessionGate: SessionStart.gate)
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: OfflineURLSession(), sessionGate: SessionStart.gate,
+                       unauthorizedStreak: SessionStart.rejections)
+    }
+    if let revoked = RevokedSessionSimulation.current {
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: revoked, sessionGate: SessionStart.gate,
+                       unauthorizedStreak: SessionStart.rejections)
     }
     if let status = UserDefaults.standard.object(forKey: "simulateHTTPStatus") as? Int ?? Int(UserDefaults.standard.string(forKey: "simulateHTTPStatus") ?? "") {
-      return APIClient(baseUrl: baseURL, plugins: plugins, session: FaultyURLSession(status: status), sessionGate: SessionStart.gate)
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: FaultyURLSession(status: status), sessionGate: SessionStart.gate,
+                       unauthorizedStreak: SessionStart.rejections)
     }
     #endif
-    return APIClient(baseUrl: baseURL, plugins: plugins, sessionGate: SessionStart.gate)
+    return APIClient(baseUrl: baseURL, plugins: plugins, sessionGate: SessionStart.gate,
+                       unauthorizedStreak: SessionStart.rejections)
   }
 }
 
 /// The session's request gate: requests wait while the token is refreshed (see `SessionGate`).
 enum SessionStart {
   nonisolated(unsafe) static var gate = SessionGate()
+  /// 401 answers in a row across all clients; `AuthState.revalidate()` handles the streak.
+  static let rejections = UnauthorizedStreak()
 }
 
 /// Debug switch behind `-readOnlyAccount YES`: writes to the user's account (watch marks, bookmarks) become no-ops,
@@ -143,6 +156,53 @@ struct FaultyURLSession: URLSessionProtocol {
     let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
     return (body, response)
   }
+}
+
+/// Debug helper behind `-simulateRevokedSession reject|ok`: a made-up stored session the server no longer accepts.
+/// Every call is answered 401 here, nothing reaches the network; the token call is refused (`reject`) or gives a
+/// new token that is refused as well (`ok`).
+struct RevokedSessionSimulation: URLSessionProtocol {
+  let refreshSucceeds: Bool
+
+  static var current: RevokedSessionSimulation? {
+    switch UserDefaults.standard.string(forKey: "simulateRevokedSession") {
+    case "reject": return RevokedSessionSimulation(refreshSucceeds: false)
+    case "ok": return RevokedSessionSimulation(refreshSucceeds: true)
+    default: return nil
+    }
+  }
+
+  func storage() -> KeychainStorage {
+    let storage = MemoryKeychainStorage()
+    storage.setObject(Self.fakeToken, for: Key<AccessToken>.token)
+    return storage
+  }
+
+  private static let fakeToken = try? JSONDecoder().decode(AccessToken.self, from: Data(
+    #"{"access_token":"simulated-access","refresh_token":"simulated-refresh","expires_in":3600}"#.utf8))
+
+  func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    let isToken = request.url?.path.contains("/oauth2/") == true
+    let (status, body): (Int, String) = switch (isToken, refreshSucceeds) {
+    case (true, true): (200, #"{"access_token":"simulated-access-2","refresh_token":"simulated-refresh-2","expires_in":3600}"#)
+    case (true, false): (400, #"{"error":"invalid_grant"}"#)
+    case (false, _): (401, #"{"status":401,"error":"unauthorized"}"#)
+    }
+    try await Task.sleep(nanoseconds: 100_000_000)
+    return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+  }
+}
+
+/// Keychain stand-in for `RevokedSessionSimulation`.
+final class MemoryKeychainStorage: KeychainStorage, @unchecked Sendable {
+  private var values: [String: Data] = [:]
+  func object<Value>(for key: Key<Value>) -> Value? where Value: Codable {
+    values[key.rawValue].flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+  }
+  func setObject<Value>(_ object: Value?, for key: Key<Value>) where Value: Codable {
+    values[key.rawValue] = object.flatMap { try? JSONEncoder().encode($0) }
+  }
+  func clear() { values = [:] }
 }
 
 /// Debug helper behind `-simulateOffline YES`: every request fails like it does without internet.
