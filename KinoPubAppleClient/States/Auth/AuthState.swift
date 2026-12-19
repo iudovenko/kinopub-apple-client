@@ -32,6 +32,9 @@ final class AuthState {
   var shouldShowAuthentication: Bool = false
   /// The stored session stopped working (the sign-in screen says so instead of showing a bare code).
   var sessionExpired = false
+  /// Bumped by every new sign-in. Screens built before it (a first launch shows Home behind the sign-in screen, and
+  /// its shelves fail there without a session) reload what they asked for.
+  private(set) var signInCount = 0
   @ObservationIgnored private var isRevalidating = false
   /// When `revalidate()` last got a fresh token: rejections right after it mean the account itself is turned down.
   @ObservationIgnored private var lastRefreshedAt: Date?
@@ -166,6 +169,7 @@ final class AuthState {
     lastRefreshedAt = nil
     userState = .authorized
     shouldShowAuthentication = false
+    signInCount += 1
     Task { await SessionStart.rejections.reset() }
   }
 

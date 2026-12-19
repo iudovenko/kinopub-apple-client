@@ -28,6 +28,7 @@ struct SearchView: View {
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
+  @Environment(AuthState.self) private var authState
   @Environment(\.appContext) var appContext
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
@@ -390,6 +391,8 @@ struct SearchView: View {
       .padding(.vertical, 8)
     }
     .scrollDismissesKeyboard(.interactively)
+    // Shelves that failed behind the sign-in screen (no session yet) load again once it is accepted.
+    .onChange(of: authState.signInCount) { feedReloadToken += 1 }
     .refreshable {
       feedReloadToken += 1
       // Not awaited: the recommendations pipeline is slow, old shelves stay until the new ones are ready.

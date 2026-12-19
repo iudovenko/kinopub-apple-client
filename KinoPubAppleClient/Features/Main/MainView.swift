@@ -15,6 +15,7 @@ struct MainView: View {
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
   @Environment(\.appContext) var appContext
   @Environment(NetworkMonitor.self) private var network
+  @Environment(AuthState.self) private var authState
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   /// Bumped on pull-to-refresh so every shelf reloads.
@@ -117,6 +118,8 @@ struct MainView: View {
         }
       }
       .sensoryFeedback(.error, trigger: refreshFailed) { _, failed in failed }
+      // Shelves that failed behind the sign-in screen (no session yet) load again once it is accepted.
+      .onChange(of: authState.signInCount) { reloadToken += 1 }
       .refreshable {
         reloadToken += 1
         let token = reloadToken
