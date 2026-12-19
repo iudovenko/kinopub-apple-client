@@ -1,0 +1,81 @@
+# Snapshot tests (swift-snapshot-testing): plan
+
+Baseline for the SwiftUI review round ([swiftui-review-round1.md](swiftui-review-round1.md)), where nothing may
+change on screen. Designed 19.12.2026; not built yet. Items marked *spike* are checked first.
+
+## Findings that shape the plan
+
+- Latest tag 1.19.7 (2026-10-21) — pin `exactVersion`, check GitHub for newer first. Test targets only; the app
+  and the Top Shelf extension never link it (`otool -L` check after a build).
+- KinoPubUI's strings come from `Bundle.main` (the app's catalog), so snapshots inside the package's own tests
+  would show raw keys. KinoPubUI's `Package.swift` stays untouched.
+- Liquid Glass / materials render only with `drawHierarchyInKeyWindow: true`, which needs a host app.
+- The Mac app is sandboxed: a hosted unit bundle could not write references into the repo. Mac = UI tests only.
+- Project uses synchronized folders (objectVersion 70); app module is `KinoPub`; one app target for iOS/tvOS/macOS.
+- Fixture posters are remote URLs (`m.staticpop.net`), and the simulators' image disk caches already hold real
+  posters — both must be replaced by generated images.
+- Profile's «до <дата>» (subscription end = now + 62 days) drifts daily: mask it or add `-fixtureNow`.
+- Simulators are on different runtimes (iPhone 17 Pro iOS 26.0; iPad, Duo iOS 27.2; TV tvOS 27.2): references
+  are stored per device + OS. No Xcode / runtime updates during the round.
+
+## Two layers
+
+**A — new hosted unit target `KinoPubSnapshotTests`** (iOS + tvOS, host KinoPub.app): KinoPubUI components and
+parts of screens with real strings and glass. Scheme `KinoPubSnapshots`, host launched with
+`-snapshotHost YES` (DEBUG: the window shows black instead of RootView, so no auth check / loads / toasts).
+
+**B — SnapshotTesting inside the existing UI test targets** (`KinoPubAppleClientUITests`, `KinoPubTVUITests`,
+`KinoPubMacUITests`): whole screens on all five devices from the real app, `assertSnapshot` on a settled
+screenshot. Replaces the planned pixel-diff script.
+
+Screens are not snapshotted in layer A: their models are private `@State` loaded in `.task`; there is no
+synchronous final state without changing production code.
+
+## Determinism
+
+- `FixtureImages.swift` (DEBUG): a `URLProtocol` answers poster / still URLs with generated PNGs (gradient from
+  the URL hash, grid, id; 2:3 or 16:9), clears the image disk caches; `-fixtureImages YES` for layer B, a direct
+  call + prefetch into `ImagePipeline` memory for layer A (first frame without placeholder or fade).
+- Layer A: animations off (`UIView.setAnimationsEnabled(false)`, `disablesAnimations`), dark, Dynamic Type
+  `.large`, `ru_RU`, explicit `platformChrome` + size class per variant; one `snapshotEnvironment(chrome:)`
+  helper injects every environment value (step B of the round changes only that file).
+- Layer B: wait until two screenshots 0.3 s apart are equal (timeout 8 s); `simctl status_bar override` (9:41,
+  full battery); Mac window checked to be 1440×900, `-ApplePersistenceIgnoreState YES`, plain wallpaper.
+- Thresholds: components `precision 1.0 / perceptual 0.98`; screens `0.995 / 0.98`; Mac `0.99 / 0.97`.
+
+## What is snapshotted
+
+- **Phase 1 (layer A):** posters (`ContentItemView`: 4K, both / one / no scores, every `CardStatusOverlay` state,
+  long title), `TitleRatingsView`, filter chips and `CatalogFilterBar`, error / message / toast states,
+  `ActivationQRView`, bookmark folders sheet, `ShelfHeader`, one `PosterShelf`, Continue and New-episode cards,
+  `EpisodeCardView`, `CollectionCard`, `SearchResultRow`, `MediaItemHeaderView` (series / movie). Variants:
+  `.phone`, `.pad` on the iPhone simulator, `.tv` on the TV. Not the code step H deletes.
+- **Phase 2 (layer B):** Home (top + scrolled), Discover, Library, Profile (date masked), series, movie, search,
+  sign-in — on iPhone 17 Pro, iPad Pro 11, iPhone Duo (unfolded), Apple TV, Mac.
+
+## Running and recording
+
+- Runs one at a time (`-parallel-testing-enabled NO`), result bundles under `build/` (git-ignored).
+- Record: `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all xcodebuild test …` (`missing` by default). No `record:` in code.
+- References: `SnapshotReferences/<Suite>/<device_WxH@scale_OS>/<test>.<name>.png`; `.gitattributes`:
+  `SnapshotReferences/**/*.png binary -diff`. Budget ≈ 3–6 MB (phase 1) + 25–40 MB (phase 2); screen references
+  may move to a branch after the round.
+- Failure: the message has the reference and new image paths; `TEST_RUNNER_SNAPSHOT_ARTIFACTS=$PWD/build/snapshot-artifacts`;
+  reference / failure / difference are also in the xcresult (`xcresulttool export attachments`).
+
+## Phases
+
+0. **Spike (0.5 day):** package + target; one glass component on iPhone and TV (layer A); Home in layer B on
+   iPhone and Mac. Checks: glass visible, Mac can record, `otool` clean, two runs in a row → zero diff.
+1. **Components (1.5–2 days):** `FixtureImages`, `-snapshotHost`, helpers, phase-1 tests, recorded on iPhone 17 Pro
+   and TV, three clean runs.
+2. **Screens (2–3 days):** layer-B tests with settling, masks, status bar; five devices, three clean runs; the
+   round spec switches its baseline to `SnapshotReferences`.
+
+All references are recorded before the round's first commit (step H).
+
+## Risks
+
+Runtime / Xcode updates repaint references (OS tag in the path makes it visible); Mac sandbox (spike); async
+flicker (settling, fixture images); wallpaper under Mac glass; `Date()` on screens; transitive packages
+(swift-syntax, custom-dump) cloned on first resolve, never linked into the app.

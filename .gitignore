@@ -4,3 +4,6 @@ xcuserdata/
 DerivedData/
 .build/
 .swiftpm/
+
+# Apple skills exported from Xcode (xcrun agent skills export): local, per Xcode version, not redistributed
+.claude/skills/apple-*/
