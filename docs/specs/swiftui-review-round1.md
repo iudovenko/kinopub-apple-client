@@ -20,12 +20,70 @@ the share of changed pixels per pair; above ~0.5% the pair is opened and looked 
 - UI suites: iPad (full), iPhone (`PhoneLayoutTests` + auth), TV (full), Mac (full, with the fixture video)
 - every run with a timeout, Executed N > 0 checked, failures screenshotted
 
-**Performance proof** (steps B, E, G are about redraws, a screenshot cannot show them):
-- `xcrun xctrace record --template SwiftUI` on the iPad simulator over one scripted run
-  (a UI test: open Home, open Discover, toggle «Отметки на постерах», open a title, back), before and
-  after; we compare the number of body updates of `ContentItemView` / `PosterShelf` rows.
-- `-LogForEachSlowPath YES` on Discover, Library and Downloads: the slow-path warnings for the changed
-  `ForEach`es must disappear.
+**Performance proof:** see Step 0.5.
+
+## Step 0.5 — performance baseline
+
+Steps B, E and G are about redraws; this step makes them measurable. One commit before step H, after the
+snapshot baseline (it needs `-fixtureImages YES`); its own check is a screenshot diff of 0. The baseline is
+recorded on that commit, so before and after run the same instrumented code.
+
+**What the commit adds (nothing on screen changes):**
+- `KinoPubLogging`: `Perf.signposter` (`OSSignposter`, subsystem = bundle id, category `perf`), always on.
+  Intervals `home.firstShelves`, `shelf.load` (message = shelf kind), `title.open`, `player.open` (only with
+  `FIXTURE_VIDEO`); event `downloads.regroup` in `DownloadsCatalog.libraryEntries`.
+- DEBUG fixtures: `-fixtureScale N` (catalog, bookmark folder and downloads repeated to N × 12 items, marks by
+  `id % 12`); `-fixtureDownloadProgress YES` — one fake active download inside `DownloadsCatalog` that moves 1%
+  every 0.3 s and bumps `progressTick`, i.e. the real progress path (step G reuses it).
+- `KinoPubAppleClientUITests/PerformanceTests.swift` (XCTest metrics), `PerfTraceScenarios.swift` (scenarios for
+  xctrace, start on the Darwin notification `com.iudovenko.kinopub.perf.go`), `KinoPubTVUITests/TVPerformanceTests.swift`,
+  `KinoPubMacUITests/MacPerformanceTests.swift`; `scripts/perf-run.sh`, `scripts/perf-trace.sh`,
+  `scripts/perf-compare.swift`; `build/` in `.gitignore`.
+
+**Build:** Debug (the fixtures are DEBUG-only) with `SWIFT_OPTIMIZATION_LEVEL=-O` on the xcodebuild command
+line, own `-derivedDataPath build/perf/dd` (spike: does it reach the SwiftPM packages). Main device: iPad
+simulator (iOS 27.2); iPhone 17 Pro (iOS 26.0) is its own series. All runs offline: `-seedFixtures YES
+-simulateHTTPStatus 500 -fixtureCatalog YES -fixtureImages YES -fixtureScale 20`; every run asserts the same
+`main.reco.source.*`.
+
+**Primary metrics are counts** (deterministic on a simulator):
+- SwiftUI body updates of `ContentItemView`, `PosterShelf`, `AppChrome`, Downloads rows — `xctrace record
+  --template SwiftUI`, read with `xctrace show --track SwiftUI --summary "Summary: All Updates"` (names taken
+  from `xctrace toc` of the first trace), 3 traces per scenario;
+- `downloads.regroup` events per 15 s of the fake download; `-LogForEachSlowPath YES` warnings on Discover,
+  Library, Downloads.
+
+**Secondary (times):** scrolling / hitches (`XCTOSSignpostMetric.scrollingAndDecelerationMetric`,
+`XCTHitchMetric` — on a simulator only if populated), launch (`XCTApplicationLaunchMetric`), CPU / memory,
+our intervals (`XCTOSSignpostMetric(subsystem:category:name:)`). 5 iterations (+1 warm-up) × 3 runs.
+
+**Scenarios:** launch; Home scroll; Discover scroll; catalog grid; series page scroll; Bookmarks grid;
+Downloads with the fake download (15 s idle); **title push / pop ×10 and tab switch ×10 — the B scenarios**
+(`AppChrome` rebuilding the environment closures); «Метки на постерах» off / on ×3 — reference only (it
+legitimately redraws every poster, before and after B). TV: launch, memory, intervals, SwiftUI trace of focus
+moves along shelves. Mac (real hardware): launch, CPU, memory, intervals, SwiftUI trace on the host.
+
+**Noise:** same simulator, erased and booted before a series, one warm-up launch, status bar overridden, no
+parallel tests, Mac on power and idle, no Xcode / runtime updates during the round. Reported as median
+[min–max]. Real difference: counts > 5% with the same sign in all traces; times > 10% between medians and
+non-overlapping ranges; otherwise noise. Performance tests never fail on numbers (no `.xcbaseline`).
+
+**Storage:** raw `.xcresult` / `.trace` in `build/perf/<label>/` (git-ignored); per-label JSON
+(`xcresulttool get test-results metrics`) and the comparison table in `docs/perf/round1/`.
+
+**When:** `before-H` on the step 0.5 commit; after E (ForEach warnings, Bookmarks, catalog grid); after B
+(push / pop, tab switch, Home scroll, TV focus); after G (Downloads); full set at the end on iPad, iPhone, TV,
+Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days.
+
+| Metric (iPad sim, -O) | before-H | after-E | after-B | after-G | final |
+|---|---|---|---|---|---|
+| `ContentItemView` body, push / pop ×10 | | | | | |
+| `AppChrome` body, tab switch ×10 | | | | | |
+| ForEach slow-path warnings | | | | | |
+| `downloads.regroup` / 15 s | | | | | |
+| CPU, Downloads 15 s | | | | | |
+| Home scroll: duration / hitch ratio | | | | | |
+| Launch → `home.firstShelves` | | | | | |
 
 ## Per step
 
@@ -37,10 +95,10 @@ the share of changed pixels per pair; above ~0.5% the pair is opened and looked 
 | I | Deprecated API replaced 1:1 (`foregroundStyle`, `Task.sleep(for:)`, `#Preview`, `scrollIndicators`, overlay closures, `@Entry`, `toolbarVisibility`, `Text` interpolation, History ids) | Screenshot diff 0 on all platforms. Mac: scroll bars on shelves with a mouse attached and «Show scroll bars: Always» (if they show, `.never`). VoiceOver label of the sign-in code (`auth.code`) unchanged — the auth UI test reads it. The `Localizable.xcstrings` diff after a build is empty. |
 | D | `@MainActor` on `NavigationState`, `ErrorHandler`, `MainHazeScroll`, `PlayerSessions` | Builds with no new warnings; full UI suites; Mac player windows open and close (`sessions`). |
 | E | Constant row shape in lazy lists: `PosterShelf` (hoisted `if`), Bookmarks grid, Downloads grid (`VStack` cell). The Downloads `List` waits. | `-LogForEachSlowPath YES` warnings gone; Bookmarks / Downloads UI tests (identifiers unchanged); screenshot diff 0. |
-| B | `watchStatus`, `titleNavigation`, `posterContextActions` in the environment become Equatable values (no closures) | KinoPubUI tests: equality (same source equal, different not), `hidingWatched`, menus with and without a handler; `TitleActionsTests` with a spy navigator. UI: poster marks shown and spoken, «Новые серии» without ✓, long-press menus on Home / Bookmarks / Downloads / a pushed screen, «В закладки» opens the folder sheet. By hand: «Отметки на постерах» off → marks gone, on → back. Perf: xctrace run above. |
+| B | `watchStatus`, `titleNavigation`, `posterContextActions` in the environment become Equatable values (no closures) | KinoPubUI tests: equality (same source equal, different not), `hidingWatched`, menus with and without a handler; `TitleActionsTests` with a spy navigator. UI: poster marks shown and spoken, «Новые серии» without ✓, long-press menus on Home / Bookmarks / Downloads / a pushed screen, «В закладки» opens the folder sheet. By hand: «Метки на постерах» off → marks gone, on → back. Perf: xctrace run above. |
 | G | Downloads: the grouped library is stored, not rebuilt on every progress tick | DEBUG fixture `-fixtureDownloadProgress YES`: an active fixture download that moves 1% every 0.3 s with no network. UI test: its progress text changes, «Приостановить все» stays right, the storage line updates. Perf: xctrace on the Downloads screen during the fake download. One real download on the iPhone at the end, with your OK. |
 
 ## Order
 
-H → A (after the API check) → C → I → D → E → B → G. One commit per step, each pushed to `develop`
+Snapshots (step 0) → performance baseline (step 0.5) → H → A (after the API check) → C → I → D → E → B → G. One commit per step, each pushed to `develop`
 after its checks pass. Release only after the whole round and a screenshot review by you.
