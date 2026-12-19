@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1 — 2026-12-20
+
+The same app now runs on the Mac, on Apple TV and on the foldable iPhone, from one codebase: shared screens with thin
+platform adapters and one source of sizes (`PlatformChrome` / `ChromeMetrics`).
+
+### New platforms
+- **Mac:**
+  - a native window with a sidebar (Home, Discover, Bookmarks, Downloads) and Settings;
+  - the player opens in its own window; keyboard shortcuts; controls come back on mouse move.
+- **Apple TV:**
+  - top tabs, Home at 10-foot size with a hero for the title you are watching, Discover, Search, Library and Profile;
+  - the system player with the app's menus (quality, sleep timer, episodes) in the transport bar;
+  - sign-in at TV size with a QR code;
+  - a Top Shelf extension with «Continue»;
+  - no downloads on a TV.
+- **iPhone Duo (foldable):** layouts, the player's rotation lock and the episodes sheet follow the screen in use.
+- **Links:** `kinopub://item/{id}` and `kinopub://play/{id}?season=&episode=` on every platform.
+
+### iPhone
+- Phone layouts across the app: 132 pt shelves, 3-column grids, one-line poster scores, a 4K badge.
+- The player rotates freely; episodes in a sheet when upright, a side panel on its side.
+- The sign-in code can be copied.
+
+### Fixes
+- A dead session (the server refusing the token refresh) now opens the sign-in screen with «Session ended — sign in
+  again» instead of leaving every shelf on «The server isn't responding».
+- After the first sign-in, Home and Discover load their shelves at once (they used to wait for pull-to-refresh).
+- Start-up requests wait for the token refresh instead of failing with the old token.
+- Secrets are masked before they reach a log: tokens and the client secret no longer appear in the cURL of a refresh.
+- TV: readable focused buttons, room for the focus lift above card rows, larger chips and ratings.
+- The next episode's name under the title actions, in quotes.
+
+### Tests
+- UI tests for Apple TV (Siri Remote) and the Mac; screenshot tests of every main screen on offline fixtures.
+
 ## 1.0 — 2026-12-16
 
 The first release of the reworked kino.pub (kino.watch) client: iOS / iPadOS 26, Liquid Glass, iPad first.
