@@ -84,6 +84,9 @@ final class RecommendationsStore {
   private var watchedIds: Set<Int> = []
   /// First computation in progress for a user with history: show a skeleton row.
   private(set) var showsPlaceholder = false
+  /// Where this launch's first shelves came from (UI tests read it in DEBUG builds): the saved snapshot, or a computation.
+  private(set) var firstShelvesSource: FirstShelvesSource?
+  enum FirstShelvesSource: String { case snapshot, computed }
 
   private static let historyPageSize = SharedHistory.pageSize
   private static let similarShelves = 2
@@ -125,6 +128,7 @@ final class RecommendationsStore {
           let snapshot = RecommendationsCache<RecommendationShelf>(storage: cacheStorage).load(accountKey: key),
           !snapshot.shelves.isEmpty else { return }
     shelves = snapshot.shelves
+    firstShelvesSource = .snapshot
     if !RecommendationsCachePolicy.needsRecompute(savedAt: snapshot.savedAt) {
       loaded = true
     }
@@ -169,6 +173,7 @@ final class RecommendationsStore {
     loaded = false
     retryAfter = nil
     accountKey = nil
+    firstShelvesSource = nil
   }
 
   /// Everything the session shelves hold, narrowed to `kind` (plus the top-up when it was needed).
@@ -283,6 +288,7 @@ final class RecommendationsStore {
     showsPlaceholder = false
     loaded = true
     retryAfter = nil
+    if firstShelvesSource == nil, !shelves.isEmpty { firstShelvesSource = .computed }
     persist(shelves)
   }
 

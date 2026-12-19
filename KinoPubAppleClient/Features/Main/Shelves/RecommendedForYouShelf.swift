@@ -31,6 +31,7 @@ struct RecommendedForYouShelf: View {
         .task(id: TopUpKey(kind: kind, ready: !store.shelves.isEmpty, hasProfile: store.hasTasteProfile)) {
           await store.topUp(kind: kind, content: content)
         }
+        .overlay { RecoSourceMarker(source: store.firstShelvesSource) }
       if store.showsPlaceholder {
         PosterShelf(title: "Reco_Main_Title", items: Array(MediaItem.skeletonMock().prefix(8)), isPlaceholder: true) {
           AppRoute.details($0)
@@ -144,5 +145,21 @@ struct RecommendationsListView: View {
     .navigationTitle("Reco_Main_Title")
     .inlineNavigationTitle()
     .accessibilityIdentifier("recoList")
+  }
+}
+
+/// DEBUG only, for UI tests: whether the first shelves of this launch came from the saved snapshot or were computed.
+/// Sits in an overlay of the zero-height anchor, so it takes no room.
+private struct RecoSourceMarker: View {
+  let source: RecommendationsStore.FirstShelvesSource?
+
+  var body: some View {
+    #if DEBUG
+    if let source {
+      Color.clear.frame(width: 1, height: 1)
+        .accessibilityElement()
+        .accessibilityIdentifier("main.reco.source.\(source.rawValue)")
+    }
+    #endif
   }
 }

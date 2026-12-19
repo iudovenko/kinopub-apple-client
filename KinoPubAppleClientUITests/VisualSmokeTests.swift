@@ -25,8 +25,11 @@ final class VisualSmokeTests: KinoPubUITestCase {
     let app = launchApp()
     for tab in ["Главная", "Обзор", "Закладки", "Загрузки", "Профиль"] {
       openTab(tab, in: app)
-      // A navigation bar title is the minimum a rendered tab has; then the whole content must not be flat.
-      XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: uiTimeout), "\(tab): нет навигационной панели")
+      // A navigation bar title is the minimum a rendered tab has (Home on an iPad has no bar: its feed then);
+      // then the whole content must not be flat.
+      let rendered = app.navigationBars.firstMatch.waitForExistence(timeout: uiTimeout)
+        || (tab == "Главная" && element("main.feed", in: app).waitForExistence(timeout: uiTimeout))
+      XCTAssertTrue(rendered, "\(tab): нет навигационной панели")
       Thread.sleep(forTimeInterval: 2)
       assertNotBlank(app.windows.firstMatch, name: "Вкладка «\(tab)»")
       attachScreenshot("tab-\(tab)-\(appearance == .dark ? "dark" : "light")", of: app)

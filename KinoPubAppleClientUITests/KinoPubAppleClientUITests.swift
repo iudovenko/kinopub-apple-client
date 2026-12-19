@@ -20,8 +20,10 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(element("main.feed", in: app).waitForExistence(timeout: uiTimeout), "Главная не открылась")
     XCTAssertFalse(app.buttons["main.tonight"].exists, "Кубик на Главной остался")
 
-    for (tab, title) in [("Обзор", "Обзор"), ("Поиск", "Поиск"), ("Профиль", "Профиль"), ("Закладки", "Библиотека"),
-                         ("Загрузки", "Библиотека")] {
+    // «Поиск» last: on an iPad the search tab opens its field with the keyboard, and the tab bar is out of reach
+    // until it is dismissed.
+    for (tab, title) in [("Обзор", "Обзор"), ("Профиль", "Профиль"), ("Закладки", "Библиотека"),
+                         ("Загрузки", "Библиотека"), ("Поиск", "Поиск")] {
       openTab(tab, in: app)
       try skipIfSignedOut(app) // signed out, the account tabs show the sign-in screen instead
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(tab): нет заголовка «\(title)»")
@@ -716,16 +718,20 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
     XCTAssertTrue(picker.waitForExistence(timeout: 10) || scrollMainUntil(picker, in: app),
                   "Рекомендации не показались из сохранённого снимка при втором запуске")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "main.reco.source.snapshot").firstMatch.exists,
+                  "Рекомендации второго запуска не из сохранённого снимка")
 
     // The flag clears the snapshot: the shelf is then not there at once (it has to be computed again).
     app.terminate()
     app = launchApp(["-clearRecoCache", "YES"])
     openTab("Главная", in: app)
-    picker = app.descendants(matching: .any).matching(identifier: "main.reco.kind").firstMatch
-    // Right when Home appears: from a snapshot the shelf would already be there; computed again it is not yet
-    // (on a fast server it may arrive within seconds, so no waiting here).
-    _ = element("main.feed", in: app).waitForExistence(timeout: uiTimeout)
-    XCTAssertFalse(picker.exists, "-clearRecoCache не очистил снимок")
+    // The shelf may be computed again within seconds (the history is cached), so the check is where the first
+    // shelves came from, not whether they are there yet (DEBUG marker main.reco.source.*).
+    let computed = app.descendants(matching: .any).matching(identifier: "main.reco.source.computed").firstMatch
+    let fromSnapshot = app.descendants(matching: .any).matching(identifier: "main.reco.source.snapshot").firstMatch
+    XCTAssertTrue(computed.waitForExistence(timeout: 150) || scrollMainUntil(computed, in: app),
+                  "Рекомендации не посчитались после очистки снимка")
+    XCTAssertFalse(fromSnapshot.exists, "-clearRecoCache не очистил снимок")
   }
 
   /// «Продолжить» is saved on disk: the next launch shows the cards in the first seconds, long before the slow
