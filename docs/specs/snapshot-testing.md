@@ -54,8 +54,7 @@ records and checks in that order.
 - A `NavigationLink` must be inside a `NavigationStack` in a snapshot, or it is drawn disabled (dimmed).
 - Not covered by components (private parts of screens, phase 2 shows them): Continue / New episodes cards,
   `MediaItemHeaderView`, collection cards, the bookmark folders sheet, the filter bar.
-- Layer B Home on the iPad and iPhone uses fixture images; the Mac Home reference is still to be re-recorded with
-  them (the Mac was locked).
+- Layer B Home uses fixture images on the iPad, iPhone and Mac (each with clean reruns).
 
 ## Two layers
 
