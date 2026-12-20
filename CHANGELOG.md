@@ -9,6 +9,8 @@
   and a short look from the beginning does not overwrite it (nothing is stored before a minute has played).
 - **Search tab.** Opening it no longer raises the keyboard. On iPad (and a foldable iPhone's side rail) the field
   sits under the tab bar, as in the TV app, and the tabs stay reachable while typing.
+- **iPad tab bar in portrait.** «Профиль» is an icon at the end of the bar, next to search, so every tab shows
+  (on an 11-inch iPad it used to hide behind «›»).
 
 ## 1.1 — 2026-12-20
 
