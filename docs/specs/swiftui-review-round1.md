@@ -119,8 +119,20 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
   TitleActionsTests +2 with a spy navigator). Home with fixtures: 0 changed pixels below the tab bar against the
   shot taken before. Left for later: `continueOpen`, `openShowFromPlayer`, `closePlayer` (closures, the 3 remaining
   warnings).
-- UI suites, screenshot diffs and perf runs wait for an unlocked Mac screen (XCUITest hangs at «Getting device
-  orientation» on every simulator while it is locked).
+- **Checks after the round (20.12.2026, evening):**
+  - Perf: `docs/perf/round1/README.md` — before (`d200d78`) vs after on the iPad simulator, 3 runs each: Downloads
+    idle with a moving download −47 % CPU instructions, −25 % cycles (G); launch, first shelves, Home scroll, title
+    open unchanged.
+  - UI suites with the 50-min fixture video: iPad DesignFixtureTests all pass (C's and G's new tests included);
+    iPhone 17 Pro PhoneLayoutTests + DesignFixtureTests 50 pass, the 2 left fixed and passing alone; TV 32 pass;
+    Mac KinoPubMacUITests 6/6, the «Продолжить с X» player-window test included. Snapshots: iPad 9/9 ×3,
+    iPhone / Duo / TV / Mac all pass.
+  - The failures found were in the tests, and the ones checked on `d200d78` failed there too: index-based Back taps
+    (the iPad's first bar button is the sidebar toggle), the iPhone suite run with the device on its side, a stale
+    label read after `Thread.sleep`, the TV resume test without its video, Mac smoke tests restoring a state with no
+    window, a stored «Вам может понравиться» filter in the iPad reference. No app code changed for them.
+  - Not done: screenshot diffs of every screen against the state before H (the references were recorded after the
+    round; B alone was compared, 0 pixels). The iPhone simulator's session has expired (live tests skip there).
 
 ## Order
 
