@@ -72,6 +72,7 @@ struct AppContext: AppContextProtocol {
     let apiClient = makeApiClient(with: configuration.baseURL, accessTokenService: accessTokenService)
     
     #if DEBUG
+    FixtureImages.installIfRequested()
     APIProbe.runIfRequested(apiClient)
     if UserDefaults.standard.bool(forKey: "clearRecoCache") { RecommendationsStore.wipeDiskCache() }
     if UserDefaults.standard.bool(forKey: "clearSnapshots") { SnapshotCache<[String]>.clearAll() }

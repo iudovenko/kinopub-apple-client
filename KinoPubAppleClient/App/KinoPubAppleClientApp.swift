@@ -47,7 +47,10 @@ struct KinoPubAppleClientApp: App {
   
   var body: some Scene {
     WindowGroup {
-      RootView()
+      Group {
+        // Snapshot tests of components draw in this window: nothing of the app under them (DEBUG only).
+        if SnapshotHost.isOn { Color.black.ignoresSafeArea() } else { RootView() }
+      }
         .environment(\.appContext, AppContext.shared)
         .environment(authState)
         .environment(errorHandler)

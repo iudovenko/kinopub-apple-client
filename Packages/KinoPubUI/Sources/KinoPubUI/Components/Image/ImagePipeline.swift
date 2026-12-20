@@ -16,7 +16,11 @@ import UIKit
 
 public final class ImagePipeline: @unchecked Sendable {
 
-  public static let shared = ImagePipeline()
+  /// Folder name of `shared`'s caches. A DEBUG launch with generated fixture images points it elsewhere before the
+  /// first image is asked for, so real posters cached on the device are neither shown nor touched.
+  nonisolated(unsafe) public static var sharedDirectoryName = "KinoPubImages"
+
+  public static let shared = ImagePipeline(directoryName: sharedDirectoryName)
 
   /// Decoded images, evicted by the system under memory pressure.
   private let memory = NSCache<NSString, ImageBox>()

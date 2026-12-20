@@ -32,6 +32,10 @@
          <CommandLineArgument argument = "-AppleLanguages (ru)" isEnabled = "YES"></CommandLineArgument>
          <CommandLineArgument argument = "-AppleLocale ru_RU" isEnabled = "YES"></CommandLineArgument>
          <CommandLineArgument argument = "-readOnlyAccount YES" isEnabled = "YES"></CommandLineArgument>
+         <CommandLineArgument argument = "-snapshotHost YES" isEnabled = "YES"></CommandLineArgument>
+         <CommandLineArgument argument = "-seedFixtures YES" isEnabled = "YES"></CommandLineArgument>
+         <CommandLineArgument argument = "-simulateHTTPStatus 500" isEnabled = "YES"></CommandLineArgument>
+         <CommandLineArgument argument = "-fixtureImages YES" isEnabled = "YES"></CommandLineArgument>
       </CommandLineArguments>
       <Testables>
          <TestableReference

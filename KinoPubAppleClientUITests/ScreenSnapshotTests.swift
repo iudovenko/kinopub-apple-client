@@ -11,7 +11,7 @@ import XCTest
 @MainActor
 final class ScreenSnapshotTests: KinoPubUITestCase {
 
-  private var seeded: [String] { ["-seedFixtures", "YES", "-simulateHTTPStatus", "500"] }
+  private var seeded: [String] { ["-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-fixtureImages", "YES"] }
 
   override func setUp() async throws {
     try await super.setUp()
