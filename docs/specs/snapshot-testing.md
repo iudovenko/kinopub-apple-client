@@ -42,6 +42,21 @@ records and checks in that order.
 - Scheme `KinoPubSnapshots` runs layer A with `-AppleLanguages (ru) -AppleLocale ru_RU -readOnlyAccount YES`.
   Not built yet: `-snapshotHost`, fixture images, per-platform component sizes (a TV chip row needs more width).
 
+## Phase 1 results (20.12.2026)
+
+- `-fixtureImages YES` (`KinoPubAppleClient/Context/FixtureImages.swift`): poster / still URLs answered with images
+  generated from an FNV hash of the URL through a `URLProtocol`; `ImagePipeline.sharedDirectoryName` moves the cache
+  to its own folder, emptied on each such launch. `-snapshotHost YES`: the window stays black.
+- 14 component tests in 5 suites (`FilterChip`, `Poster`, `State`, `AppComponent` — shelf header, poster shelf,
+  search rows, episode cards): recorded on the iPad, iPhone 17 Pro and Apple TV, four clean runs on each.
+  `snapshotEnvironment(chrome:watchStatus:)` is the one place for environment values; posters are prefetched into
+  the pipeline's memory.
+- A `NavigationLink` must be inside a `NavigationStack` in a snapshot, or it is drawn disabled (dimmed).
+- Not covered by components (private parts of screens, phase 2 shows them): Continue / New episodes cards,
+  `MediaItemHeaderView`, collection cards, the bookmark folders sheet, the filter bar.
+- Layer B Home on the iPad and iPhone uses fixture images; the Mac Home reference is still to be re-recorded with
+  them (the Mac was locked).
+
 ## Two layers
 
 **A — new hosted unit target `KinoPubSnapshotTests`** (iOS + tvOS, host KinoPub.app): KinoPubUI components and
