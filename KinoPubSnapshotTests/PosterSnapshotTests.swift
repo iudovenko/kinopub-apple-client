@@ -53,7 +53,7 @@ final class PosterSnapshotTests: XCTestCase {
         ContentItemView(mediaItem: item, showsStatus: true).frame(width: self.posterWidth)
       }
     }
-    assertComponent(view.snapshotEnvironment(watchStatus: { statuses[$0] }), size: rowSize, named: "statuses")
+    assertComponent(view.snapshotEnvironment(watchStatus: statuses), size: rowSize, named: "statuses")
   }
 
   func testOriginalTitles() async {

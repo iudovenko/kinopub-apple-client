@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import KinoPubUI
 import Observation
 import KinoPubBackend
 import KinoPubKit
@@ -71,3 +72,5 @@ final class WatchStatusStore {
     index = [:]
   }
 }
+
+extension WatchStatusStore: WatchStatusSource {}

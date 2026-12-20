@@ -53,7 +53,7 @@ private struct AppChrome: ViewModifier {
       // Poster marks (✓, progress, "5 of 10", ↓) for every grid and shelf, from data already on the device.
       .environment(\.titleNavigation, navigationState.titleNavigation)
       .standardPosterContextActions(contentService: appContext.contentService)
-      .environment(\.watchStatus, showWatchStatus ? { WatchStatusStore.shared.status(for: $0) } : { _ in nil })
+      .environment(\.watchStatus, showWatchStatus ? WatchStatusMarks(WatchStatusStore.shared) : .none)
       .task {
         WatchStatusStore.shared.downloadsDatabase = appContext.downloadedFilesDatabase
         WatchStatusStore.shared.reload()

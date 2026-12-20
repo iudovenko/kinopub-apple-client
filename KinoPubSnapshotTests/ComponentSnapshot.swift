@@ -54,13 +54,13 @@ extension View {
   /// Every environment value a component reads, in one place (round 1 step B changes only this helper): the
   /// device's chrome and size class, dark, Russian, Dynamic Type `.large`, and the poster marks.
   func snapshotEnvironment(chrome: PlatformChrome = ComponentSnapshot.chrome,
-                           watchStatus: @escaping (Int) -> WatchStatus? = { _ in nil }) -> some View {
+                           watchStatus: [Int: WatchStatus] = [:]) -> some View {
     environment(\.platformChrome, chrome)
       .environment(\.horizontalSizeClass, chrome == .phone ? .compact : .regular)
       .environment(\.colorScheme, .dark)
       .environment(\.locale, Locale(identifier: "ru_RU"))
       .environment(\.dynamicTypeSize, .large)
-      .environment(\.watchStatus, watchStatus)
+      .environment(\.watchStatus, watchStatus.isEmpty ? .none : WatchStatusMarks(SnapshotWatchStatus(watchStatus)))
   }
 }
 
@@ -86,4 +86,12 @@ extension XCTestCase {
       XCTFail(message, file: file, line: line)
     }
   }
+}
+
+/// Fixed poster marks for a snapshot.
+@MainActor
+final class SnapshotWatchStatus: WatchStatusSource {
+  private let statuses: [Int: WatchStatus]
+  init(_ statuses: [Int: WatchStatus]) { self.statuses = statuses }
+  func status(for id: Int) -> WatchStatus? { statuses[id] }
 }

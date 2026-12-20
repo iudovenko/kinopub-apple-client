@@ -22,29 +22,34 @@ extension View {
   /// Installs the standard poster menu (Открыть страницу, В закладки…, Поделиться) for the posters below this view.
   /// Installed once at the root; a screen installs it again only to react to bookmark changes.
   /// "Add to Bookmarks…" opens a folder picker that only needs the item id, not the full title page.
-  /// - Parameters:
-  ///   - additional: Extra entries a screen wants to add (e.g. "Mark as watched").
-  ///   - onBookmarksChanged: Called when the folder picker closes after a change (e.g. to refetch a folder).
+  /// - Parameter onBookmarksChanged: Called when the folder picker closes after a change (e.g. to refetch a folder).
   func standardPosterContextActions(contentService: VideoContentService,
-                                    additional: ((MediaItem) -> [PosterContextAction])? = nil,
                                     onBookmarksChanged: (() -> Void)? = nil) -> some View {
-    modifier(StandardPosterContextActions(contentService: contentService, additional: additional,
-                                          onBookmarksChanged: onBookmarksChanged))
+    modifier(StandardPosterContextActions(contentService: contentService, onBookmarksChanged: onBookmarksChanged))
   }
+}
+
+/// «В закладки…» of the posters below: remembers the title the folder sheet is for. One per install (`@State`), so
+/// the environment value stays equal across re-renders.
+@MainActor
+@Observable
+private final class PosterBookmarkPicker: PosterBookmarking {
+  var target: MediaItem?
+  func addToBookmarks(_ item: MediaItem) { target = item }
 }
 
 private struct StandardPosterContextActions: ViewModifier {
   let contentService: VideoContentService
-  let additional: ((MediaItem) -> [PosterContextAction])?
   let onBookmarksChanged: (() -> Void)?
 
-  @State private var bookmarkTarget: MediaItem?
+  @State private var picker = PosterBookmarkPicker()
   @State private var didToggle = false
 
   func body(content: Content) -> some View {
+    @Bindable var picker = picker
     content
-      .posterContextActions(addToBookmarks: { bookmarkTarget = $0 }, additional: additional)
-      .sheet(item: $bookmarkTarget, onDismiss: {
+      .posterContextActions(bookmarking: picker)
+      .sheet(item: $picker.target, onDismiss: {
         if didToggle { onBookmarksChanged?() }
         didToggle = false
       }) { item in

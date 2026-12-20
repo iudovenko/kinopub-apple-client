@@ -11,37 +11,20 @@
 import SwiftUI
 import KinoPubBackend
 
-/// An extra menu entry a screen can add (e.g. "Mark as watched").
-public struct PosterContextAction: Identifiable {
-  public let id: String
-  public let title: LocalizedStringKey
-  public let systemImage: String
-  public let role: ButtonRole?
-  public let handler: () -> Void
-
-  public init(id: String, title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil,
-              handler: @escaping () -> Void) {
-    self.id = id
-    self.title = title
-    self.systemImage = systemImage
-    self.role = role
-    self.handler = handler
-  }
-
-  var titleAction: TitleAction {
-    .custom(id, title, systemImage, role: role, handler)
-  }
+/// What «В закладки…» calls (the app's folder picker).
+@MainActor
+public protocol PosterBookmarking: AnyObject {
+  func addToBookmarks(_ item: MediaItem)
 }
 
-/// Callbacks of the poster menu. A `nil` callback hides its entry.
-public struct PosterContextActions {
-  public var addToBookmarks: ((MediaItem) -> Void)?
-  public var additional: ((MediaItem) -> [PosterContextAction])?
+/// What the poster menu needs from the screen. No handler hides «В закладки…». Equal when it is the same handler.
+public struct PosterContextActions: Equatable {
+  private let bookmarking: PosterBookmarking?
+  private let bookmarkingID: ObjectIdentifier?
 
-  public init(addToBookmarks: ((MediaItem) -> Void)? = nil,
-              additional: ((MediaItem) -> [PosterContextAction])? = nil) {
-    self.addToBookmarks = addToBookmarks
-    self.additional = additional
+  public init(bookmarking: PosterBookmarking? = nil) {
+    self.bookmarking = bookmarking
+    self.bookmarkingID = bookmarking.map(ObjectIdentifier.init)
   }
 
   /// Public web page of a title, used for sharing.
@@ -50,11 +33,16 @@ public struct PosterContextActions {
   }
 
   /// The whole menu of a poster.
+  @MainActor
   public func menu(for item: MediaItem) -> TitleMenu {
     TitleMenu(subject: TitleSubject(item), idPrefix: "poster",
-              addToBookmarks: addToBookmarks.map { add in { add(item) } },
+              addToBookmarks: bookmarking.map { handler in { handler.addToBookmarks(item) } },
               shareURL: Self.shareURL(forItemID: item.id),
-              extras: (additional?(item) ?? []).map(\.titleAction))
+              extras: [])
+  }
+
+  public static func == (lhs: PosterContextActions, rhs: PosterContextActions) -> Bool {
+    lhs.bookmarkingID == rhs.bookmarkingID
   }
 }
 
@@ -63,10 +51,9 @@ public extension EnvironmentValues {
 }
 
 public extension View {
-  /// Installs the poster menu callbacks for every poster card below this view.
-  func posterContextActions(addToBookmarks: ((MediaItem) -> Void)? = nil,
-                            additional: ((MediaItem) -> [PosterContextAction])? = nil) -> some View {
-    environment(\.posterContextActions, PosterContextActions(addToBookmarks: addToBookmarks, additional: additional))
+  /// Installs the poster menu for every poster card below this view.
+  func posterContextActions(bookmarking: PosterBookmarking?) -> some View {
+    environment(\.posterContextActions, PosterContextActions(bookmarking: bookmarking))
   }
 
   /// Attaches the poster menu for `item` (disabled for skeleton placeholders).

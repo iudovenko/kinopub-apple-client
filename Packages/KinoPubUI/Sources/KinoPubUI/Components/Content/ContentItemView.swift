@@ -44,7 +44,7 @@ public struct ContentItemView: View {
   }
 
   private var isSkeleton: Bool { mediaItem.skeleton ?? false }
-  private var status: WatchStatus? { isSkeleton ? nil : watchStatus(mediaItem.id) }
+  private var status: WatchStatus? { isSkeleton ? nil : watchStatus.status(for: mediaItem.id) }
   /// Kinopoisk and IMDb on the poster (variant A of the ratings mockup); none on a skeleton.
   private var ratings: TitleRatings? { isSkeleton ? nil : TitleRatings(mediaItem) }
 

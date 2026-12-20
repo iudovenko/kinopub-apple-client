@@ -110,6 +110,15 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
 - **E** dropped: `-LogForEachSlowPath YES` printed nothing (console and unified log) on Home, Bookmarks and
   Downloads with fixtures on the iPad simulator; the rows already make one view each (`if/else`, `switch`), so the
   change would only risk a visual difference.
+- **G** done (20bd06f): the grouped library is stored; on the iPad simulator with `-fixtureDownloadProgress YES`
+  `downloads.regroup` fired 0 times in 15 s of ticks (2 at launch) while the row and the storage line moved.
+  UI test written, not run.
+- **B** done: `WatchStatusMarks` (source + `hidingWatched`), `TitleNavigation` (weak `TitleNavigator`),
+  `PosterContextActions` (`PosterBookmarking`; the unused `additional` / `PosterContextAction` removed) — Equatable
+  by object identity. KinoPubUITests 84 pass (new: WatchStatusMarksTests 3, PosterContextActionsTests 3,
+  TitleActionsTests +2 with a spy navigator). Home with fixtures: 0 changed pixels below the tab bar against the
+  shot taken before. Left for later: `continueOpen`, `openShowFromPlayer`, `closePlayer` (closures, the 3 remaining
+  warnings).
 - UI suites, screenshot diffs and perf runs wait for an unlocked Mac screen (XCUITest hangs at «Getting device
   orientation» on every simulator while it is locked).
 

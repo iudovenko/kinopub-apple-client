@@ -10,9 +10,58 @@
 import SwiftUI
 import KinoPubBackend
 
+/// Where the marks come from (the app's store). Read inside a view's body, so an `@Observable` source keeps the
+/// marks live.
+@MainActor
+public protocol WatchStatusSource: AnyObject {
+  func status(for id: Int) -> WatchStatus?
+}
+
+/// The poster marks of a subtree: a source plus how to show it. Equal when the source object and the flags are the
+/// same, so a root re-render does not redraw every poster (an environment closure never compares equal).
+public struct WatchStatusMarks: Equatable {
+  private let source: WatchStatusSource?
+  private let sourceID: ObjectIdentifier?
+  private var hidesWatched = false
+
+  public init(_ source: WatchStatusSource) {
+    self.source = source
+    self.sourceID = ObjectIdentifier(source)
+  }
+
+  private init() {
+    source = nil
+    sourceID = nil
+  }
+
+  /// No marks (the default, and «Метки на постерах» off).
+  public static let none = WatchStatusMarks()
+
+  /// The same marks without ✓ (the «Новые серии» shelf: every card there has something new).
+  public func hidingWatched() -> WatchStatusMarks {
+    var copy = self
+    copy.hidesWatched = true
+    return copy
+  }
+
+  @MainActor
+  public func status(for id: Int) -> WatchStatus? {
+    guard var status = source?.status(for: id) else { return nil }
+    if hidesWatched {
+      status.watched = false
+      if status.isEmpty { return nil }
+    }
+    return status
+  }
+
+  public static func == (lhs: WatchStatusMarks, rhs: WatchStatusMarks) -> Bool {
+    lhs.sourceID == rhs.sourceID && lhs.hidesWatched == rhs.hidesWatched
+  }
+}
+
 public extension EnvironmentValues {
-  /// id → what is known about it on this device; nil (the default) draws no marks.
-  @Entry var watchStatus: (Int) -> WatchStatus? = { _ in nil }
+  /// What is known on this device about the titles below; `.none` (the default) draws no marks.
+  @Entry var watchStatus: WatchStatusMarks = .none
 }
 
 public struct CardStatusOverlay: View {

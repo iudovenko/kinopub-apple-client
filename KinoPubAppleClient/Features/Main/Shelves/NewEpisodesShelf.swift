@@ -392,12 +392,7 @@ extension View {
 private struct NewEpisodesMarks: ViewModifier {
   @Environment(\.watchStatus) private var watchStatus
   func body(content: Content) -> some View {
-    let parent = watchStatus
-    content.environment(\.watchStatus, { id in
-      guard var status = parent(id) else { return nil }
-      status.watched = false
-      return status.isEmpty ? nil : status
-    })
+    content.environment(\.watchStatus, watchStatus.hidingWatched())
   }
 }
 
