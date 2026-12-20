@@ -98,6 +98,21 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
 | B | `watchStatus`, `titleNavigation`, `posterContextActions` in the environment become Equatable values (no closures) | KinoPubUI tests: equality (same source equal, different not), `hidingWatched`, menus with and without a handler; `TitleActionsTests` with a spy navigator. UI: poster marks shown and spoken, «Новые серии» without ✓, long-press menus on Home / Bookmarks / Downloads / a pushed screen, «В закладки» opens the folder sheet. By hand: «Метки на постерах» off → marks gone, on → back. Perf: xctrace run above. |
 | G | Downloads: the grouped library is stored, not rebuilt on every progress tick | DEBUG fixture `-fixtureDownloadProgress YES`: an active fixture download that moves 1% every 0.3 s with no network. UI test: its progress text changes, «Приостановить все» stays right, the storage line updates. Perf: xctrace on the Downloads screen during the fake download. One real download on the iPhone at the end, with your OK. |
 
+## Results (2026-12-20)
+
+- **H** done (bd2f0c9): dead code out, all platforms build. Screenshot diff still to run.
+- **A** done (2900db8): API check (read-only probe) — genres 0/115 and countries 0/102 have «ё», collections 32/500
+  do («режиссёр», «Чёрные», «Бёртон»): the fold is needed. `TextMatch` + 6 tests. UI test still to run.
+- **C** done (746a3b7): `motionTransition`, `@ReducesMotion`, `-forceReduceMotion YES`; UI test written, not run.
+- **I** done (854974c); xcstrings unchanged after a build. `.never` for scroll indicators (1:1 with
+  `showsIndicators: false`, also on a Mac with «always show scroll bars»).
+- **D** done (591da0a): no new warnings.
+- **E** dropped: `-LogForEachSlowPath YES` printed nothing (console and unified log) on Home, Bookmarks and
+  Downloads with fixtures on the iPad simulator; the rows already make one view each (`if/else`, `switch`), so the
+  change would only risk a visual difference.
+- UI suites, screenshot diffs and perf runs wait for an unlocked Mac screen (XCUITest hangs at «Getting device
+  orientation» on every simulator while it is locked).
+
 ## Order
 
 Snapshots (step 0) → performance baseline (step 0.5) → H → A (after the API check) → C → I → D → E → B → G. One commit per step, each pushed to `develop`
