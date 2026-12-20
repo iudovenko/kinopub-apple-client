@@ -27,19 +27,41 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
   }
 
-  /// Slow drags with a hold (no momentum) until `anchor`'s top is within a point of `fraction` of the window height.
+  /// Slow drags with a hold (no momentum) until `anchor`'s top is within half a point of `fraction` of the window height.
   private func align(_ anchor: XCUIElement, atFraction fraction: CGFloat, in app: XCUIApplication) {
     XCTAssertTrue(anchor.waitForExistence(timeout: 5), "Нет якоря для прокрутки")
-    let height = app.windows.firstMatch.frame.height
-    for _ in 0..<5 {
-      let delta = anchor.frame.minY - height * fraction
-      guard abs(delta) > 1 else { return }
-      // Start from a 60 pt pre-drag in the other direction so even a small correction passes the touch slop.
-      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-      let to = from.withOffset(CGVector(dx: 0, dy: -delta))
-      from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5)
+    let target = app.windows.firstMatch.frame.height * fraction
+    let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    /// Drags by `dy` and returns how far the content really moved.
+    func drag(_ dy: CGFloat) -> CGFloat {
+      let before = anchor.frame.minY
+      from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: .slow,
+                 thenHoldForDuration: 0.5)
+      return anchor.frame.minY - before
     }
+    // A drag in the same direction as the one before moves exactly `slop` (10 pt) less than asked; a drag that
+    // turns back moves a few points more, and not the same each time. So the last steps always go the same way
+    // (content up): first get the anchor well below the target, then come up to it.
+    var slop: CGFloat = 10
+    var lastWentUp = false
+    for _ in 0..<10 {
+      let delta = anchor.frame.minY - target
+      if abs(delta) <= 0.5 { return }
+      if lastWentUp, delta >= 15 {
+        let request = -(delta + slop)
+        let moved = drag(request)
+        if abs(moved) > 1 { slop = max(0, abs(request) - abs(moved)) }
+      } else if delta >= 60 {
+        _ = drag(-(delta - 40))
+        lastWentUp = true
+      } else {
+        _ = drag(120 - delta)
+        lastWentUp = false
+      }
+    }
+    XCTFail("Прокрутка не выровнялась: якорь на \(anchor.frame.minY), нужно \(target)")
   }
+
 
   private func waitFor(_ text: String, in app: XCUIApplication, _ what: String) {
     XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 15), what)
