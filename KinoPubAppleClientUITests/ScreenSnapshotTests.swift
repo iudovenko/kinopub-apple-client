@@ -12,7 +12,7 @@ import XCTest
 final class ScreenSnapshotTests: KinoPubUITestCase {
 
   private var seeded: [String] {
-    ["-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-fixtureImages", "YES", "-fixtureFixedDates", "YES"]
+    ["-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-mainRecoKind", "all", "-fixtureImages", "YES", "-fixtureFixedDates", "YES"]
   }
 
   override func setUp() async throws {
@@ -46,7 +46,8 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
     var lastWentUp = false
     for _ in 0..<10 {
       let delta = anchor.frame.minY - target
-      if abs(delta) <= 0.5 { return }
+      // Under a pixel even at 2x: 0.5 pt left a one-pixel shift of the whole screen now and then.
+      if abs(delta) < 0.25 { return }
       if lastWentUp, delta >= 15 {
         let request = -(delta + slop)
         let moved = drag(request)

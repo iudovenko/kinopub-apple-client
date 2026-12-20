@@ -18,7 +18,7 @@ final class MacScreenSnapshotTests: XCTestCase {
   private func launch(_ extra: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
-                           "-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-fixtureImages", "YES",
+                           "-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-mainRecoKind", "all", "-fixtureImages", "YES",
                            "-fixtureFixedDates", "YES", "-ApplePersistenceIgnoreState", "YES"] + extra
     app.launch()
     return app
