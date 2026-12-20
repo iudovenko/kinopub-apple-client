@@ -30,6 +30,10 @@ platform.
 |---|---|---|
 | ![Home on iPhone](docs/screenshots/iphone-home.jpg) | ![Title page on iPhone](docs/screenshots/iphone-title.jpg) | ![Home on Apple TV](docs/screenshots/tv-home.jpg) ![Title page on Apple TV](docs/screenshots/tv-title.jpg) |
 
+| Mac | |
+|---|---|
+| ![Home on the Mac](docs/screenshots/mac-home.jpg) | ![Title page on the Mac](docs/screenshots/mac-title.jpg) |
+
 ## Features
 
 The app's interface is in Russian and English.
