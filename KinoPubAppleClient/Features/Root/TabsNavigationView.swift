@@ -154,6 +154,10 @@ struct TabsNavigationView: View {
         Image(systemName: "person.crop.circle")
       }
     }
+    // An icon at the trailing end of the iPad tab bar (as the Apple TV app's account): with the sidebar toggle the
+    // bar of an 11" iPad in portrait has room for three named tabs only and hid «Профиль» behind «›». The sidebar,
+    // the phone's tab bar, the foldable's rail and the TV keep it as before; VoiceOver still reads «Профиль».
+    .tabPlacement(.pinned)
   }
 
   @TabContentBuilder<NavigationTabs>
