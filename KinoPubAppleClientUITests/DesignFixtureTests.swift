@@ -936,7 +936,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertFalse(element("downloads.chooseEpisode", in: app).exists, "У фильма есть «Выбрать серию»")
     open.tap()
     XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: networkTimeout) ||
-                  app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 2),
+                  app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 2),
                   "«Открыть страницу» из «Скачанного» не открыл страницу")
   }
 
@@ -1035,7 +1035,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let page = element("title.randomEpisode", in: app)
     XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница сериала не открылась из «⋯»")
 
-    app.navigationBars.buttons.firstMatch.tap()
+    // By identifier: on the iPad the first bar button is the sidebar toggle.
+    app.navigationBars.buttons["BackButton"].firstMatch.tap()
     XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Не вернулись на Главную")
     card.press(forDuration: 1.2)
     XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню долгого нажатия нет «Открыть страницу»")
@@ -1118,9 +1119,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет активной загрузки")
     XCTAssertTrue(storage.waitForExistence(timeout: uiTimeout), "Нет строки хранилища")
     let (rowBefore, storageBefore) = (row.label, storage.label)
-    Thread.sleep(forTimeInterval: 3)
-    XCTAssertNotEqual(row.label, rowBefore, "Прогресс загрузки не меняется")
-    XCTAssertNotEqual(storage.label, storageBefore, "Строка хранилища не обновляется")
+    XCTAssertTrue(waitUntil(timeout: 10) { row.label != rowBefore }, "Прогресс загрузки не меняется: \(rowBefore)")
+    XCTAssertTrue(waitUntil(timeout: 10) { storage.label != storageBefore }, "Строка хранилища не обновляется: \(storageBefore)")
     XCTAssertTrue(element("downloads.single", in: app).exists || element("downloads.show", in: app).exists,
                   "Пропала библиотека скачанного")
   }

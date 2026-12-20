@@ -44,11 +44,13 @@ final class PerfTraceScenarios: KinoPubUITestCase {
     let app = launch()
     let shelf = element("main.shelf.hot", app)
     XCTAssertTrue(shelf.waitForExistence(timeout: 20), "Нет полки")
+    // The first button is the shelf's «Все» header; the first bar button on the iPad is the sidebar toggle.
+    let poster = shelf.buttons.matching(NSPredicate(format: "identifier != %@", "main.shelf.hot.all")).element(boundBy: 0)
     traced {
       for _ in 0..<10 {
-        shelf.buttons.element(boundBy: 0).tap()
+        poster.tap()
         _ = element("mediaItem.primary", app).waitForExistence(timeout: 10)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
         _ = shelf.waitForExistence(timeout: 10)
       }
     }
