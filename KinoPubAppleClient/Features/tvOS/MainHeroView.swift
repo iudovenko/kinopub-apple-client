@@ -18,6 +18,7 @@ struct MainHeroView: View {
   @Environment(\.appContext) private var appContext
   @Environment(NavigationState.self) private var navigationState
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   @FocusState private var focus: HeroButton?
   @State private var isOpening = false
   @State private var didTakeFocus = false
@@ -49,9 +50,9 @@ struct MainHeroView: View {
           art(subject)
           text(subject)
             .padding(.leading, screenInset)
-            .padding(.bottom, 40)
+            .padding(.bottom, 32)
         }
-        .frame(height: 760, alignment: .bottom)
+        .frame(height: metrics.homeHeroHeight, alignment: .bottom)
         .frame(maxWidth: .infinity)
         .defaultFocus($focus, .primary)
         .task {
@@ -95,7 +96,7 @@ struct MainHeroView: View {
       if case .success(let image) = phase { image.resizable().scaledToFill() } else { Color.KinoPub.skeleton }
     }
     // Taller than the hero: the art runs up under the tab bar to the screen's top edge (board 1).
-    .frame(height: 760 + Self.riseUnderTabs)
+    .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
     .frame(maxWidth: .infinity)
     .clipped()
     .overlay {
@@ -104,7 +105,7 @@ struct MainHeroView: View {
                      startPoint: .leading, endPoint: .trailing)
     }
     .overlay {
-      LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: Color.KinoPub.background, location: 1)],
+      LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color.KinoPub.background, location: 1)],
                      startPoint: .top, endPoint: .bottom)
     }
     .accessibilityHidden(true)
@@ -112,14 +113,14 @@ struct MainHeroView: View {
   }
 
   private func text(_ subject: Subject) -> some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 12) {
       Text(eyebrow(subject))
         .font(.callout.weight(.semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
       Text(verbatim: title(subject))
-        .font(.system(size: 92, weight: .heavy))
+        .font(.system(size: metrics.homeHeroTitleSize, weight: .heavy))
         .foregroundStyle(.white)
-        .lineLimit(2)
+        .lineLimit(1)
         .minimumScaleFactor(0.6)
       HStack(spacing: 20) {
         if let caption = caption(subject) {
@@ -154,6 +155,7 @@ struct MainHeroView: View {
         .buttonStyle(.borderedProminent)
         .tint(.white)
         .focused($focus, equals: .primary)
+        .accessibilityLabel(Text(verbatim: primarySpoken(item)))
         .accessibilityIdentifier("main.hero.continue")
         Button {
           navigationState.mainRoutes.append(.detailsById(item.id))
@@ -214,7 +216,13 @@ struct MainHeroView: View {
 
   private func primaryTitle(_ item: ContinueItem) -> String {
     guard let label = item.episodeLabel else { return String(localized: "Hero_Continue") }
-    return "\(String(localized: "Hero_Continue")) \(label)"
+    return String(localized: "MediaItem_Resume \(label)")
+  }
+
+  /// VoiceOver: the episode spelled out («Продолжить: сезон 2, серия 4»).
+  private func primarySpoken(_ item: ContinueItem) -> String {
+    guard let episode = item.episode else { return String(localized: "Hero_Continue") }
+    return String(localized: "MediaItem_ResumeLong \(EpisodeLabel.inline(season: episode.season, episode: episode.episode))")
   }
 
   private func play(_ item: ContinueItem) {

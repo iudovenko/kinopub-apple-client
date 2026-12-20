@@ -118,18 +118,21 @@ struct MediaItemTVHeader: View {
           Label("MediaItem_PlayFromStart", systemImage: "arrow.counterclockwise")
             .labelStyle(.iconOnly)
             .font(.system(size: 29, weight: .semibold))
+            // The focused platter is white: a white icon would vanish on it.
+            .foregroundStyle(focus == .fromStart ? Color.black : Color.white)
         }
         .buttonBorderShape(.circle)
         .focused($focus, equals: .fromStart)
         .accessibilityIdentifier("title.playFromStart")
       }
-      MediaItemBookmarkMenu(model: model, compact: true, style: Self.style)
+      MediaItemBookmarkMenu(model: model, compact: true, style: Self.style, isFocused: focus == .bookmarks)
         .focused($focus, equals: .bookmarks)
       if item.trailer?.url?.isEmpty == false {
         PlayerLink(item: item, watchMode: .trailer) {
           Label("Trailer", systemImage: "play.rectangle")
             .labelStyle(.iconOnly)
             .font(.system(size: 29, weight: .semibold))
+            .foregroundStyle(focus == .trailer ? Color.black : Color.white)
         }
         .buttonBorderShape(.circle)
         .focused($focus, equals: .trailer)

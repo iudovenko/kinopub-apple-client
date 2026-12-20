@@ -433,6 +433,9 @@ struct ContinueWatchingView: View {
           }
           .scrollIndicators(.never)
           .scrollTargetBehavior(.viewAligned)
+          // As every shelf: a horizontal scroll view runs into the side safe area (the Duo's outer screen has the tab
+          // rail and the status ring there); clipped at the bounds, with room above and below for focus and shadows.
+          .shelfScrollClip()
   }
 
   private var cornerRadius: CGFloat { 18 }

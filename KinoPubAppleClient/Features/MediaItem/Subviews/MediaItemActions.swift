@@ -117,6 +117,8 @@ struct MediaItemBookmarkMenu: View {
   /// Round, icon only.
   var compact: Bool
   var style: MediaItemActionStyle
+  /// A TV header passes its focus: the focused platter is white, so the icon turns black (the white tint hid it).
+  var isFocused: Bool = false
   @Environment(NetworkMonitor.self) private var network: NetworkMonitor
   /// Bumped on every folder tap (not on load / rollback) to drive the haptic.
   @State private var bookmarkTapCount: Int = 0
@@ -163,6 +165,7 @@ struct MediaItemBookmarkMenu: View {
       }
       .font(.subheadline.weight(.semibold))
       .frame(minHeight: style.iconSide)
+      .foregroundStyle(isFocused ? Color.black : Color.KinoPub.text)
     }
     .menuStyle(.button)
     .buttonStyle(.glass)

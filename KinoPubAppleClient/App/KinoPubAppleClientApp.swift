@@ -90,6 +90,7 @@ struct KinoPubAppleClientApp: App {
 #if os(macOS)
     WindowGroup(id: "player", for: UUID.self) { $id in
       MacPlayerWindow(id: id)
+        .forcedReduceMotion(Self.forceReduceMotion)
         .environment(\.appContext, AppContext.shared)
         .environment(authState)
         .environment(errorHandler)

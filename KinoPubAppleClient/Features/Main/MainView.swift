@@ -17,6 +17,8 @@ struct MainView: View {
   @Environment(NetworkMonitor.self) private var network
   @Environment(AuthState.self) private var authState
   @Environment(\.horizontalSizeClass) private var sizeClass
+  /// The phone's bar gets its backing once the feed is under it.
+  @State private var barBacked = false
 
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
@@ -85,6 +87,13 @@ struct MainView: View {
         .padding(.vertical, metrics.screenVerticalInset)
       }
       .accessibilityIdentifier("main.feed")
+      // The phone's inline «Главная» sits over the feed once the big title has scrolled away: a dark backing then
+      // (as on the title page), or the shelf titles read through it. Fires only when the value flips.
+      .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, backed in
+        barBacked = backed
+      }
+      .navigationBarBackground(barBacked && sizeClass == .compact ? .visible : .hidden,
+                               fill: Color.KinoPub.background.opacity(0.92))
       // Clamped: once the haze is off screen further scrolling changes nothing, so nothing is redrawn.
       .onScrollGeometryChange(for: MainHazeScroll.Position.self) { geometry in
         MainHazeScroll.Position(offset: min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), 600),

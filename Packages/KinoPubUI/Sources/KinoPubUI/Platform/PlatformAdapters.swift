@@ -65,10 +65,16 @@ public extension View {
 #endif
   }
 
-  /// The navigation bar's background visibility on iOS; nothing on a Mac.
-  func navigationBarBackground(_ visibility: Visibility) -> some View {
+  /// The navigation bar's background visibility on iOS (with `fill` as the backing when visible); nothing on a Mac.
+  @ViewBuilder
+  func navigationBarBackground(_ visibility: Visibility, fill: Color? = nil) -> some View {
 #if os(iOS)
-    toolbarBackgroundVisibility(visibility, for: .navigationBar)
+    if let fill {
+      toolbarBackgroundVisibility(visibility, for: .navigationBar)
+        .toolbarBackground(fill, for: .navigationBar)
+    } else {
+      toolbarBackgroundVisibility(visibility, for: .navigationBar)
+    }
 #else
     self
 #endif

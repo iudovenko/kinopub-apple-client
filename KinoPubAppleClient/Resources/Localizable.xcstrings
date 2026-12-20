@@ -5467,13 +5467,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume %@"
+            "value": "Resume · %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Продолжить %@"
+            "value": "Продолжить · %@"
           }
         }
       }

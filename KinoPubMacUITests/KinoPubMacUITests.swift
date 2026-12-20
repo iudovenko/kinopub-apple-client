@@ -161,9 +161,23 @@ final class KinoPubMacUITests: XCTestCase {
     shot("mac-player-episodes", app)
     showPage.click()
     XCTAssertTrue(close.waitForNonExistence(timeout: 8), "Окно плеера не закрылось")
-    XCTAssertTrue(app.descendants(matching: .any)["episode.card"].firstMatch.waitForExistence(timeout: 8),
-                  "Главное окно не показало сериал с сериями")
+    let cards = app.descendants(matching: .any)["episode.card"].firstMatch
+    XCTAssertTrue(cards.waitForExistence(timeout: 8), "Главное окно не показало сериал с сериями")
     shot("mac-show-page", app)
+    // The main window got a new page on top of the one opened by the link: one step back still shows the series,
+    // the second goes Home (which also proves that going back works here).
+    goBack(app)
+    XCTAssertTrue(cards.waitForExistence(timeout: 5), "Сериал не открылся в главном окне поверх страницы тайтла")
+    goBack(app)
+    XCTAssertTrue(cards.waitForNonExistence(timeout: 5), "«Назад» не работает в главном окне")
+  }
+
+  private func goBack(_ app: XCUIApplication) {
+    // The toolbar's back chevron (the system one is named after its symbol on the Mac).
+    let back = app.buttons["chevron.backward"].firstMatch
+    XCTAssertTrue(back.waitForExistence(timeout: 3), "Нет «Назад» в главном окне")
+    back.click()
+    Thread.sleep(forTimeInterval: 1)
   }
 
   /// Re-watching on the Mac: the half-watched episode's card plays from 0:00 in the player window and offers

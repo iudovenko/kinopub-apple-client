@@ -348,7 +348,11 @@ struct MediaItemDescriptionCard: View {
     case .start:
       return "Watch"
     case .resume:
-      if let label = episodeLabel { return isLong ? "MediaItem_ResumeLong \(label)" : "MediaItem_Resume \(label)" }
+      // On screen always the short «Продолжить · С2 · Э4» (one label on every device); VoiceOver gets it spelled out.
+      if spoken, let label = target.episodeInlineLabel ?? target.episodeAccessibilityLabel {
+        return "MediaItem_ResumeLong \(label)"
+      }
+      if let label = target.episodeLabel { return "MediaItem_Resume \(label)" }
       // A movie says just «Продолжить»: the time left is under the progress line.
       return "Continue_Resume"
     case .next:

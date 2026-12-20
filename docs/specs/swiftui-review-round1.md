@@ -143,11 +143,20 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
     MacScreenSnapshotTests 15/15; TV suite 34 passed, 1 skipped (live tour); Duo snapshots 9/9 (third clean run);
     iPhone 17 Pro PhoneLayoutTests + DesignFixtureTests + ScreenSnapshotTests 62 passed, 6 skipped, 2 failed — both
     fail on `d69cb22` and the second on `d200d78` too, so not from the round: `testSeeAllListFitsTheScreen` reads the
-    account (now skips when the session expired); `testResumeOfferGoesAwayOnItsOwn` — on the iPhone 17 Pro simulator
+    account (now skips when the session expired, as does `testDiscoverFirstShelfStartsBelowTheKindsBar`); `testResumeOfferGoesAwayOnItsOwn` — on the iPhone 17 Pro simulator
     (iOS 26.0) the fixture video stays black, so the 8 s of playback the offer waits for never come (passes on the iPad
     and the Mac). Open.
   - Also open: `-openURL kinopub://play/990001?season=2&episode=1` at launch opens nothing with the fixtures (Home on
     the iPhone, no player window on the Mac), while `kinopub://item/…` works.
+  - Reviews before the release (21.12.2026, Opus): code review of the round — no app bugs; test gaps closed (the Mac
+    «Страница сериала» test now also checks the push in the main window, verified by breaking it; the iPad episodes
+    panel must have «Готово»; `-forceReduceMotion` reaches the Mac player window). Step A note: «ё» folding only acts
+    on recent searches and 1–2-letter collection filters; longer queries go to the server as typed. Design review:
+    fixed before the release — one «Продолжить · С2 · Э4» label on every device (VoiceOver keeps «сезон 2, серия 4»),
+    the phone Home bar backed once scrolled («Главная» over the shelf titles), the Duo Continue shelf clipped at the
+    tab rail, black icons on focused TV header buttons (the bookmark vanished), a smaller TV Home hero (450 pt, the
+    Continue row on screen at launch). The Mac is left out of the release (no search, sidebar accent, «KinoPub» in
+    the toolbar: Mac plan steps not done).
   - The iPhone simulator's session has expired (live tests skip there).
 
 ## Order

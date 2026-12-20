@@ -349,9 +349,14 @@ final class DesignFixtureTests: KinoPubUITestCase {
     if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
       try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/episodes-panel.png"))
     }
-    // The compact panel (phone) has no «Готово»: it is a sheet closed by a swipe down.
+    // The compact panel (phone) has no «Готово»: it is a sheet closed by a swipe down. The iPad's must have one.
     let done = element("player.episodes.done", in: app)
-    if done.exists { done.tap() } else { element("player.episodes", in: app).swipeDown(velocity: .fast) }
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      element("player.episodes", in: app).swipeDown(velocity: .fast)
+    } else {
+      XCTAssertTrue(done.exists, "На iPad у панели серий нет «Готово»")
+      done.tap()
+    }
     XCTAssertTrue(element("player.episodes", in: app).waitForNonExistence(timeout: uiTimeout), "Панель не закрылась")
 
     // «Series page ›» closes the player and shows the show at its episodes.
@@ -724,9 +729,9 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(cards.firstMatch.exists, "«Продолжить» пропало после неудачного обновления")
   }
 
-  /// iPad: the resume button spells the episode out («Продолжить: сезон 2, серия 4») when the row has room, and with
-  /// the sidebar open it shortens instead of pushing the other buttons to a second line.
-  func testResumeButtonSpellsOutTheEpisodeOnIPad() throws {
+  /// iPad: the resume button reads «Продолжить · С2 · Э4» as on every device (VoiceOver hears «сезон 2, серия 4»),
+  /// and with the sidebar open the buttons stay on one row.
+  func testResumeButtonStaysOnOneRowOnIPad() throws {
     let app = launchApp(seeded)
     let card = element("continueWatching.card", in: app)
     XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
@@ -737,7 +742,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let primary = element("mediaItem.primary", in: app)
     let bookmarks = element("mediaItem.bookmarks", in: app)
     XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Нет кнопки «Продолжить»")
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { primary.label.contains("сезон") }, "Кнопка не пишет сезон полностью: «\(primary.label)»")
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { primary.label.contains("сезон") }, "VoiceOver не слышит сезон полностью: «\(primary.label)»")
     XCTAssertEqual(primary.frame.midY, bookmarks.frame.midY, accuracy: 4, "Кнопки не в одну строку")
     setSidebar(open: true, in: app)
     XCTAssertTrue(waitUntil(timeout: uiTimeout) { abs(primary.frame.midY - bookmarks.frame.midY) < 4 },
@@ -902,8 +907,9 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let play = app.buttons.matching(identifier: "continue.row.play").firstMatch
     XCTAssertTrue(play.waitForExistence(timeout: uiTimeout), "Нет «Смотреть» в строках")
     play.tap()
-    // The fixtures answer the title's details with a server error: after the retries (the row's spinner) the title
-    // page opens instead of the player, as it should. Either way the row went through to playing.
+    // The fixtures answer the title's details (`ContinueDetailsCache`) with a server error, so `play` falls back to
+    // the title page after its retry. That the page came through `play` and not `openPage` is not visible here (the
+    // row's spinner is inside the button, out of the accessibility tree): this guards against ▶ doing nothing.
     let player = element("player.container", in: app)
     let page = element("mediaItem.primary", in: app)
     XCTAssertTrue(waitUntil(timeout: 40) { player.exists || page.exists }, "«Смотреть» не открыл ни плеер, ни страницу")

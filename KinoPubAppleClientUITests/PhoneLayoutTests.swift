@@ -82,7 +82,9 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     let app = launchApp(["-seedFixtures", "YES", "-readOnlyAccount", "YES"])
     openTab("Обзор", in: app)
     let filters = element("discover.filters", in: app)
-    XCTAssertTrue(filters.waitForExistence(timeout: uiTimeout), "Нет полосы «Всё / Фильмы / …»")
+    // Reads the account (no fixture catalog): with the session expired the sign-in screen comes up instead.
+    if !filters.waitForExistence(timeout: uiTimeout) { try skipIfSignedOut(app) }
+    XCTAssertTrue(filters.exists, "Нет полосы «Всё / Фильмы / …»")
     let title = app.staticTexts["Новинки"].firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: uiTimeout), "Нет полки «Новинки»")
     Thread.sleep(forTimeInterval: 1.5)
