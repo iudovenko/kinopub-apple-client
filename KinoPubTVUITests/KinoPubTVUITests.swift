@@ -72,6 +72,23 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(play), "Фокус не вернулся в героя")
   }
 
+  /// «Продолжить» in the hero goes through `NavigationState.play` (player, or the page); Back returns to the hero.
+  func testHeroContinuePlays() {
+    let app = launch()
+    let play = app.buttons["main.hero.continue"].firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: 15), "Нет героя на Главной")
+    XCTAssertTrue(waitForFocus(play), "«Продолжить» в герое не в фокусе")
+    XCUIRemote.shared.press(.select)
+    // The player, or the title page when the fixtures' details cannot be had (NavigationState.play falls back).
+    let player = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    let page = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in player.exists || page.exists }, object: nil)
+    XCTAssertEqual(XCTWaiter().wait(for: [opened], timeout: 40), .completed, "«Продолжить» не открыл ни плеер, ни страницу")
+    attach(app, "hero-player")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(waitForFocus(play, timeout: 10), "После «Назад» фокус не вернулся в героя")
+  }
+
   /// Nothing to continue: the hero shows the first «Сейчас смотрят» title with «Смотреть» in focus.
   func testHeroFallsBackToWatchingNow() {
     let app = launch(["-fixtureNoHistory", "YES"])

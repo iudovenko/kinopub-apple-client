@@ -150,21 +150,19 @@ struct MainView: View {
       .hidesNavigationBar(sizeClass == .regular)
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
-                            home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel,
-                                                        continueOpen: { item in await openContinue(item) }))
+                            home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)
     }
     // Outside the stack, so the pushed «Все» screens get them too: Home's models and its ways to open a title.
     .environment(continueModel)
     .environment(newEpisodesModel)
-    .environment(\.continueOpen, { item in await openContinue(item) })
   }
 
   /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved
   /// position. The backend is flaky, so loading the title is retried a few times (the card shows a spinner) before
   /// falling back to the title page, which would otherwise open as an empty skeleton.
   private func openContinue(_ item: ContinueItem) async {
-    await navigationState.play(id: item.id, episode: item.episode, content: appContext.contentService)
+    await navigationState.play(item, content: appContext.contentService)
   }
   
   private var shelves: some View {

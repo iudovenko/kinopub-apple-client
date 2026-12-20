@@ -760,7 +760,3 @@ extension ContinueItem {
   }
 }
 
-extension EnvironmentValues {
-  /// Home's way to play a «Продолжить» title, for the «Все» screen pushed from Home.
-  @Entry var continueOpen: ((ContinueItem) async -> Void)?
-}

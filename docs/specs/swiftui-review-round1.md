@@ -117,8 +117,12 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
   `PosterContextActions` (`PosterBookmarking`; the unused `additional` / `PosterContextAction` removed) — Equatable
   by object identity. KinoPubUITests 84 pass (new: WatchStatusMarksTests 3, PosterContextActionsTests 3,
   TitleActionsTests +2 with a spy navigator). Home with fixtures: 0 changed pixels below the tab bar against the
-  shot taken before. Left for later: `continueOpen`, `openShowFromPlayer`, `closePlayer` (closures, the 3 remaining
-  warnings).
+  shot taken before. The 3 closures left (`continueOpen`, `openShowFromPlayer`, `closePlayer`) went in a follow-up
+  (design on Opus): readers call `NavigationState.play(_:content:)` (a «Продолжить» item), the Mac player window's ✕
+  calls its own `dismissWindow`, and «Страница сериала» pushes onto the player window's own `NavigationState`, which
+  `MacPlayerWindow` watches and hands to the main window (`pendingShow`). New UI tests: iPad «Все» row ▶, TV hero
+  «Продолжить», Mac ✕ and «Страница сериала» (fails when the hand-over is taken out). No unit tests: no app-hosted
+  logic target sees these types.
 - **Checks after the round (20.12.2026, evening):**
   - Perf: `docs/perf/round1/README.md` — before (`d200d78`) vs after on the iPad simulator, 3 runs each: Downloads
     idle with a moving download −47 % CPU instructions, −25 % cycles (G); launch, first shelves, Home scroll, title
@@ -131,8 +135,20 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
     (the iPad's first bar button is the sidebar toggle), the iPhone suite run with the device on its side, a stale
     label read after `Thread.sleep`, the TV resume test without its video, Mac smoke tests restoring a state with no
     window, a stored «Вам может понравиться» filter in the iPad reference. No app code changed for them.
-  - Not done: screenshot diffs of every screen against the state before H (the references were recorded after the
-    round; B alone was compared, 0 pixels). The iPhone simulator's session has expired (live tests skip there).
+  - Before vs after: the code before H (`d200d78`) with today's tests and references passes ScreenSnapshotTests on the
+    iPad 9/9, iPhone 9/9, Duo 9/9 and TVScreenSnapshotTests 8/8 (precision 0.99, perceptual 0.97): the round changed
+    nothing visible. The Mac is not comparable this way: the old code opens the window 14 px (2x) lower, so the
+    references do not match by size.
+  - After the follow-up (21:30–23:30): iPad DesignFixtureTests + ScreenSnapshotTests 64/64; Mac KinoPubMacUITests +
+    MacScreenSnapshotTests 15/15; TV suite 34 passed, 1 skipped (live tour); Duo snapshots 9/9 (third clean run);
+    iPhone 17 Pro PhoneLayoutTests + DesignFixtureTests + ScreenSnapshotTests 62 passed, 6 skipped, 2 failed — both
+    fail on `d69cb22` and the second on `d200d78` too, so not from the round: `testSeeAllListFitsTheScreen` reads the
+    account (now skips when the session expired); `testResumeOfferGoesAwayOnItsOwn` — on the iPhone 17 Pro simulator
+    (iOS 26.0) the fixture video stays black, so the 8 s of playback the offer waits for never come (passes on the iPad
+    and the Mac). Open.
+  - Also open: `-openURL kinopub://play/990001?season=2&episode=1` at launch opens nothing with the fixtures (Home on
+    the iPhone, no player window on the Mac), while `kinopub://item/…` works.
+  - The iPhone simulator's session has expired (live tests skip there).
 
 ## Order
 

@@ -37,8 +37,6 @@ struct PlayerView: View {
 #if os(iOS)
   @State private var forcedOrientation: UIInterfaceOrientationMask?
 #endif
-  /// Set by a window that hosts the player elsewhere (a Mac player window): «Страница сериала» goes there.
-  @Environment(\.openShowFromPlayer) private var openShowFromPlayer
   @Environment(\.chromeMetrics) private var metrics
   
   init(manager: @autoclosure @escaping () -> PlayerManager) {
@@ -466,11 +464,11 @@ struct PlayerView: View {
     }
   }
 
-  /// Closes the player (the position is stored on the way out) and opens the show at its episodes.
+  /// Closes the player (the position is stored on the way out) and opens the show at its episodes. A Mac player
+  /// window watches its own navigation for this push and hands the show to the main window.
   private func openShowPage() {
     guard let show = playerManager.showId else { return }
     showsEpisodes = false
-    if let openShowFromPlayer { openShowFromPlayer(show); return }
     navigationState.player = nil
     navigationState.push(.episodes(show))
   }

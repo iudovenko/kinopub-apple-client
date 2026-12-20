@@ -5,7 +5,7 @@
 //  Apple TV Home's hero (docs/specs/tvos.md §1.2, board 1): the latest «Продолжить» title over full-width art that
 //  fades to the left and down, with «Продолжить» in focus on launch and «О сериале» beside it. Nothing to continue:
 //  the first «Сейчас смотрят» title with «Смотреть».
-//  Reuses the Continue item's caption, ratings and progress line; opening goes through Home's `continueOpen`.
+//  Reuses the Continue item's caption, ratings and progress line; opening goes through `NavigationState.play`.
 //
 
 #if os(tvOS)
@@ -15,7 +15,6 @@ import KinoPubBackend
 
 struct MainHeroView: View {
   let continueModel: ContinueWatchingModel
-  @Environment(\.continueOpen) private var open
   @Environment(\.appContext) private var appContext
   @Environment(NavigationState.self) private var navigationState
   @Environment(\.screenInset) private var screenInset
@@ -219,10 +218,10 @@ struct MainHeroView: View {
   }
 
   private func play(_ item: ContinueItem) {
-    guard let open, !isOpening else { return }
+    guard !isOpening else { return }
     isOpening = true
     Task {
-      await open(item)
+      await navigationState.play(item, content: appContext.contentService)
       isOpening = false
     }
   }

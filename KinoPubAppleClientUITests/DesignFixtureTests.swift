@@ -892,6 +892,23 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(shot)
   }
 
+  /// «Продолжить» › «Все»: a row's «Смотреть» goes through `NavigationState.play` (player, or the page on failure).
+  func testContinueAllRowPlays() throws {
+    try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "На телефоне «Все» только когда больше 12")
+    let app = launchApp(seeded)
+    let all = element("main.continue.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›» у «Продолжить»")
+    all.tap()
+    let play = app.buttons.matching(identifier: "continue.row.play").firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: uiTimeout), "Нет «Смотреть» в строках")
+    play.tap()
+    // The fixtures answer the title's details with a server error: after the retries (the row's spinner) the title
+    // page opens instead of the player, as it should. Either way the row went through to playing.
+    let player = element("player.container", in: app)
+    let page = element("mediaItem.primary", in: app)
+    XCTAssertTrue(waitUntil(timeout: 40) { player.exists || page.exists }, "«Смотреть» не открыл ни плеер, ни страницу")
+  }
+
   /// «Новые серии» › «Все» is not empty: the saved shows, each with ▶.
   func testNewEpisodesAllShowsTheShows() throws {
     let app = launchApp(seeded)

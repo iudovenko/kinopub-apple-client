@@ -66,6 +66,8 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     // The poster cards: the big buttons under the header.
     let cards = app.buttons.allElementsBoundByIndex.map(\.frame)
       .filter { $0.width > 60 && $0.height > 100 && $0.minY > filter.frame.maxY && $0.minY < screen.maxY }
+    // The list loads from the account (no fixture catalog): with the session expired it ends on the sign-in screen.
+    if cards.isEmpty { try skipIfSignedOut(app) }
     XCTAssertFalse(cards.isEmpty, "Нет постеров в списке")
     for frame in cards {
       XCTAssertGreaterThanOrEqual(frame.minX, screen.minX, "Постер обрезан слева: \(frame)")

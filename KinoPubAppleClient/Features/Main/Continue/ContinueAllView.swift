@@ -12,7 +12,8 @@ import KinoPubBackend
 
 struct ContinueAllView: View {
   @Environment(ContinueWatchingModel.self) private var model: ContinueWatchingModel?
-  @Environment(\.continueOpen) private var open
+  @Environment(NavigationState.self) private var navigationState
+  @Environment(\.appContext) private var appContext
   @Environment(\.titleNavigation) private var titleNavigation
   @Environment(\.screenInset) private var screenInset
   @State private var kind: Kind = .all
@@ -72,7 +73,7 @@ struct ContinueAllView: View {
                          onCaptionWidth: { width in
                            if captionWidth == 0 || width < captionWidth { captionWidth = width }
                          },
-                         onPlay: { Task { await model?.opening(item) { await open?($0) } } },
+                         onPlay: { Task { await model?.opening(item) { await navigationState.play($0, content: appContext.contentService) } } },
                          onOpenPage: { titleNavigation.openPage(TitleSubject(id: item.id, isSeries: item.entry.isSeries,
                                                                              title: item.displayTitle)) },
                          menu: item.titleMenu(hide: { model?.hide(item) }))
