@@ -137,7 +137,7 @@ public struct ContentItemView: View {
       .clipShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
       .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
-                size: CGSize(width: PosterStyle.Size.medium.width, height: PosterStyle.Size.medium.height))
+                size: CGSize(width: 165, height: 250))
   }
 
   var title: some View {
