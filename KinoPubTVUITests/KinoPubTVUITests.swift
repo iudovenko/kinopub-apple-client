@@ -139,10 +139,12 @@ final class KinoPubTVUITests: XCTestCase {
 
   /// Re-watching on a TV: the half-watched episode's card starts from 0:00 and the transport bar offers «Продолжить с
   /// 28:20» (a contextual action, like «Пропустить заставку»); selecting it takes the offer away. Read-only.
-  func testEpisodeCardOffersToContinueInTheTransportBar() {
-    var extra: [String] = []
-    if let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] { extra = ["-fixtureVideoURL", video] }
-    let app = launch(extra)
+  /// Needs TEST_RUNNER_FIXTURE_VIDEO (a local video longer than 29 min): without playback the offer never goes.
+  func testEpisodeCardOffersToContinueInTheTransportBar() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else {
+      throw XCTSkip("FIXTURE_VIDEO not set")
+    }
+    let app = launch(["-fixtureVideoURL", video])
     let about = app.buttons["main.hero.about"].firstMatch
     XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
     XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")
