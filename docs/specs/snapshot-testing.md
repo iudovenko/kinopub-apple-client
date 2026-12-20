@@ -20,6 +20,9 @@ change on screen. Designed 19.12.2026; spike done 20.12.2026 (see «Spike result
 - Simulators are on different runtimes (iPhone 17 Pro iOS 26.0; iPad, Duo iOS 27.2; TV tvOS 27.2): references
   are stored per device + OS. No Xcode / runtime updates during the round.
 
+**Platform priority: iPad → iPhone → Mac → Duo → TV.** The iPad simulator is the main device; every phase
+records and checks in that order.
+
 ## Spike results (20.12.2026)
 
 - Glass renders in layer A (`drawHierarchyInKeyWindow: true` in the host app), strings come from the app's catalog:
@@ -70,9 +73,11 @@ synchronous final state without changing production code.
   long title), `TitleRatingsView`, filter chips and `CatalogFilterBar`, error / message / toast states,
   `ActivationQRView`, bookmark folders sheet, `ShelfHeader`, one `PosterShelf`, Continue and New-episode cards,
   `EpisodeCardView`, `CollectionCard`, `SearchResultRow`, `MediaItemHeaderView` (series / movie). Variants:
-  `.phone`, `.pad` on the iPhone simulator, `.tv` on the TV. Not the code step H deletes.
+  `.pad` on the iPad simulator, `.phone` on the iPhone simulator, `.tv` on the TV (the Mac has no layer A: its
+  test bundle is sandboxed; Duo shares the iPhone / iPad chrome, so it is covered by screens). Not the code step H
+  deletes.
 - **Phase 2 (layer B):** Home (top + scrolled), Discover, Library, Profile (date masked), series, movie, search,
-  sign-in — on iPhone 17 Pro, iPad Pro 11, iPhone Duo (unfolded), Apple TV, Mac.
+  sign-in — on iPad Pro 11, iPhone 17 Pro, Mac, iPhone Duo (unfolded), Apple TV.
 
 ## Running and recording
 
@@ -88,9 +93,10 @@ synchronous final state without changing production code.
 
 0. **Spike (0.5 day):** package + target; one glass component on iPhone and TV (layer A); Home in layer B on
    iPhone and Mac. Checks: glass visible, Mac can record, `otool` clean, two runs in a row → zero diff.
-1. **Components (1.5–2 days):** `FixtureImages`, `-snapshotHost`, helpers, phase-1 tests, recorded on iPhone 17 Pro
-   and TV, three clean runs.
-2. **Screens (2–3 days):** layer-B tests with settling, masks, status bar; five devices, three clean runs; the
+1. **Components (1.5–2 days):** `FixtureImages`, `-snapshotHost`, helpers, phase-1 tests, recorded on the iPad,
+   then iPhone 17 Pro, then TV; three clean runs.
+2. **Screens (2–3 days):** layer-B tests with settling, masks, status bar; iPad, iPhone, Mac, Duo, TV in that
+   order, three clean runs; the
    round spec switches its baseline to `SnapshotReferences`.
 
 All references are recorded before the round's first commit (step H).
