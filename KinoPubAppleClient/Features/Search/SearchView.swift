@@ -106,8 +106,8 @@ struct SearchView: View {
         default: break
         }
       }
-      // The search tab opens with the field focused.
-      .onAppear { if role == .search, !model.isSearching { searchPresented = true } }
+      // The field is not focused on its own when the tab opens: the keyboard would cover the screen and take the tab
+      // bar away (on an iPad all tabs), with no obvious way out. Search starts with a tap on the field.
       .handleError(state: $errorHandler.state)
     }
   }

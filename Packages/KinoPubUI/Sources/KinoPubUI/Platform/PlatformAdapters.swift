@@ -277,9 +277,14 @@ public extension View {
   }
 
   /// The system search field. A TV's field is its own screen, so it cannot be raised from code.
+  /// On an iPhone the search tab's field lives in the tab bar and shows without being raised. Where the tab bar is a
+  /// side rail (a foldable on its side: tall window, system bars on a side) it has no room for the field, so there the
+  /// field is pinned under the title instead (`SearchFieldPlacement`).
   func searchField(text: Binding<String>, isPresented: Binding<Bool>, prompt: Text) -> some View {
 #if os(tvOS)
     searchable(text: text, prompt: prompt)
+#elseif os(iOS)
+    modifier(SearchFieldPlacement(text: text, isPresented: isPresented, prompt: prompt))
 #else
     searchable(text: text, isPresented: isPresented, prompt: prompt)
 #endif
@@ -370,3 +375,33 @@ public enum PlatformPasteboard {
 #endif
   }
 }
+
+#if os(iOS)
+/// Pins the search field under the title when the tab bar is a side rail: a regular-height window with a side inset
+/// (on a portrait iPhone the side insets are 0; a landscape iPhone is compact in height and keeps its bottom bar).
+private struct SearchFieldPlacement: ViewModifier {
+  @Binding var text: String
+  @Binding var isPresented: Bool
+  let prompt: Text
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @State private var sideInset: CGFloat = 0
+
+  func body(content: Content) -> some View {
+    let pinned = horizontalSizeClass == .regular || (verticalSizeClass == .regular && sideInset > 0)
+    Group {
+      if pinned {
+        content.searchable(text: $text, isPresented: $isPresented,
+                           placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+      } else {
+        content.searchable(text: $text, isPresented: $isPresented, prompt: prompt)
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) { max($0.safeAreaInsets.leading, $0.safeAreaInsets.trailing) } action: {
+      sideInset = $0
+    }
+    // Typing keeps the title and, on an iPad, the tab bar in place (by default an active field hides them).
+    .searchPresentationToolbarBehavior(.avoidHidingContent)
+  }
+}
+#endif
