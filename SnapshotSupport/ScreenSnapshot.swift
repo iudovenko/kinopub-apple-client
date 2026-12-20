@@ -35,7 +35,8 @@ enum ScreenSnapshot {
     let version = ProcessInfo.processInfo.operatingSystemVersion
     let os = "macOS-\(version.majorVersion).\(version.minorVersion)"
     #endif
-    return [name, size, os].map { $0.replacingOccurrences(of: " ", with: "-") }.joined(separator: "_")
+    return [name, size, os].map { $0.replacingOccurrences(of: " ", with: "-").filter { !"()".contains($0) } }
+      .joined(separator: "_")
   }
 
   /// Takes screenshots until two in a row, 0.3 s apart, are byte-equal (timeout 8 s), so fades and image loads
@@ -49,8 +50,45 @@ enum ScreenSnapshot {
       if next == previous { break }
       previous = next
     }
+    #if os(iOS)
+    return upright(UIImage(data: previous)!)
+    #else
     return SnapshotImage(data: previous)!
+    #endif
   }
+
+  #if os(iOS)
+  /// XCUIScreen hands back the portrait framebuffer even when the app is on its side: turned upright here so a
+  /// reference reads like the screen. On an iPad the status bar shows today's date (simctl overrides only the
+  /// time), so its strip is painted black.
+  static func upright(_ raw: UIImage) -> UIImage {
+    guard let cgImage = raw.cgImage else { return raw }
+    let orientation = XCUIDevice.shared.orientation
+    let sideways = (orientation == .landscapeLeft || orientation == .landscapeRight) && cgImage.width < cgImage.height
+    let width = sideways ? cgImage.height : cgImage.width
+    let height = sideways ? cgImage.width : cgImage.height
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
+    let scale = CGFloat(width) / XCUIApplication().frame.width
+    return renderer.image { context in
+      let cg = context.cgContext
+      cg.saveGState()
+      if sideways {
+        // Rotate around the canvas centre so the framebuffer's top ends up on the side the device was turned to.
+        cg.translateBy(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+        cg.rotate(by: orientation == .landscapeLeft ? -.pi / 2 : .pi / 2)
+        cg.translateBy(x: -CGFloat(height) / 2, y: -CGFloat(width) / 2)
+      }
+      UIImage(cgImage: cgImage).draw(in: CGRect(x: 0, y: 0, width: CGFloat(cgImage.width), height: CGFloat(cgImage.height)))
+      cg.restoreGState()
+      if UIDevice.current.userInterfaceIdiom == .pad, scale.isFinite, scale > 0 {
+        UIColor.black.setFill()
+        UIRectFill(CGRect(x: 0, y: 0, width: CGFloat(width), height: 24 * scale))
+      }
+    }
+  }
+  #endif
 }
 
 extension XCTestCase {

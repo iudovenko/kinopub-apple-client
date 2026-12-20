@@ -20,7 +20,7 @@ enum ComponentSnapshot {
   static var deviceFolder: String {
     let name = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? UIDevice.current.model
     return "\(name)_\(UIDevice.current.systemName)-\(UIDevice.current.systemVersion)"
-      .replacingOccurrences(of: " ", with: "-")
+      .replacingOccurrences(of: " ", with: "-").filter { !"()".contains($0) }
   }
 
   static func directory(suite: String) -> String {
