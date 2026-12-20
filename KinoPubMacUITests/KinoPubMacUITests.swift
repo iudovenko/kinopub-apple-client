@@ -17,7 +17,7 @@ final class KinoPubMacUITests: XCTestCase {
 
   func testSidebarShowsSections() {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES", "-ApplePersistenceIgnoreState", "YES",
                            "-seedFixtures", "YES", "-simulateHTTPStatus", "500"]
     app.launch()
     for title in ["Главная", "Обзор", "Закладки", "Загрузки"] {
@@ -32,7 +32,7 @@ final class KinoPubMacUITests: XCTestCase {
 
   private func launch(_ extra: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES", "-ApplePersistenceIgnoreState", "YES",
                            "-seedFixtures", "YES", "-simulateHTTPStatus", "500"] + extra
     app.launch()
     return app
