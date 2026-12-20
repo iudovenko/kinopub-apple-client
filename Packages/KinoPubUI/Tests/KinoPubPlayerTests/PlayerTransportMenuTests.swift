@@ -56,4 +56,13 @@ final class PlayerTransportMenuTests: XCTestCase {
                    .endCard(canPlayNext: true))
     XCTAssertEqual(PlayerPrompts.current(PlayerPromptInput(playbackEnded: true, isPictureInPictureActive: true)), nil)
   }
+
+  func testResumeOfferPromptRanksBelowTheCardsAndAboveStartOver() {
+    XCTAssertEqual(PlayerPrompts.current(PlayerPromptInput(resumeOffer: 1700)), .resumeOffer(1700))
+    XCTAssertEqual(PlayerPrompts.current(PlayerPromptInput(resumedFrom: 600, resumeOffer: 1700)), .resumeOffer(1700))
+    XCTAssertEqual(PlayerPrompts.current(PlayerPromptInput(hasNextOffer: true, resumeOffer: 1700)), .nextEpisode)
+    XCTAssertEqual(PlayerPrompts.current(PlayerPromptInput(playbackEnded: true, resumeOffer: 1700)),
+                   .endCard(canPlayNext: false))
+    XCTAssertNil(PlayerPrompts.current(PlayerPromptInput(isPictureInPictureActive: true, resumeOffer: 1700)))
+  }
 }

@@ -20,10 +20,9 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     XCTAssertTrue(element("main.feed", in: app).waitForExistence(timeout: uiTimeout), "Главная не открылась")
     XCTAssertFalse(app.buttons["main.tonight"].exists, "Кубик на Главной остался")
 
-    // «Поиск» last: on an iPad the search tab opens its field with the keyboard, and the tab bar is out of reach
-    // until it is dismissed.
-    for (tab, title) in [("Обзор", "Обзор"), ("Профиль", "Профиль"), ("Закладки", "Библиотека"),
-                         ("Загрузки", "Библиотека"), ("Поиск", "Поиск")] {
+    // «Поиск» in the middle: the search tab must not take the tab bar away.
+    for (tab, title) in [("Обзор", "Обзор"), ("Поиск", "Поиск"), ("Профиль", "Профиль"), ("Закладки", "Библиотека"),
+                         ("Загрузки", "Библиотека")] {
       openTab(tab, in: app)
       try skipIfSignedOut(app) // signed out, the account tabs show the sign-in screen instead
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: uiTimeout), "\(tab): нет заголовка «\(title)»")

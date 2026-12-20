@@ -115,14 +115,17 @@ public enum PlayerTransportMenu {
 /// The player's state behind its one-off prompts.
 public struct PlayerPromptInput: Equatable, Sendable {
   public var resumedFrom: TimeInterval?
+  /// «Продолжить с X» of a start from the beginning.
+  public var resumeOffer: TimeInterval?
   public var hasNextOffer: Bool
   public var playbackEnded: Bool
   public var hasNextEpisode: Bool
   public var isPictureInPictureActive: Bool
 
   public init(resumedFrom: TimeInterval? = nil, hasNextOffer: Bool = false, playbackEnded: Bool = false,
-              hasNextEpisode: Bool = false, isPictureInPictureActive: Bool = false) {
+              hasNextEpisode: Bool = false, isPictureInPictureActive: Bool = false, resumeOffer: TimeInterval? = nil) {
     self.resumedFrom = resumedFrom
+    self.resumeOffer = resumeOffer
     self.hasNextOffer = hasNextOffer
     self.playbackEnded = playbackEnded
     self.hasNextEpisode = hasNextEpisode
@@ -130,10 +133,12 @@ public struct PlayerPromptInput: Equatable, Sendable {
   }
 }
 
-/// At most one prompt at a time: the end card, then the next-episode offer, then «Начать сначала?».
+/// At most one prompt at a time: the end card, then the next-episode offer, then «Продолжить с X», then
+/// «Начать сначала?».
 public enum PlayerPrompt: Equatable, Sendable {
   case endCard(canPlayNext: Bool)
   case nextEpisode
+  case resumeOffer(TimeInterval)
   case startOver
 }
 
@@ -141,6 +146,7 @@ public enum PlayerPrompts {
   public static func current(_ input: PlayerPromptInput) -> PlayerPrompt? {
     if input.playbackEnded, !input.isPictureInPictureActive { return .endCard(canPlayNext: input.hasNextEpisode) }
     if input.hasNextOffer { return .nextEpisode }
+    if let offer = input.resumeOffer, !input.isPictureInPictureActive { return .resumeOffer(offer) }
     if input.resumedFrom != nil { return .startOver }
     return nil
   }

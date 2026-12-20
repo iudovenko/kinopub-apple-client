@@ -41,7 +41,8 @@ final class TVPlayerSlots {
     let prompt = PlayerPrompts.current(PlayerPromptInput(resumedFrom: manager.resumedFrom,
                                                          hasNextOffer: manager.nextEpisodeOffer != nil,
                                                          playbackEnded: manager.playbackEnded,
-                                                         hasNextEpisode: manager.hasNextEpisode))
+                                                         hasNextEpisode: manager.hasNextEpisode,
+                                                         resumeOffer: manager.resumeOffer))
     if shownPrompt == nil || shownPrompt! != prompt {
       shownPrompt = .some(prompt)
       controller.contextualActions = prompt.map(actions) ?? []
@@ -82,6 +83,12 @@ final class TVPlayerSlots {
     switch prompt {
     case .startOver:
       return [UIAction(title: String(localized: "Player_StartOver")) { [weak self] _ in self?.manager?.startOver() }]
+    case .resumeOffer(let position):
+      let clock = MediaItemDescriptionCard.clock(position)
+      return [UIAction(title: String(localized: "Player_ResumeFrom \(clock)"),
+                       identifier: UIAction.Identifier("player.resumeOffer")) { [weak self] _ in
+        self?.manager?.acceptResumeOffer()
+      }]
     case .nextEpisode:
       return [UIAction(title: String(localized: "Player_NextEpisode")) { [weak self] _ in
         self?.manager?.watchNextEpisodeNow()

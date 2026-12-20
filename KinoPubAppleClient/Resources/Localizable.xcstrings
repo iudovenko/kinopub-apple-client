@@ -6686,6 +6686,23 @@
         }
       }
     },
+    "Player_ResumeFrom %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue from %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить с %@"
+          }
+        }
+      }
+    },
     "Player_Retry": {
       "extractionState": "manual",
       "localizations": {

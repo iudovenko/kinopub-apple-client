@@ -38,7 +38,7 @@ struct MediaItemPrimaryButton: View {
     let target = model.playbackTarget
     Group {
       if let target {
-        PlayerLink(item: target.item) {
+        PlayerLink(item: target.item, start: target.kind == .resume ? .resume : .beginning) {
           primaryLabel(for: target, long: long)
         }
         .contextMenu {

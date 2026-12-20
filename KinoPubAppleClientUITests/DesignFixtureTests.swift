@@ -14,6 +14,52 @@ final class DesignFixtureTests: KinoPubUITestCase {
   private var seeded: [String] { ["-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-searchSort", "relevance"] }
 
   /// The poster marks reach VoiceOver: the card of a watched title says so, as does the one with "5 of 10".
+  /// Opening «Поиск» does not focus the field: no keyboard, the other tabs stay reachable and Home opens again.
+  /// (It used to raise the keyboard at once; on an iPad the tab bar went away with it.)
+  func testSearchTabKeepsTabsReachable() { checkSearchTabKeepsTabsReachable() }
+
+  /// The same upright: on an iPhone the search tab turns the tab bar into the field and folds the other tabs into one
+  /// button next to it, which must lead back.
+  func testSearchTabKeepsTabsReachablePortrait() {
+    XCUIDevice.shared.orientation = .portrait
+    checkSearchTabKeepsTabsReachable()
+  }
+
+  private func checkSearchTabKeepsTabsReachable() {
+    let app = launchApp(seeded)
+    XCTAssertTrue(app.descendants(matching: .any)["main.feed"].firstMatch.waitForExistence(timeout: 15), "Главная не открылась")
+    openTab("Поиск", in: app)
+    let field = app.searchFields.firstMatch.waitForExistence(timeout: 10)
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "search-tab"
+    shot.lifetime = .keepAlways
+    add(shot)
+    XCTAssertTrue(field, "Нет поля поиска")
+    sleep(1)
+    XCTAssertEqual(app.keyboards.count, 0, "Клавиатура открылась сама")
+    // An iPhone folds the other tabs into one button that is labelled with the tab it leads back to (Home here).
+    let home = [app.cells["Главная"].firstMatch, app.buttons["Главная"].firstMatch].first { $0.exists && $0.isHittable }
+    XCTAssertNotNil(home, "Вкладка «Главная» недоступна на поиске")
+    // On an iPad the tabs stay reachable while typing too (an active field used to hide the tab bar). An iPhone's
+    // keyboard covers its bar, as anywhere else.
+    if UIDevice.current.userInterfaceIdiom == .pad {
+      app.searchFields.firstMatch.tap()
+      app.searchFields.firstMatch.typeText("пац")
+      let typing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      typing.name = "search-typing"
+      typing.lifetime = .keepAlways
+      add(typing)
+      let homeWhileTyping = [app.cells["Главная"].firstMatch, app.buttons["Главная"].firstMatch]
+        .first { $0.exists && $0.isHittable }
+      XCTAssertNotNil(homeWhileTyping, "Вкладки пропали, пока вводится запрос")
+      homeWhileTyping?.tap()
+    } else {
+      home?.tap()
+    }
+    XCTAssertTrue(app.descendants(matching: .any)["main.feed"].firstMatch.waitForExistence(timeout: 10),
+                  "С поиска не вернуться на Главную")
+  }
+
   func testPosterMarksAreShownAndSpoken() throws {
     let app = launchApp(seeded)
     XCTAssertTrue(element("main.shelf.hot", in: app).waitForExistence(timeout: uiTimeout), "Полка из снимка не показалась")
@@ -56,6 +102,61 @@ final class DesignFixtureTests: KinoPubUITestCase {
     } else {
       XCTAssertFalse(bar.exists, "На iPad плашки быть не должно")
     }
+  }
+
+  // MARK: - Where playback starts (needs TEST_RUNNER_FIXTURE_VIDEO: a local video longer than 29 min)
+
+  /// The title page of the half-watched series (S2E4 stopped at 28:20), through the Continue card.
+  private func openHalfWatchedSeries() throws -> XCUIApplication {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else {
+      throw XCTSkip("FIXTURE_VIDEO not set")
+    }
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded + ["-readOnlyAccount", "YES", "-fixtureVideoURL", video])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+    return app
+  }
+
+  /// Scrolls to the half-watched episode's card and taps it.
+  private func tapHalfWatchedEpisode(_ app: XCUIApplication) {
+    let inProgress = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == 'episode.card' AND value CONTAINS[c] 'осталось'")).firstMatch
+    for _ in 0..<4 where !(inProgress.exists && inProgress.isHittable) { app.swipeUp() }
+    XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "Нет начатой серии")
+    inProgress.tap()
+  }
+
+  /// Re-watching: an episode card plays from 0:00 and offers «Продолжить с 28:20» for a few seconds; the offer jumps
+  /// there and goes.
+  func testEpisodeCardStartsFromTheBeginningAndOffersToContinue() throws {
+    let app = try openHalfWatchedSeries()
+    tapHalfWatchedEpisode(app)
+    let offer = element("player.resumeOffer", in: app)
+    XCTAssertTrue(offer.waitForExistence(timeout: 6), "Нет «Продолжить с …»")
+    XCTAssertTrue(offer.label.contains("28:20"), "Не то время: \(offer.label)")
+    offer.tap()
+    XCTAssertTrue(offer.waitForNonExistence(timeout: 5), "«Продолжить с …» не ушла после нажатия")
+  }
+
+  /// The offer goes by itself after a few seconds of playback.
+  func testResumeOfferGoesAwayOnItsOwn() throws {
+    let app = try openHalfWatchedSeries()
+    tapHalfWatchedEpisode(app)
+    let offer = element("player.resumeOffer", in: app)
+    XCTAssertTrue(offer.waitForExistence(timeout: 6), "Нет «Продолжить с …»")
+    XCTAssertTrue(offer.waitForNonExistence(timeout: 20), "«Продолжить с …» не ушла сама")
+  }
+
+  /// «Продолжить» resumes on its own: no offer to continue.
+  func testPrimaryContinueHasNoResumeOffer() throws {
+    let app = try openHalfWatchedSeries()
+    element("mediaItem.primary", in: app).tap()
+    XCTAssertTrue(element("player.container", in: app).waitForExistence(timeout: uiTimeout), "Плеер не открылся")
+    XCTAssertFalse(element("player.resumeOffer", in: app).waitForExistence(timeout: 5),
+                   "«Продолжить» показала «Продолжить с …»")
   }
 
   /// «…» on a Continue card offers another episode: the title page opens at its episodes with the one to

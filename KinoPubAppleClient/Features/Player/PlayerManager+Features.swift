@@ -53,6 +53,7 @@ extension PlayerManager {
     let position = player.currentTime().seconds
     guard position.isFinite else { return }
     resumedFrom = nil
+    resumeOffer = nil
     performSeek(to: SeekClamp.target(position, delta: delta, duration: currentDuration))
     gestureHUD = .seek(seconds: Int(shift))
   }

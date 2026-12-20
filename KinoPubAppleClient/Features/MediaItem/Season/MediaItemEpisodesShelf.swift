@@ -254,7 +254,8 @@ struct MediaItemEpisodesShelf: View {
   private func card(_ episode: Episode, reportsFocus: Bool = false) -> some View {
     let state = model.state(of: episode)
     let downloaded = model.isDownloaded(episode: episode)
-    return PlayerLink(item: episode) {
+    // A card plays from 0:00 and offers the saved position; only «Продолжить» resumes on its own.
+    return PlayerLink(item: episode, start: .beginning) {
       FocusReporter(isOn: reportsFocus, focused: $cardFocused) {
       EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: metrics.episodeCardWidth == nil,
                       isHighlighted: highlighted == episode.id,

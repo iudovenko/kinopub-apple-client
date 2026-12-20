@@ -137,6 +137,51 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(primary, timeout: 8), "Фокус не вернулся на «Продолжить»")
   }
 
+  /// Re-watching on a TV: the half-watched episode's card starts from 0:00 and the transport bar offers «Продолжить с
+  /// 28:20» (a contextual action, like «Пропустить заставку»); selecting it takes the offer away. Read-only.
+  func testEpisodeCardOffersToContinueInTheTransportBar() {
+    var extra: [String] = []
+    if let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] { extra = ["-fixtureVideoURL", video] }
+    let app = launch(extra)
+    let about = app.buttons["main.hero.about"].firstMatch
+    XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")
+    XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(about), "Фокус не на «О сериале»")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    var card = focused(app)
+    for _ in 0..<8 where card.identifier != "episode.card" {
+      XCUIRemote.shared.press(.down)
+      sleep(1)
+      card = focused(app)
+    }
+    XCTAssertEqual(card.identifier, "episode.card", "Фокус не дошёл до серий")
+    for _ in 0..<8 where !card.value.debugDescription.lowercased().contains("осталось") {
+      XCUIRemote.shared.press(.right)
+      sleep(1)
+      card = focused(app)
+    }
+    XCTAssertTrue(card.value.debugDescription.lowercased().contains("осталось"), "Фокус не на начатой серии")
+    XCUIRemote.shared.press(.select)
+    let container = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    XCTAssertTrue(container.waitForExistence(timeout: 10), "Плеер не открылся")
+    // AVKit's contextual action is out of the UI tests' reach: a DEBUG marker tells the offer is up.
+    let offer = app.descendants(matching: .any).matching(identifier: "player.resumeOffer.state").firstMatch
+    XCTAssertTrue(offer.waitForExistence(timeout: 8), "Нет «Продолжить с …» в панели")
+    sleep(1)
+    attach(app, "player-resume-offer")
+    XCTAssertEqual(offer.label, "28:20", "Не то время")
+    // The contextual action shows (and takes the focus) while the transport bar is hidden; selecting it jumps there
+    // and the offer goes.
+    for _ in 0..<3 where offer.exists {
+      sleep(6)
+      XCUIRemote.shared.press(.select)
+      _ = offer.waitForNonExistence(timeout: 3)
+    }
+    XCTAssertFalse(offer.exists, "«Продолжить с …» не ушла")
+  }
+
   /// The transport bar carries the player's own menus: Качество (Авто first), Таймер сна, Серии; «Серии» opens
   /// the episodes list over the video and Back closes it. Nothing is picked (read-only).
   func testPlayerTransportMenus() {

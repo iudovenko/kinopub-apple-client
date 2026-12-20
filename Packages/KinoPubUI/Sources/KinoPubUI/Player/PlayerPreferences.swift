@@ -170,6 +170,42 @@ public enum ResumePolicy {
   }
 }
 
+// MARK: - Where playback starts
+
+/// How the player was asked to start an item.
+public enum PlaybackStart: Equatable, Sendable {
+  /// «Продолжить»: from the saved position (and «С начала» is offered).
+  case resume
+  /// Any other start (an episode card, «Случайная серия», the next episode, the episodes panel): from 0:00, with
+  /// «Продолжить с X» offered for a few seconds when the episode has a position worth resuming.
+  case beginning
+  /// «Смотреть с начала»: from 0:00, nothing offered.
+  case startOver
+}
+
+/// The «Продолжить с X» offer of a start from the beginning.
+public enum ResumeOfferPolicy {
+  /// Seconds of playback the offer stays for (VoiceOver users get longer to reach it).
+  public static let window: TimeInterval = 8
+  public static let voiceOverWindow: TimeInterval = 20
+  /// The offer goes once the playhead is this close to the saved position: there is nothing left to skip.
+  public static let margin: TimeInterval = 10
+
+  /// The position to offer, or `nil`: none saved, too early, in the credits (`ResumePolicy`), or already reached.
+  public static func offer(saved: TimeInterval?, duration: TimeInterval?, position: TimeInterval) -> TimeInterval? {
+    guard let time = ResumePolicy.resumeTime(saved: saved, duration: duration) else { return nil }
+    if position.isFinite, position >= time - margin { return nil }
+    return time
+  }
+
+  /// `true` once the offer has been on screen for `window` seconds of playback (pauses do not count) or the
+  /// playhead got near the offered position.
+  public static func isOver(offer: TimeInterval, shownAt: TimeInterval, position: TimeInterval,
+                            window: TimeInterval = window) -> Bool {
+    position - shownAt >= window || position >= offer - margin
+  }
+}
+
 // MARK: - Closing the player
 
 /// What the player stores when it is closed.

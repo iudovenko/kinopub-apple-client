@@ -119,6 +119,7 @@ extension PlayerManager {
     playbackEnded = false
     nextOfferDismissed = false
     resumedFrom = nil
+    resumeOffer = nil
     seekWhenReady(to: 0)
     player.play()
   }
@@ -145,8 +146,9 @@ extension PlayerManager {
     watchMode == .media && (playItem is Episode || (playItem as? DownloadMeta)?.isEpisode == true)
   }
 
-  /// Continues with `next` in the same player (Picture in Picture and AirPlay keep running).
-  func advance(to next: any PlayableItem) {
+  /// Continues with `next` in the same player (Picture in Picture and AirPlay keep running). Starts from 0:00 and
+  /// offers the saved position (`PlaybackStart.beginning`): only «Продолжить» resumes on its own.
+  func advance(to next: any PlayableItem, start: PlaybackStart = .beginning) {
     guard !stopped else { return }
     itemGeneration += 1
     playItem = next
@@ -154,6 +156,8 @@ extension PlayerManager {
     playbackFailed = false
     playbackEnded = false
     resumedFrom = nil
+    resumeOffer = nil
+    startIntent = start
     watchMark = nil
     nextOfferDismissed = false
     setNextEpisodeOffer(nil)
@@ -289,7 +293,7 @@ extension PlayerManager {
   }
 
   /// Picked in the «Episodes» panel: stores where the current one stopped, then plays the picked one in the same
-  /// player (it resumes at its own saved position).
+  /// player (from 0:00, offering its own saved position).
   func switchToEpisode(_ episode: Episode) {
     guard watchMode == .media, !stopped else { return }
     if let current = currentEpisodePosition, episode.seasonNumber == current.season, episode.number == current.episode {
