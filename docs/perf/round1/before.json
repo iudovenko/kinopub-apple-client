@@ -1,0 +1,967 @@
+{
+ "runs": [
+  [
+   {
+    "testIdentifier": "PerformanceTests/testDownloadsIdle()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testDownloadsIdle",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Absolute Memory Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical_absolute",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         120015.368,
+         119982.6,
+         120015.368,
+         120097.288,
+         120211.976
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Instructions Retired (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.instructions_retired",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1944877.55,
+         1911586.834,
+         1938390.676,
+         1918794.984,
+         1899398.13
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kI"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Time (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.time",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.556287426,
+         0.6822305700000001,
+         0.8011076100000001,
+         0.7277006770000001,
+         0.592692187
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Memory Peak Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical_peak",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         120031.752,
+         120015.368,
+         120015.368,
+         120097.288,
+         120244.744
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Memory Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         -16.384,
+         -32.768,
+         32.768,
+         81.92,
+         114.688
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Cycles (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.cycles",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1356266.123,
+         1481455.175,
+         1597447.782,
+         1559371.665,
+         1413305.615
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kC"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testHomeScroll()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testHomeScroll",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (Scroll_DraggingAndDeceleration)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-Scroll_DraggingAndDeceleration.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1.0833795000000002,
+         1.116861625,
+         1.116290958,
+         1.133673292,
+         1.1338218340000001
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testLaunch()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testLaunch",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (ApplicationFirstFramePresentationResponsive)",
+        "identifier": "com.apple.dt.XCTMetric_ApplicationLaunch-ApplicationFirstFramePresentationResponsive.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         3.0484225830000002,
+         2.9497714590000004,
+         2.994486917,
+         3.082534792,
+         3.0362088330000003
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (home.firstShelves)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-home.firstShelves.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2.0934300830000003,
+         2.053583792,
+         2.0925900420000003,
+         2.147412875,
+         2.0481942500000003
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testTitleOpen()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testTitleOpen",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (title.open)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-title.open.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.07109066700000001,
+         0.056482792000000004,
+         0.063005875,
+         0.06742150000000001,
+         0.056707541
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Instructions Retired (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.instructions_retired",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         5984040.795,
+         5854402.39,
+         5861090.613,
+         5860403.755,
+         5852297.546
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kI"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Time (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.time",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.712877168,
+         0.663271432,
+         0.69777572,
+         0.6862529980000001,
+         0.692490492
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Cycles (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.cycles",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2583697.229,
+         2485384.497,
+         2560179.414,
+         2525383.842,
+         2495276.926
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kC"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "testIdentifier": "PerformanceTests/testDownloadsIdle()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testDownloadsIdle",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Absolute Memory Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical_absolute",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         100305.416,
+         100305.416,
+         116443.656,
+         117672.456,
+         117639.688
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Instructions Retired (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.instructions_retired",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1949073.374,
+         1897943.974,
+         1911501.967,
+         1916870.937,
+         1899470.865
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kI"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Time (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.time",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.7807679200000001,
+         0.7874042210000001,
+         0.7214034460000001,
+         0.7561556610000001,
+         0.722187366
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Memory Peak Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical_peak",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         100370.952,
+         100305.416,
+         116443.656,
+         117721.608,
+         117672.456
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Memory Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         -65.536,
+         0,
+         16138.24,
+         1228.8,
+         -32.768
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Cycles (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.cycles",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1581070.711,
+         1602605.669,
+         1520599.175,
+         1560053.09,
+         1468880.267
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kC"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testHomeScroll()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testHomeScroll",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (Scroll_DraggingAndDeceleration)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-Scroll_DraggingAndDeceleration.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1.100497958,
+         1.133691916,
+         1.150051375,
+         1.115847458,
+         1.116128041
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testLaunch()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testLaunch",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (ApplicationFirstFramePresentationResponsive)",
+        "identifier": "com.apple.dt.XCTMetric_ApplicationLaunch-ApplicationFirstFramePresentationResponsive.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2.925557416,
+         2.91728025,
+         2.901637667,
+         2.9596823330000004,
+         2.9139758330000003
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (home.firstShelves)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-home.firstShelves.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2.0255265000000002,
+         2.035383166,
+         1.9979557090000002,
+         2.037916375,
+         2.021552708
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testTitleOpen()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testTitleOpen",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (title.open)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-title.open.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.054478000000000006,
+         0.05708720900000001,
+         0.057869625,
+         0.053125333000000004,
+         0.054286709
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Instructions Retired (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.instructions_retired",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         5930005.003,
+         5894723.771,
+         5882156.118,
+         7032682.867,
+         5862445.173
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kI"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Time (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.time",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.714717166,
+         0.6766097160000001,
+         0.698588053,
+         0.793836219,
+         0.6940522640000001
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Cycles (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.cycles",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2563481.303,
+         2589168.435,
+         2543579.807,
+         3018423.603,
+         2490255.043
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kC"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   }
+  ],
+  [
+   {
+    "testIdentifier": "PerformanceTests/testDownloadsIdle()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testDownloadsIdle",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Absolute Memory Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical_absolute",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         114788.872,
+         116492.808,
+         116492.808,
+         116525.576,
+         116525.576
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Instructions Retired (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.instructions_retired",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1899346.023,
+         1903323.668,
+         1930595.618,
+         1926474.796,
+         1890305.497
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kI"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Time (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.time",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.746525827,
+         0.7794806430000001,
+         0.773703456,
+         0.811993151,
+         0.76278983
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Memory Peak Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical_peak",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         114821.64,
+         116541.96,
+         116525.576,
+         116525.576,
+         116525.576
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Memory Physical (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_Memory-com.iudovenko.kinopub.physical",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         14434.304,
+         1703.936,
+         0,
+         32.768,
+         0
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kB"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Cycles (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.cycles",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1553544.77,
+         1575665.316,
+         1590197.776,
+         1612010.095,
+         1538716.939
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kC"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testHomeScroll()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testHomeScroll",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (Scroll_DraggingAndDeceleration)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-Scroll_DraggingAndDeceleration.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1.1169083340000001,
+         1.0826701250000001,
+         1.1337439580000002,
+         1.13358275,
+         1.133508666
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testLaunch()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testLaunch",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (ApplicationFirstFramePresentationResponsive)",
+        "identifier": "com.apple.dt.XCTMetric_ApplicationLaunch-ApplicationFirstFramePresentationResponsive.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2.901946208,
+         2.912586584,
+         2.886259416,
+         2.900902417,
+         2.995174458
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (home.firstShelves)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-home.firstShelves.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         1.9930012920000002,
+         2.030615417,
+         2.003859125,
+         2.00846,
+         2.069926167
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   },
+   {
+    "testIdentifier": "PerformanceTests/testTitleOpen()",
+    "testIdentifierURL": "test://com.apple.xcode/KinoPubAppleClient/KinoPubAppleClientUITests/PerformanceTests/testTitleOpen",
+    "testRuns": [
+     {
+      "device": {
+       "deviceId": "60155754-FA11-4D7F-ACF9-F962AD4A55E8",
+       "deviceName": "iPad Pro 11-inch (M5)"
+      },
+      "metrics": [
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "Duration (title.open)",
+        "identifier": "com.apple.dt.XCTMetric_OSSignpost-title.open.duration",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.061034042000000004,
+         0.054605959,
+         0.05667745800000001,
+         0.052574666000000006,
+         0.055635791000000004
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Instructions Retired (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.instructions_retired",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         6058593.676,
+         5884169.724,
+         5841288.358,
+         5901977.109,
+         5866363.703
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kI"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Time (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.time",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         0.724773277,
+         0.685088926,
+         0.686602728,
+         0.6875240800000001,
+         0.700009031
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "s"
+       },
+       {
+        "baselineAverage": 0,
+        "baselineName": "",
+        "displayName": "CPU Cycles (kinopub)",
+        "identifier": "com.apple.dt.XCTMetric_CPU-com.iudovenko.kinopub.cycles",
+        "maxPercentRegression": 10,
+        "maxPercentRelativeStandardDeviation": 10,
+        "maxRegression": 0,
+        "maxStandardDeviation": 10,
+        "measurements": [
+         2640621.807,
+         2517239.41,
+         2483577.504,
+         2514972.593,
+         2503905.243
+        ],
+        "polarity": "prefers smaller",
+        "unitOfMeasurement": "kC"
+       }
+      ],
+      "testPlanConfiguration": {
+       "configurationId": "1",
+       "configurationName": "Test Scheme Action"
+      }
+     }
+    ]
+   }
+  ]
+ ]
+}
