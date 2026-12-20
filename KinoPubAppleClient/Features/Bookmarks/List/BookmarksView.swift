@@ -169,7 +169,7 @@ private struct BookmarkFolderSegments: View {
 
   var body: some View {
     ScrollViewReader { proxy in
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         HStack(spacing: 2) {
           ForEach(folders, id: \.id) { folder in
             let isSelected = folder.id == selected
@@ -200,6 +200,7 @@ private struct BookmarkFolderSegments: View {
         .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
         .padding(.horizontal, screenInset)
       }
+      .scrollIndicators(.never)
       .shelfScrollClip()
       .sensoryFeedback(.selection, trigger: selected)
       .onAppear { if let selected { proxy.scrollTo(selected, anchor: .center) } }
@@ -207,10 +208,8 @@ private struct BookmarkFolderSegments: View {
   }
 }
 
-struct BookmarksView_Previews: PreviewProvider {
-  static var previews: some View {
-    BookmarksView(catalog: BookmarksCatalog(itemsService: VideoContentServiceMock(),
-                                            authState: AuthState(authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock()),
-                                            errorHandler: ErrorHandler()))
-  }
+#Preview {
+  BookmarksView(catalog: BookmarksCatalog(itemsService: VideoContentServiceMock(),
+                                          authState: AuthState(authService: AuthorizationServiceMock(), accessTokenService: AccessTokenServiceMock()),
+                                          errorHandler: ErrorHandler()))
 }

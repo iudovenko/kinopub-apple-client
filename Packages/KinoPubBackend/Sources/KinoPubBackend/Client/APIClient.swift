@@ -26,7 +26,7 @@ public class APIClient {
               health: ServerHealth = ServerHealth(), gate: BackgroundGate = BackgroundGate(),
               sessionGate: SessionGate = SessionGate(),
               unauthorizedStreak: UnauthorizedStreak = UnauthorizedStreak(),
-              sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+              sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
               now: @escaping @Sendable () -> Date = { .now },
               jitter: @escaping @Sendable () -> Double = { .random(in: 0..<0.5) }) {
     self.baseUrl = URL(string: baseUrl)!

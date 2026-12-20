@@ -322,19 +322,12 @@ private struct PhoneTitleBar: ViewModifier {
 }
 #endif
 
-struct MediaItemView_Previews: PreviewProvider {
-  struct Preview: View {
-    var body: some View {
-      MediaItemView(model: MediaItemModel(mediaItemId: MediaItem.mock().id,
-                                          itemsService: VideoContentServiceMock(),
-                                          downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
-                                                                                      database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
-                                          errorHandler: ErrorHandler()))
-    }
-  }
-  static var previews: some View {
-    NavigationStack {
-      Preview()
-    }
+#Preview {
+  NavigationStack {
+    MediaItemView(model: MediaItemModel(mediaItemId: MediaItem.mock().id,
+                                        itemsService: VideoContentServiceMock(),
+                                        downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
+                                                                                    database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
+                                        errorHandler: ErrorHandler()))
   }
 }

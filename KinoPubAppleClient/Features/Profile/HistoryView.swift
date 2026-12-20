@@ -40,8 +40,9 @@ struct HistoryView: View {
   var body: some View {
     @Bindable var errorHandler = errorHandler
     List {
-      ForEach(model.entries.indices, id: \.self) { index in
-        let entry = model.entries[index]
+      // The whole entry is the id (item, episode and the time it was watched): rows keep their identity when the
+      // list reloads with a new entry on top, which index ids did not.
+      ForEach(model.entries, id: \.self) { entry in
         // Opens inside the Profile stack; the title page loads the item by id itself.
         NavigationLink(value: AppRoute.detailsById(entry.item.id)) { row(entry) }
       }

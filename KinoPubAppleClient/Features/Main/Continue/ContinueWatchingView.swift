@@ -180,7 +180,7 @@ final class ContinueWatchingModel {
         Logger.app.error("History attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
         if Task.isCancelled { return }
         // No pause after the last attempt: pull to refresh is waiting to say it failed.
-        if attempt < 2 { try? await Task.sleep(nanoseconds: 3_000_000_000) }
+        if attempt < 2 { try? await Task.sleep(for: .seconds(3)) }
       }
     }
     guard let history = fetched else {
@@ -418,7 +418,7 @@ struct ContinueWatchingView: View {
           let cardWidth = fixedWidth ?? min(max(containerWidth / 1.2, 260), 420)
           let fullCaption = ContinueItem.fullCaptionsFit(model.items, width: cardWidth - 2 * metrics.continueCaptionInset,
                                                          fontSize: metrics.continueCaptionSize)
-          return ScrollView(.horizontal, showsIndicators: false) {
+          return ScrollView(.horizontal) {
             LazyHStack(spacing: metrics.cardSpacing) {
               ForEach(model.items) { item in
                 card(item, fullCaption: fullCaption)
@@ -431,6 +431,7 @@ struct ContinueWatchingView: View {
             .scrollTargetLayout()
             .padding(.horizontal, screenInset)
           }
+          .scrollIndicators(.never)
           .scrollTargetBehavior(.viewAligned)
   }
 
@@ -496,7 +497,7 @@ struct ContinueWatchingView: View {
           }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)))
+        .overlay { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)) }
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
     .buttonStyle(.plain)

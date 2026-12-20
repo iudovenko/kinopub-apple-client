@@ -101,7 +101,7 @@ final class ShelfLoader<Value: Codable> {
       } catch {
         Logger.app.error("Shelf \(label, privacy: .public) attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
         if Task.isCancelled { return }
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        try? await Task.sleep(for: .seconds(2))
         if Task.isCancelled { return }
       }
     }

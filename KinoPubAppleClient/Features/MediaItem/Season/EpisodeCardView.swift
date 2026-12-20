@@ -185,7 +185,7 @@ struct EpisodeCardView: View {
         }
       }
       .clipShape(RoundedRectangle(cornerRadius: isRow ? 8 : 12, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: isRow ? 8 : 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+      .overlay { RoundedRectangle(cornerRadius: isRow ? 8 : 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
       .overlay {
         if !isRow {
           RoundedRectangle(cornerRadius: 12, style: .continuous)

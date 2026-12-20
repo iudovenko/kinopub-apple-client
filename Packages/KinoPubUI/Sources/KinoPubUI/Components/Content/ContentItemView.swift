@@ -226,7 +226,7 @@ struct QualityBadge: View {
       .padding(.horizontal, 6)
       .frame(height: 18)
       .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1))
+      .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
       .padding(6)
       .accessibilityHidden(true)
   }

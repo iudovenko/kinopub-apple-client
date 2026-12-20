@@ -12,15 +12,8 @@ import KinoPubKit
 
 // MARK: - Env key
 
-private struct AppContextKey: EnvironmentKey {
-  static let defaultValue: AppContextProtocol = AppContext.shared
-}
-
 extension EnvironmentValues {
-  var appContext: AppContextProtocol {
-    get { self[AppContextKey.self] }
-    set { self[AppContextKey.self] = newValue }
-  }
+  @Entry var appContext: AppContextProtocol = AppContext.shared
 }
 
 // MARK: - AppContextProtocol
@@ -190,7 +183,7 @@ struct RevokedSessionSimulation: URLSessionProtocol {
     case (true, false): (400, #"{"error":"invalid_grant"}"#)
     case (false, _): (401, #"{"status":401,"error":"unauthorized"}"#)
     }
-    try await Task.sleep(nanoseconds: 100_000_000)
+    try await Task.sleep(for: .milliseconds(100))
     return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
   }
 }

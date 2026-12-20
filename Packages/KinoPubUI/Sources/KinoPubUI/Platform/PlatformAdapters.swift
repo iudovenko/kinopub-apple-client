@@ -153,13 +153,13 @@ public extension View {
   private func outlinedAction() -> some View {
 #if os(macOS)
     buttonStyle(PlainButtonStyle())
-      .foregroundColor(Color.KinoPub.text)
+      .foregroundStyle(Color.KinoPub.text)
       .padding(.all, 20.0)
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2))
+      .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2) }
 #else
     foregroundColor(Color.KinoPub.text)
       .padding(.all, 20.0)
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2))
+      .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2) }
 #endif
   }
 #endif

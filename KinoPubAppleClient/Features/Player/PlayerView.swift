@@ -128,8 +128,8 @@ struct PlayerView: View {
     }
     .playerWindowChrome(manager: playerManager)
 #if os(iOS)
-    .navigationBarHidden(true)
-    .toolbar(.hidden, for: .tabBar)
+    .toolbarVisibility(.hidden, for: .navigationBar)
+    .toolbarVisibility(.hidden, for: .tabBar)
     .onAppear(perform: {
       UIApplication.shared.isIdleTimerDisabled = playerManager.isPlaying
       // Phone: the rest of the app is portrait only; the player opens as the phone is held and then rotates

@@ -103,7 +103,7 @@ final class AuthState {
         if isDefinitiveRejection(error), rejections < 2 {
           rejections += 1
           Logger.app.debug("Token refresh rejected (\(rejections)/3), asking again")
-          try? await Task.sleep(nanoseconds: 1_500_000_000)
+          try? await Task.sleep(for: .milliseconds(1500))
           continue
         }
         if isDefinitiveRejection(error) {
@@ -118,7 +118,7 @@ final class AuthState {
           shouldShowAuthentication = false
           return
         }
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        try? await Task.sleep(for: .seconds(2))
       }
     }
   }

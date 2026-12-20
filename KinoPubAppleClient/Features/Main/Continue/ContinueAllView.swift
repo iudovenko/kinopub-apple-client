@@ -191,7 +191,7 @@ private struct ContinueAllRow: View {
     .padding(.trailing, -4)
     .frame(minHeight: 88)
     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+    .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5) }
   }
 
   private var moreButton: some View {
@@ -266,7 +266,7 @@ private struct ContinueAllRow: View {
     .padding(8)
     .padding(.trailing, 4)
     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5) }
   }
 
   private var thumbnail: some View {

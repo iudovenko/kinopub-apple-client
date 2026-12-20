@@ -381,7 +381,7 @@ struct DownloadsView: View {
         .titleActions(menu(group))
         if expanded {
           ForEach(group.episodes, id: \.localFilename) { fileInfo in
-            Divider().overlay(Color.white.opacity(0.06))
+            Divider().overlay { Color.white.opacity(0.06) }
             PlayerLink(item: fileInfo.metadata) {
               DownloadedEpisodeRow(item: fileInfo, includeSeason: group.spansSeveralSeasons)
                 .padding(.horizontal, 14)
@@ -452,7 +452,7 @@ private struct DownloadCard: ViewModifier {
       .background(
         RoundedRectangle(cornerRadius: 16, style: .continuous)
           .fill(Color.white.opacity(0.06))
-          .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+          .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
       )
       .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
@@ -468,21 +468,19 @@ private struct DownloadCardRow: ViewModifier {
       .listRowBackground(
         RoundedRectangle(cornerRadius: 16, style: .continuous)
           .fill(Color.white.opacity(0.06))
-          .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+          .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
           .padding(.horizontal, 20)
       )
   }
 }
 
-struct DownloadsView_Previews: PreviewProvider {
-  static var previews: some View {
+#Preview {
 
-    let database = DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())
+  let database = DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())
 
-    let downloadManager = DownloadManager<DownloadMeta>(fileSaver: FileSaver(), database: database)
+  let downloadManager = DownloadManager<DownloadMeta>(fileSaver: FileSaver(), database: database)
 
-    DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: database,
-                                            downloadManager: downloadManager))
-  }
+  DownloadsView(catalog: DownloadsCatalog(downloadsDatabase: database,
+                                          downloadManager: downloadManager))
 }
 #endif

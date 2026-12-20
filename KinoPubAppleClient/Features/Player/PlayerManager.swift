@@ -652,10 +652,10 @@ class PlayerManager: ObservableObject {
     retryCount += 1
     Journal.log("player", "recover attempt \(retryCount) in \(retryCount * 2)s")
     let position = player.currentTime().seconds
-    let delay = UInt64(retryCount) * 2_000_000_000
+    let delay = Swift.Duration.seconds(retryCount * 2)
     let generation = itemGeneration
     Task { @MainActor [weak self] in
-      try? await Task.sleep(nanoseconds: delay)
+      try? await Task.sleep(for: delay)
       guard let self, generation == self.itemGeneration, !self.stopped else { return }
       // Recomputed: the loopback server of an offline copy may be listening on another port after a restart.
       let url = self.fileURL

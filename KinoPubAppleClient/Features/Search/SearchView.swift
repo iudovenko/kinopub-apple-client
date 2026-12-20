@@ -208,7 +208,7 @@ struct SearchView: View {
     }
     if let countries = filter.countryValue(model.countries) { chips.append(("country", countries, { $0.countryIds = [] })) }
     if let quality = filter.quality { chips.append(("quality", Text(quality.title), { $0.quality = nil })) }
-    return ScrollView(.horizontal, showsIndicators: false) {
+    return ScrollView(.horizontal) {
       HStack(spacing: 8) {
         ForEach(chips, id: \.id) { chip in
           Button {
@@ -224,7 +224,7 @@ struct SearchView: View {
             .padding(.horizontal, metrics.chipPadding ?? 12)
             .frame(height: metrics.chipHeight ?? 32)
             .background(Color.white.opacity(0.08), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
+            .overlay { Capsule().strokeBorder(Color.white.opacity(0.12)) }
           }
           .chipButtonStyle()
           .accessibilityHint(Text("Filter_RemoveHint"))
@@ -237,6 +237,7 @@ struct SearchView: View {
       }
       .padding(metrics.chipFocusRoom)
     }
+    .scrollIndicators(.never)
     .shelfScrollClip()
   }
 
@@ -632,7 +633,7 @@ private struct RecentSearchesView: View {
             .font(.subheadline)
             .padding(.horizontal, screenInset)
         }
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
           HStack(spacing: 8) {
             ForEach(model.recents, id: \.self) { recent in
               Button { model.select(recent: recent) } label: {
@@ -651,6 +652,7 @@ private struct RecentSearchesView: View {
           }
           .padding(.horizontal, screenInset)
         }
+        .scrollIndicators(.never)
       }
       .padding(.bottom, 12)
     }

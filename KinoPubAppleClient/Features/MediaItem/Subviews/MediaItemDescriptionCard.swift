@@ -134,7 +134,7 @@ struct MediaItemDescriptionCard: View {
       .foregroundStyle(Color.KinoPub.text)
       .padding(.horizontal, 5)
       .padding(.vertical, 2)
-      .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+      .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.5), lineWidth: 1) }
       .fixedSize()
   }
 
@@ -198,7 +198,7 @@ struct MediaItemDescriptionCard: View {
         .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.white.opacity(0.5), lineWidth: 1) }
         .fixedSize()
     }
   }
@@ -511,19 +511,17 @@ struct MediaItemDescriptionCard: View {
   }
 }
 
-struct MediaItemDescriptionCard_Previews: PreviewProvider {
-  static var previews: some View {
-    NavigationStack {
-      MediaItemDescriptionCard(model: MediaItemModel(mediaItemId: MediaItem.mock().id,
-                                                     itemsService: VideoContentServiceMock(),
-                                                     downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
-                                                                                                 database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
-                                                     errorHandler: ErrorHandler()),
-                               onDownload: {},
-                               onPlayFromStart: { _ in })
-      .environment(NetworkMonitor.shared)
-      .padding()
-    }
+#Preview {
+  NavigationStack {
+    MediaItemDescriptionCard(model: MediaItemModel(mediaItemId: MediaItem.mock().id,
+                                                   itemsService: VideoContentServiceMock(),
+                                                   downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
+                                                                                               database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
+                                                   errorHandler: ErrorHandler()),
+                             onDownload: {},
+                             onPlayFromStart: { _ in })
+    .environment(NetworkMonitor.shared)
+    .padding()
   }
 }
 

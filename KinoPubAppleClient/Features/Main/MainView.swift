@@ -48,7 +48,7 @@ struct MainView: View {
       Image(systemName: "wifi.slash")
         .foregroundStyle(Color.KinoPub.subtitle)
         .accessibilityHidden(true)
-      (Text("Home_Offline_Title").fontWeight(.semibold) + Text(verbatim: " ") + Text("Home_Offline_Hint").foregroundStyle(Color.KinoPub.subtitle))
+      Text("\(Text("Home_Offline_Title").fontWeight(.semibold)) \(Text("Home_Offline_Hint").foregroundStyle(Color.KinoPub.subtitle))")
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.text)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -177,11 +177,7 @@ struct MainView: View {
   }
 }
 
-struct MainView_Previews: PreviewProvider {
-  static let navState = NavigationState()
-  
-  static var previews: some View {
-    MainView()
-      .environment(navState)
-  }
+#Preview {
+  MainView()
+    .environment(NavigationState())
 }

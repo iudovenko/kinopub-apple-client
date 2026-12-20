@@ -83,7 +83,7 @@ struct MediaItemTVHeader: View {
             .font(.system(size: 22, weight: .bold))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.7), lineWidth: 2))
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.7), lineWidth: 2) }
         }
       }
       .accessibilityIdentifier("title.techChips")

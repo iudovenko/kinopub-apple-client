@@ -20,7 +20,7 @@ struct DiscoverTypeBar: View {
   @State private var moreToTheRight = false
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal) {
       HStack(spacing: 2) {
         segment(Text("Discover_All"), isSelected: selected == nil, identifier: "discover.type.all", action: onSelectAll)
         ForEach(MediaType.discoverOrder) { type in
@@ -35,6 +35,7 @@ struct DiscoverTypeBar: View {
       .padding(.vertical, metrics.chipFocusRoom)
       .padding(.horizontal, metrics.chipFocusRoom)
     }
+    .scrollIndicators(.never)
     .shelfScrollClip()
     // Whenever segments run past the edge (a phone, an unfolded foldable, a narrow iPad window), the last visible one
     // slides under a fade instead of being cut («Документа»); scrolled to the end, the fade goes.

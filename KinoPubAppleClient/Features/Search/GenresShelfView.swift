@@ -58,7 +58,7 @@ struct GenresShelfView: View {
                 .padding(.horizontal, 14)
                 .frame(height: metrics.tileHeight ?? (sizeClass == .compact ? 48 : 44))
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: tileRadius, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
+                .overlay { RoundedRectangle(cornerRadius: tileRadius, style: .continuous).strokeBorder(Color.white.opacity(0.08)) }
                 .contentShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
               }
               .buttonStyle(.plain)

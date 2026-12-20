@@ -375,7 +375,7 @@ func retry<T>(_ label: String, attempts: Int, _ fetch: () async throws -> T) asy
     } catch {
       Logger.app.error("Recommendations \(label, privacy: .public) attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
       if Task.isCancelled || attempt == attempts { return nil }
-      try? await Task.sleep(nanoseconds: 1_500_000_000)
+      try? await Task.sleep(for: .milliseconds(1500))
     }
   }
   return nil

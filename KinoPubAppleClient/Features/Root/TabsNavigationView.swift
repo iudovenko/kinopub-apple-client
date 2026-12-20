@@ -182,9 +182,7 @@ private struct TabContentTint: ViewModifier {
   }
 }
 
-struct TabsNavigationView_Previews: PreviewProvider {
-  static var previews: some View {
-    TabsNavigationView()
-  }
+#Preview {
+  TabsNavigationView()
 }
 #endif

@@ -74,7 +74,7 @@ struct MediaItemEpisodesShelf: View {
   @ViewBuilder
   private var rows: some View {
     if let width = metrics.episodeCardWidth {
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
           ForEach(episodes) { episode in
             card(episode, reportsFocus: true)
@@ -85,6 +85,7 @@ struct MediaItemEpisodesShelf: View {
         .padding(.horizontal, horizontalInset)
         .padding(.vertical, metrics.chipFocusRoom)
       }
+      .scrollIndicators(.never)
       .shelfScrollClip()
       .focusGroup()
     } else {
@@ -109,7 +110,7 @@ struct MediaItemEpisodesShelf: View {
   /// `Picker`, so each segment keeps its id and «selected» trait.
   private var seasonPicker: some View {
     ScrollViewReader { proxy in
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         HStack(spacing: 2) {
           ForEach(model.sortedSeasons) { season in
             let selected = season.number == model.selectedSeason
@@ -139,6 +140,7 @@ struct MediaItemEpisodesShelf: View {
         .padding(3)
         .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
       }
+      .scrollIndicators(.never)
       .shelfScrollClip()
       .fixedSize(horizontal: model.sortedSeasons.count <= 4, vertical: false)
       .sensoryFeedback(.selection, trigger: model.selectedSeason)
