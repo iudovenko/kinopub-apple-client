@@ -61,7 +61,7 @@ struct TabsNavigationView: View {
       if !network.isOnline, navigationState.selectedTab != .main {
         offlineBanner
           .padding(.bottom, sizeClass == .compact ? 64 : 20)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+          .motionTransition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .onChange(of: network.isOnline) { _, isOnline in

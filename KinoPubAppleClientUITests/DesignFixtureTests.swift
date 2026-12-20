@@ -1076,4 +1076,37 @@ final class DesignFixtureTests: KinoPubUITestCase {
       app.terminate()
     }
   }
+
+  // MARK: - Reduce Motion (review step C)
+
+  /// With Reduce Motion (forced by `-forceReduceMotion YES`) and without it, the offline banner and the phone's
+  /// resume bar still come and go: only their transition changes (a fade instead of a slide).
+  func testBannersComeAndGoWithAndWithoutReduceMotion() throws {
+    XCUIDevice.shared.orientation = .portrait
+    for reduced in [false, true] {
+      let app = launchApp(seeded + ["-simulateOffline", "YES", "-forceReduceMotion", reduced ? "YES" : "NO"])
+      let card = element("continueWatching.card", in: app)
+      XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет Главной (reduce motion \(reduced))")
+      let banner = element("offlineBanner", in: app)
+      openTab("Обзор", in: app)
+      XCTAssertTrue(banner.waitForExistence(timeout: uiTimeout), "Нет баннера «нет связи» (reduce motion \(reduced))")
+      openTab("Главная", in: app)
+      XCTAssertTrue(waitForDisappearance(banner), "Баннер не ушёл на Главной (reduce motion \(reduced))")
+      guard UIDevice.current.userInterfaceIdiom == .phone else { app.terminate(); continue }
+      card.tap()
+      XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout))
+      let bar = element("mediaItem.resumeBar", in: app)
+      app.swipeUp(); app.swipeUp()
+      XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout), "Нет плашки «Продолжить» (reduce motion \(reduced))")
+      for _ in 0..<4 { app.swipeDown() }
+      XCTAssertTrue(waitForDisappearance(bar), "Плашка не ушла (reduce motion \(reduced))")
+      app.terminate()
+    }
+  }
+
+  private func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+    let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+    return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+  }
+
 }

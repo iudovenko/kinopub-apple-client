@@ -179,7 +179,7 @@ struct MediaItemView: View {
     .safeAreaInset(edge: .bottom) {
       if !isRegular, primaryHidden, scrolledDown, itemModel.itemLoaded, let target = itemModel.playbackTarget {
         MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+          .motionTransition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .animation(.snappy, value: primaryHidden && scrolledDown)

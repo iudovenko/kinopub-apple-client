@@ -442,7 +442,7 @@ struct PlayerView: View {
         }
       }
       .ignoresSafeArea(edges: .bottom)
-      .transition(.move(edge: .bottom).combined(with: .opacity))
+      .motionTransition(.move(edge: .bottom).combined(with: .opacity))
     } else if showsEpisodes {
       GeometryReader { proxy in
         HStack(spacing: 0) {
@@ -462,7 +462,7 @@ struct PlayerView: View {
         .background(Color.black.opacity(0.25))
       }
       .ignoresSafeArea(edges: [.top, .bottom])
-      .transition(.move(edge: .trailing).combined(with: .opacity))
+      .motionTransition(.move(edge: .trailing).combined(with: .opacity))
     }
   }
 
@@ -600,17 +600,17 @@ struct PlayerView: View {
                       onNextEpisode: playerManager.hasNextEpisode ? { playerManager.playNextEpisodeFromEndCard() } : nil,
                       onReplay: { playerManager.replay() },
                       onClose: { dismiss() })
-          .transition(.move(edge: .trailing).combined(with: .opacity))
+          .motionTransition(.move(edge: .trailing).combined(with: .opacity))
       } else if let offer = playerManager.nextEpisodeOffer {
         PlayerNextEpisodeCard(offer: offer, compact: cardsAtTop,
                               onWatchNow: { playerManager.watchNextEpisodeNow() },
                               onCancel: { playerManager.dismissNextEpisodeOffer() })
-          .transition(.move(edge: .trailing).combined(with: .opacity))
+          .motionTransition(.move(edge: .trailing).combined(with: .opacity))
       } else if let offer = playerManager.resumeOffer, !playerManager.isPictureInPictureActive {
         PlayerResumeOfferCard(position: offer,
                               onResume: { playerManager.acceptResumeOffer() },
                               onDismiss: { playerManager.dismissResumeOffer() })
-          .transition(.move(edge: .trailing).combined(with: .opacity))
+          .motionTransition(.move(edge: .trailing).combined(with: .opacity))
       }
       // «С начала» is no floating capsule on iOS / Mac (it crowded the controls): it is the first item of ⚙.
     }

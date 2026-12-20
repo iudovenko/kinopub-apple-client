@@ -28,7 +28,7 @@ private enum ErrorAnnouncements {
 
 private struct ErrorToastModifier: ViewModifier {
   @Binding var state: ErrorHandler.State
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @ReducesMotion private var reduceMotion: Bool
   /// The modifier sits on several screens at once (every tab, pushed screens): only the one on screen shows,
   /// announces and plays the haptic.
   @State private var isVisible = false
@@ -57,7 +57,7 @@ private struct ErrorToastModifier: ViewModifier {
             .accessibilityIdentifier("errorToast")
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
             .onTapGesture { state.showError = false }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { state.showError = false }

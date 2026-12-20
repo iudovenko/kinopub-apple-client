@@ -341,7 +341,7 @@ public struct CatalogFilterBar: View {
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
-    .transition(.scale.combined(with: .opacity))
+    .motionTransition(.scale.combined(with: .opacity))
   }
 }
 

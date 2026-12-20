@@ -106,14 +106,14 @@ struct MainView: View {
         if refreshFailed {
           refreshFailedCapsule
             .padding(.top, 8)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
         } else if isRefreshing, sizeClass == .regular {
           ProgressView()
             .tint(Color.KinoPub.text)
             .frame(width: 36, height: 36)
             .glassEffect(.regular, in: Circle())
             .padding(.top, 8)
-            .transition(.scale.combined(with: .opacity))
+            .motionTransition(.scale.combined(with: .opacity))
             .accessibilityIdentifier("main.refreshing")
         }
       }
