@@ -56,6 +56,18 @@ records and checks in that order.
   `MediaItemHeaderView`, collection cards, the bookmark folders sheet, the filter bar.
 - Layer B Home uses fixture images on the iPad, iPhone and Mac (each with clean reruns).
 
+## Phase 2 results (20.12.2026, Mac pending)
+
+- References: `ScreenSnapshotTests` 9 screens each on the iPad Pro 11 M5 (12 MB), iPhone 17 Pro iOS 26.0 (7.6 MB)
+  and the unfolded Duo (7.1 MB); `TVScreenSnapshotTests` 8 screens (6.4 MB). Two clean runs in a row on each, not
+  the three the plan asked for.
+- `testHomeScrolled`: XCUITest drags have touch slop — a drag in the same direction as the last one moves 10 pt
+  less than asked, one that turns back overshoots by 6–12 pt. `align` learns the slop and approaches the anchor
+  from one side, so the scrolled position is the same in every run.
+- The iPhone Library reference had to be re-recorded once: the glass tab bar had not settled in the first record.
+- Mac (`MacScreenSnapshotTests`): only the spike's Home reference so far; recording stopped because the Mac screen
+  locked (XCUITest cannot activate the app then). To do: record, two clean runs.
+
 ## Two layers
 
 **A — new hosted unit target `KinoPubSnapshotTests`** (iOS + tvOS, host KinoPub.app): KinoPubUI components and
