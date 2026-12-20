@@ -17,7 +17,9 @@ class KinoPubUITestCase: XCTestCase {
 
   override func setUp() async throws {
     continueAfterFailure = false
-    XCUIDevice.shared.orientation = .landscapeLeft
+    // iPad: landscape. iPhone: upright — its screens are portrait only (the player alone turns), and with the device
+    // on its side XCUITest's coordinates miss the upright window (taps and drags land elsewhere).
+    XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .phone ? .portrait : .landscapeLeft
   }
 
   // MARK: - Helpers

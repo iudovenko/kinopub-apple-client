@@ -202,9 +202,13 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(app.buttons["С начала"].firstMatch.exists, "В меню нет «С начала»")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.exists, "В меню нет таймера сна")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Автопереход")).firstMatch.exists, "В меню нет «Автопереход»")
-    // The timer's durations are one level down.
+    // The timer's durations are one level down. Not on a phone: its player turns the picture by itself while
+    // XCUITest keeps the upright frames (turning the device does not change them), so a tap into the open menu
+    // lands elsewhere; the iPad covers the submenu.
+    guard UIDevice.current.userInterfaceIdiom != .phone else { return }
     app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.tap()
-    XCTAssertTrue(app.buttons["15 мин"].firstMatch.waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "15 мин")).firstMatch
+                    .waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
   }
 
   /// «Качество» in the settings menu lists Auto and the stream's qualities. Nothing is picked (a pick reloads the
@@ -345,7 +349,9 @@ final class DesignFixtureTests: KinoPubUITestCase {
     if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
       try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/episodes-panel.png"))
     }
-    element("player.episodes.done", in: app).tap()
+    // The compact panel (phone) has no «Готово»: it is a sheet closed by a swipe down.
+    let done = element("player.episodes.done", in: app)
+    if done.exists { done.tap() } else { element("player.episodes", in: app).swipeDown(velocity: .fast) }
     XCTAssertTrue(element("player.episodes", in: app).waitForNonExistence(timeout: uiTimeout), "Панель не закрылась")
 
     // «Series page ›» closes the player and shows the show at its episodes.
@@ -710,8 +716,9 @@ final class DesignFixtureTests: KinoPubUITestCase {
     if app.windows.firstMatch.frame.width > 700 { _ = setSidebar(open: false, in: app) }
     let feed = element("main.feed", in: app)
     // A slow, long pull (a quick swipe does not reach the refresh threshold).
-    let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.15))
-    from.press(forDuration: 0.2, thenDragTo: feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9)),
+    // From below the phone's large title (a drag that starts on it does not pull the feed).
+    let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3))
+    from.press(forDuration: 0.2, thenDragTo: feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)),
                withVelocity: 300, thenHoldForDuration: 1.0)
     XCTAssertTrue(element("main.refresh.failed", in: app).waitForExistence(timeout: 12), "Нет «Не удалось обновить»")
     XCTAssertTrue(cards.firstMatch.exists, "«Продолжить» пропало после неудачного обновления")
@@ -909,6 +916,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     choose.tap()
     let random = element("title.randomEpisode", in: app)
     XCTAssertTrue(random.waitForExistence(timeout: uiTimeout) || scrollUntil(random, in: app), "Нет «Случайная серия»")
+    // The page scrolls to the current episode; on a phone the «Серии» header may then sit under the bar.
+    if !random.isHittable { app.swipeDown() }
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 

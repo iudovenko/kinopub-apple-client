@@ -99,7 +99,11 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     openTab("Обзор", in: app)
     let filters = element("discover.filters", in: app)
     let title = app.staticTexts["Новинки"].firstMatch
-    XCTAssertTrue(title.waitForExistence(timeout: networkTimeout), "Нет полки «Новинки»")
+    if !title.waitForExistence(timeout: networkTimeout) {
+      // An expired session brings the sign-in screen up only after the first request, later than skipIfSignedOut.
+      try skipIfSignedOut(app)
+      XCTFail("Нет полки «Новинки»"); return
+    }
     for (moment, pause) in [("early", 0.0), ("settled", 3.0)] {
       Thread.sleep(forTimeInterval: pause)
       let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "discover-live-\(moment)"
