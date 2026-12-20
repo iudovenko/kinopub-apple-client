@@ -219,7 +219,9 @@ enum DesignFixtures {
     // `-fixtureNoUser YES`: the account does not load (the sick server answers), as in the error state.
     guard UserDefaults.standard.bool(forKey: "seedFixtures"),
           !UserDefaults.standard.bool(forKey: "fixtureNoUser") else { return nil }
-    let end = Date().addingTimeInterval(62 * 86_400).timeIntervalSince1970
+    // `-fixtureFixedDates YES` (snapshot tests): a fixed end date, so «до …» on Profile does not change every day.
+    let end = UserDefaults.standard.bool(forKey: "fixtureFixedDates")
+      ? 1_803_081_600 : Date().addingTimeInterval(62 * 86_400).timeIntervalSince1970
     let json: [String: Any] = ["username": "kinofan", "reg_date": 1_500_000_000,
                                "settings": ["show_erotic": false, "show_uncertain": true],
                                "subscription": ["active": true, "end_time": end, "days": 62.4],

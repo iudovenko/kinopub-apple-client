@@ -1,0 +1,112 @@
+//
+//  TVScreenSnapshotTests.swift
+//  KinoPubTVUITests
+//
+//  Whole Apple TV screens on offline fixtures compared with SnapshotReferences (docs/specs/snapshot-testing.md,
+//  layer B), with the focus where the remote leaves it. Read-only. Record: TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all.
+//
+
+import XCTest
+
+@MainActor
+final class TVScreenSnapshotTests: XCTestCase {
+
+  private let remote = XCUIRemote.shared
+
+  override func setUp() async throws {
+    continueAfterFailure = false
+  }
+
+  private func launch(_ extra: [String] = []) -> XCUIApplication {
+    let app = XCUIApplication()
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
+                           "-seedFixtures", "YES", "-simulateHTTPStatus", "500", "-fixtureImages", "YES",
+                           "-fixtureFixedDates", "YES"] + extra
+    app.launch()
+    return app
+  }
+
+  private func waitForFocus(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+    let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: element)
+    return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+  }
+
+  /// Up to the tab bar, then sideways to the tab, then down into the screen once.
+  private func openTab(_ title: String, in app: XCUIApplication) {
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладок")
+    for _ in 0..<6 where !home.hasFocus { remote.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    let tab = app.buttons[title].firstMatch
+    for _ in 0..<6 where !tab.hasFocus {
+      remote.press(tab.frame.midX > home.frame.midX ? .right : .left)
+      usleep(500_000)
+    }
+    XCTAssertTrue(waitForFocus(tab), "«\(title)» не в фокусе")
+    sleep(1)
+    remote.press(.down)
+    sleep(1)
+  }
+
+  func testHome() {
+    let app = launch()
+    let play = app.buttons["main.hero.continue"].firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: 15), "Нет героя на Главной")
+    XCTAssertTrue(waitForFocus(play), "Фокус не в герое")
+    assertScreen(app, named: "home")
+  }
+
+  func testDiscover() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openTab("Обзор", in: app)
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    assertScreen(app, named: "discover")
+  }
+
+  func testLibrary() {
+    let app = launch()
+    openTab("Библиотека", in: app)
+    XCTAssertTrue(app.staticTexts["Смотрю"].firstMatch.waitForExistence(timeout: 8)
+                  || app.buttons["Смотрю"].firstMatch.exists, "Библиотека не открылась")
+    assertScreen(app, named: "library")
+  }
+
+  func testProfile() {
+    let app = launch()
+    openTab("Профиль", in: app)
+    XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.waitForExistence(timeout: 8), "Профиль не открылся")
+    assertScreen(app, named: "profile")
+  }
+
+  func testSeries() {
+    let app = launch(["-openURL", "kinopub://item/990001"])
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(primary.waitForExistence(timeout: 15), "Страница сериала не открылась")
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "Кнопка не в фокусе")
+    assertScreen(app, named: "series")
+  }
+
+  func testMovie() {
+    let app = launch(["-openURL", "kinopub://item/990002"])
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+      .waitForExistence(timeout: 15), "Страница фильма не открылась")
+    sleep(2)
+    assertScreen(app, named: "movie")
+  }
+
+  func testSearch() {
+    let app = launch(["-searchQuery", "пац"])
+    openTab("Поиск", in: app)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "search.result").firstMatch
+      .waitForExistence(timeout: 8), "Нет результатов поиска")
+    assertScreen(app, named: "search")
+  }
+
+  func testSignIn() {
+    let app = launch(["-fixtureActivation", "YES"])
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "auth.code").firstMatch
+      .waitForExistence(timeout: 10), "Нет экрана активации")
+    XCTAssertTrue(waitForFocus(app.buttons["auth.newCode"].firstMatch, timeout: 5), "Кнопка не в фокусе")
+    assertScreen(app, named: "sign-in")
+  }
+}

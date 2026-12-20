@@ -65,6 +65,12 @@ enum LogExport {
 
   /// «3 дня · 1,4 МБ», «Пусто» when the journal has nothing.
   static func summary() -> String {
+    #if DEBUG
+    // Snapshot tests (`-fixtureFixedDates YES`): the journal grows with every run, its size must not show.
+    if UserDefaults.standard.bool(forKey: "fixtureFixedDates") {
+      return String(localized: "Profile_Row_LogsInfo \(3) \(ByteCountFormatter.string(fromByteCount: 512_000, countStyle: .file))")
+    }
+    #endif
     let size = Journal.size()
     guard size > 0 else { return String(localized: "Profile_Row_LogsEmpty") }
     let bytes = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
