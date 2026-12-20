@@ -78,10 +78,12 @@ final class PerformanceTests: KinoPubUITestCase {
     app.launch()
     let shelf = element("main.shelf.hot", app)
     XCTAssertTrue(shelf.waitForExistence(timeout: 20), "Нет полки")
+    // The shelf's first button is its «Все» header (it opens the list), so the first poster is the first other one.
+    let poster = shelf.buttons.matching(NSPredicate(format: "identifier != %@", "main.shelf.hot.all")).element(boundBy: 0)
     measure(metrics: [signpost("title.open"), XCTCPUMetric(application: app)], options: options) {
-      shelf.buttons.element(boundBy: 0).tap()
+      poster.tap()
       XCTAssertTrue(element("mediaItem.primary", app).waitForExistence(timeout: 10), "Тайтл не открылся")
-      app.navigationBars.buttons.element(boundBy: 0).tap()
+      app.navigationBars.buttons["BackButton"].firstMatch.tap()
       XCTAssertTrue(shelf.waitForExistence(timeout: 10))
     }
   }
