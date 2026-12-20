@@ -132,6 +132,7 @@ private struct PlayerPresenter: ViewModifier {
 #if os(iOS) || os(tvOS)
   private func player(_ presentation: PlayerPresentation) -> some View {
     RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
+                             start: presentation.start,
                              appContext: appContext)
       .id(presentation.id)
       .environment(navigationState)

@@ -20,6 +20,7 @@ struct MacPlayerWindow: View {
   var body: some View {
     if let id, let presentation = sessions.presentation(for: id) {
       RouteDestinations.player(presentation.item, watchMode: presentation.watchMode, shuffle: presentation.shuffle,
+                             start: presentation.start,
                                appContext: appContext)
         .environment(navigationState)
         .environment(\.closePlayer) { dismissWindow() }

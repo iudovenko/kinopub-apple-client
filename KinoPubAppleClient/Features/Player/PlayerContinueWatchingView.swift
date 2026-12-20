@@ -141,3 +141,49 @@ struct PlayerEndCard: View {
     .onAppear { focused = true }
   }
 }
+
+/// «Продолжить с 28:20» for a few seconds after a start from the beginning (an episode card, «Случайная серия», the
+/// next episode): jumps to where the episode was left. A TV shows the same offer in its transport bar.
+struct PlayerResumeOfferCard: View {
+  var position: TimeInterval
+  var onResume: () -> Void
+  var onDismiss: () -> Void
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Button(action: onResume) {
+        Label("Player_ResumeFrom \(MediaItemDescriptionCard.clock(position))", systemImage: "play.fill")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color.black)
+          .padding(.horizontal, 6)
+      }
+      .buttonStyle(.glassProminent)
+      .tint(Color.white)
+      .accessibilityIdentifier("player.resumeOffer")
+      Button(action: onDismiss) {
+        Label("Player_Close", systemImage: "xmark")
+          .labelStyle(.iconOnly)
+          .font(.subheadline.weight(.semibold))
+      }
+      .buttonStyle(.glass)
+      .accessibilityIdentifier("player.resumeOffer.dismiss")
+    }
+  }
+}
+
+/// DEBUG only, for UI tests: the «Продолжить с X» offer is up (a TV draws it in AVKit's transport bar, which UI tests
+/// cannot see). One point, no room taken.
+struct ResumeOfferMarker: View {
+  let offer: TimeInterval?
+
+  var body: some View {
+    #if DEBUG
+    if let offer {
+      Color.clear.frame(width: 1, height: 1)
+        .accessibilityElement()
+        .accessibilityIdentifier("player.resumeOffer.state")
+        .accessibilityLabel(MediaItemDescriptionCard.clock(offer))
+    }
+    #endif
+  }
+}

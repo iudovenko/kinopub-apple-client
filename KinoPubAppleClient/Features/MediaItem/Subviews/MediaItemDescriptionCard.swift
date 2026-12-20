@@ -601,7 +601,7 @@ struct MediaItemResumeBar: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
-      PlayerLink(item: target.item) {
+      PlayerLink(item: target.item, start: target.kind == .resume ? .resume : .beginning) {
         Image(systemName: "play.fill")
           .font(.system(size: 18, weight: .bold))
           .foregroundStyle(Color.black)

@@ -90,6 +90,11 @@ struct PlayerView: View {
     }
     .animation(.spring(duration: 0.35), value: showsEpisodes)
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
+    .animation(.spring(duration: 0.35), value: playerManager.resumeOffer)
+    .overlay(alignment: .topLeading) { ResumeOfferMarker(offer: playerManager.resumeOffer) }
+    .onChange(of: voiceOverEnabled, initial: true) {
+      playerManager.resumeOfferWindow = voiceOverEnabled ? ResumeOfferPolicy.voiceOverWindow : ResumeOfferPolicy.window
+    }
     .animation(.spring(duration: 0.35), value: playerManager.nextEpisodeOffer == nil)
     .animation(.spring(duration: 0.35), value: showsEndCard)
     .animation(.easeInOut(duration: 0.2), value: playerManager.gestureHUD)
@@ -600,6 +605,11 @@ struct PlayerView: View {
         PlayerNextEpisodeCard(offer: offer, compact: cardsAtTop,
                               onWatchNow: { playerManager.watchNextEpisodeNow() },
                               onCancel: { playerManager.dismissNextEpisodeOffer() })
+          .transition(.move(edge: .trailing).combined(with: .opacity))
+      } else if let offer = playerManager.resumeOffer, !playerManager.isPictureInPictureActive {
+        PlayerResumeOfferCard(position: offer,
+                              onResume: { playerManager.acceptResumeOffer() },
+                              onDismiss: { playerManager.dismissResumeOffer() })
           .transition(.move(edge: .trailing).combined(with: .opacity))
       }
       // «С начала» is no floating capsule on iOS / Mac (it crowded the controls): it is the first item of ⚙.

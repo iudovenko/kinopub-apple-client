@@ -118,4 +118,22 @@ final class KinoPubMacUITests: XCTestCase {
     shot("mac-player-hover", app)
     app.typeKey(.escape, modifierFlags: [])
   }
+
+  /// Re-watching on the Mac: the half-watched episode's card plays from 0:00 in the player window and offers
+  /// «Продолжить с 28:20»; clicking it takes the offer away. Runs with TEST_RUNNER_FIXTURE_VIDEO.
+  func testEpisodeCardOffersToContinueInThePlayerWindow() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else { throw XCTSkip("FIXTURE_VIDEO not set") }
+    let app = launch(["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
+    let inProgress = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == 'episode.card' AND value CONTAINS[c] 'осталось'")).firstMatch
+    XCTAssertTrue(inProgress.waitForExistence(timeout: 15), "Нет начатой серии")
+    inProgress.click()
+    let offer = app.descendants(matching: .any)["player.resumeOffer"].firstMatch
+    XCTAssertTrue(offer.waitForExistence(timeout: 10), "Нет «Продолжить с …»")
+    shot("mac-resume-offer", app)
+    XCTAssertTrue(offer.label.contains("28:20"), "Не то время: \(offer.label)")
+    offer.click()
+    XCTAssertTrue(offer.waitForNonExistence(timeout: 5), "«Продолжить с …» не ушла после нажатия")
+    app.typeKey(.escape, modifierFlags: [])
+  }
 }

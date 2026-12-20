@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 — 2026-12-20
+
+### Fixed
+- **Where an episode starts.** Only «Продолжить» continues from the saved position. An episode card, «Случайная
+  серия», the next episode and the player's episodes panel start from 0:00 and offer «Продолжить с 28:20» for a few
+  seconds (on Apple TV in the transport bar). «Случайная серия» no longer clears the saved position before playing,
+  and a short look from the beginning does not overwrite it (nothing is stored before a minute has played).
+- **Search tab.** Opening it no longer raises the keyboard. On iPad (and a foldable iPhone's side rail) the field
+  sits under the tab bar, as in the TV app, and the tabs stay reachable while typing.
+
 ## 1.1 — 2026-12-20
 
 The same app now runs on the Mac, on Apple TV and on the foldable iPhone, from one codebase: shared screens with thin

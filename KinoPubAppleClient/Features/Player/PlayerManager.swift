@@ -42,6 +42,14 @@ class PlayerManager: ObservableObject {
   @Published var watchMark: WatchData?
   /// Position playback was automatically resumed from; while set, the "start over" capsule is visible.
   @Published var resumedFrom: TimeInterval?
+  /// «Продолжить с X» while a start from the beginning (`startIntent == .beginning`) offers the saved position.
+  @Published var resumeOffer: TimeInterval?
+  /// Playhead when the offer first showed: it goes after `resumeOfferWindow` seconds of playback.
+  var resumeOfferShownAt: TimeInterval?
+  /// Longer with VoiceOver (set by the player screen).
+  var resumeOfferWindow: TimeInterval = ResumeOfferPolicy.window
+  /// How the current item was asked to start: «Продолжить» resumes, anything else starts at 0:00.
+  var startIntent: PlaybackStart = .resume
   @Published var isBuffering: Bool = false
   /// Set once automatic recovery gave up; the UI then offers a manual retry.
   @Published var playbackFailed: Bool = false
@@ -320,11 +328,15 @@ class PlayerManager: ObservableObject {
       player.play()
       return
     }
-    awaitingFirstPlay = true
     let generation = itemGeneration
     let meta = Self.watchMetadata(of: playItem)
     let service = actionsService
     let episodeDuration = (playItem as? Episode).map { TimeInterval($0.duration) }
+    guard startIntent == .resume else {
+      beginFromStart(generation: generation, meta: meta, episodeDuration: episodeDuration)
+      return
+    }
+    awaitingFirstPlay = true
 
     Task { @MainActor [weak self] in
       try? await Task.sleep(for: .seconds(2))
@@ -354,6 +366,40 @@ class PlayerManager: ObservableObject {
     }
   }
 
+  /// Not «Продолжить»: plays from 0:00 at once; the saved position (server, or the episode's own mark offline and on
+  /// fixtures) is offered as «Продолжить с X» for a few seconds. Nothing is written until a minute has played
+  /// (`tick`, `PlayerClosePolicy`), so a short look does not wipe the saved position.
+  private func beginFromStart(generation: Int, meta: WatchingMetadata, episodeDuration: TimeInterval?) {
+    awaitingFirstPlay = false
+    player.play()
+    guard startIntent == .beginning else { return }
+    let known = (playItem as? Episode).map { TimeInterval($0.watching.time) }
+    let service = actionsService
+    Task { @MainActor [weak self] in
+      let data = try? await service.fetchWatchMark(id: meta.id, video: meta.video, season: meta.season)
+      guard let self, generation == self.itemGeneration, !self.stopped else { return }
+      if let data { self.watchMark = data }
+      let saved = data.flatMap { Self.entry(in: $0, for: meta) }?.time ?? known
+      let offer = ResumeOfferPolicy.offer(saved: saved, duration: self.currentDuration ?? episodeDuration,
+                                          position: self.player.currentTime().seconds)
+      self.resumeOfferShownAt = nil
+      self.resumeOffer = offer
+    }
+  }
+
+  /// «Продолжить с X»: jumps to the offered position (checked again now that the duration is known).
+  func acceptResumeOffer() {
+    guard let offer = resumeOffer else { return }
+    resumeOffer = nil
+    guard ResumePolicy.resumeTime(saved: offer, duration: currentDuration) != nil else { return }
+    seekWhenReady(to: offer)
+    player.play()
+  }
+
+  func dismissResumeOffer() {
+    resumeOffer = nil
+  }
+
   func playIfAwaiting() {
     guard awaitingFirstPlay, !stopped else { return }
     awaitingFirstPlay = false
@@ -365,6 +411,7 @@ class PlayerManager: ObservableObject {
   /// "Start over": jumps back to the beginning and hides the capsule.
   func startOver() {
     resumedFrom = nil
+    resumeOffer = nil
     pendingSeek = nil
     startedOver = true
     lastSavedPosition = 0
@@ -431,8 +478,20 @@ class PlayerManager: ObservableObject {
     }
 
     // Scrubbing counts as interaction with the player: the "start over" offer is no longer relevant.
-    if let last = lastTickPosition, resumedFrom != nil, Date() > ignoreJumpsUntil, abs(position - last) > 3 {
+    let scrubbed = lastTickPosition.map { Date() > ignoreJumpsUntil && abs(position - $0) > 3 } ?? false
+    if scrubbed, resumedFrom != nil {
       resumedFrom = nil
+    }
+    // «Продолжить с X» goes after a few seconds of playback, on scrubbing, or once the playhead gets there.
+    if let offer = resumeOffer {
+      if let shownAt = resumeOfferShownAt {
+        if scrubbed || ResumeOfferPolicy.isOver(offer: offer, shownAt: shownAt, position: position,
+                                                window: resumeOfferWindow) {
+          resumeOffer = nil
+        }
+      } else {
+        resumeOfferShownAt = position
+      }
     }
     lastTickPosition = position
 

@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import KinoPubBackend
+import KinoPubUI
 
 /// A player shown over the whole app (full screen cover on iOS).
 struct PlayerPresentation: Identifiable {
@@ -16,6 +17,8 @@ struct PlayerPresentation: Identifiable {
   let watchMode: WatchMode
   /// «Случайная серия»: each next episode is random too.
   var shuffle = false
+  /// Only «Продолжить» resumes; other starts play from 0:00 and offer the saved position.
+  var start: PlaybackStart = .resume
 }
 
 /// Opens the player: sets `NavigationState.player` on every platform; the window's `playerPresentation()` shows
@@ -24,13 +27,14 @@ struct PlayerLink<Label: View>: View {
   @Environment(NavigationState.self) private var navigationState: NavigationState
   let item: any PlayableItem
   var watchMode: WatchMode = .media
+  var start: PlaybackStart = .resume
   @ViewBuilder let label: () -> Label
 
   var body: some View {
     Button {
       // A double tap must not replace the player that is already being presented.
       guard navigationState.player == nil else { return }
-      navigationState.player = PlayerPresentation(item: item, watchMode: watchMode)
+      navigationState.player = PlayerPresentation(item: item, watchMode: watchMode, start: start)
     } label: {
       label()
     }

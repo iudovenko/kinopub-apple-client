@@ -104,6 +104,61 @@ final class DesignFixtureTests: KinoPubUITestCase {
     }
   }
 
+  // MARK: - Where playback starts (needs TEST_RUNNER_FIXTURE_VIDEO: a local video longer than 29 min)
+
+  /// The title page of the half-watched series (S2E4 stopped at 28:20), through the Continue card.
+  private func openHalfWatchedSeries() throws -> XCUIApplication {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else {
+      throw XCTSkip("FIXTURE_VIDEO not set")
+    }
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded + ["-readOnlyAccount", "YES", "-fixtureVideoURL", video])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+    return app
+  }
+
+  /// Scrolls to the half-watched episode's card and taps it.
+  private func tapHalfWatchedEpisode(_ app: XCUIApplication) {
+    let inProgress = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier == 'episode.card' AND value CONTAINS[c] 'осталось'")).firstMatch
+    for _ in 0..<4 where !(inProgress.exists && inProgress.isHittable) { app.swipeUp() }
+    XCTAssertTrue(inProgress.waitForExistence(timeout: uiTimeout), "Нет начатой серии")
+    inProgress.tap()
+  }
+
+  /// Re-watching: an episode card plays from 0:00 and offers «Продолжить с 28:20» for a few seconds; the offer jumps
+  /// there and goes.
+  func testEpisodeCardStartsFromTheBeginningAndOffersToContinue() throws {
+    let app = try openHalfWatchedSeries()
+    tapHalfWatchedEpisode(app)
+    let offer = element("player.resumeOffer", in: app)
+    XCTAssertTrue(offer.waitForExistence(timeout: 6), "Нет «Продолжить с …»")
+    XCTAssertTrue(offer.label.contains("28:20"), "Не то время: \(offer.label)")
+    offer.tap()
+    XCTAssertTrue(offer.waitForNonExistence(timeout: 5), "«Продолжить с …» не ушла после нажатия")
+  }
+
+  /// The offer goes by itself after a few seconds of playback.
+  func testResumeOfferGoesAwayOnItsOwn() throws {
+    let app = try openHalfWatchedSeries()
+    tapHalfWatchedEpisode(app)
+    let offer = element("player.resumeOffer", in: app)
+    XCTAssertTrue(offer.waitForExistence(timeout: 6), "Нет «Продолжить с …»")
+    XCTAssertTrue(offer.waitForNonExistence(timeout: 20), "«Продолжить с …» не ушла сама")
+  }
+
+  /// «Продолжить» resumes on its own: no offer to continue.
+  func testPrimaryContinueHasNoResumeOffer() throws {
+    let app = try openHalfWatchedSeries()
+    element("mediaItem.primary", in: app).tap()
+    XCTAssertTrue(element("player.container", in: app).waitForExistence(timeout: uiTimeout), "Плеер не открылся")
+    XCTAssertFalse(element("player.resumeOffer", in: app).waitForExistence(timeout: 5),
+                   "«Продолжить» показала «Продолжить с …»")
+  }
+
   /// «…» on a Continue card offers another episode: the title page opens at its episodes with the one to
   /// continue on screen. Only navigation is tapped, nothing is written.
   func testContinueMoreOpensTheEpisodes() throws {
