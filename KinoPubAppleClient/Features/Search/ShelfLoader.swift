@@ -74,6 +74,9 @@ final class ShelfLoader<Value: Codable> {
   func load(label: String, attempts: Int = 3, token: Int = 0, fetch: () async throws -> Value?) async {
     let force = token != loadedToken
     guard force || !loaded, !isLoading else { return }
+    let perf = Perf.signposter.beginInterval("shelf.load", id: Perf.signposter.makeSignpostID(),
+                                             "\(label, privacy: .public)")
+    defer { Perf.signposter.endInterval("shelf.load", perf) }
     loadedToken = token
     if !force, value != nil, let savedAt, Date().timeIntervalSince(savedAt) < freshFor {
       loaded = true

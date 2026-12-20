@@ -50,6 +50,7 @@ struct ItemsShelfView: View {
                     originalTitles: identifierPrefix == "discover") { AppRoute.details($0) }
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("\(identifierPrefix).shelf.\(shortcut.rawValue)")
+          .onAppear { if identifierPrefix == "main" { FirstShelvesMark.end() } }
       }
     }
   }

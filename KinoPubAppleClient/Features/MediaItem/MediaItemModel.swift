@@ -145,6 +145,9 @@ class MediaItemModel {
   func load() async {
     defer { if !Task.isCancelled { loadTask = nil } }
     let wasLoaded = itemLoaded
+    // `title.open` (step 0.5): the first load of the page, until its content is in place.
+    let perf = wasLoaded ? nil : Perf.signposter.beginInterval("title.open", id: Perf.signposter.makeSignpostID())
+    defer { if let perf { Perf.signposter.endInterval("title.open", perf) } }
     do {
       var loaded: MediaItem
       #if DEBUG

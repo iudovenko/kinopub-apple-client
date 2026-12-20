@@ -52,6 +52,7 @@ struct AppContext: AppContextProtocol {
   var actionsService: UserActionsService
   
   static let shared: AppContext = {
+    FirstShelvesMark.begin()
     let configuration = BundleConfiguration()
     var keychainStorage: KeychainStorage = KeychainStorageImpl()
     #if DEBUG

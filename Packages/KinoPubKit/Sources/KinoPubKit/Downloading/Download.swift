@@ -77,7 +77,7 @@ public final class Download<Meta: Codable & Equatable>: ObservableObject, Identi
   var rateEstimator = TransferRateEstimator()
   weak var manager: DownloadManager<Meta>?
 
-  init(manifest: HLSDownloadManifest<Meta>, directory: URL, manager: DownloadManager<Meta>) {
+  init(manifest: HLSDownloadManifest<Meta>, directory: URL, manager: DownloadManager<Meta>?) {
     self.manifest = manifest
     self.directory = directory
     self.manager = manager
@@ -125,5 +125,28 @@ public final class Download<Meta: Codable & Equatable>: ObservableObject, Identi
     } else {
       totalBytes = manifest.estimatedBytes
     }
+  }
+}
+
+// MARK: - Fixtures (DEBUG launch arguments of the app)
+
+@_spi(Fixtures) public extension Download {
+  /// A download no manager runs: nothing is fetched or written; `advanceFixture(by:)` moves it. `-fixtureDownloadProgress`.
+  static func fixture(id: String, metadata: Meta, totalBytes: Int64) -> Download {
+    let manifest = HLSDownloadManifest(id: id, masterURL: URL(string: "https://fixture.invalid/\(id).m3u8")!,
+                                       selection: HLSDownloadSelection(quality: 1080), metadata: metadata,
+                                       createdAt: Date(timeIntervalSince1970: 1_765_000_000), isPaused: false)
+    let download = Download(manifest: manifest, directory: FileManager.default.temporaryDirectory.appending(path: id),
+                            manager: nil)
+    download.state = .inProgress
+    download.totalBytes = totalBytes
+    return download
+  }
+
+  /// One step (publishes like a real transfer). Wraps around at 100 %: the download never finishes.
+  func advanceFixture(by step: Float) {
+    progress = progress + step >= 1 ? 0 : progress + step
+    writtenBytes = Int64(Double(totalBytes) * Double(progress))
+    bytesPerSecond = 8_400_000
   }
 }
