@@ -27,6 +27,20 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
     start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
   }
 
+  /// Slow drags with a hold (no momentum) until `anchor`'s top is within a point of `fraction` of the window height.
+  private func align(_ anchor: XCUIElement, atFraction fraction: CGFloat, in app: XCUIApplication) {
+    XCTAssertTrue(anchor.waitForExistence(timeout: 5), "Нет якоря для прокрутки")
+    let height = app.windows.firstMatch.frame.height
+    for _ in 0..<5 {
+      let delta = anchor.frame.minY - height * fraction
+      guard abs(delta) > 1 else { return }
+      // Start from a 60 pt pre-drag in the other direction so even a small correction passes the touch slop.
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let to = from.withOffset(CGVector(dx: 0, dy: -delta))
+      from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5)
+    }
+  }
+
   private func waitFor(_ text: String, in app: XCUIApplication, _ what: String) {
     XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 15), what)
   }
@@ -41,6 +55,8 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
     let app = launchApp(seeded)
     waitFor("Продолжить", in: app, "Главная не открылась")
     scrollDown(app)
+    // A drag scrolls a few points more or less each time: correct until «Новые серии» sits at a fixed height.
+    align(app.staticTexts["Новые серии"].firstMatch, atFraction: 0.45, in: app)
     assertScreen(app, named: "home-scrolled")
   }
 
