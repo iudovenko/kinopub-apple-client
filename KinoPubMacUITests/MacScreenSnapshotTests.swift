@@ -28,8 +28,9 @@ final class MacScreenSnapshotTests: XCTestCase {
     app.descendants(matching: .any)[id].firstMatch
   }
 
-  private func check(_ app: XCUIApplication, _ name: String) {
-    assertScreen(app, named: name, precision: 0.99, perceptualPrecision: 0.97)
+  /// Passes the test's own name on: otherwise every reference is named after this helper.
+  private func check(_ app: XCUIApplication, _ name: String, testName: String = #function, line: UInt = #line) {
+    assertScreen(app, named: name, precision: 0.99, perceptualPrecision: 0.97, testName: testName, line: line)
   }
 
   private func openHome() -> XCUIApplication {
@@ -52,8 +53,10 @@ final class MacScreenSnapshotTests: XCTestCase {
 
   func testBookmarks() {
     let app = openHome()
-    element("Закладки", in: app).click()
-    XCTAssertTrue(app.descendants(matching: .any)["Смотрю"].firstMatch.waitForExistence(timeout: 10), "Закладки не открылись")
+    element("sidebar.bookmarks", in: app).click()
+    // The folder chip's label carries the count («Смотрю, 9»), so it is found by its identifier.
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "bookmarks.folder").firstMatch
+      .waitForExistence(timeout: 10), "Закладки не открылись")
     check(app, "bookmarks")
   }
 

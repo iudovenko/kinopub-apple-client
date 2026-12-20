@@ -56,7 +56,7 @@ records and checks in that order.
   `MediaItemHeaderView`, collection cards, the bookmark folders sheet, the filter bar.
 - Layer B Home uses fixture images on the iPad, iPhone and Mac (each with clean reruns).
 
-## Phase 2 results (20.12.2026, Mac pending)
+## Phase 2 results (20.12.2026)
 
 - References: `ScreenSnapshotTests` 9 screens each on the iPad Pro 11 M5 (12 MB), iPhone 17 Pro iOS 26.0 (7.6 MB)
   and the unfolded Duo (7.1 MB); `TVScreenSnapshotTests` 8 screens (6.4 MB). Two clean runs in a row on each, not
@@ -65,8 +65,12 @@ records and checks in that order.
   less than asked, one that turns back overshoots by 6–12 pt. `align` learns the slop and approaches the anchor
   from one side, so the scrolled position is the same in every run.
 - The iPhone Library reference had to be re-recorded once: the glass tab bar had not settled in the first record.
-- Mac (`MacScreenSnapshotTests`): only the spike's Home reference so far; recording stopped because the Mac screen
-  locked (XCUITest cannot activate the app then). To do: record, two clean runs.
+- Mac (`MacScreenSnapshotTests`): 7 windows (Home, Discover, Bookmarks, Downloads, series, movie, sign-in) at
+  1440×852 pt (`Mac_2880x1704_macOS-27.2`), two clean runs. The spike's Home reference (1690 px high) is gone. The
+  `check` helper passes `#function` on, or every reference was named after the helper. Bookmarks waits for
+  `bookmarks.folder`: the chip's label now carries the count («Смотрю, 9»).
+- An XCUITest cannot run while the Mac screen is locked, simulators included (it hangs at «Getting device
+  orientation»; Mac tests cannot activate the app): keep it awake (`caffeinate -d -i -u`) for long runs.
 
 ## Two layers
 
