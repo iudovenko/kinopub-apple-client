@@ -41,6 +41,7 @@ struct PlayerLink<Label: View>: View {
   }
 }
 
+@MainActor
 @Observable
 class NavigationState {
   var columnVisibility = NavigationSplitViewVisibility.automatic

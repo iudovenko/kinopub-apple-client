@@ -11,6 +11,7 @@
 import Foundation
 import Observation
 
+@MainActor
 @Observable
 final class PlayerSessions {
   private var sessions: [UUID: PlayerPresentation] = [:]
