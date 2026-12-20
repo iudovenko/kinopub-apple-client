@@ -21,7 +21,10 @@ class DownloadsCatalog {
   private var downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
   private var downloadManager: DownloadManager<DownloadMeta>
 
-  public var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = []
+  public var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = [] {
+    // Regrouped only when the finished downloads change, not on every progress tick (review step G).
+    didSet { regroup() }
+  }
   public var activeDownloads: [Download<DownloadMeta>] = []
   /// Bytes used by the finished downloads.
   public var usedBytes: Int64 = 0
@@ -64,10 +67,12 @@ class DownloadsCatalog {
       .store(in: &managerBag)
   }
 
-  /// Finished downloads, episodes grouped by show.
-  var libraryEntries: [DownloadLibraryEntry<DownloadMeta>] {
+  /// Finished downloads, episodes grouped by show (kept in step with `downloadedItems`).
+  private(set) var libraryEntries: [DownloadLibraryEntry<DownloadMeta>] = []
+
+  private func regroup() {
     Perf.signposter.emitEvent("downloads.regroup")
-    return DownloadLibrary.group(downloadedItems)
+    libraryEntries = DownloadLibrary.group(downloadedItems)
   }
 
   /// Finished downloads plus what the unfinished ones already hold.

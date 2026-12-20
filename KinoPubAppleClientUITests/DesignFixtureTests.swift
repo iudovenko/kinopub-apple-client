@@ -1104,6 +1104,27 @@ final class DesignFixtureTests: KinoPubUITestCase {
     }
   }
 
+
+  // MARK: - Downloads progress (review step G)
+
+  /// `-fixtureDownloadProgress YES`: a fake download moves 1 % every 0.3 s. Its row text and the storage line follow
+  /// it while the grouped library is no longer rebuilt on every tick.
+  func testDownloadProgressMovesTheRowAndTheStorageLine() throws {
+    let app = launchApp(seeded + ["-fixtureDownloadProgress", "YES"])
+    XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout))
+    openTab("Загрузки", in: app)
+    let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Пилот' AND label CONTAINS ' из '")).firstMatch
+    let storage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'KinoPub —'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет активной загрузки")
+    XCTAssertTrue(storage.waitForExistence(timeout: uiTimeout), "Нет строки хранилища")
+    let (rowBefore, storageBefore) = (row.label, storage.label)
+    Thread.sleep(forTimeInterval: 3)
+    XCTAssertNotEqual(row.label, rowBefore, "Прогресс загрузки не меняется")
+    XCTAssertNotEqual(storage.label, storageBefore, "Строка хранилища не обновляется")
+    XCTAssertTrue(element("downloads.single", in: app).exists || element("downloads.show", in: app).exists,
+                  "Пропала библиотека скачанного")
+  }
+
   private func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
     let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
     return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
