@@ -116,20 +116,20 @@ final class SearchModel {
   var recentSuggestions: [String] {
     let text = trimmedQuery
     guard !text.isEmpty else { return recents }
-    return recents.filter { $0.localizedCaseInsensitiveContains(text) && $0.caseInsensitiveCompare(text) != .orderedSame }
+    return recents.filter { TextMatch.contains($0, text) && !TextMatch.equals($0, text) }
   }
 
   /// Genres whose title matches what is typed: "Genre: Comedy" suggestions.
   var genreSuggestions: [GenreGroup] {
     let text = trimmedQuery
     guard text.count >= Self.minQueryLength else { return [] }
-    return Array(genres.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(3))
+    return Array(genres.filter { TextMatch.contains($0.title, text) }.prefix(3))
   }
 
   var countrySuggestions: [Country] {
     let text = trimmedQuery
     guard text.count >= Self.minQueryLength else { return [] }
-    return Array(countries.filter { $0.title.localizedCaseInsensitiveContains(text) }.prefix(2))
+    return Array(countries.filter { TextMatch.contains($0.title, text) }.prefix(2))
   }
 
   // MARK: Filter

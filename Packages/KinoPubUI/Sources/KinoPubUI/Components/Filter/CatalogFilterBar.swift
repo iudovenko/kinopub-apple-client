@@ -382,7 +382,7 @@ struct MultiSelectSheet: View {
 
   private var visible: [Option] {
     let query = text.trimmingCharacters(in: .whitespaces)
-    let matching = query.isEmpty ? options : options.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    let matching = query.isEmpty ? options : options.filter { TextMatch.contains($0.title, query) }
     // Selected first, so the current choice is visible without scrolling.
     return matching.filter { $0.isSelected(draft) } + matching.filter { !$0.isSelected(draft) }
   }

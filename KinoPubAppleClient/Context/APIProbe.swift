@@ -79,8 +79,22 @@ enum APIProbe {
           out += String(format: "TIMING %@ %@ %.2fs\n\n", shortcut, type, Date().timeIntervalSince(t0))
         }
       }
-      _ = await call("genres", "/v1/genres", [:])
-      _ = await call("collections by views", "/v1/collections", ["sort": "-views"])
+      // Titles with «ё» in the lists the app filters locally (review step A: does a «е» query miss them?).
+      func titles(_ json: JSON?) -> [String] {
+        json?["items"]?.array.compactMap { if case .string(let t)? = $0["title"] { return t }; return nil } ?? []
+      }
+      let genres = titles(await call("genres", "/v1/genres", [:]))
+      let countries = titles(await call("countries", "/v1/countries", [:]))
+      var collections: [String] = []
+      for page in 1...10 {
+        let batch = titles(await call("collections page \(page)", "/v1/collections", ["sort": "-views", "page": page, "perpage": 50]))
+        collections += batch
+        if batch.isEmpty { break }
+      }
+      for (name, list) in [("genres", genres), ("countries", countries), ("collections", collections)] {
+        let yo = list.filter { $0.contains("ё") || $0.contains("Ё") }
+        out += "YO \(name): \(yo.count) of \(list.count): \(yo.joined(separator: " | "))\n"
+      }
       let url = URL.documentsDirectory.appending(path: "api-probe.txt")
       try? out.write(to: url, atomically: true, encoding: .utf8)
       print("API-PROBE-DONE \(url.path)")
