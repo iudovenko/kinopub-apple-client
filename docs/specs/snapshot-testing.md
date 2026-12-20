@@ -1,12 +1,14 @@
 # Snapshot tests (swift-snapshot-testing): plan
 
 Baseline for the SwiftUI review round ([swiftui-review-round1.md](swiftui-review-round1.md)), where nothing may
-change on screen. Designed 19.12.2026; not built yet. Items marked *spike* are checked first.
+change on screen. Designed 19.12.2026; spike done 20.12.2026 (see «Spike results»).
 
 ## Findings that shape the plan
 
 - Latest tag 1.19.7 (2026-10-21) — pin `exactVersion`, check GitHub for newer first. Test targets only; the app
-  and the Top Shelf extension never link it (`otool -L` check after a build).
+  and the Top Shelf extension never link it. Check: `nm <binary> | grep -c SnapshotTesting` = 0 and
+  `otool -L <binary> | grep -ci xctest` = 0 for `KinoPub` / `KinoPub.debug.dylib` / `KinoPubTopShelf` (SPM links
+  statically, so `otool -L` alone would not see a leak).
 - KinoPubUI's strings come from `Bundle.main` (the app's catalog), so snapshots inside the package's own tests
   would show raw keys. KinoPubUI's `Package.swift` stays untouched.
 - Liquid Glass / materials render only with `drawHierarchyInKeyWindow: true`, which needs a host app.
@@ -17,6 +19,25 @@ change on screen. Designed 19.12.2026; not built yet. Items marked *spike* are c
 - Profile's «до <дата>» (subscription end = now + 62 days) drifts daily: mask it or add `-fixtureNow`.
 - Simulators are on different runtimes (iPhone 17 Pro iOS 26.0; iPad, Duo iOS 27.2; TV tvOS 27.2): references
   are stored per device + OS. No Xcode / runtime updates during the round.
+
+## Spike results (20.12.2026)
+
+- Glass renders in layer A (`drawHierarchyInKeyWindow: true` in the host app), strings come from the app's catalog:
+  iPhone 17 Pro and Apple TV; `FilterChipSnapshotTests` (inactive + accent-tinted chips over a striped gradient).
+- Zero diff on a second run: layer A on iPhone and TV, layer B (Home) on iPhone and the Mac.
+- Link check clean (see above) on iOS, tvOS (app + Top Shelf) and macOS.
+- Xcode 27 aliases `Testing` to `_Testing_Unavailable` in UI test bundles, and SnapshotTesting imports Testing:
+  `TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = ""` in the three UI test targets (we do not use Swift Testing there).
+- References live at the repo root (`SnapshotReferences/`), never next to the tests: the test folders are
+  synchronized, a PNG there would become a bundle resource. Helpers: `SnapshotSupport/ScreenSnapshot.swift`
+  (layer B, shared by the three UI test targets) and `KinoPubSnapshotTests/ComponentSnapshot.swift` (layer A).
+- Mac: the UI test runner is sandboxed (read-only outside its container) and needs the Documents folder permission
+  once (the repo is in ~/Documents). References are read from the repo; a recording goes into the runner's
+  container and into the xcresult as `snapref__<Suite>__<device>__<file>`; `scripts/snapshots-pull-mac.sh
+  <xcresult>` copies it into the repo. Mac device folder: `Mac_<WxH>_macOS-<version>` (the host's macOS).
+- Device folders: layer B `<simulator>_<WxH>_<OS>`, layer A `<simulator>_<OS>` (the size is in the image).
+- Scheme `KinoPubSnapshots` runs layer A with `-AppleLanguages (ru) -AppleLocale ru_RU -readOnlyAccount YES`.
+  Not built yet: `-snapshotHost`, fixture images, per-platform component sizes (a TV chip row needs more width).
 
 ## Two layers
 
