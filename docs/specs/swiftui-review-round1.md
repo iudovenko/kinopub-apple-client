@@ -145,7 +145,8 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
     fail on `d69cb22` and the second on `d200d78` too, so not from the round: `testSeeAllListFitsTheScreen` reads the
     account (now skips when the session expired, as does `testDiscoverFirstShelfStartsBelowTheKindsBar`); `testResumeOfferGoesAwayOnItsOwn` — on the iPhone 17 Pro simulator
     (iOS 26.0) the fixture video stays black, so the 8 s of playback the offer waits for never come (passes on the iPad
-    and the Mac). Open.
+    and the Mac; on fe1496f it also passes on the iPhone Duo simulator, so it is this simulator, not the phone
+    layout). Open.
   - Also open: `-openURL kinopub://play/990001?season=2&episode=1` at launch opens nothing with the fixtures (Home on
     the iPhone, no player window on the Mac), while `kinopub://item/…` works.
   - Reviews before the release (21.12.2026, Opus): code review of the round — no app bugs; test gaps closed (the Mac
