@@ -30,4 +30,32 @@ public extension View {
   func multilineSkeleton(enabled: Bool, size: CGSize? = nil) -> some View {
     modifier(SkeletonModifier(enabled: enabled))
   }
+
+  /// A section's loading skeleton: no taps, no focus on a TV, and one accessibility element instead of the blank
+  /// shapes: «<title>, Загрузка…» under `identifier` (VoiceOver hears what is coming, UI tests find it).
+  func loadingPlaceholder(title: LocalizedStringKey, identifier: String) -> some View {
+    allowsHitTesting(false)
+      .inertPlaceholder(true)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(title))
+      .accessibilityValue(Text("Loading_Value"))
+      .accessibilityIdentifier(identifier)
+  }
+}
+
+/// A blank rounded bar where a line of text will be (skeletons). Static, like the rest of the skeletons.
+public struct SkeletonBar: View {
+  let width: CGFloat?
+  let height: CGFloat
+
+  public init(width: CGFloat? = nil, height: CGFloat) {
+    self.width = width
+    self.height = height
+  }
+
+  public var body: some View {
+    Capsule()
+      .fill(Color.white.opacity(0.12))
+      .frame(width: width, height: height)
+  }
 }

@@ -56,6 +56,23 @@ final class TVScreenSnapshotTests: XCTestCase {
     assertScreen(app, named: "home")
   }
 
+  /// The cold start with a silent server: the hero's and the shelves' skeletons. Nothing in them takes the focus:
+  /// it stays on «Главная», and Down finds nothing to land on.
+  func testHomeLoading() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
+                           "-fixtureHomeLoading", "YES", "-fixtureFixedDates", "YES"]
+    app.launch()
+    XCTAssertTrue(app.descendants(matching: .any)["main.hero.loading"].firstMatch.waitForExistence(timeout: 15),
+                  "Нет скелета героя")
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(waitForFocus(home), "Фокус не на «Главной»")
+    remote.press(.down)
+    sleep(1)
+    XCTAssertTrue(home.hasFocus, "Фокус ушёл в скелет")
+    assertScreen(app, named: "home-loading")
+  }
+
   func testDiscover() {
     let app = launch(["-fixtureCatalog", "YES"])
     openTab("Обзор", in: app)

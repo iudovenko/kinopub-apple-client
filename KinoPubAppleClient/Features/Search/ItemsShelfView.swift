@@ -42,8 +42,11 @@ struct ItemsShelfView: View {
         .task(id: token) { await load() }
       if loader.failed {
         ShelfRetryRow(title: title, identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).error") { retryCount += 1 }
-      } else if loader.value == nil, loader.isLoading {
-        ShelfPlaceholder(identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).loading")
+      } else if loader.value == nil {
+        // From the first frame (before the request starts): blank posters in the real shelf's geometry.
+        PosterShelf(title: title, items: Array(MediaItem.skeletonMock().prefix(8)), isPlaceholder: true) { AppRoute.details($0) }
+          .loadingPlaceholder(title: title, identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).loading")
+          .transition(.opacity)
       } else if let items = loader.value, !items.isEmpty {
         PosterShelf(title: title, items: items, seeAll: .shelf(shortcut),
                     seeAllIdentifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).all",
@@ -51,8 +54,10 @@ struct ItemsShelfView: View {
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("\(identifierPrefix).shelf.\(shortcut.rawValue)")
           .onAppear { if identifierPrefix == "main" { FirstShelvesMark.end() } }
+          .transition(.opacity)
       }
     }
+    .animation(.easeOut(duration: 0.25), value: loader.value == nil)
   }
 
   private func load() async {

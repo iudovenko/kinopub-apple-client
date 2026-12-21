@@ -33,9 +33,21 @@ struct RecommendedForYouShelf: View {
         }
         .overlay { RecoSourceMarker(source: store.firstShelvesSource) }
       if store.showsPlaceholder {
-        PosterShelf(title: "Reco_Main_Title", items: Array(MediaItem.skeletonMock().prefix(8)), isPlaceholder: true) {
-          AppRoute.details($0)
+        // The real header (with the kind capsules, disabled), so the posters below do not move when the shelf comes.
+        VStack(alignment: .leading, spacing: 10) {
+          if sizeClass == .compact {
+            ShelfHeader(title: "Reco_Main_Title")
+            kindCapsules
+              .padding(.horizontal, screenInset)
+          } else {
+            ShelfHeader(title: "Reco_Main_Title", accessory: AnyView(kindCapsules))
+          }
+          PosterShelf(title: nil, items: Array(MediaItem.skeletonMock().prefix(8)), isPlaceholder: true) {
+            AppRoute.details($0)
+          }
         }
+        .disabled(true)
+        .loadingPlaceholder(title: "Reco_Main_Title", identifier: "main.reco.loading")
         .transition(.opacity)
       } else if !store.shelves.isEmpty {
         VStack(alignment: .leading, spacing: 10) {

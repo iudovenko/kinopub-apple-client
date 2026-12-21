@@ -69,7 +69,8 @@ struct AppContext: AppContextProtocol {
     FixtureImages.installIfRequested()
     APIProbe.runIfRequested(apiClient)
     if UserDefaults.standard.bool(forKey: "clearRecoCache") { RecommendationsStore.wipeDiskCache() }
-    if UserDefaults.standard.bool(forKey: "clearSnapshots") { SnapshotCache<[String]>.clearAll() }
+    if UserDefaults.standard.bool(forKey: "clearSnapshots") || HangingURLSession.isRequested { SnapshotCache<[String]>.clearAll() }
+    if HangingURLSession.isRequested { RecommendationsStore.wipeDiskCache() }
     DesignFixtures.seedIfRequested()
     if UserDefaults.standard.bool(forKey: "resetContinueHidden") { UserDefaultsContinueHiddenStore().reset(); NewEpisodesHidden.store().reset() }
     #endif
@@ -106,6 +107,10 @@ struct AppContext: AppContextProtocol {
     }
     if let revoked = RevokedSessionSimulation.current {
       return APIClient(baseUrl: baseURL, plugins: plugins, session: revoked, sessionGate: SessionStart.gate,
+                       unauthorizedStreak: SessionStart.rejections)
+    }
+    if HangingURLSession.isRequested {
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: HangingURLSession(), sessionGate: SessionStart.gate,
                        unauthorizedStreak: SessionStart.rejections)
     }
     if let status = UserDefaults.standard.object(forKey: "simulateHTTPStatus") as? Int ?? Int(UserDefaults.standard.string(forKey: "simulateHTTPStatus") ?? "") {
@@ -150,6 +155,19 @@ struct FaultyURLSession: URLSessionProtocol {
     let body = Data(#"{"status":\#(status),"error":"simulated"}"#.utf8)
     let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
     return (body, response)
+  }
+}
+
+/// Debug helper behind `-fixtureHomeLoading YES`: no request is ever answered (each waits until it is cancelled) and
+/// the saved snapshots are wiped, so Home stays in its cold-start loading state (skeleton tests and references).
+/// No account is needed; nothing leaves the device.
+struct HangingURLSession: URLSessionProtocol {
+  static var isRequested: Bool { UserDefaults.standard.bool(forKey: "fixtureHomeLoading") }
+
+  func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    while true {
+      try await Task.sleep(for: .seconds(3600))
+    }
   }
 }
 

@@ -150,6 +150,31 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(offer.waitForNonExistence(timeout: 20), "«Продолжить с …» не ушла сама")
   }
 
+  /// A cold start with a silent server: «Продолжить», «Сейчас смотрят» and the picks show skeletons in their places,
+  /// with their titles for VoiceOver, and keep them while nothing comes (no hole, no endless spinner instead).
+  func testHomeLoadingSkeleton() {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(["-fixtureHomeLoading", "YES"])
+    let continueSkeleton = element("main.continue.loading", in: app)
+    XCTAssertTrue(continueSkeleton.waitForExistence(timeout: uiTimeout), "Нет скелета «Продолжить»")
+    XCTAssertEqual(continueSkeleton.label, "Продолжить", "Скелет не называет полку")
+    XCTAssertEqual(continueSkeleton.value as? String, "Загрузка…", "Скелет не говорит, что грузится")
+    XCTAssertTrue(element("main.shelf.hot.loading", in: app).exists, "Нет скелета «Сейчас смотрят»")
+    XCTAssertFalse(element("continueWatching.card", in: app).exists, "Карточки без данных")
+    Thread.sleep(forTimeInterval: 3)
+    XCTAssertTrue(continueSkeleton.exists, "Скелет пропал, хотя ничего не пришло")
+  }
+
+  /// With data (the seeded snapshots) no skeleton is left on Home.
+  func testSeededHomeHasNoSkeleton() {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout), "Нет карточек «Продолжить»")
+    XCTAssertTrue(element("main.shelf.hot", in: app).exists, "Нет полки «Сейчас смотрят»")
+    XCTAssertFalse(element("main.continue.loading", in: app).exists, "Скелет «Продолжить» остался")
+    XCTAssertFalse(element("main.shelf.hot.loading", in: app).exists, "Скелет «Сейчас смотрят» остался")
+  }
+
   /// «Продолжить» resumes on its own: no offer to continue.
   func testPrimaryContinueHasNoResumeOffer() throws {
     let app = try openHalfWatchedSeries()

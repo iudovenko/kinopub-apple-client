@@ -74,6 +74,13 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
     assertScreen(app, named: "home")
   }
 
+  /// The cold start: nothing saved, the server silent. Section skeletons in the real layout.
+  func testHomeLoading() {
+    let app = launchApp(["-fixtureHomeLoading", "YES", "-fixtureFixedDates", "YES"])
+    XCTAssertTrue(element("main.continue.loading", in: app).waitForExistence(timeout: 15), "Нет скелета «Продолжить»")
+    assertScreen(app, named: "home-loading")
+  }
+
   func testHomeScrolled() {
     let app = launchApp(seeded)
     waitFor("Продолжить", in: app, "Главная не открылась")

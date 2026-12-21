@@ -66,8 +66,11 @@ struct MainHeroView: View {
             focus = .primary
           }
         }
+      } else if isPending {
+        skeleton
       }
     }
+    .animation(.easeOut(duration: 0.25), value: isPending)
     .task(id: continueModel.items.isEmpty) {
       // Only when there is nothing to continue; the shelf below loads the same list, so normally from its snapshot.
       guard continueModel.items.isEmpty, hot.value == nil else { return }
@@ -80,6 +83,46 @@ struct MainHeroView: View {
         return ShelfMerge.interleave(lists.map { $0 ?? [] }, id: \.id, limit: 20)
       }
     }
+  }
+
+  /// Nothing to show yet, and either list may still bring something: the hero's skeleton holds its place.
+  private var isPending: Bool {
+    subject == nil && (continueModel.isFirstLoadPending || (hot.value == nil && !hot.failed))
+  }
+
+  /// The hero's shape while it loads: blank art under the same fades, bars for the eyebrow, title and caption, and
+  /// two blank buttons. Nothing in it is focusable (the focus stays in the tab bar until the real hero takes it).
+  private var skeleton: some View {
+    ZStack(alignment: .bottomLeading) {
+      Color.KinoPub.skeleton
+        .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
+        .frame(maxWidth: .infinity)
+        .overlay {
+          LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
+                                 .init(color: .clear, location: 0.7)],
+                         startPoint: .leading, endPoint: .trailing)
+        }
+        .overlay {
+          LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color.KinoPub.background, location: 1)],
+                         startPoint: .top, endPoint: .bottom)
+        }
+      VStack(alignment: .leading, spacing: 12) {
+        SkeletonBar(width: 200, height: 24)
+        SkeletonBar(width: 560, height: metrics.homeHeroTitleSize * 0.8)
+        SkeletonBar(width: 380, height: 24)
+        HStack(spacing: 24) {
+          SkeletonBar(width: 300, height: 66)
+          SkeletonBar(width: 220, height: 66)
+        }
+        .padding(.top, 12)
+      }
+      .padding(.leading, screenInset)
+      .padding(.bottom, 32)
+    }
+    .frame(height: metrics.homeHeroHeight, alignment: .bottom)
+    .frame(maxWidth: .infinity)
+    .loadingPlaceholder(title: "Hero_ContinueWatching", identifier: "main.hero.loading")
+    .transition(.opacity)
   }
 
   private func artURL(_ subject: Subject) -> URL? {

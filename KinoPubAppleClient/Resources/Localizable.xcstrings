@@ -4036,6 +4036,23 @@
         }
       }
     },
+    "Loading_Value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка…"
+          }
+        }
+      }
+    },
     "Filter_NoGenres": {
       "extractionState": "manual",
       "localizations": {
