@@ -146,7 +146,12 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
     account (now skips when the session expired, as does `testDiscoverFirstShelfStartsBelowTheKindsBar`); `testResumeOfferGoesAwayOnItsOwn` — on the iPhone 17 Pro simulator
     (iOS 26.0) the fixture video stays black, so the 8 s of playback the offer waits for never come (passes on the iPad
     and the Mac; on fe1496f it also passes on the iPhone Duo simulator, so it is this simulator, not the phone
-    layout). Open.
+    layout). Cause found: the fixture video was H.264 High 4:4:4 (yuv444p), which the iOS 26.0 simulator's decoder
+    refuses (`VRP signalled err=-12852`); the iOS 27.2 runtimes (iPad, Duo) decode it. Real kino.pub streams are
+    4:2:0, so this is not an app bug. Make the fixture 4:2:0:
+    `ffmpeg -i in.mp4 -c:v libx264 -pix_fmt yuv420p -profile:v high -c:a copy -movflags +faststart fixture.mp4`;
+    with it the test passes on the iPhone 17 Pro (iOS 26.0); PhoneLayout + DesignFixture + Snapshots there: 61 passed,
+    9 skipped (live-account tests, session expired), 0 failed. Closed.
   - Also open: `-openURL kinopub://play/990001?season=2&episode=1` at launch opens nothing with the fixtures (Home on
     the iPhone, no player window on the Mac), while `kinopub://item/…` works.
   - Reviews before the release (21.12.2026, Opus): code review of the round — no app bugs; test gaps closed (the Mac
