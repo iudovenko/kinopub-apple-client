@@ -12,6 +12,7 @@ import KinoPubKit
 import KinoPubLogging
 
 /// ErrorHandler holds the error toast shown by `handleError(state:)`: a human message instead of raw system text.
+@MainActor
 @Observable
 final class ErrorHandler {
 

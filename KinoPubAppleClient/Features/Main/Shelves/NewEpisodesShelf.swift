@@ -156,7 +156,7 @@ struct NewEpisodesShelf: View {
       if !visible.isEmpty {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
                     count: visible.count)
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
               NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
@@ -166,6 +166,7 @@ struct NewEpisodesShelf: View {
           .padding(.horizontal, screenInset)
           .padding(.top, metrics.cardFocusRoom)
         }
+        .scrollIndicators(.never)
         .shelfScrollClip()
         .newEpisodesMarks()
         .accessibilityIdentifier("main.newEpisodes")
@@ -354,7 +355,7 @@ struct NewEpisodesListView: View {
     .padding(10)
     .padding(.trailing, 4)
     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5))
+    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5) }
     .titleActions(entry.titleMenu(extras: [
       .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
     ]))
@@ -391,12 +392,7 @@ extension View {
 private struct NewEpisodesMarks: ViewModifier {
   @Environment(\.watchStatus) private var watchStatus
   func body(content: Content) -> some View {
-    let parent = watchStatus
-    content.environment(\.watchStatus, { id in
-      guard var status = parent(id) else { return nil }
-      status.watched = false
-      return status.isEmpty ? nil : status
-    })
+    content.environment(\.watchStatus, watchStatus.hidingWatched())
   }
 }
 

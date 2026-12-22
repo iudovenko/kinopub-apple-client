@@ -83,7 +83,7 @@ class AuthModel {
   /// The backend is sometimes slow or returns 5xx; retry instead of leaving the code field empty.
   private func retryFetchDeviceCode(session current: Int) {
     pollTask = Task {
-      try? await Task.sleep(nanoseconds: 5 * 1_000_000_000)
+      try? await Task.sleep(for: .seconds(5))
       guard !Task.isCancelled, current == session, phase == .fetching else { return }
       fetchDeviceCode()
     }
@@ -128,7 +128,7 @@ class AuthModel {
     Logger.app.debug("schedule next token scheck...")
     pollTask = Task {
       do {
-        try await Task.sleep(nanoseconds: timeout * 1_000_000_000)
+        try await Task.sleep(for: .seconds(timeout))
         guard current == session, case .waiting = phase else { return }
         try await requestToken(by: response)
       } catch is CancellationError {

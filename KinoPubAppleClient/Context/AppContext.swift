@@ -12,15 +12,8 @@ import KinoPubKit
 
 // MARK: - Env key
 
-private struct AppContextKey: EnvironmentKey {
-  static let defaultValue: AppContextProtocol = AppContext.shared
-}
-
 extension EnvironmentValues {
-  var appContext: AppContextProtocol {
-    get { self[AppContextKey.self] }
-    set { self[AppContextKey.self] = newValue }
-  }
+  @Entry var appContext: AppContextProtocol = AppContext.shared
 }
 
 // MARK: - AppContextProtocol
@@ -52,6 +45,7 @@ struct AppContext: AppContextProtocol {
   var actionsService: UserActionsService
   
   static let shared: AppContext = {
+    FirstShelvesMark.begin()
     let configuration = BundleConfiguration()
     var keychainStorage: KeychainStorage = KeychainStorageImpl()
     #if DEBUG
@@ -72,9 +66,11 @@ struct AppContext: AppContextProtocol {
     let apiClient = makeApiClient(with: configuration.baseURL, accessTokenService: accessTokenService)
     
     #if DEBUG
+    FixtureImages.installIfRequested()
     APIProbe.runIfRequested(apiClient)
     if UserDefaults.standard.bool(forKey: "clearRecoCache") { RecommendationsStore.wipeDiskCache() }
-    if UserDefaults.standard.bool(forKey: "clearSnapshots") { SnapshotCache<[String]>.clearAll() }
+    if UserDefaults.standard.bool(forKey: "clearSnapshots") || HangingURLSession.isRequested { SnapshotCache<[String]>.clearAll() }
+    if HangingURLSession.isRequested { RecommendationsStore.wipeDiskCache() }
     DesignFixtures.seedIfRequested()
     if UserDefaults.standard.bool(forKey: "resetContinueHidden") { UserDefaultsContinueHiddenStore().reset(); NewEpisodesHidden.store().reset() }
     #endif
@@ -111,6 +107,10 @@ struct AppContext: AppContextProtocol {
     }
     if let revoked = RevokedSessionSimulation.current {
       return APIClient(baseUrl: baseURL, plugins: plugins, session: revoked, sessionGate: SessionStart.gate,
+                       unauthorizedStreak: SessionStart.rejections)
+    }
+    if HangingURLSession.isRequested {
+      return APIClient(baseUrl: baseURL, plugins: plugins, session: HangingURLSession(), sessionGate: SessionStart.gate,
                        unauthorizedStreak: SessionStart.rejections)
     }
     if let status = UserDefaults.standard.object(forKey: "simulateHTTPStatus") as? Int ?? Int(UserDefaults.standard.string(forKey: "simulateHTTPStatus") ?? "") {
@@ -158,6 +158,19 @@ struct FaultyURLSession: URLSessionProtocol {
   }
 }
 
+/// Debug helper behind `-fixtureHomeLoading YES`: no request is ever answered (each waits until it is cancelled) and
+/// the saved snapshots are wiped, so Home stays in its cold-start loading state (skeleton tests and references).
+/// No account is needed; nothing leaves the device.
+struct HangingURLSession: URLSessionProtocol {
+  static var isRequested: Bool { UserDefaults.standard.bool(forKey: "fixtureHomeLoading") }
+
+  func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    while true {
+      try await Task.sleep(for: .seconds(3600))
+    }
+  }
+}
+
 /// Debug helper behind `-simulateRevokedSession reject|ok`: a made-up stored session the server no longer accepts.
 /// Every call is answered 401 here, nothing reaches the network; the token call is refused (`reject`) or gives a
 /// new token that is refused as well (`ok`).
@@ -188,7 +201,7 @@ struct RevokedSessionSimulation: URLSessionProtocol {
     case (true, false): (400, #"{"error":"invalid_grant"}"#)
     case (false, _): (401, #"{"status":401,"error":"unauthorized"}"#)
     }
-    try await Task.sleep(nanoseconds: 100_000_000)
+    try await Task.sleep(for: .milliseconds(100))
     return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
   }
 }

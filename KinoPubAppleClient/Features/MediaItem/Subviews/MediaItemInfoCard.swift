@@ -167,7 +167,7 @@ private struct PeoplePills: View {
             .padding(.horizontal, metrics.chipPadding ?? 14)
             .frame(height: metrics.chipHeight ?? 32)
             .background(Color.white.opacity(0.08), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
+            .overlay { Capsule().strokeBorder(Color.white.opacity(0.1)) }
             .contentShape(Capsule())
         }
         .chipButtonStyle()
@@ -184,7 +184,7 @@ private struct PeoplePills: View {
           .padding(.horizontal, metrics.chipPadding ?? 14)
           .frame(height: metrics.chipHeight ?? 32)
           .background(Color.white.opacity(0.05), in: Capsule())
-          .overlay(Capsule().strokeBorder(Color.white.opacity(0.1)))
+          .overlay { Capsule().strokeBorder(Color.white.opacity(0.1)) }
           .contentShape(Capsule())
         }
         .chipButtonStyle()

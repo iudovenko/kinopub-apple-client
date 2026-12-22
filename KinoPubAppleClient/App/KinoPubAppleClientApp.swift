@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import KinoPubUI
 
 enum WindowSize {
   /// The Mac main window: 1440 × 900 at first, never under 960 × 640 (docs/specs/mac.md §1).
@@ -45,9 +46,21 @@ struct KinoPubAppleClientApp: App {
   }
 #endif
   
+  /// DEBUG `-forceReduceMotion YES` (review step C): UI tests check the reduced transitions.
+  private static var forceReduceMotion: Bool {
+#if DEBUG
+    UserDefaults.standard.bool(forKey: "forceReduceMotion")
+#else
+    false
+#endif
+  }
+
   var body: some Scene {
     WindowGroup {
-      RootView()
+      Group {
+        // Snapshot tests of components draw in this window: nothing of the app under them (DEBUG only).
+        if SnapshotHost.isOn { Color.black.ignoresSafeArea() } else { RootView() }
+      }
         .environment(\.appContext, AppContext.shared)
         .environment(authState)
         .environment(errorHandler)
@@ -55,6 +68,7 @@ struct KinoPubAppleClientApp: App {
 #if os(macOS)
         .environment(playerSessions)
 #endif
+        .forcedReduceMotion(Self.forceReduceMotion)
         .task {
           errorHandler.sessionIsAlive = { authState.userState == .authorized }
           errorHandler.refreshSession = { Task { await authState.revalidate() } }
@@ -76,6 +90,7 @@ struct KinoPubAppleClientApp: App {
 #if os(macOS)
     WindowGroup(id: "player", for: UUID.self) { $id in
       MacPlayerWindow(id: id)
+        .forcedReduceMotion(Self.forceReduceMotion)
         .environment(\.appContext, AppContext.shared)
         .environment(authState)
         .environment(errorHandler)

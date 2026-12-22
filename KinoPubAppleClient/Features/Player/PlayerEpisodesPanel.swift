@@ -161,7 +161,7 @@ struct PlayerEpisodesPanel: View {
   }
 
   private var seasonTabs: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal) {
       HStack(spacing: 8) {
         ForEach(seasons, id: \.self) { number in
           let selected = number == shownSeason
@@ -184,6 +184,7 @@ struct PlayerEpisodesPanel: View {
       }
       .padding(.vertical, 2)
     }
+    .scrollIndicators(.never)
     .scrollClipDisabled()
   }
 

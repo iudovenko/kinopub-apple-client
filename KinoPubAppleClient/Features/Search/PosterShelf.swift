@@ -50,7 +50,7 @@ struct PosterShelf<Route: Hashable>: View {
       if let title {
         ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset ?? screenInset)
       }
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
           ForEach(items) { item in
             if isPlaceholder {
@@ -64,6 +64,7 @@ struct PosterShelf<Route: Hashable>: View {
         .padding(.horizontal, inset ?? screenInset)
         .padding(.top, metrics.cardFocusRoom)
       }
+      .scrollIndicators(.never)
       .shelfScrollClip()
       .scrollDisabled(isPlaceholder)
       .accessibilityHidden(isPlaceholder)

@@ -21,7 +21,10 @@ class DownloadsCatalog {
   private var downloadsDatabase: DownloadedFilesDatabase<DownloadMeta>
   private var downloadManager: DownloadManager<DownloadMeta>
 
-  public var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = []
+  public var downloadedItems: [DownloadedFileInfo<DownloadMeta>] = [] {
+    // Regrouped only when the finished downloads change, not on every progress tick (review step G).
+    didSet { regroup() }
+  }
   public var activeDownloads: [Download<DownloadMeta>] = []
   /// Bytes used by the finished downloads.
   public var usedBytes: Int64 = 0
@@ -64,9 +67,12 @@ class DownloadsCatalog {
       .store(in: &managerBag)
   }
 
-  /// Finished downloads, episodes grouped by show.
-  var libraryEntries: [DownloadLibraryEntry<DownloadMeta>] {
-    DownloadLibrary.group(downloadedItems)
+  /// Finished downloads, episodes grouped by show (kept in step with `downloadedItems`).
+  private(set) var libraryEntries: [DownloadLibraryEntry<DownloadMeta>] = []
+
+  private func regroup() {
+    Perf.signposter.emitEvent("downloads.regroup")
+    libraryEntries = DownloadLibrary.group(downloadedItems)
   }
 
   /// Finished downloads plus what the unfinished ones already hold.
@@ -100,7 +106,9 @@ class DownloadsCatalog {
     #if DEBUG
     if let fixture = DesignFixtures.downloads() {
       downloadedItems = fixture
-      activeDownloads = []
+      activeDownloads = DesignFixtures.progressDownload.map { [$0] } ?? []
+      observeProgress()
+      DesignFixtures.startProgressTicker()
       usedBytes = fixture.reduce(0) { $0 + ($1.sizeOnDisk ?? 0) }
       availableBytes = 41_000_000_000
       totalCapacity = 128_000_000_000
@@ -115,11 +123,15 @@ class DownloadsCatalog {
     if downloadedItems.contains(where: { gone.contains($0.storagePath.replacingOccurrences(of: "Downloads/", with: "")) }) {
       completedCount += 1
     }
-    // Re-render the rows when a download's progress changes.
+    observeProgress()
+    checkStorage()
+  }
+
+  /// Re-render the rows when a download's progress changes.
+  private func observeProgress() {
     downloadBag = activeDownloads.map {
       $0.objectWillChange.sink { [weak self] in self?.progressTick &+= 1 }
     }
-    checkStorage()
   }
 
   // MARK: - Storage check (off the main thread)

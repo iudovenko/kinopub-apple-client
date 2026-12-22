@@ -66,7 +66,9 @@ final class AuthState {
     }
     // Design fixtures on a simulated sick server: the screens are made of seeded snapshots, no account is needed
     // (a fresh simulator, e.g. an iPhone, can show them without signing in). Never in release builds.
-    if UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.integer(forKey: "simulateHTTPStatus") >= 400 {
+    // `-fixtureHomeLoading YES` too: Home held in its loading state (nothing ever answers).
+    if UserDefaults.standard.bool(forKey: "seedFixtures") && UserDefaults.standard.integer(forKey: "simulateHTTPStatus") >= 400
+        || HangingURLSession.isRequested {
       userState = .authorized
       shouldShowAuthentication = false
       return
@@ -103,7 +105,7 @@ final class AuthState {
         if isDefinitiveRejection(error), rejections < 2 {
           rejections += 1
           Logger.app.debug("Token refresh rejected (\(rejections)/3), asking again")
-          try? await Task.sleep(nanoseconds: 1_500_000_000)
+          try? await Task.sleep(for: .milliseconds(1500))
           continue
         }
         if isDefinitiveRejection(error) {
@@ -118,7 +120,7 @@ final class AuthState {
           shouldShowAuthentication = false
           return
         }
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        try? await Task.sleep(for: .seconds(2))
       }
     }
   }

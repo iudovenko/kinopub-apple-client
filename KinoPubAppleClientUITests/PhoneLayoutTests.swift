@@ -66,6 +66,8 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     // The poster cards: the big buttons under the header.
     let cards = app.buttons.allElementsBoundByIndex.map(\.frame)
       .filter { $0.width > 60 && $0.height > 100 && $0.minY > filter.frame.maxY && $0.minY < screen.maxY }
+    // The list loads from the account (no fixture catalog): with the session expired it ends on the sign-in screen.
+    if cards.isEmpty { try skipIfSignedOut(app) }
     XCTAssertFalse(cards.isEmpty, "Нет постеров в списке")
     for frame in cards {
       XCTAssertGreaterThanOrEqual(frame.minX, screen.minX, "Постер обрезан слева: \(frame)")
@@ -80,7 +82,9 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     let app = launchApp(["-seedFixtures", "YES", "-readOnlyAccount", "YES"])
     openTab("Обзор", in: app)
     let filters = element("discover.filters", in: app)
-    XCTAssertTrue(filters.waitForExistence(timeout: uiTimeout), "Нет полосы «Всё / Фильмы / …»")
+    // Reads the account (no fixture catalog): with the session expired the sign-in screen comes up instead.
+    if !filters.waitForExistence(timeout: uiTimeout) { try skipIfSignedOut(app) }
+    XCTAssertTrue(filters.exists, "Нет полосы «Всё / Фильмы / …»")
     let title = app.staticTexts["Новинки"].firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: uiTimeout), "Нет полки «Новинки»")
     Thread.sleep(forTimeInterval: 1.5)
@@ -99,7 +103,11 @@ final class PhoneLayoutTests: KinoPubUITestCase {
     openTab("Обзор", in: app)
     let filters = element("discover.filters", in: app)
     let title = app.staticTexts["Новинки"].firstMatch
-    XCTAssertTrue(title.waitForExistence(timeout: networkTimeout), "Нет полки «Новинки»")
+    if !title.waitForExistence(timeout: networkTimeout) {
+      // An expired session brings the sign-in screen up only after the first request, later than skipIfSignedOut.
+      try skipIfSignedOut(app)
+      XCTFail("Нет полки «Новинки»"); return
+    }
     for (moment, pause) in [("early", 0.0), ("settled", 3.0)] {
       Thread.sleep(forTimeInterval: pause)
       let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "discover-live-\(moment)"

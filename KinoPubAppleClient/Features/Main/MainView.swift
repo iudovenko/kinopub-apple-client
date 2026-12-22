@@ -17,6 +17,8 @@ struct MainView: View {
   @Environment(NetworkMonitor.self) private var network
   @Environment(AuthState.self) private var authState
   @Environment(\.horizontalSizeClass) private var sizeClass
+  /// The phone's bar gets its backing once the feed is under it.
+  @State private var barBacked = false
 
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
@@ -48,7 +50,7 @@ struct MainView: View {
       Image(systemName: "wifi.slash")
         .foregroundStyle(Color.KinoPub.subtitle)
         .accessibilityHidden(true)
-      (Text("Home_Offline_Title").fontWeight(.semibold) + Text(verbatim: " ") + Text("Home_Offline_Hint").foregroundStyle(Color.KinoPub.subtitle))
+      Text("\(Text("Home_Offline_Title").fontWeight(.semibold)) \(Text("Home_Offline_Hint").foregroundStyle(Color.KinoPub.subtitle))")
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.text)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,6 +87,13 @@ struct MainView: View {
         .padding(.vertical, metrics.screenVerticalInset)
       }
       .accessibilityIdentifier("main.feed")
+      // The phone's inline «Главная» sits over the feed once the big title has scrolled away: a dark backing then
+      // (as on the title page), or the shelf titles read through it. Fires only when the value flips.
+      .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, backed in
+        barBacked = backed
+      }
+      .navigationBarBackground(barBacked && sizeClass == .compact ? .visible : .hidden,
+                               fill: Color.KinoPub.background.opacity(0.92))
       // Clamped: once the haze is off screen further scrolling changes nothing, so nothing is redrawn.
       .onScrollGeometryChange(for: MainHazeScroll.Position.self) { geometry in
         MainHazeScroll.Position(offset: min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), 600),
@@ -106,14 +115,14 @@ struct MainView: View {
         if refreshFailed {
           refreshFailedCapsule
             .padding(.top, 8)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .motionTransition(.move(edge: .top).combined(with: .opacity))
         } else if isRefreshing, sizeClass == .regular {
           ProgressView()
             .tint(Color.KinoPub.text)
             .frame(width: 36, height: 36)
             .glassEffect(.regular, in: Circle())
             .padding(.top, 8)
-            .transition(.scale.combined(with: .opacity))
+            .motionTransition(.scale.combined(with: .opacity))
             .accessibilityIdentifier("main.refreshing")
         }
       }
@@ -150,21 +159,19 @@ struct MainView: View {
       .hidesNavigationBar(sizeClass == .regular)
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
-                            home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel,
-                                                        continueOpen: { item in await openContinue(item) }))
+                            home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)
     }
     // Outside the stack, so the pushed «Все» screens get them too: Home's models and its ways to open a title.
     .environment(continueModel)
     .environment(newEpisodesModel)
-    .environment(\.continueOpen, { item in await openContinue(item) })
   }
 
   /// Starts the episode (or movie) of a "Continue watching" card right away; the player resumes from the saved
   /// position. The backend is flaky, so loading the title is retried a few times (the card shows a spinner) before
   /// falling back to the title page, which would otherwise open as an empty skeleton.
   private func openContinue(_ item: ContinueItem) async {
-    await navigationState.play(id: item.id, episode: item.episode, content: appContext.contentService)
+    await navigationState.play(item, content: appContext.contentService)
   }
   
   private var shelves: some View {
@@ -177,11 +184,7 @@ struct MainView: View {
   }
 }
 
-struct MainView_Previews: PreviewProvider {
-  static let navState = NavigationState()
-  
-  static var previews: some View {
-    MainView()
-      .environment(navState)
-  }
+#Preview {
+  MainView()
+    .environment(NavigationState())
 }

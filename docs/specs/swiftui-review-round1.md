@@ -98,6 +98,73 @@ Mac. One device run at the end only with the owner's OK. Effort ≈ 3.5–4 days
 | B | `watchStatus`, `titleNavigation`, `posterContextActions` in the environment become Equatable values (no closures) | KinoPubUI tests: equality (same source equal, different not), `hidingWatched`, menus with and without a handler; `TitleActionsTests` with a spy navigator. UI: poster marks shown and spoken, «Новые серии» without ✓, long-press menus on Home / Bookmarks / Downloads / a pushed screen, «В закладки» opens the folder sheet. By hand: «Метки на постерах» off → marks gone, on → back. Perf: xctrace run above. |
 | G | Downloads: the grouped library is stored, not rebuilt on every progress tick | DEBUG fixture `-fixtureDownloadProgress YES`: an active fixture download that moves 1% every 0.3 s with no network. UI test: its progress text changes, «Приостановить все» stays right, the storage line updates. Perf: xctrace on the Downloads screen during the fake download. One real download on the iPhone at the end, with your OK. |
 
+## Results (2026-12-20)
+
+- **H** done (bd2f0c9): dead code out, all platforms build. Screenshot diff still to run.
+- **A** done (2900db8): API check (read-only probe) — genres 0/115 and countries 0/102 have «ё», collections 32/500
+  do («режиссёр», «Чёрные», «Бёртон»): the fold is needed. `TextMatch` + 6 tests. UI test still to run.
+- **C** done (746a3b7): `motionTransition`, `@ReducesMotion`, `-forceReduceMotion YES`; UI test written, not run.
+- **I** done (854974c); xcstrings unchanged after a build. `.never` for scroll indicators (1:1 with
+  `showsIndicators: false`, also on a Mac with «always show scroll bars»).
+- **D** done (591da0a): no new warnings.
+- **E** dropped: `-LogForEachSlowPath YES` printed nothing (console and unified log) on Home, Bookmarks and
+  Downloads with fixtures on the iPad simulator; the rows already make one view each (`if/else`, `switch`), so the
+  change would only risk a visual difference.
+- **G** done (20bd06f): the grouped library is stored; on the iPad simulator with `-fixtureDownloadProgress YES`
+  `downloads.regroup` fired 0 times in 15 s of ticks (2 at launch) while the row and the storage line moved.
+  UI test written, not run.
+- **B** done: `WatchStatusMarks` (source + `hidingWatched`), `TitleNavigation` (weak `TitleNavigator`),
+  `PosterContextActions` (`PosterBookmarking`; the unused `additional` / `PosterContextAction` removed) — Equatable
+  by object identity. KinoPubUITests 84 pass (new: WatchStatusMarksTests 3, PosterContextActionsTests 3,
+  TitleActionsTests +2 with a spy navigator). Home with fixtures: 0 changed pixels below the tab bar against the
+  shot taken before. The 3 closures left (`continueOpen`, `openShowFromPlayer`, `closePlayer`) went in a follow-up
+  (design on Opus): readers call `NavigationState.play(_:content:)` (a «Продолжить» item), the Mac player window's ✕
+  calls its own `dismissWindow`, and «Страница сериала» pushes onto the player window's own `NavigationState`, which
+  `MacPlayerWindow` watches and hands to the main window (`pendingShow`). New UI tests: iPad «Все» row ▶, TV hero
+  «Продолжить», Mac ✕ and «Страница сериала» (fails when the hand-over is taken out). No unit tests: no app-hosted
+  logic target sees these types.
+- **Checks after the round (20.12.2026, evening):**
+  - Perf: `docs/perf/round1/README.md` — before (`d200d78`) vs after on the iPad simulator, 3 runs each: Downloads
+    idle with a moving download −47 % CPU instructions, −25 % cycles (G); launch, first shelves, Home scroll, title
+    open unchanged.
+  - UI suites with the 50-min fixture video: iPad DesignFixtureTests all pass (C's and G's new tests included);
+    iPhone 17 Pro PhoneLayoutTests + DesignFixtureTests 50 pass, the 2 left fixed and passing alone; TV 32 pass;
+    Mac KinoPubMacUITests 6/6, the «Продолжить с X» player-window test included. Snapshots: iPad 9/9 ×3,
+    iPhone / Duo / TV / Mac all pass.
+  - The failures found were in the tests, and the ones checked on `d200d78` failed there too: index-based Back taps
+    (the iPad's first bar button is the sidebar toggle), the iPhone suite run with the device on its side, a stale
+    label read after `Thread.sleep`, the TV resume test without its video, Mac smoke tests restoring a state with no
+    window, a stored «Вам может понравиться» filter in the iPad reference. No app code changed for them.
+  - Before vs after: the code before H (`d200d78`) with today's tests and references passes ScreenSnapshotTests on the
+    iPad 9/9, iPhone 9/9, Duo 9/9 and TVScreenSnapshotTests 8/8 (precision 0.99, perceptual 0.97): the round changed
+    nothing visible. The Mac is not comparable this way: the old code opens the window 14 px (2x) lower, so the
+    references do not match by size.
+  - After the follow-up (21:30–23:30): iPad DesignFixtureTests + ScreenSnapshotTests 64/64; Mac KinoPubMacUITests +
+    MacScreenSnapshotTests 15/15; TV suite 34 passed, 1 skipped (live tour); Duo snapshots 9/9 (third clean run);
+    iPhone 17 Pro PhoneLayoutTests + DesignFixtureTests + ScreenSnapshotTests 62 passed, 6 skipped, 2 failed — both
+    fail on `d69cb22` and the second on `d200d78` too, so not from the round: `testSeeAllListFitsTheScreen` reads the
+    account (now skips when the session expired, as does `testDiscoverFirstShelfStartsBelowTheKindsBar`); `testResumeOfferGoesAwayOnItsOwn` — on the iPhone 17 Pro simulator
+    (iOS 26.0) the fixture video stays black, so the 8 s of playback the offer waits for never come (passes on the iPad
+    and the Mac; on fe1496f it also passes on the iPhone Duo simulator, so it is this simulator, not the phone
+    layout). Cause found: the fixture video was H.264 High 4:4:4 (yuv444p), which the iOS 26.0 simulator's decoder
+    refuses (`VRP signalled err=-12852`); the iOS 27.2 runtimes (iPad, Duo) decode it. Real kino.pub streams are
+    4:2:0, so this is not an app bug. Make the fixture 4:2:0:
+    `ffmpeg -i in.mp4 -c:v libx264 -pix_fmt yuv420p -profile:v high -c:a copy -movflags +faststart fixture.mp4`;
+    with it the test passes on the iPhone 17 Pro (iOS 26.0); PhoneLayout + DesignFixture + Snapshots there: 61 passed,
+    9 skipped (live-account tests, session expired), 0 failed. Closed.
+  - Also open: `-openURL kinopub://play/990001?season=2&episode=1` at launch opens nothing with the fixtures (Home on
+    the iPhone, no player window on the Mac), while `kinopub://item/…` works.
+  - Reviews before the release (21.12.2026, Opus): code review of the round — no app bugs; test gaps closed (the Mac
+    «Страница сериала» test now also checks the push in the main window, verified by breaking it; the iPad episodes
+    panel must have «Готово»; `-forceReduceMotion` reaches the Mac player window). Step A note: «ё» folding only acts
+    on recent searches and 1–2-letter collection filters; longer queries go to the server as typed. Design review:
+    fixed before the release — one «Продолжить · С2 · Э4» label on every device (VoiceOver keeps «сезон 2, серия 4»),
+    the phone Home bar backed once scrolled («Главная» over the shelf titles), the Duo Continue shelf clipped at the
+    tab rail, black icons on focused TV header buttons (the bookmark vanished), a smaller TV Home hero (450 pt, the
+    Continue row on screen at launch). The Mac is left out of the release (no search, sidebar accent, «KinoPub» in
+    the toolbar: Mac plan steps not done).
+  - The iPhone simulator's session has expired (live tests skip there).
+
 ## Order
 
 Snapshots (step 0) → performance baseline (step 0.5) → H → A (after the API check) → C → I → D → E → B → G. One commit per step, each pushed to `develop`

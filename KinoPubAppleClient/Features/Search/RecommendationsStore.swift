@@ -82,7 +82,7 @@ final class RecommendationsStore {
   /// Set when the disk snapshot was read for the current login; nil before and after a sign-out.
   private var accountKey: String?
   private var watchedIds: Set<Int> = []
-  /// First computation in progress for a user with history: show a skeleton row.
+  /// First computation in progress and nothing shown yet: show a skeleton row.
   private(set) var showsPlaceholder = false
   /// Where this launch's first shelves came from (UI tests read it in DEBUG builds): the saved snapshot, or a computation.
   private(set) var firstShelvesSource: FirstShelvesSource?
@@ -223,6 +223,9 @@ final class RecommendationsStore {
   }
 
   private func compute(content: VideoContentService, generation: Int) async {
+    // Nothing shown yet: the skeleton row from the start (the history request is slow too); `publish` and `fail`
+    // take it away, so it never stays.
+    if shelves.isEmpty, generation == self.generation { showsPlaceholder = true }
     let pageSize = Self.historyPageSize
     guard let firstPage = await retry("history", attempts: 3, { try await SharedHistory.fetch(content: content) }) else {
       fail(generation: generation)
@@ -238,7 +241,6 @@ final class RecommendationsStore {
       publish([], generation: generation)
       return
     }
-    if shelves.isEmpty, generation == self.generation { showsPlaceholder = true }
 
     let now = Date()
     let watched = Set(signals.map(\.id))
@@ -375,7 +377,7 @@ func retry<T>(_ label: String, attempts: Int, _ fetch: () async throws -> T) asy
     } catch {
       Logger.app.error("Recommendations \(label, privacy: .public) attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
       if Task.isCancelled || attempt == attempts { return nil }
-      try? await Task.sleep(nanoseconds: 1_500_000_000)
+      try? await Task.sleep(for: .milliseconds(1500))
     }
   }
   return nil

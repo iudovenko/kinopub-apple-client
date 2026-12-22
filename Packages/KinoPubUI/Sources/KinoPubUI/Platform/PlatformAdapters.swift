@@ -65,10 +65,16 @@ public extension View {
 #endif
   }
 
-  /// The navigation bar's background visibility on iOS; nothing on a Mac.
-  func navigationBarBackground(_ visibility: Visibility) -> some View {
+  /// The navigation bar's background visibility on iOS (with `fill` as the backing when visible); nothing on a Mac.
+  @ViewBuilder
+  func navigationBarBackground(_ visibility: Visibility, fill: Color? = nil) -> some View {
 #if os(iOS)
-    toolbarBackgroundVisibility(visibility, for: .navigationBar)
+    if let fill {
+      toolbarBackgroundVisibility(visibility, for: .navigationBar)
+        .toolbarBackground(fill, for: .navigationBar)
+    } else {
+      toolbarBackgroundVisibility(visibility, for: .navigationBar)
+    }
 #else
     self
 #endif
@@ -153,13 +159,13 @@ public extension View {
   private func outlinedAction() -> some View {
 #if os(macOS)
     buttonStyle(PlainButtonStyle())
-      .foregroundColor(Color.KinoPub.text)
+      .foregroundStyle(Color.KinoPub.text)
       .padding(.all, 20.0)
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2))
+      .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2) }
 #else
     foregroundColor(Color.KinoPub.text)
       .padding(.all, 20.0)
-      .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2))
+      .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color.KinoPub.text, lineWidth: 2) }
 #endif
   }
 #endif

@@ -112,6 +112,9 @@ final class ContinueWatchingModel {
   private(set) var finishedRefresh = 0
   /// The last load could not reach the server (the shelf shows what it had).
   var lastLoadFailed: Bool { gaveUp }
+  /// Nothing to show yet and the first load has not finished: the shelf shows its skeleton. In the model, not in the
+  /// view, so a lazy stack that drops the view does not bring the skeleton back.
+  var isFirstLoadPending: Bool { items.isEmpty && !loaded && !gaveUp }
 
   init(hidden: ContinueHiddenStore = UserDefaultsContinueHiddenStore()) {
     self.hidden = hidden
@@ -180,7 +183,7 @@ final class ContinueWatchingModel {
         Logger.app.error("History attempt \(attempt, privacy: .public) failed: \(String(reflecting: error), privacy: .public)")
         if Task.isCancelled { return }
         // No pause after the last attempt: pull to refresh is waiting to say it failed.
-        if attempt < 2 { try? await Task.sleep(nanoseconds: 3_000_000_000) }
+        if attempt < 2 { try? await Task.sleep(for: .seconds(3)) }
       }
     }
     guard let history = fetched else {
@@ -370,8 +373,15 @@ struct ContinueWatchingView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 6)
+        .transition(.opacity)
+      } else if model.isFirstLoadPending {
+        skeleton
+          .padding(.top, 8)
+          .padding(.bottom, 6)
+          .transition(.opacity)
       }
     }
+    .animation(.easeOut(duration: 0.25), value: model.isFirstLoadPending)
     .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
       Task { await model.load(content: content, actions: actions, token: reloadKey, force: true) }
     }
@@ -418,7 +428,7 @@ struct ContinueWatchingView: View {
           let cardWidth = fixedWidth ?? min(max(containerWidth / 1.2, 260), 420)
           let fullCaption = ContinueItem.fullCaptionsFit(model.items, width: cardWidth - 2 * metrics.continueCaptionInset,
                                                          fontSize: metrics.continueCaptionSize)
-          return ScrollView(.horizontal, showsIndicators: false) {
+          return ScrollView(.horizontal) {
             LazyHStack(spacing: metrics.cardSpacing) {
               ForEach(model.items) { item in
                 card(item, fullCaption: fullCaption)
@@ -431,7 +441,72 @@ struct ContinueWatchingView: View {
             .scrollTargetLayout()
             .padding(.horizontal, screenInset)
           }
+          .scrollIndicators(.never)
           .scrollTargetBehavior(.viewAligned)
+          // As every shelf: a horizontal scroll view runs into the side safe area (the Duo's outer screen has the tab
+          // rail and the status ring there); clipped at the bounds, with room above and below for focus and shadows.
+          .shelfScrollClip()
+  }
+
+  /// The first load on a cold start: the shelf's own title and blank cards where the cards will be, laid out as
+  /// the real ones (strip on a phone and a TV, big card with a 2×2 grid on an iPad), so nothing moves when they come.
+  private var skeleton: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ShelfHeader(title: "Continue_Title")
+      Group {
+        if let width = metrics.continueCardWidth {
+          skeletonStrip(cardWidth: width, count: 4)
+        } else if sizeClass == .compact {
+          skeletonStrip(cardWidth: min(max(containerWidth / 1.2, 260), 420), count: 2)
+        } else {
+          skeletonHeroAndRows
+        }
+      }
+    }
+    .loadingPlaceholder(title: "Continue_Title", identifier: "main.continue.loading")
+  }
+
+  private func skeletonStrip(cardWidth: CGFloat, count: Int) -> some View {
+    HStack(spacing: metrics.cardSpacing) {
+      ForEach(0..<count, id: \.self) { _ in skeletonCard(compact: false).frame(width: cardWidth) }
+    }
+    .padding(.horizontal, screenInset)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .clipped()
+  }
+
+  private var skeletonHeroAndRows: some View {
+    let spacing: CGFloat = 14
+    let heroWidth = max(containerWidth - 2 * screenInset, 0)
+    let cell = max((heroWidth - spacing * (2 + 16.0 / 9.0)) / 4, 0)
+    return HStack(alignment: .top, spacing: spacing) {
+      skeletonCard(compact: false).frame(width: 2 * cell + spacing * 16 / 9)
+      LazyVGrid(columns: [GridItem(.fixed(cell), spacing: spacing), GridItem(.fixed(cell), spacing: spacing)],
+                alignment: .leading, spacing: spacing) {
+        ForEach(0..<4, id: \.self) { _ in skeletonCard(compact: true) }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, screenInset)
+  }
+
+  /// A blank 16:9 card with bars where the title and where you are go.
+  private func skeletonCard(compact: Bool) -> some View {
+    Color.KinoPub.skeleton
+      .aspectRatio(16.0 / 9.0, contentMode: .fit)
+      .overlay(alignment: .bottomLeading) {
+        GeometryReader { proxy in
+          VStack(alignment: .leading, spacing: 8) {
+            SkeletonBar(width: proxy.size.width * 0.55, height: compact ? 12 : (metrics.continueTitleSize ?? 17))
+            SkeletonBar(width: proxy.size.width * 0.35, height: compact ? 9 : metrics.continueCaptionSize * 0.8)
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+        .padding(.horizontal, compact ? 12 : metrics.continueCaptionInset)
+        .padding(.bottom, compact ? 16 : 24)
+      }
+      .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      .overlay { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)) }
   }
 
   private var cornerRadius: CGFloat { 18 }
@@ -496,7 +571,7 @@ struct ContinueWatchingView: View {
           }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)))
+        .overlay { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)) }
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
     .buttonStyle(.plain)
@@ -759,7 +834,3 @@ extension ContinueItem {
   }
 }
 
-extension EnvironmentValues {
-  /// Home's way to play a «Продолжить» title, for the «Все» screen pushed from Home.
-  @Entry var continueOpen: ((ContinueItem) async -> Void)?
-}

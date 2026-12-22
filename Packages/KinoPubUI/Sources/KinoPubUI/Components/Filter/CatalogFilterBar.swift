@@ -145,7 +145,7 @@ public struct CatalogFilterBar: View {
   }
 
   public var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal) {
       HStack(spacing: 8) {
         if showsTypeChip { typeChip }
         genreChip
@@ -162,6 +162,7 @@ public struct CatalogFilterBar: View {
       .padding(.vertical, 8)
       .animation(.snappy, value: filter.isDefault)
     }
+    .scrollIndicators(.never)
     .shelfScrollClip()
     .sheet(item: $sheet) { sheet in
       switch sheet {
@@ -337,11 +338,11 @@ public struct CatalogFilterBar: View {
       .foregroundStyle(Color.KinoPub.accent)
       .padding(.horizontal, 12)
       .padding(.vertical, 8)
-      .overlay(Capsule().strokeBorder(Color.KinoPub.accent, lineWidth: 1))
+      .overlay { Capsule().strokeBorder(Color.KinoPub.accent, lineWidth: 1) }
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
-    .transition(.scale.combined(with: .opacity))
+    .motionTransition(.scale.combined(with: .opacity))
   }
 }
 
@@ -382,7 +383,7 @@ struct MultiSelectSheet: View {
 
   private var visible: [Option] {
     let query = text.trimmingCharacters(in: .whitespaces)
-    let matching = query.isEmpty ? options : options.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    let matching = query.isEmpty ? options : options.filter { TextMatch.contains($0.title, query) }
     // Selected first, so the current choice is visible without scrolling.
     return matching.filter { $0.isSelected(draft) } + matching.filter { !$0.isSelected(draft) }
   }

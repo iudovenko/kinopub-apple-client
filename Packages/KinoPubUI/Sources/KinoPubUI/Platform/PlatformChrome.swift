@@ -60,6 +60,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let showsHomeHaze: Bool
   /// A big title on top of Home.
   public let showsHomeHero: Bool
+  /// Home's hero on a TV: its height (the art runs higher, under the tabs) and title size. Small enough that the
+  /// «Продолжить» row is on screen at launch: one title must not take the whole TV.
+  public let homeHeroHeight: CGFloat
+  public let homeHeroTitleSize: CGFloat
   /// Between Home's shelves.
   public let shelfSpacing: CGFloat
   /// Between cards in a shelf.
@@ -159,6 +163,7 @@ public struct ChromeMetrics: Sendable, Equatable {
     switch chrome {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
+      homeHeroHeight = 450; homeHeroTitleSize = 76
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24
       posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32
@@ -177,7 +182,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 80; offersLogExport = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
-      showsHomeHero = false
+      showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15
       posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
       posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20

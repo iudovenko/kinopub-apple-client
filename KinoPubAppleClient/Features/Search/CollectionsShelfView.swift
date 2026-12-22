@@ -37,7 +37,7 @@ struct CollectionsShelfView: View {
       } else if let collections = loader.value, !collections.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Collections", seeAll: .collections, seeAllIdentifier: "discover.collections.all")
-          ScrollView(.horizontal, showsIndicators: false) {
+          ScrollView(.horizontal) {
             LazyHStack(spacing: metrics.cardSpacing) {
               ForEach(collections) { collection in
                 NavigationLink(value: AppRoute.collection(collection)) {
@@ -52,6 +52,7 @@ struct CollectionsShelfView: View {
             }
             .padding(.horizontal, screenInset)
           }
+          .scrollIndicators(.never)
           .shelfScrollClip()
         }
         .padding(.bottom, 6)

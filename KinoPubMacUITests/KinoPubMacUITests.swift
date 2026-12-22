@@ -17,7 +17,7 @@ final class KinoPubMacUITests: XCTestCase {
 
   func testSidebarShowsSections() {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES", "-ApplePersistenceIgnoreState", "YES",
                            "-seedFixtures", "YES", "-simulateHTTPStatus", "500"]
     app.launch()
     for title in ["Главная", "Обзор", "Закладки", "Загрузки"] {
@@ -32,7 +32,7 @@ final class KinoPubMacUITests: XCTestCase {
 
   private func launch(_ extra: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES",
+    app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-readOnlyAccount", "YES", "-ApplePersistenceIgnoreState", "YES",
                            "-seedFixtures", "YES", "-simulateHTTPStatus", "500"] + extra
     app.launch()
     return app
@@ -117,6 +117,67 @@ final class KinoPubMacUITests: XCTestCase {
     XCTAssertTrue(next.exists, "Кнопки не вернулись при наведении мыши")
     shot("mac-player-hover", app)
     app.typeKey(.escape, modifierFlags: [])
+  }
+
+  /// Opens a series episode in its player window (the fixture title 990001 at its episodes).
+  private func openEpisodePlayer(_ app: XCUIApplication) -> XCUIElement {
+    let episode = app.descendants(matching: .any)["episode.card"].firstMatch
+    XCTAssertTrue(episode.waitForExistence(timeout: 15), "Нет карточки серии")
+    episode.click()
+    let close = app.descendants(matching: .any)["player.close"].firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: 15), "Окно плеера не открылось")
+    return close
+  }
+
+  /// The player window's ✕ closes that window (it calls the window's dismiss), the main window stays.
+  func testPlayerWindowCloseButtonClosesIt() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else { throw XCTSkip("FIXTURE_VIDEO not set") }
+    let app = launch(["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
+    let close = openEpisodePlayer(app)
+    close.click()
+    XCTAssertTrue(close.waitForNonExistence(timeout: 8), "✕ не закрыл окно плеера")
+    XCTAssertTrue(app.descendants(matching: .any)["episode.card"].firstMatch.waitForExistence(timeout: 5),
+                  "Главное окно с тайтлом пропало")
+    shot("mac-player-closed", app)
+  }
+
+  /// «Страница сериала» in the player's episodes panel closes the player window and shows the series in the main
+  /// window (the player window's own navigation hands the push over).
+  func testPlayerWindowShowPageOpensInMainWindow() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else { throw XCTSkip("FIXTURE_VIDEO not set") }
+    // The player window closes only when it sees the push on its own navigation (PlayerView just pushes there), so
+    // the window going away is the hand-over; the main window then shows the series at its episodes.
+    let app = launch(["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
+    let close = openEpisodePlayer(app)
+    let player = app.windows.containing(.any, identifier: "player.close").firstMatch
+    let episodes = app.descendants(matching: .any)["player.episodes.open"].firstMatch
+    if !episodes.waitForExistence(timeout: 3) {
+      (player.exists ? player : app.windows.firstMatch).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
+    }
+    XCTAssertTrue(episodes.waitForExistence(timeout: 8), "Нет кнопки «Серии» в плеере")
+    episodes.click()
+    let showPage = app.descendants(matching: .any)["player.episodes.showPage"].firstMatch
+    XCTAssertTrue(showPage.waitForExistence(timeout: 8), "Нет «Страница сериала» в панели серий")
+    shot("mac-player-episodes", app)
+    showPage.click()
+    XCTAssertTrue(close.waitForNonExistence(timeout: 8), "Окно плеера не закрылось")
+    let cards = app.descendants(matching: .any)["episode.card"].firstMatch
+    XCTAssertTrue(cards.waitForExistence(timeout: 8), "Главное окно не показало сериал с сериями")
+    shot("mac-show-page", app)
+    // The main window got a new page on top of the one opened by the link: one step back still shows the series,
+    // the second goes Home (which also proves that going back works here).
+    goBack(app)
+    XCTAssertTrue(cards.waitForExistence(timeout: 5), "Сериал не открылся в главном окне поверх страницы тайтла")
+    goBack(app)
+    XCTAssertTrue(cards.waitForNonExistence(timeout: 5), "«Назад» не работает в главном окне")
+  }
+
+  private func goBack(_ app: XCUIApplication) {
+    // The toolbar's back chevron (the system one is named after its symbol on the Mac).
+    let back = app.buttons["chevron.backward"].firstMatch
+    XCTAssertTrue(back.waitForExistence(timeout: 3), "Нет «Назад» в главном окне")
+    back.click()
+    Thread.sleep(forTimeInterval: 1)
   }
 
   /// Re-watching on the Mac: the half-watched episode's card plays from 0:00 in the player window and offers

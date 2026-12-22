@@ -144,7 +144,7 @@ struct SettingsGroup<Content: View>: View {
         .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, 18)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)))
+        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }

@@ -69,6 +69,7 @@ struct MainHaze: View {
 }
 
 /// Home's scroll position for the haze, in an object of its own: the scroll updates only the views that read it.
+@MainActor
 @Observable
 final class MainHazeScroll {
   struct Position: Equatable {

@@ -72,6 +72,23 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(play), "Фокус не вернулся в героя")
   }
 
+  /// «Продолжить» in the hero goes through `NavigationState.play` (player, or the page); Back returns to the hero.
+  func testHeroContinuePlays() {
+    let app = launch()
+    let play = app.buttons["main.hero.continue"].firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: 15), "Нет героя на Главной")
+    XCTAssertTrue(waitForFocus(play), "«Продолжить» в герое не в фокусе")
+    XCUIRemote.shared.press(.select)
+    // The player, or the title page when the fixtures' details cannot be had (NavigationState.play falls back).
+    let player = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    let page = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in player.exists || page.exists }, object: nil)
+    XCTAssertEqual(XCTWaiter().wait(for: [opened], timeout: 40), .completed, "«Продолжить» не открыл ни плеер, ни страницу")
+    attach(app, "hero-player")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(waitForFocus(play, timeout: 10), "После «Назад» фокус не вернулся в героя")
+  }
+
   /// Nothing to continue: the hero shows the first «Сейчас смотрят» title with «Смотреть» in focus.
   func testHeroFallsBackToWatchingNow() {
     let app = launch(["-fixtureNoHistory", "YES"])
@@ -139,10 +156,12 @@ final class KinoPubTVUITests: XCTestCase {
 
   /// Re-watching on a TV: the half-watched episode's card starts from 0:00 and the transport bar offers «Продолжить с
   /// 28:20» (a contextual action, like «Пропустить заставку»); selecting it takes the offer away. Read-only.
-  func testEpisodeCardOffersToContinueInTheTransportBar() {
-    var extra: [String] = []
-    if let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] { extra = ["-fixtureVideoURL", video] }
-    let app = launch(extra)
+  /// Needs TEST_RUNNER_FIXTURE_VIDEO (a local video longer than 29 min): without playback the offer never goes.
+  func testEpisodeCardOffersToContinueInTheTransportBar() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else {
+      throw XCTSkip("FIXTURE_VIDEO not set")
+    }
+    let app = launch(["-fixtureVideoURL", video])
     let about = app.buttons["main.hero.about"].firstMatch
     XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
     XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")

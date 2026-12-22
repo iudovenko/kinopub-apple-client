@@ -134,7 +134,7 @@ struct MediaItemDescriptionCard: View {
       .foregroundStyle(Color.KinoPub.text)
       .padding(.horizontal, 5)
       .padding(.vertical, 2)
-      .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+      .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.5), lineWidth: 1) }
       .fixedSize()
   }
 
@@ -198,7 +198,7 @@ struct MediaItemDescriptionCard: View {
         .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+        .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(Color.white.opacity(0.5), lineWidth: 1) }
         .fixedSize()
     }
   }
@@ -348,7 +348,11 @@ struct MediaItemDescriptionCard: View {
     case .start:
       return "Watch"
     case .resume:
-      if let label = episodeLabel { return isLong ? "MediaItem_ResumeLong \(label)" : "MediaItem_Resume \(label)" }
+      // On screen always the short «Продолжить · С2 · Э4» (one label on every device); VoiceOver gets it spelled out.
+      if spoken, let label = target.episodeInlineLabel ?? target.episodeAccessibilityLabel {
+        return "MediaItem_ResumeLong \(label)"
+      }
+      if let label = target.episodeLabel { return "MediaItem_Resume \(label)" }
       // A movie says just «Продолжить»: the time left is under the progress line.
       return "Continue_Resume"
     case .next:
@@ -511,19 +515,17 @@ struct MediaItemDescriptionCard: View {
   }
 }
 
-struct MediaItemDescriptionCard_Previews: PreviewProvider {
-  static var previews: some View {
-    NavigationStack {
-      MediaItemDescriptionCard(model: MediaItemModel(mediaItemId: MediaItem.mock().id,
-                                                     itemsService: VideoContentServiceMock(),
-                                                     downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
-                                                                                                 database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
-                                                     errorHandler: ErrorHandler()),
-                               onDownload: {},
-                               onPlayFromStart: { _ in })
-      .environment(NetworkMonitor.shared)
-      .padding()
-    }
+#Preview {
+  NavigationStack {
+    MediaItemDescriptionCard(model: MediaItemModel(mediaItemId: MediaItem.mock().id,
+                                                   itemsService: VideoContentServiceMock(),
+                                                   downloadManager: DownloadManager<DownloadMeta>(fileSaver: FileSaver(),
+                                                                                               database: DownloadedFilesDatabase<DownloadMeta>(fileSaver: FileSaver())),
+                                                   errorHandler: ErrorHandler()),
+                             onDownload: {},
+                             onPlayFromStart: { _ in })
+    .environment(NetworkMonitor.shared)
+    .padding()
   }
 }
 

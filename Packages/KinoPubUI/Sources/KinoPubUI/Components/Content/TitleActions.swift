@@ -68,18 +68,36 @@ public struct TitleAction: Identifiable {
   }
 }
 
-/// How «Открыть страницу» and «Выбрать серию» navigate; installed once above every tab's stack.
-public struct TitleNavigation {
-  public var openPage: (TitleSubject) -> Void
-  public var chooseEpisode: (TitleSubject) -> Void
+/// What performs «Открыть страницу» and «Выбрать серию» (the app's navigation state).
+@MainActor
+public protocol TitleNavigator: AnyObject {
+  func openPage(_ subject: TitleSubject)
+  func chooseEpisode(_ subject: TitleSubject)
+}
 
-  public init(openPage: @escaping (TitleSubject) -> Void, chooseEpisode: @escaping (TitleSubject) -> Void) {
-    self.openPage = openPage
-    self.chooseEpisode = chooseEpisode
+/// How «Открыть страницу» and «Выбрать серию» navigate; installed once above every tab's stack. Equal when it is
+/// the same navigator, so re-rendering the root does not invalidate every card.
+public struct TitleNavigation: Equatable {
+  private weak var navigator: TitleNavigator?
+  private let navigatorID: ObjectIdentifier?
+
+  public init(_ navigator: TitleNavigator) {
+    self.navigator = navigator
+    self.navigatorID = ObjectIdentifier(navigator)
+  }
+
+  private init() {
+    navigator = nil
+    navigatorID = nil
   }
 
   /// Not installed (previews): the entries do nothing. UI tests catch a screen left outside the root.
-  public static let unset = TitleNavigation(openPage: { _ in }, chooseEpisode: { _ in })
+  public static let unset = TitleNavigation()
+
+  @MainActor public func openPage(_ subject: TitleSubject) { navigator?.openPage(subject) }
+  @MainActor public func chooseEpisode(_ subject: TitleSubject) { navigator?.chooseEpisode(subject) }
+
+  public static func == (lhs: TitleNavigation, rhs: TitleNavigation) -> Bool { lhs.navigatorID == rhs.navigatorID }
 }
 
 public extension EnvironmentValues {
@@ -110,6 +128,7 @@ public struct TitleMenu {
 
 public enum TitleActions {
   /// The single list. The common entries come first and cannot be left out; extras come last.
+  @MainActor
   public static func make(_ menu: TitleMenu, navigation: TitleNavigation) -> [TitleAction] {
     let subject = menu.subject
     var list: [TitleAction] = [

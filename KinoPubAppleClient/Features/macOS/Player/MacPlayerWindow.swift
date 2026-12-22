@@ -14,7 +14,8 @@ struct MacPlayerWindow: View {
   @Environment(\.appContext) private var appContext
   @Environment(PlayerSessions.self) private var sessions
   @Environment(\.dismissWindow) private var dismissWindow
-  /// The player reads navigation for «Страница сериала»; a player window has its own.
+  /// The player reads navigation for «Страница сериала»; a player window has its own, which nothing shows: a push
+  /// onto it opens the show in the main window.
   @State private var navigationState = NavigationState()
 
   var body: some View {
@@ -23,8 +24,8 @@ struct MacPlayerWindow: View {
                              start: presentation.start,
                                appContext: appContext)
         .environment(navigationState)
-        .environment(\.closePlayer) { dismissWindow() }
-        .environment(\.openShowFromPlayer) { show in
+        .onChange(of: navigationState.mainRoutes.last) { _, route in
+          guard case .episodes(let show)? = route else { return }
           sessions.pendingShow = show
           dismissWindow()
         }

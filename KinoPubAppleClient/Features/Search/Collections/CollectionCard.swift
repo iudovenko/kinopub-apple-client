@@ -46,7 +46,7 @@ struct CollectionCard: View {
         .background(.ultraThinMaterial)
       }
       .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+      .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
       .contentShape(Rectangle())
       .skeleton(enabled: isSkeleton)
   }
@@ -100,7 +100,7 @@ struct CollectionRowCard: View {
     .padding(14)
     .frame(height: metrics.collectionCardHeight ?? 100)
     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+    .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
     .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }

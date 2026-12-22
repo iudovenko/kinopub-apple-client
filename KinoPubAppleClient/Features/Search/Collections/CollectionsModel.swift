@@ -65,7 +65,7 @@ final class CollectionsModel {
   var visibleItems: [MediaCollection] {
     let text = trimmedQuery
     guard !text.isEmpty, text.count < Self.minServerQueryLength else { return items }
-    return items.filter { $0.title.localizedCaseInsensitiveContains(text) }
+    return items.filter { TextMatch.contains($0.title, text) }
   }
 
   func start() {

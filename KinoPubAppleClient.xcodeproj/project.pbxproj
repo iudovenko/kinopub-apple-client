@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CC5A00012D00000000000003 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = CC5A00012D00000000000002 /* SnapshotTesting */; };
+		CC5A00012D00000000000005 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = CC5A00012D00000000000004 /* SnapshotTesting */; };
+		CC5A00012D00000000000007 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = CC5A00012D00000000000006 /* SnapshotTesting */; };
+		CC5B00012E0000000000000D /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = CC5B00012E0000000000000C /* SnapshotTesting */; };
 		CC71E7042A6DD119004AFB3F /* KinoPubBackend in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7032A6DD119004AFB3F /* KinoPubBackend */; };
 		CC71E7062A6DD119004AFB3F /* KinoPubKit in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7052A6DD119004AFB3F /* KinoPubKit */; };
 		CC71E7082A6DD119004AFB3F /* KinoPubLogging in Frameworks */ = {isa = PBXBuildFile; productRef = CC71E7072A6DD119004AFB3F /* KinoPubLogging */; };
@@ -16,6 +20,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		CC5B00012E00000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CC88E1D92A6586E600E9387F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC88E1E02A6586E600E9387F;
+			remoteInfo = KinoPubAppleClient;
+		};
 		CC75000120D000000000000D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CC88E1D92A6586E600E9387F /* Project object */;
@@ -63,6 +74,7 @@
 /* Begin PBXFileReference section */
 		5EE5225E30D3773E009DB551 /* KinoPubTVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KinoPubTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EE5226930D37744009DB551 /* KinoPubMacUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KinoPubMacUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC5B00012E00000000000002 /* KinoPubSnapshotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KinoPubSnapshotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC676BC52A6ADBEE00B8AC66 /* KinoPubLogging */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = KinoPubLogging; path = Packages/KinoPubLogging; sourceTree = "<group>"; };
 		CC71E6EC2A6B2FBE004AFB3F /* KinoPubKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = KinoPubKit; path = Packages/KinoPubKit; sourceTree = "<group>"; };
 		CC75000120D0000000000002 /* KinoPubTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KinoPubTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -92,6 +104,8 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5EE5225F30D3773E009DB551 /* KinoPubTVUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = KinoPubTVUITests; sourceTree = "<group>"; };
 		5EE5226A30D37744009DB551 /* KinoPubMacUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = KinoPubMacUITests; sourceTree = "<group>"; };
+		CC5A00012D00000000000008 /* SnapshotSupport */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = SnapshotSupport; sourceTree = "<group>"; };
+		CC5B00012E00000000000003 /* KinoPubSnapshotTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = KinoPubSnapshotTests; sourceTree = "<group>"; };
 		CC75000120D0000000000003 /* KinoPubTopShelf */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (CC75000120D0000000000004 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = KinoPubTopShelf; sourceTree = "<group>"; };
 		CC9B00012C0000000000A001 /* KinoPubAppleClient */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (CC9B00012C0000000000A003 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = KinoPubAppleClient; sourceTree = "<group>"; };
 		CC9B00012C0000000000A002 /* KinoPubAppleClientUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = KinoPubAppleClientUITests; sourceTree = "<group>"; };
@@ -102,6 +116,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC5A00012D00000000000005 /* SnapshotTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -109,6 +124,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC5A00012D00000000000007 /* SnapshotTesting in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC5B00012E00000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC5B00012E0000000000000D /* SnapshotTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -135,6 +159,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CC5A00012D00000000000003 /* SnapshotTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -156,6 +181,8 @@
 				CC88E1F52A6589DC00E9387F /* Packages */,
 				5EE5225F30D3773E009DB551 /* KinoPubTVUITests */,
 				5EE5226A30D37744009DB551 /* KinoPubMacUITests */,
+				CC5A00012D00000000000008 /* SnapshotSupport */,
+				CC5B00012E00000000000003 /* KinoPubSnapshotTests */,
 				CC75000120D0000000000003 /* KinoPubTopShelf */,
 				CC88E1E22A6586E600E9387F /* Products */,
 				CC71E7022A6DD119004AFB3F /* Frameworks */,
@@ -170,6 +197,7 @@
 				5EE5225E30D3773E009DB551 /* KinoPubTVUITests.xctest */,
 				CC75000120D0000000000002 /* KinoPubTopShelf.appex */,
 				5EE5226930D37744009DB551 /* KinoPubMacUITests.xctest */,
+				CC5B00012E00000000000002 /* KinoPubSnapshotTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -203,9 +231,11 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5EE5225F30D3773E009DB551 /* KinoPubTVUITests */,
+				CC5A00012D00000000000008 /* SnapshotSupport */,
 			);
 			name = KinoPubTVUITests;
 			packageProductDependencies = (
+				CC5A00012D00000000000004 /* SnapshotTesting */,
 			);
 			productName = KinoPubTVUITests;
 			productReference = 5EE5225E30D3773E009DB551 /* KinoPubTVUITests.xctest */;
@@ -226,13 +256,39 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5EE5226A30D37744009DB551 /* KinoPubMacUITests */,
+				CC5A00012D00000000000008 /* SnapshotSupport */,
 			);
 			name = KinoPubMacUITests;
 			packageProductDependencies = (
+				CC5A00012D00000000000006 /* SnapshotTesting */,
 			);
 			productName = KinoPubMacUITests;
 			productReference = 5EE5226930D37744009DB551 /* KinoPubMacUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		CC5B00012E00000000000001 /* KinoPubSnapshotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC5B00012E00000000000009 /* Build configuration list for PBXNativeTarget "KinoPubSnapshotTests" */;
+			buildPhases = (
+				CC5B00012E00000000000004 /* Sources */,
+				CC5B00012E00000000000005 /* Frameworks */,
+				CC5B00012E00000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC5B00012E00000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CC5B00012E00000000000003 /* KinoPubSnapshotTests */,
+			);
+			name = KinoPubSnapshotTests;
+			packageProductDependencies = (
+				CC5B00012E0000000000000C /* SnapshotTesting */,
+			);
+			productName = KinoPubSnapshotTests;
+			productReference = CC5B00012E00000000000002 /* KinoPubSnapshotTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		CC75000120D0000000000001 /* KinoPubTopShelf */ = {
 			isa = PBXNativeTarget;
@@ -299,9 +355,13 @@
 				CCAA00012B0000000000000A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				CC5A00012D00000000000008 /* SnapshotSupport */,
 				CC9B00012C0000000000A002 /* KinoPubAppleClientUITests */,
 			);
 			name = KinoPubAppleClientUITests;
+			packageProductDependencies = (
+				CC5A00012D00000000000002 /* SnapshotTesting */,
+			);
 			productName = KinoPubAppleClientUITests;
 			productReference = CCAA00012B00000000000003 /* KinoPubAppleClientUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
@@ -321,6 +381,10 @@
 						TestTargetID = CC88E1E02A6586E600E9387F;
 					};
 					5EE5226830D37744009DB551 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = CC88E1E02A6586E600E9387F;
+					};
+					CC5B00012E00000000000001 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = CC88E1E02A6586E600E9387F;
 					};
@@ -346,6 +410,7 @@
 			);
 			mainGroup = CC88E1D82A6586E600E9387F;
 			packageReferences = (
+				CC5A00012D00000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 			);
 			productRefGroup = CC88E1E22A6586E600E9387F /* Products */;
 			projectDirPath = "";
@@ -356,6 +421,7 @@
 				5EE5225D30D3773E009DB551 /* KinoPubTVUITests */,
 				5EE5226830D37744009DB551 /* KinoPubMacUITests */,
 				CC75000120D0000000000001 /* KinoPubTopShelf */,
+				CC5B00012E00000000000001 /* KinoPubSnapshotTests */,
 			);
 		};
 /* End PBXProject section */
@@ -369,6 +435,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5EE5226730D37744009DB551 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC5B00012E00000000000006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -413,6 +486,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CC5B00012E00000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CC75000120D0000000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -437,6 +517,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		CC5B00012E00000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC88E1E02A6586E600E9387F /* KinoPubAppleClient */;
+			targetProxy = CC5B00012E00000000000007 /* PBXContainerItemProxy */;
+		};
 		CC75000120D000000000000E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			platformFilters = (
@@ -467,10 +552,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.tvuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
@@ -479,6 +564,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
 				TEST_TARGET_NAME = KinoPubAppleClient;
 				TVOS_DEPLOYMENT_TARGET = 26.0;
 			};
@@ -488,10 +574,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.tvuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
@@ -499,6 +585,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 3;
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
 				TEST_TARGET_NAME = KinoPubAppleClient;
 				TVOS_DEPLOYMENT_TARGET = 26.0;
 			};
@@ -508,11 +595,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -520,6 +607,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
 				TEST_TARGET_NAME = KinoPubAppleClient;
 			};
 			name = Debug;
@@ -528,18 +616,64 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
 				TEST_TARGET_NAME = KinoPubAppleClient;
+			};
+			name = Release;
+		};
+		CC5B00012E0000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = R5SC799T8X;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.snapshottests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator appletvos appletvsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KinoPub.app/KinoPub";
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		CC5B00012E0000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = R5SC799T8X;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.snapshottests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KinoPub.app/KinoPub";
+				TVOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;
 		};
@@ -549,7 +683,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = KinoPubTopShelf/KinoPubTopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KinoPubTopShelf/Info.plist;
@@ -559,7 +693,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.TopShelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
@@ -579,7 +713,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = KinoPubTopShelf/KinoPubTopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KinoPubTopShelf/Info.plist;
@@ -589,7 +723,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.TopShelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
@@ -732,7 +866,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]" = KinoPubAppleClient/Resources/KinoPubTV.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = R5SC799T8X;
@@ -760,7 +894,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub;
 				PRODUCT_NAME = KinoPub;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -784,7 +918,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]" = KinoPubAppleClient/Resources/KinoPubTV.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = R5SC799T8X;
@@ -812,7 +946,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub;
 				PRODUCT_NAME = KinoPub;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -829,11 +963,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = Z9BGBYPL8S;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kunst.kinopub.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -841,6 +975,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
 				TEST_TARGET_NAME = KinoPubAppleClient;
 			};
 			name = Debug;
@@ -849,11 +984,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = Z9BGBYPL8S;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kunst.kinopub.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -861,6 +996,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
 				TEST_TARGET_NAME = KinoPubAppleClient;
 			};
 			name = Release;
@@ -882,6 +1018,15 @@
 			buildConfigurations = (
 				5EE5226E30D37744009DB551 /* Debug */,
 				5EE5226F30D37744009DB551 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CC5B00012E00000000000009 /* Build configuration list for PBXNativeTarget "KinoPubSnapshotTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC5B00012E0000000000000A /* Debug */,
+				CC5B00012E0000000000000B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -924,7 +1069,38 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		CC5A00012D00000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = exactVersion;
+				version = 1.19.7;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		CC5A00012D00000000000002 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CC5A00012D00000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+		CC5A00012D00000000000004 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CC5A00012D00000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+		CC5A00012D00000000000006 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CC5A00012D00000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+		CC5B00012E0000000000000C /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CC5A00012D00000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
 		CC71E7032A6DD119004AFB3F /* KinoPubBackend */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KinoPubBackend;

@@ -8,13 +8,6 @@
 
 import SwiftUI
 
-extension EnvironmentValues {
-  /// «Страница сериала» from a player that is not in the main window (a Mac player window); nil: push it here.
-  @Entry var openShowFromPlayer: ((Int) -> Void)?
-  /// Closes the player on screen when its window does not close itself (the Mac player window's dismiss).
-  @Entry var closePlayer: () -> Void = {}
-}
-
 extension View {
   func playerWindowChrome(manager: PlayerManager) -> some View {
     modifier(PlayerWindowChrome(manager: manager))
@@ -27,7 +20,8 @@ private struct PlayerWindowChrome: ViewModifier {
   @Environment(NavigationState.self) private var navigationState
 #endif
 #if os(macOS)
-  @Environment(\.closePlayer) private var closePlayer
+  /// On the Mac the player is only ever inside its own window (`MacPlayerWindow`): dismissing closes that window.
+  @Environment(\.dismissWindow) private var dismissWindow
   /// Keeps the display awake while the video plays.
   @State private var displayActivity: NSObjectProtocol?
 #endif
@@ -38,7 +32,7 @@ private struct PlayerWindowChrome: ViewModifier {
     // quitting stops playback, which stores the position, as the iOS cover does.
     content
       .overlay(alignment: .topLeading) {
-        Button { closePlayer() } label: {
+        Button { dismissWindow() } label: {
           Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 36)
         }
         .buttonStyle(.glass)

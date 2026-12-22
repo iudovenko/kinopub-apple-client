@@ -150,6 +150,31 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(offer.waitForNonExistence(timeout: 20), "«Продолжить с …» не ушла сама")
   }
 
+  /// A cold start with a silent server: «Продолжить», «Сейчас смотрят» and the picks show skeletons in their places,
+  /// with their titles for VoiceOver, and keep them while nothing comes (no hole, no endless spinner instead).
+  func testHomeLoadingSkeleton() {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(["-fixtureHomeLoading", "YES"])
+    let continueSkeleton = element("main.continue.loading", in: app)
+    XCTAssertTrue(continueSkeleton.waitForExistence(timeout: uiTimeout), "Нет скелета «Продолжить»")
+    XCTAssertEqual(continueSkeleton.label, "Продолжить", "Скелет не называет полку")
+    XCTAssertEqual(continueSkeleton.value as? String, "Загрузка…", "Скелет не говорит, что грузится")
+    XCTAssertTrue(element("main.shelf.hot.loading", in: app).exists, "Нет скелета «Сейчас смотрят»")
+    XCTAssertFalse(element("continueWatching.card", in: app).exists, "Карточки без данных")
+    Thread.sleep(forTimeInterval: 3)
+    XCTAssertTrue(continueSkeleton.exists, "Скелет пропал, хотя ничего не пришло")
+  }
+
+  /// With data (the seeded snapshots) no skeleton is left on Home.
+  func testSeededHomeHasNoSkeleton() {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout), "Нет карточек «Продолжить»")
+    XCTAssertTrue(element("main.shelf.hot", in: app).exists, "Нет полки «Сейчас смотрят»")
+    XCTAssertFalse(element("main.continue.loading", in: app).exists, "Скелет «Продолжить» остался")
+    XCTAssertFalse(element("main.shelf.hot.loading", in: app).exists, "Скелет «Сейчас смотрят» остался")
+  }
+
   /// «Продолжить» resumes on its own: no offer to continue.
   func testPrimaryContinueHasNoResumeOffer() throws {
     let app = try openHalfWatchedSeries()
@@ -202,9 +227,13 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(app.buttons["С начала"].firstMatch.exists, "В меню нет «С начала»")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.exists, "В меню нет таймера сна")
     XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Автопереход")).firstMatch.exists, "В меню нет «Автопереход»")
-    // The timer's durations are one level down.
+    // The timer's durations are one level down. Not on a phone: its player turns the picture by itself while
+    // XCUITest keeps the upright frames (turning the device does not change them), so a tap into the open menu
+    // lands elsewhere; the iPad covers the submenu.
+    guard UIDevice.current.userInterfaceIdiom != .phone else { return }
     app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Таймер сна")).firstMatch.tap()
-    XCTAssertTrue(app.buttons["15 мин"].firstMatch.waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "15 мин")).firstMatch
+                    .waitForExistence(timeout: uiTimeout), "В таймере сна нет «15 мин»")
   }
 
   /// «Качество» in the settings menu lists Auto and the stream's qualities. Nothing is picked (a pick reloads the
@@ -345,7 +374,14 @@ final class DesignFixtureTests: KinoPubUITestCase {
     if let dir = ProcessInfo.processInfo.environment["SHOT_DIR"] {
       try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/episodes-panel.png"))
     }
-    element("player.episodes.done", in: app).tap()
+    // The compact panel (phone) has no «Готово»: it is a sheet closed by a swipe down. The iPad's must have one.
+    let done = element("player.episodes.done", in: app)
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      element("player.episodes", in: app).swipeDown(velocity: .fast)
+    } else {
+      XCTAssertTrue(done.exists, "На iPad у панели серий нет «Готово»")
+      done.tap()
+    }
     XCTAssertTrue(element("player.episodes", in: app).waitForNonExistence(timeout: uiTimeout), "Панель не закрылась")
 
     // «Series page ›» closes the player and shows the show at its episodes.
@@ -710,16 +746,17 @@ final class DesignFixtureTests: KinoPubUITestCase {
     if app.windows.firstMatch.frame.width > 700 { _ = setSidebar(open: false, in: app) }
     let feed = element("main.feed", in: app)
     // A slow, long pull (a quick swipe does not reach the refresh threshold).
-    let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.15))
-    from.press(forDuration: 0.2, thenDragTo: feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9)),
+    // From below the phone's large title (a drag that starts on it does not pull the feed).
+    let from = feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3))
+    from.press(forDuration: 0.2, thenDragTo: feed.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.95)),
                withVelocity: 300, thenHoldForDuration: 1.0)
     XCTAssertTrue(element("main.refresh.failed", in: app).waitForExistence(timeout: 12), "Нет «Не удалось обновить»")
     XCTAssertTrue(cards.firstMatch.exists, "«Продолжить» пропало после неудачного обновления")
   }
 
-  /// iPad: the resume button spells the episode out («Продолжить: сезон 2, серия 4») when the row has room, and with
-  /// the sidebar open it shortens instead of pushing the other buttons to a second line.
-  func testResumeButtonSpellsOutTheEpisodeOnIPad() throws {
+  /// iPad: the resume button reads «Продолжить · С2 · Э4» as on every device (VoiceOver hears «сезон 2, серия 4»),
+  /// and with the sidebar open the buttons stay on one row.
+  func testResumeButtonStaysOnOneRowOnIPad() throws {
     let app = launchApp(seeded)
     let card = element("continueWatching.card", in: app)
     XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
@@ -730,7 +767,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let primary = element("mediaItem.primary", in: app)
     let bookmarks = element("mediaItem.bookmarks", in: app)
     XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Нет кнопки «Продолжить»")
-    XCTAssertTrue(waitUntil(timeout: uiTimeout) { primary.label.contains("сезон") }, "Кнопка не пишет сезон полностью: «\(primary.label)»")
+    XCTAssertTrue(waitUntil(timeout: uiTimeout) { primary.label.contains("сезон") }, "VoiceOver не слышит сезон полностью: «\(primary.label)»")
     XCTAssertEqual(primary.frame.midY, bookmarks.frame.midY, accuracy: 4, "Кнопки не в одну строку")
     setSidebar(open: true, in: app)
     XCTAssertTrue(waitUntil(timeout: uiTimeout) { abs(primary.frame.midY - bookmarks.frame.midY) < 4 },
@@ -885,6 +922,24 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(shot)
   }
 
+  /// «Продолжить» › «Все»: a row's «Смотреть» goes through `NavigationState.play` (player, or the page on failure).
+  func testContinueAllRowPlays() throws {
+    try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "На телефоне «Все» только когда больше 12")
+    let app = launchApp(seeded)
+    let all = element("main.continue.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout), "Нет «Все ›» у «Продолжить»")
+    all.tap()
+    let play = app.buttons.matching(identifier: "continue.row.play").firstMatch
+    XCTAssertTrue(play.waitForExistence(timeout: uiTimeout), "Нет «Смотреть» в строках")
+    play.tap()
+    // The fixtures answer the title's details (`ContinueDetailsCache`) with a server error, so `play` falls back to
+    // the title page after its retry. That the page came through `play` and not `openPage` is not visible here (the
+    // row's spinner is inside the button, out of the accessibility tree): this guards against ▶ doing nothing.
+    let player = element("player.container", in: app)
+    let page = element("mediaItem.primary", in: app)
+    XCTAssertTrue(waitUntil(timeout: 40) { player.exists || page.exists }, "«Смотреть» не открыл ни плеер, ни страницу")
+  }
+
   /// «Новые серии» › «Все» is not empty: the saved shows, each with ▶.
   func testNewEpisodesAllShowsTheShows() throws {
     let app = launchApp(seeded)
@@ -909,6 +964,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     choose.tap()
     let random = element("title.randomEpisode", in: app)
     XCTAssertTrue(random.waitForExistence(timeout: uiTimeout) || scrollUntil(random, in: app), "Нет «Случайная серия»")
+    // The page scrolls to the current episode; on a phone the «Серии» header may then sit under the bar.
+    if !random.isHittable { app.swipeDown() }
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 
@@ -936,7 +993,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertFalse(element("downloads.chooseEpisode", in: app).exists, "У фильма есть «Выбрать серию»")
     open.tap()
     XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: networkTimeout) ||
-                  app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 2),
+                  app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 2),
                   "«Открыть страницу» из «Скачанного» не открыл страницу")
   }
 
@@ -1035,7 +1092,8 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let page = element("title.randomEpisode", in: app)
     XCTAssertTrue(page.waitForExistence(timeout: uiTimeout) || scrollUntil(page, in: app), "Страница сериала не открылась из «⋯»")
 
-    app.navigationBars.buttons.firstMatch.tap()
+    // By identifier: on the iPad the first bar button is the sidebar toggle.
+    app.navigationBars.buttons["BackButton"].firstMatch.tap()
     XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Не вернулись на Главную")
     card.press(forDuration: 1.2)
     XCTAssertTrue(open.waitForExistence(timeout: uiTimeout), "В меню долгого нажатия нет «Открыть страницу»")
@@ -1076,4 +1134,57 @@ final class DesignFixtureTests: KinoPubUITestCase {
       app.terminate()
     }
   }
+
+  // MARK: - Reduce Motion (review step C)
+
+  /// With Reduce Motion (forced by `-forceReduceMotion YES`) and without it, the offline banner and the phone's
+  /// resume bar still come and go: only their transition changes (a fade instead of a slide).
+  func testBannersComeAndGoWithAndWithoutReduceMotion() throws {
+    XCUIDevice.shared.orientation = .portrait
+    for reduced in [false, true] {
+      let app = launchApp(seeded + ["-simulateOffline", "YES", "-forceReduceMotion", reduced ? "YES" : "NO"])
+      let card = element("continueWatching.card", in: app)
+      XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет Главной (reduce motion \(reduced))")
+      let banner = element("offlineBanner", in: app)
+      openTab("Обзор", in: app)
+      XCTAssertTrue(banner.waitForExistence(timeout: uiTimeout), "Нет баннера «нет связи» (reduce motion \(reduced))")
+      openTab("Главная", in: app)
+      XCTAssertTrue(waitForDisappearance(banner), "Баннер не ушёл на Главной (reduce motion \(reduced))")
+      guard UIDevice.current.userInterfaceIdiom == .phone else { app.terminate(); continue }
+      card.tap()
+      XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout))
+      let bar = element("mediaItem.resumeBar", in: app)
+      app.swipeUp(); app.swipeUp()
+      XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout), "Нет плашки «Продолжить» (reduce motion \(reduced))")
+      for _ in 0..<4 { app.swipeDown() }
+      XCTAssertTrue(waitForDisappearance(bar), "Плашка не ушла (reduce motion \(reduced))")
+      app.terminate()
+    }
+  }
+
+
+  // MARK: - Downloads progress (review step G)
+
+  /// `-fixtureDownloadProgress YES`: a fake download moves 1 % every 0.3 s. Its row text and the storage line follow
+  /// it while the grouped library is no longer rebuilt on every tick.
+  func testDownloadProgressMovesTheRowAndTheStorageLine() throws {
+    let app = launchApp(seeded + ["-fixtureDownloadProgress", "YES"])
+    XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout))
+    openTab("Загрузки", in: app)
+    let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Пилот' AND label CONTAINS ' из '")).firstMatch
+    let storage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'KinoPub —'")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет активной загрузки")
+    XCTAssertTrue(storage.waitForExistence(timeout: uiTimeout), "Нет строки хранилища")
+    let (rowBefore, storageBefore) = (row.label, storage.label)
+    XCTAssertTrue(waitUntil(timeout: 10) { row.label != rowBefore }, "Прогресс загрузки не меняется: \(rowBefore)")
+    XCTAssertTrue(waitUntil(timeout: 10) { storage.label != storageBefore }, "Строка хранилища не обновляется: \(storageBefore)")
+    XCTAssertTrue(element("downloads.single", in: app).exists || element("downloads.show", in: app).exists,
+                  "Пропала библиотека скачанного")
+  }
+
+  private func waitForDisappearance(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+    let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+    return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+  }
+
 }

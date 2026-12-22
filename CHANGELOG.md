@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2 — 2026-12-22
+
+iPad, iPhone, the foldable iPhone and Apple TV. The Mac is not part of this release.
+
+### New
+- **Home while it loads.** On a cold start (first launch, after sign-in, when the saved shelves are old) «Продолжить»,
+  «Сейчас смотрят», «Вам может понравиться» and the TV hero show skeletons in their real layout instead of an empty
+  screen; the content fades in without moving anything. With saved shelves Home is full at once, as before.
+
+### Changed
+- **Apple TV Home.** The hero is lower (450 pt): one title no longer fills the TV, the «Продолжить» row is on screen
+  at launch.
+- **«Продолжить · С2 · Э4».** One label on every device (VoiceOver still says «сезон 2, серия 4»).
+- **Search.** «е» finds «ё» in recent searches and the filter lists (genres, countries, collections).
+- **Reduce Motion.** Banners and bars fade instead of sliding or zooming.
+
+### Fixed
+- **iPhone Home.** Once scrolled, «Главная» gets a dark backing and no longer sits over the shelf titles.
+- **Foldable iPhone.** The «Продолжить» shelf no longer runs under the side tab rail and the clock.
+- **Apple TV title page.** The focused bookmark, «С начала» and trailer buttons draw black icons on the white platter.
+- **Downloads.** The list no longer regroups on every progress tick (less CPU while downloading).
+
 ## 1.1.1 — 2026-12-20
 
 ### Fixed

@@ -63,7 +63,6 @@ extension View {
 struct HomeDestinationModels {
   let continueModel: ContinueWatchingModel
   let newEpisodesModel: NewEpisodesModel
-  let continueOpen: (ContinueItem) async -> Void
 }
 
 private extension View {
@@ -72,7 +71,6 @@ private extension View {
     if let home {
       environment(home.continueModel)
         .environment(home.newEpisodesModel)
-        .environment(\.continueOpen, home.continueOpen)
     } else {
       self
     }

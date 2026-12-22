@@ -44,7 +44,7 @@ public struct ContentItemView: View {
   }
 
   private var isSkeleton: Bool { mediaItem.skeleton ?? false }
-  private var status: WatchStatus? { isSkeleton ? nil : watchStatus(mediaItem.id) }
+  private var status: WatchStatus? { isSkeleton ? nil : watchStatus.status(for: mediaItem.id) }
   /// Kinopoisk and IMDb on the poster (variant A of the ratings mockup); none on a skeleton.
   private var ratings: TitleRatings? { isSkeleton ? nil : TitleRatings(mediaItem) }
 
@@ -137,7 +137,7 @@ public struct ContentItemView: View {
       .clipShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
       .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
-                size: CGSize(width: PosterStyle.Size.medium.width, height: PosterStyle.Size.medium.height))
+                size: CGSize(width: 165, height: 250))
   }
 
   var title: some View {
@@ -226,7 +226,7 @@ struct QualityBadge: View {
       .padding(.horizontal, 6)
       .frame(height: 18)
       .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1))
+      .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
       .padding(6)
       .accessibilityHidden(true)
   }

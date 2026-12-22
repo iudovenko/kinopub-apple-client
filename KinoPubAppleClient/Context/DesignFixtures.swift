@@ -10,7 +10,7 @@
 #if DEBUG
 import Foundation
 import KinoPubBackend
-import KinoPubKit
+@_spi(Fixtures) import KinoPubKit
 
 enum DesignFixtures {
 
@@ -104,7 +104,7 @@ enum DesignFixtures {
   static func details(id: Int) -> MediaItem? {
     // `-fixtureTitleFails YES`: the title page goes to the (sick) server and shows its failure.
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), !UserDefaults.standard.bool(forKey: "fixtureTitleFails"),
-          let base = makeItems().first(where: { $0.id == id }) else { return nil }
+          let base = scaledItems().first(where: { $0.id == id }) else { return nil }
     var item = base
     guard base.type == "serial" else { return item }
     let names = ["Прибытие", "Туман", "Старый маяк", "Чужие берега", "Шторм", "Возвращение"]
@@ -151,7 +151,7 @@ enum DesignFixtures {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
     let items = makeItems()
     switch folderId {
-    case 1: return Array(items.prefix(9))
+    case 1: return scale > 1 ? scaledItems() : Array(items.prefix(9))
     case 2: return Array(items.suffix(4))
     case 3: return Array(items[2...3])
     default: return []
@@ -175,15 +175,21 @@ enum DesignFixtures {
                                 localFilename: meta.downloadID, downloadDate: Date(timeIntervalSince1970: 1_765_000_000),
                                 metadata: meta, sizeOnDisk: size)
     }
-    let boys = items[1], office = items[3], beast = items[7], odyssey = items[2], wicker = items[8]
-    return [entry(boys, season: 2, episode: 1, title: "Прибытие", size: 2_100_000_000),
-            entry(boys, season: 2, episode: 2, title: "Туман", size: 2_200_000_000),
-            entry(boys, season: 2, episode: 3, title: "Старый маяк", size: 2_100_000_000),
-            entry(beast, size: 2_100_000_000),
-            entry(office, season: 1, episode: 1, size: 600_000_000),
-            entry(office, season: 1, episode: 2, size: 620_000_000),
-            entry(odyssey, size: 1_900_000_000),
-            entry(wicker, size: 1_700_000_000)]
+    // `-fixtureScale N`: the same eight rows for each copy of the titles.
+    let scaled = scaledItems()
+    return (0..<scale).flatMap { copy -> [DownloadedFileInfo<DownloadMeta>] in
+      let base = copy * items.count
+      let boys = scaled[base + 1], office = scaled[base + 3], beast = scaled[base + 7]
+      let odyssey = scaled[base + 2], wicker = scaled[base + 8]
+      return [entry(boys, season: 2, episode: 1, title: "Прибытие", size: 2_100_000_000),
+              entry(boys, season: 2, episode: 2, title: "Туман", size: 2_200_000_000),
+              entry(boys, season: 2, episode: 3, title: "Старый маяк", size: 2_100_000_000),
+              entry(beast, size: 2_100_000_000),
+              entry(office, season: 1, episode: 1, size: 600_000_000),
+              entry(office, season: 1, episode: 2, size: 620_000_000),
+              entry(odyssey, size: 1_900_000_000),
+              entry(wicker, size: 1_700_000_000)]
+    }
   }
 
   /// Unfinished downloads in every state of the designer's board (with `-fixtureActiveDownloads YES`, and only
@@ -219,7 +225,9 @@ enum DesignFixtures {
     // `-fixtureNoUser YES`: the account does not load (the sick server answers), as in the error state.
     guard UserDefaults.standard.bool(forKey: "seedFixtures"),
           !UserDefaults.standard.bool(forKey: "fixtureNoUser") else { return nil }
-    let end = Date().addingTimeInterval(62 * 86_400).timeIntervalSince1970
+    // `-fixtureFixedDates YES` (snapshot tests): a fixed end date, so «до …» on Profile does not change every day.
+    let end = UserDefaults.standard.bool(forKey: "fixtureFixedDates")
+      ? 1_803_081_600 : Date().addingTimeInterval(62 * 86_400).timeIntervalSince1970
     let json: [String: Any] = ["username": "kinofan", "reg_date": 1_500_000_000,
                                "settings": ["show_erotic": false, "show_uncertain": true],
                                "subscription": ["active": true, "end_time": end, "days": 62.4],
@@ -252,7 +260,7 @@ enum DesignFixtures {
   static func catalog(type: MediaType?) -> ItemsPage? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
     else { return nil }
-    return ItemsPage(items: makeItems().filter { type == nil || $0.type == type?.rawValue }, pagination: nil)
+    return ItemsPage(items: scaledItems().filter { type == nil || $0.type == type?.rawValue }, pagination: nil)
   }
 
   /// Search over the seeded titles (by either title, case ignored), so the search screen is checked offline.
@@ -269,19 +277,54 @@ enum DesignFixtures {
   /// Marks on some of the seeded posters, one of each kind, so the overlay can be looked at.
   static func statuses() -> [Int: WatchStatus] {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return [:] }
-    return [
-      990_001: WatchStatus(watched: true),
-      990_002: WatchStatus(progress: 0.45),
-      990_003: WatchStatus(progress: 0.5, episodesWatched: 5, episodesTotal: 10),
-      990_004: WatchStatus(downloaded: true),
-      990_005: WatchStatus(watched: true, downloaded: true),
-      990_006: WatchStatus(episodesWatched: 2, episodesTotal: 8)
+    let marks: [Int: WatchStatus] = [
+      1: WatchStatus(watched: true),
+      2: WatchStatus(progress: 0.45),
+      3: WatchStatus(progress: 0.5, episodesWatched: 5, episodesTotal: 10),
+      4: WatchStatus(downloaded: true),
+      5: WatchStatus(watched: true, downloaded: true),
+      6: WatchStatus(episodesWatched: 2, episodesTotal: 8)
     ]
+    // Copies (`-fixtureScale`) carry the marks of their original: by `id % 12`.
+    return Dictionary(uniqueKeysWithValues: (0..<12 * scale).compactMap { n in marks[n % 12].map { (990_000 + n, $0) } })
+  }
+
+  // MARK: - Scale and a moving download (performance runs, docs/specs/swiftui-review-round1.md step 0.5)
+
+  /// `-fixtureScale N`: the catalog, folder «Смотрю» and Downloads hold N × 12 titles (copy k of title i has id
+  /// 990_000 + 12k + i, so `id % 12` names the original). 1 without the flag: nothing changes.
+  static var scale: Int { max(1, UserDefaults.standard.integer(forKey: "fixtureScale")) }
+
+  static func scaledItems() -> [MediaItem] { makeItems(copies: scale) }
+
+  /// `-fixtureDownloadProgress YES`: one download that moves 1 % every 0.3 s through the real progress path
+  /// (`objectWillChange` → `DownloadsCatalog.progressTick`); nothing is fetched. One per process.
+  @MainActor static let progressDownload: Download<DownloadMeta>? = {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"),
+          UserDefaults.standard.bool(forKey: "fixtureDownloadProgress") else { return nil }
+    let item = makeItems()[5]
+    let meta = DownloadMeta(id: item.id, files: [], originalTitle: item.originalTitle, localizedTitle: item.localizedTitle,
+                            imageUrl: item.posters.medium, metadata: WatchingMetadata(id: item.id * 100 + 1, video: 1, season: 1),
+                            showTitle: item.localizedTitle, episodeTitle: "Пилот",
+                            kinopoiskRating: item.kinopoiskRating, imdbRating: item.imdbRating)
+    return .fixture(id: "fixture-progress", metadata: meta, totalBytes: 1_800_000_000)
+  }()
+
+  @MainActor private static var progressTicker: Task<Void, Never>?
+
+  @MainActor static func startProgressTicker() {
+    guard progressTicker == nil, let download = progressDownload else { return }
+    progressTicker = Task { @MainActor in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(300))
+        download.advanceFixture(by: 0.01)
+      }
+    }
   }
 
   /// Real catalogue titles (kino.pub ids, names, plots) under local ids, so nothing reaches the server; their
   /// posters and frames come from the image CDN, which stays up when the API is down.
-  static func makeItems() -> [MediaItem] {
+  static func makeItems(copies: Int = 1) -> [MediaItem] {
     let titles: [(id: Int, title: String, year: Int, type: String, imdb: Double, plot: String)] = [
       (9169, "Бруклин 9-9", 2013, "serial", 8.4, "История о том, что происходит, когда у детектива, не воспринимающего ничего серьезно, появляется новый руководитель, который хочет, чтобы он рос и с уважением относился к своей должности."),
       (52759, "Пацаны", 2019, "serial", 8.5, "Действие сериала разворачивается в мире, где существуют супергерои. Именно они являются настоящими звездами."),
@@ -311,8 +354,9 @@ enum DesignFixtures {
     let originals: [String: String] = ["Бруклин 9-9": "Brooklyn Nine-Nine", "Пацаны": "The Boys", "Одиссея": "The Odyssey", "Офис": "The Office", "Обитель зла": "Resident Evil", "Рик и Морти": "Rick and Morty", "Задержка в развитии": "Arrested Development", "Сердце зверя": "Heart of the Beast", "Плетёный муж": "Wicker", "Американская семейка": "Modern Family", "Вице-президент": "Veep"]
     // 4K masters (the badge on the poster).
     let fourK: Set<Int> = [128776, 128626, 128746]
-    return titles.enumerated().map { index, entry in
-      MediaItem.fixture(id: 990_000 + index, title: originals[entry.title].map { "\(entry.title) / \($0)" } ?? entry.title, year: entry.year, type: entry.type,
+    return (0..<titles.count * max(1, copies)).map { n in
+      let index = n % titles.count, entry = titles[index]
+      return MediaItem.fixture(id: 990_000 + n, title: originals[entry.title].map { "\(entry.title) / \($0)" } ?? entry.title, year: entry.year, type: entry.type,
                         poster: "https://m.staticpop.net/poster/item/big/\(entry.id).jpg",
                         imdb: noIMDb.contains(entry.id) ? 0 : entry.imdb,
                         views: 2_000 - index * 120, plot: entry.plot,

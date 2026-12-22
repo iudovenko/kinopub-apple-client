@@ -40,7 +40,7 @@ public actor SessionGate {
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
       waiters[id] = continuation
       Task { [weak self] in
-        try? await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+        try? await Task.sleep(for: .seconds(limit))
         await self?.timeOut(id)
       }
     }

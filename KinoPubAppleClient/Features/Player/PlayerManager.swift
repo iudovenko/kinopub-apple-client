@@ -48,6 +48,14 @@ class PlayerManager: ObservableObject {
   var resumeOfferShownAt: TimeInterval?
   /// Longer with VoiceOver (set by the player screen).
   var resumeOfferWindow: TimeInterval = ResumeOfferPolicy.window
+  /// `player.open` (step 0.5): from `start()` until the first item is ready (or fails, or the player closes).
+  private var openInterval: OSSignpostIntervalState?
+
+  func endOpenInterval() {
+    guard let openInterval else { return }
+    self.openInterval = nil
+    Perf.signposter.endInterval("player.open", openInterval)
+  }
   /// How the current item was asked to start: «Продолжить» resumes, anything else starts at 0:00.
   var startIntent: PlaybackStart = .resume
   @Published var isBuffering: Bool = false
@@ -279,6 +287,7 @@ class PlayerManager: ObservableObject {
       return
     }
     started = true
+    openInterval = Perf.signposter.beginInterval("player.open", id: Perf.signposter.makeSignpostID())
     // The category must be set before the first `play()`; the setup itself runs off the main thread.
     let sessionReady = audioSessionReady
     Task { @MainActor [weak self] in
@@ -291,6 +300,7 @@ class PlayerManager: ObservableObject {
   /// sound for good and cancels every pending start / retry / episode switch.
   func stop() {
     guard !stopped else { return }
+    endOpenInterval()
     if watchMode == .media {
       let position = player.currentTime().seconds
       let duration = currentDuration ?? (playItem as? Episode).map { TimeInterval($0.duration) }
@@ -606,11 +616,13 @@ class PlayerManager: ObservableObject {
         guard let self, self.player.currentItem === item else { return }
         switch item.status {
         case .readyToPlay:
+          self.endOpenInterval()
           self.playbackFailed = false
           self.applyPendingSeek()
           self.restoreMediaSelection(for: item)
         case .failed:
           Logger.app.error("Player item failed: \(String(describing: item.error), privacy: .public)")
+          self.endOpenInterval()
           self.recover()
         default: break
         }
@@ -640,10 +652,10 @@ class PlayerManager: ObservableObject {
     retryCount += 1
     Journal.log("player", "recover attempt \(retryCount) in \(retryCount * 2)s")
     let position = player.currentTime().seconds
-    let delay = UInt64(retryCount) * 2_000_000_000
+    let delay = Swift.Duration.seconds(retryCount * 2)
     let generation = itemGeneration
     Task { @MainActor [weak self] in
-      try? await Task.sleep(nanoseconds: delay)
+      try? await Task.sleep(for: delay)
       guard let self, generation == self.itemGeneration, !self.stopped else { return }
       // Recomputed: the loopback server of an offline copy may be listening on another port after a restart.
       let url = self.fileURL

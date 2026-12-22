@@ -1,11 +1,19 @@
 import XCTest
 @testable import KinoPubUI
 
+/// Records what the menu entries asked for.
+@MainActor
+final class SpyNavigator: TitleNavigator {
+  enum Event: Equatable { case open(Int), choose(Int) }
+  private(set) var events: [Event] = []
+  func openPage(_ subject: TitleSubject) { events.append(.open(subject.id)) }
+  func chooseEpisode(_ subject: TitleSubject) { events.append(.choose(subject.id)) }
+}
+
+@MainActor
 final class TitleActionsTests: XCTestCase {
-  private enum Event: Equatable { case open(Int), choose(Int) }
-  private var events: [Event] = []
-  private lazy var navigation = TitleNavigation(openPage: { [unowned self] in events.append(.open($0.id)) },
-                                                chooseEpisode: { [unowned self] in events.append(.choose($0.id)) })
+  private let spy = SpyNavigator()
+  private lazy var navigation = TitleNavigation(spy)
 
   private let series = TitleSubject(id: 7, isSeries: true, title: "Наследники")
   private let movie = TitleSubject(id: 9, isSeries: false, title: "Дюна")
@@ -45,6 +53,20 @@ final class TitleActionsTests: XCTestCase {
     for action in TitleActions.make(TitleMenu(subject: series, idPrefix: "x"), navigation: navigation) {
       if case .button(let run) = action.kind { run() }
     }
-    XCTAssertEqual(events, [.open(7), .choose(7)])
+    XCTAssertEqual(spy.events, [.open(7), .choose(7)])
+  }
+
+  func testNavigationIsEqualForTheSameNavigatorOnly() {
+    XCTAssertEqual(TitleNavigation(spy), TitleNavigation(spy))
+    XCTAssertNotEqual(TitleNavigation(spy), TitleNavigation(SpyNavigator()))
+    XCTAssertEqual(TitleNavigation.unset, TitleNavigation.unset)
+    XCTAssertNotEqual(TitleNavigation(spy), TitleNavigation.unset)
+  }
+
+  func testUnsetNavigationDoesNothing() {
+    for action in TitleActions.make(TitleMenu(subject: series, idPrefix: "x"), navigation: .unset) {
+      if case .button(let run) = action.kind { run() }
+    }
+    XCTAssertEqual(spy.events, [])
   }
 }

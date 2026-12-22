@@ -23,6 +23,11 @@ enum DeepLinkLaunch {
 }
 
 extension NavigationState {
+  /// A «Продолжить» card, a «Все» row or the TV hero: the title's episode (or movie) where it stopped.
+  func play(_ item: ContinueItem, content: VideoContentService) async {
+    await play(id: item.id, episode: item.episode, content: content)
+  }
+
   /// Plays a title (an episode of it with `episode`) where it stopped; falls back to its page when the details or
   /// the episode cannot be had.
   func play(id: Int, episode: EpisodeKey?, content: VideoContentService) async {

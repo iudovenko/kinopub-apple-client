@@ -320,11 +320,9 @@ struct ProfileView: View {
   }
 }
 
-struct ProfileView_Previews: PreviewProvider {
-  static var previews: some View {
-    ProfileView(model: ProfileModel(userService: UserServiceMock(),
-                                    errorHandler: ErrorHandler(),
-                                    authState: AuthState(authService: AuthorizationServiceMock(),
-                                                         accessTokenService: AccessTokenServiceMock())))
-  }
+#Preview {
+  ProfileView(model: ProfileModel(userService: UserServiceMock(),
+                                  errorHandler: ErrorHandler(),
+                                  authState: AuthState(authService: AuthorizationServiceMock(),
+                                                       accessTokenService: AccessTokenServiceMock())))
 }

@@ -85,25 +85,9 @@ public extension ContentItemsListView where Header == EmptyView {
   }
 }
 
-struct ContentItemsListView_Previews: PreviewProvider {
-
-  struct Preview: View {
-    @State var items: [MediaItem] = MediaItem.skeletonMock()
-
-    var body: some View {
-      ContentItemsListView(items: $items, onLoadMoreContent: { _ in
-
-      }, onRefresh: {
-
-      }, navigationLinkProvider: { _ in
-        return ""
-      })
-    }
-  }
-
-  static var previews: some View {
-    NavigationStack {
-      Preview()
-    }
+#Preview {
+  @Previewable @State var items: [MediaItem] = MediaItem.skeletonMock()
+  NavigationStack {
+    ContentItemsListView(items: $items, onLoadMoreContent: { _ in }, onRefresh: {}, navigationLinkProvider: { _ in "" })
   }
 }

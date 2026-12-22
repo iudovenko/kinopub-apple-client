@@ -133,12 +133,10 @@ struct MediaItemAmbientBackdrop: View {
   }
 }
 
-struct MediaItemHeaderView_Previews: PreviewProvider {
-  static var previews: some View {
-    VStack {
-      MediaItemBackdropView(mediaItem: MediaItem.mock(), height: 300)
-      MediaItemPosterView(mediaItem: MediaItem.mock(), isSkeleton: true)
-        .frame(width: 240)
-    }
+#Preview {
+  VStack {
+    MediaItemBackdropView(mediaItem: MediaItem.mock(), height: 300)
+    MediaItemPosterView(mediaItem: MediaItem.mock(), isSkeleton: true)
+      .frame(width: 240)
   }
 }

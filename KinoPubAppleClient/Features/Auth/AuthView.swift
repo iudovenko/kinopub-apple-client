@@ -66,12 +66,12 @@ struct AuthView: View {
       Text("Auth_CodeActivationTitle")
         .font(.system(size: metrics.activationTitleSize, weight: Font.Weight.semibold))
         .frame(alignment: .leading)
-        .foregroundColor(Color.KinoPub.text)
+        .foregroundStyle(Color.KinoPub.text)
       // A TV cannot open the site itself: the text says where to go and that the screen updates on its own.
       Text(metrics.activationOpensLink ? "Auth_CodeActivationText" : "Auth_CodeActivationText_TV")
         .lineLimit(nil)
         .font(.system(size: metrics.activationTextSize, weight: Font.Weight.regular))
-        .foregroundColor(Color.KinoPub.text)
+        .foregroundStyle(Color.KinoPub.text)
         .multilineTextAlignment(.center)
         .padding(.top, 16)
     }
@@ -89,7 +89,7 @@ struct AuthView: View {
           ActivationQRView(url: url, size: qrSize)
           Text("Auth_ScanQR")
             .font(.system(size: metrics.activationTextSize * 0.8))
-            .foregroundColor(Color.KinoPub.subtitle)
+            .foregroundStyle(Color.KinoPub.subtitle)
         }
       }
     } else {
@@ -104,7 +104,7 @@ struct AuthView: View {
         Button(action: copyCode) { codeText }
           .buttonStyle(.plain)
           .disabled(!canCopy)
-          .accessibilityLabel(Text("Auth_DeviceCode") + Text(verbatim: ", " + model.deviceCode.map(String.init).joined(separator: " ")))
+          .accessibilityLabel(String(localized: "Auth_DeviceCode") + ", " + model.deviceCode.map(String.init).joined(separator: " "))
           .accessibilityHint(Text("Auth_CopyCode"))
           .accessibilityIdentifier("auth.code")
         copyButton
@@ -112,13 +112,13 @@ struct AuthView: View {
         codeText
           .accessibilityIdentifier("auth.code")
         Text("Auth_DeviceCode")
-          .foregroundColor(Color.KinoPub.text)
+          .foregroundStyle(Color.KinoPub.text)
           .font(.system(size: metrics.activationTextSize, weight: Font.Weight.regular))
       }
       if !metrics.activationOpensLink, !model.displayURL.isEmpty {
         Text(verbatim: model.displayURL)
           .font(.system(size: metrics.activationTextSize, weight: .semibold))
-          .foregroundColor(Color.KinoPub.text)
+          .foregroundStyle(Color.KinoPub.text)
           .padding(.top, 12)
           .accessibilityIdentifier("auth.url")
       }
@@ -130,7 +130,7 @@ struct AuthView: View {
     Text(model.deviceCode)
       .font(.system(size: metrics.activationCodeSize, weight: Font.Weight.bold,
                     design: metrics.activationCodeMonospaced ? .monospaced : .default))
-      .foregroundColor(Color.KinoPub.text)
+      .foregroundStyle(Color.KinoPub.text)
       .frame(minHeight: metrics.activationCodeHeight, idealHeight: metrics.activationCodeHeight,
              maxHeight: metrics.activationCodeHeight)
   }
@@ -176,14 +176,14 @@ struct AuthView: View {
       TimelineView(.periodic(from: .now, by: 1)) { context in
         Text("Auth_Waiting \(ActivationCountdown.text(ActivationCountdown.remaining(until: expiresAt, now: context.date)))")
           .font(.system(size: metrics.activationTextSize * 0.85))
-          .foregroundColor(Color.KinoPub.subtitle)
+          .foregroundStyle(Color.KinoPub.subtitle)
           .monospacedDigit()
           .accessibilityIdentifier("auth.status")
       }
     case .expired:
       Text("Auth_CodeExpired")
         .font(.system(size: metrics.activationTextSize * 0.85))
-        .foregroundColor(Color.KinoPub.text)
+        .foregroundStyle(Color.KinoPub.text)
         .accessibilityIdentifier("auth.status")
     }
   }
