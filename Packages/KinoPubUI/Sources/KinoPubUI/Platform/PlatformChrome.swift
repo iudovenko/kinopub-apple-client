@@ -162,6 +162,11 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// Settings / profile columns: the widest they grow and their side inset (nil: the screen inset).
   public let settingsMaxWidth: CGFloat
   public let settingsInset: CGFloat?
+  /// Profile as the system Settings of a TV: the account in a column this wide on the left, one column of rows on the
+  /// right (nil: the account on top, the groups under it).
+  public let settingsAccountWidth: CGFloat?
+  /// Rows of a settings group share one card with hairlines; without it (a TV) every row is a platter of its own.
+  public let settingsRowsShareCard: Bool
   /// «Отправить логи» (a share sheet; a TV has none).
   public let offersLogExport: Bool
 
@@ -186,7 +191,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
       activationOpensLink = false; activationCopiesCode = false
-      cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 80; offersLogExport = false
+      cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 0; offersLogExport = false
+      settingsAccountWidth = 620; settingsRowsShareCard = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0
@@ -208,6 +214,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
       activationOpensLink = true; activationCopiesCode = true
       cardFocusRoom = 0; typeBarFadeWidth = 32; settingsMaxWidth = 1100; settingsInset = nil; offersLogExport = true
+      settingsAccountWidth = nil; settingsRowsShareCard = true
     }
   }
 }
