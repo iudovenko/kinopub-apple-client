@@ -59,6 +59,13 @@ final class TopShelfSnapshotTests: XCTestCase {
     XCTAssertNil(store.load())
   }
 
+  /// A real Apple TV lets an app write only into caches, the App Group container's included.
+  func testSnapshotLivesInTheContainersCaches() {
+    let container = URL(fileURLWithPath: "/group", isDirectory: true)
+    XCTAssertEqual(FileTopShelfSnapshotStore.directory(inContainer: container)?.path, "/group/Library/Caches")
+    XCTAssertNil(FileTopShelfSnapshotStore.directory(inContainer: nil))
+  }
+
   func testNoDirectoryKeepsNothing() {
     let store = FileTopShelfSnapshotStore(directory: nil)
     store.save(sample())
