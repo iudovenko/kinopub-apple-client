@@ -558,6 +558,53 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Загрузки'")).firstMatch.exists, "На ТВ нет загрузок, а раздел есть")
   }
 
+  /// The profile in the style of the system Settings: Down from the tab lands on «История просмотров», the next row
+  /// is the quality, whose menu opens and closes on Menu without changing the choice; the rows go down to «Выйти»
+  /// (never pressed). Read-only: no setting is changed.
+  func testProfileRowsWalkDownAndQualityMenuOpens() {
+    let app = launch()
+    let remote = XCUIRemote.shared
+    // A Menu row reports the focus on its inner element (same frame), not on the button with the identifier.
+    func rowHasFocus(_ row: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+      let deadline = Date().addingTimeInterval(timeout)
+      repeat {
+        if row.exists, row.hasFocus || focused(app).frame == row.frame { return true }
+        usleep(200_000)
+      } while Date() < deadline
+      return false
+    }
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { remote.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    let profileTab = app.buttons["Профиль"].firstMatch
+    for _ in 0..<6 where !waitForFocus(profileTab, timeout: 1) { remote.press(.right) }
+    XCTAssertTrue(waitForFocus(profileTab), "«Профиль» не в фокусе")
+    XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.waitForExistence(timeout: 8), "Профиль не открылся")
+
+    remote.press(.down)
+    let history = app.descendants(matching: .any).matching(identifier: "profile.history").firstMatch
+    XCTAssertTrue(rowHasFocus(history), "«Вниз» с вкладки не попал на «История просмотров» (фокус: \(focused(app).identifier))")
+
+    remote.press(.down)
+    let quality = app.descendants(matching: .any).matching(identifier: "profile.streamQuality").firstMatch
+    XCTAssertTrue(rowHasFocus(quality), "Вторая строка не «Качество» (фокус: \(focused(app).identifier))")
+    let before = quality.label
+    remote.press(.select)
+    sleep(1)
+    attach(app, "profile-quality-menu")
+    let option = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1080p'")).firstMatch
+    XCTAssertTrue(option.waitForExistence(timeout: 5), "Меню качества не открылось")
+    remote.press(.menu)
+    XCTAssertTrue(rowHasFocus(quality), "После закрытия меню фокус не вернулся на «Качество»")
+    XCTAssertEqual(quality.label, before, "Закрытие меню изменило качество")
+
+    let logout = app.descendants(matching: .any).matching(identifier: "profile.logout").firstMatch
+    for _ in 0..<10 where !rowHasFocus(logout, timeout: 0.5) { remote.press(.down); usleep(400_000) }
+    XCTAssertTrue(rowHasFocus(logout), "Строки не доходят до «Выйти из аккаунта» (фокус: \(focused(app).identifier))")
+    attach(app, "profile-logout-row")
+  }
+
   /// «Жанр» in the filter sheet lists the genres (offline fixture); one picked shows as a chip over the catalog.
   func testFilterGenreRowListsGenres() {
     let app = launch(["-fixtureCatalog", "YES", "-searchType", "movie"])
