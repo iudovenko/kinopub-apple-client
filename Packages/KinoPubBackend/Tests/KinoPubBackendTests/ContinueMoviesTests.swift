@@ -56,7 +56,46 @@ final class ContinueMoviesTests: XCTestCase {
 
   func testProgressPrefersServerDurationAndClamps() {
     XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 50, duration: 100), fallback: history(time: 1, duration: 9999)), .show(fraction: 0.5))
-    XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 500, duration: 100), fallback: nil), .show(fraction: 1))
+    XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 89, duration: 100), fallback: nil), .show(fraction: 0.89))
+  }
+
+  // MARK: - Closed in the credits
+
+  func testMovieClosedInTheCreditsIsDropped() {
+    XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 2700, duration: 3000), fallback: nil), .drop)
+    XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 2940, duration: 3000), fallback: nil), .drop)
+    XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 2699, duration: 3000), fallback: nil), .show(fraction: 2699.0 / 3000))
+  }
+
+  func testCreditsRuleUsesTheHistoryDuration() {
+    XCTAssertEqual(ContinueMovies.progress(watch: watch(time: 95), fallback: history(time: 95, duration: 100)), .drop)
+  }
+
+  func testMovieInSeveralPartsIsNotJudgedByItsFirstPart() {
+    let json = #"{"item":{"videos":[{"id":1,"number":1,"title":"a","time":95,"status":0,"duration":100},{"id":2,"number":2,"title":"b","time":0,"status":0,"duration":100}]}}"#
+    let parts = try! JSONDecoder().decode(WatchData.self, from: Data(json.utf8))
+    XCTAssertEqual(ContinueMovies.progress(watch: parts, fallback: nil), .show(fraction: 0.95))
+  }
+
+  func testHistoryRowInTheCreditsIsFinishedOnlyForMovies() {
+    XCTAssertTrue(ContinueMovies.isFinishedInHistory(history(time: 98, duration: 100)))
+    XCTAssertFalse(ContinueMovies.isFinishedInHistory(history(time: 80, duration: 100)))
+    XCTAssertFalse(ContinueMovies.isFinishedInHistory(history(time: 98, duration: nil)))
+    let episode = HistoryEntry(time: 98, counter: nil, lastSeen: nil,
+                               item: .init(id: 2, title: "S", type: "serial", year: nil, posters: nil),
+                               media: .init(id: nil, number: 3, snumber: 1, title: nil, duration: 100, thumbnail: nil))
+    XCTAssertFalse(ContinueMovies.isFinishedInHistory(episode))
+  }
+
+  func testWatchedThresholdBoundaries() {
+    XCTAssertTrue(WatchedThreshold.isWatched(position: 90, duration: 100, isMovie: true))
+    XCTAssertFalse(WatchedThreshold.isWatched(position: 89.9, duration: 100, isMovie: true))
+    XCTAssertFalse(WatchedThreshold.isWatched(position: 94, duration: 100, isMovie: false))
+    XCTAssertTrue(WatchedThreshold.isWatched(position: 95, duration: 100, isMovie: false))
+    XCTAssertFalse(WatchedThreshold.isWatched(position: 99, duration: nil, isMovie: true))
+    XCTAssertFalse(WatchedThreshold.isWatched(position: 99, duration: 0, isMovie: true))
+    XCTAssertFalse(WatchedThreshold.isWatched(position: 99, duration: .nan, isMovie: true))
+    XCTAssertFalse(WatchedThreshold.isWatched(position: .nan, duration: 100, isMovie: true))
   }
 
   func testUnknownLengthShowsWithoutBar() {

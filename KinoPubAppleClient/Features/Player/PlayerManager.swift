@@ -304,7 +304,8 @@ class PlayerManager: ObservableObject {
     if watchMode == .media {
       let position = player.currentTime().seconds
       let duration = currentDuration ?? (playItem as? Episode).map { TimeInterval($0.duration) }
-      if PlayerClosePolicy.isFinished(position: position, duration: duration, countdownVisible: nextEpisodeOffer != nil) {
+      if PlayerClosePolicy.isFinished(position: position, duration: duration, countdownVisible: nextEpisodeOffer != nil,
+                                     isMovie: playsMovie) {
         markFinished(playItem, duration: currentDuration)
       } else {
         saveCurrentPosition()
@@ -367,7 +368,7 @@ class PlayerManager: ObservableObject {
       let duration = self.currentDuration ?? episodeDuration
       // A late answer must not yank the user back if they already scrubbed or watched a while.
       let position = self.player.currentTime().seconds
-      if let resume = ResumePolicy.resumeTime(saved: saved, duration: duration),
+      if let resume = ResumePolicy.resumeTime(saved: saved, duration: duration, isMovie: self.playsMovie),
          !position.isFinite || position < 15 {
         self.seekWhenReady(to: resume)
         self.resumedFrom = resume
@@ -391,7 +392,7 @@ class PlayerManager: ObservableObject {
       if let data { self.watchMark = data }
       let saved = data.flatMap { Self.entry(in: $0, for: meta) }?.time ?? known
       let offer = ResumeOfferPolicy.offer(saved: saved, duration: self.currentDuration ?? episodeDuration,
-                                          position: self.player.currentTime().seconds)
+                                          position: self.player.currentTime().seconds, isMovie: self.playsMovie)
       self.resumeOfferShownAt = nil
       self.resumeOffer = offer
     }
@@ -401,7 +402,7 @@ class PlayerManager: ObservableObject {
   func acceptResumeOffer() {
     guard let offer = resumeOffer else { return }
     resumeOffer = nil
-    guard ResumePolicy.resumeTime(saved: offer, duration: currentDuration) != nil else { return }
+    guard ResumePolicy.resumeTime(saved: offer, duration: currentDuration, isMovie: playsMovie) != nil else { return }
     seekWhenReady(to: offer)
     player.play()
   }
@@ -463,7 +464,7 @@ class PlayerManager: ObservableObject {
     guard let target = pendingSeek else { return }
     pendingSeek = nil
     if let resumedFrom, resumedFrom == target,
-       ResumePolicy.resumeTime(saved: target, duration: currentDuration) == nil {
+       ResumePolicy.resumeTime(saved: target, duration: currentDuration, isMovie: playsMovie) == nil {
       self.resumedFrom = nil
       return
     }
@@ -491,6 +492,14 @@ class PlayerManager: ObservableObject {
     let scrubbed = lastTickPosition.map { Date() > ignoreJumpsUntil && abs(position - $0) > 3 } ?? false
     if scrubbed, resumedFrom != nil {
       resumedFrom = nil
+    }
+
+    // Played into the credits: watched now, not only on a close. Going to the background or being killed there
+    // never reaches `stop()`, and the title stayed in «Продолжить» at 98 %. A scrub past the threshold does not count.
+    if watchMode == .media, !scrubbed, lastTickPosition != nil,
+       PlayerClosePolicy.isFinished(position: position, duration: currentDuration, countdownVisible: false,
+                                    isMovie: playsMovie) {
+      markFinished(playItem, duration: currentDuration)
     }
     // «Продолжить с X» goes after a few seconds of playback, on scrubbing, or once the playhead gets there.
     if let offer = resumeOffer {

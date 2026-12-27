@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import KinoPubBackend
 
 // MARK: - Audio / subtitle selection memory
 
@@ -158,13 +159,16 @@ public enum ResumePolicy {
   public static let minimumPosition: TimeInterval = 10
   /// Positions in the last part of the video (credits) start over instead.
   public static let endMargin: TimeInterval = 30
-  public static let endFraction: Double = 0.95
+  public static let endFraction: Double = WatchedThreshold.episodeFraction
 
   /// Where to resume from, or `nil` to start at the beginning. `duration` may be unknown (nil / 0 / NaN).
-  public static func resumeTime(saved: TimeInterval?, duration: TimeInterval?) -> TimeInterval? {
+  /// A movie in its last 10 % (`WatchedThreshold`) is watched: it starts over.
+  public static func resumeTime(saved: TimeInterval?, duration: TimeInterval?, isMovie: Bool = false) -> TimeInterval? {
     guard let saved, saved.isFinite, saved >= minimumPosition else { return nil }
     if let duration, duration.isFinite, duration > 0 {
-      if saved >= duration - endMargin || saved >= duration * endFraction { return nil }
+      if saved >= duration - endMargin || WatchedThreshold.isWatched(position: saved, duration: duration, isMovie: isMovie) {
+        return nil
+      }
     }
     return saved
   }
@@ -192,8 +196,9 @@ public enum ResumeOfferPolicy {
   public static let margin: TimeInterval = 10
 
   /// The position to offer, or `nil`: none saved, too early, in the credits (`ResumePolicy`), or already reached.
-  public static func offer(saved: TimeInterval?, duration: TimeInterval?, position: TimeInterval) -> TimeInterval? {
-    guard let time = ResumePolicy.resumeTime(saved: saved, duration: duration) else { return nil }
+  public static func offer(saved: TimeInterval?, duration: TimeInterval?, position: TimeInterval,
+                           isMovie: Bool = false) -> TimeInterval? {
+    guard let time = ResumePolicy.resumeTime(saved: saved, duration: duration, isMovie: isMovie) else { return nil }
     if position.isFinite, position >= time - margin { return nil }
     return time
   }
@@ -210,17 +215,17 @@ public enum ResumeOfferPolicy {
 
 /// What the player stores when it is closed.
 public enum PlayerClosePolicy {
-  /// Closing past this fraction of the video counts as having watched it.
-  public static let finishedFraction: Double = 0.95
+  /// Closing an episode past this fraction counts as having watched it (a movie: `WatchedThreshold.movieFraction`).
+  public static let finishedFraction: Double = WatchedThreshold.episodeFraction
   /// Earlier positions are not stored on close (an accidental open must not overwrite a real position).
   public static let minimumSavedPosition: TimeInterval = 60
 
   /// `true` when closing counts as having watched the item to its end: the "next episode" countdown is on screen
-  /// or the playhead is in the last 5 %.
-  public static func isFinished(position: TimeInterval, duration: TimeInterval?, countdownVisible: Bool) -> Bool {
+  /// or the playhead is in the last 5 % (a movie: the last 10 %, its credits).
+  public static func isFinished(position: TimeInterval, duration: TimeInterval?, countdownVisible: Bool,
+                                isMovie: Bool = false) -> Bool {
     if countdownVisible { return true }
-    guard position.isFinite, let duration, duration.isFinite, duration > 0 else { return false }
-    return position >= duration * finishedFraction
+    return WatchedThreshold.isWatched(position: position, duration: duration, isMovie: isMovie)
   }
 
   /// Whether `position` is stored on close. After "start over" every position is stored, 0 included,

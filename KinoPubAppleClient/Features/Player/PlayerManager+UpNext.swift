@@ -349,6 +349,14 @@ extension PlayerManager {
     return item.metadata
   }
 
+  /// A single-video movie (not an episode, not one part of a movie in several parts): its credits are long, so it
+  /// counts as watched earlier (`WatchedThreshold`).
+  var playsMovie: Bool {
+    if let meta = playItem as? DownloadMeta { return !meta.isEpisode }
+    guard Self.watchMetadata(of: playItem).season == nil, !(playItem is Episode) else { return false }
+    return ((playItem as? MediaItem)?.videos?.count ?? 1) <= 1
+  }
+
   /// Stores the final position of a finished item and makes sure it is marked as watched.
   /// `toggleWatching` flips the state, so it is only called when the server reports the item as not watched yet.
   func markFinished(_ item: any PlayableItem, duration: TimeInterval?) {

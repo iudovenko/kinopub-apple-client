@@ -50,7 +50,7 @@ public enum WatchStatusIndex {
 
   /// Below this a start is a peek, not progress; from `finishedAt` on a movie counts as watched.
   public static let startedAt = 0.02
-  public static let finishedAt = 0.9
+  public static let finishedAt = WatchedThreshold.movieFraction
 
   /// - Parameters:
   ///   - inProgress: id → progress of the "Continue" shelf (movie or current episode); the shelf only holds titles
