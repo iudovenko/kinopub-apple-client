@@ -91,8 +91,8 @@ struct GenreItemsView: View {
   @State private var sort: ItemsSort = .updated
 
   var body: some View {
+    // Another sort: a fresh model under the same page, so on a TV the focus stays on the sort menu.
     GenreItemsGrid(genreIds: genreIds, sort: sort, content: content)
-      .id(sort)
       .navigationTitle(title)
       .inlineNavigationTitle()
       .toolbar {
@@ -112,16 +112,27 @@ struct GenreItemsView: View {
 }
 
 private struct GenreItemsGrid: View {
+  let genreIds: [Int]
+  let sort: ItemsSort
+  let content: VideoContentService
   @State private var paged: PagedItemsModel
 
   init(genreIds: [Int], sort: ItemsSort, content: VideoContentService) {
-    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: true) { page in
-      try await content.discoverItems(type: nil, genreIds: genreIds, countryIds: [], year: nil,
-                                      sort: sort, descending: sort != .title, page: page)
-    })
+    self.genreIds = genreIds
+    self.sort = sort
+    self.content = content
+    _paged = State(wrappedValue: Self.model(genreIds: genreIds, sort: sort, content: content))
   }
 
   var body: some View {
     PagedItemsGridView(model: paged, errorIdentifier: "genreItems.error") { EmptyView() }
+      .onChange(of: sort) { paged = Self.model(genreIds: genreIds, sort: sort, content: content) }
+  }
+
+  private static func model(genreIds: [Int], sort: ItemsSort, content: VideoContentService) -> PagedItemsModel {
+    PagedItemsModel(emptyIsFailure: true) { page in
+      try await content.discoverItems(type: nil, genreIds: genreIds, countryIds: [], year: nil,
+                                      sort: sort, descending: sort != .title, page: page)
+    }
   }
 }

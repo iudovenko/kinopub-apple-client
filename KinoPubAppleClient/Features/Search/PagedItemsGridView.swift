@@ -143,6 +143,7 @@ struct PagedItemsGridView<Header: View>: View {
     }
     .background(Color.KinoPub.background)
     .refreshable { await model.reload() }
-    .task { await model.start() }
+    // Keyed by the model: a list that swaps its model (another sort or filter) starts the new one in place.
+    .task(id: ObjectIdentifier(model)) { await model.start() }
   }
 }

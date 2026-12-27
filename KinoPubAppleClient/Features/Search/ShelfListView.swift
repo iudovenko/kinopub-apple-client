@@ -34,7 +34,8 @@ struct ShelfListView: View {
   private var type: MediaType { MediaType(rawValue: typeRaw) == .serial ? .serial : .movie }
 
   var body: some View {
-    ShelfListGrid(shortcut: shortcut, type: type, filter: filter, content: content) {
+    ShelfListGrid(key: ListKey(shortcut: shortcut, type: type, filter: filterVersion),
+                  filter: filter, content: content) {
       // The segment and «Фильтр» do not shrink: on a narrow phone the row was wider than the screen and widened the
       // whole scroll content (grid cut on both sides). Too narrow: «Фильтр» keeps only its icon.
       ViewThatFits(in: .horizontal) {
@@ -44,8 +45,9 @@ struct ShelfListView: View {
       .padding(.horizontal, screenInset)
       .padding(.vertical, 8)
     }
-    .id(ListKey(shortcut: shortcut, type: type, filter: filterVersion))
-    .onChange(of: filter) { filterVersion += 1 } // another list: a fresh model, a fresh first page
+    // Another list: a fresh model and first page under the same header, so on a TV the focus stays on the segment
+    // or «Фильтр» (rebuilding the whole page with `.id` dropped it).
+    .onChange(of: filter) { filterVersion += 1 }
     .background(Color.KinoPub.background)
     .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
     .inlineLargeTitle(when: sizeClass == .compact)
@@ -95,7 +97,7 @@ struct ShelfListView: View {
     .accessibilityIdentifier("shelfList.filter")
   }
 
-  private struct ListKey: Hashable {
+  fileprivate struct ListKey: Hashable {
     let shortcut: MediaShortcut
     let type: MediaType
     let filter: Int
@@ -155,19 +157,35 @@ private struct ShortcutSegment: View {
 }
 
 private struct ShelfListGrid<Header: View>: View {
+  let key: ShelfListView.ListKey
+  let filter: CatalogFilter
+  let content: VideoContentService
   @State private var paged: PagedItemsModel
   @ViewBuilder let header: () -> Header
 
-  init(shortcut: MediaShortcut, type: MediaType, filter: CatalogFilter, content: VideoContentService,
+  init(key: ShelfListView.ListKey, filter: CatalogFilter, content: VideoContentService,
        @ViewBuilder header: @escaping () -> Header) {
+    self.key = key
+    self.filter = filter
+    self.content = content
     self.header = header
+    _paged = State(wrappedValue: Self.model(key: key, filter: filter, content: content))
+  }
+
+  var body: some View {
+    PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error", header: header)
+      .onChange(of: key) { paged = Self.model(key: key, filter: filter, content: content) }
+  }
+
+  private static func model(key: ShelfListView.ListKey, filter: CatalogFilter,
+                            content: VideoContentService) -> PagedItemsModel {
     // A filter may leave a page empty: that is not a sick server then.
-    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
+    PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
       // Filtered on the device: a page that leaves nothing would end the list, so keep fetching (up to 10 pages)
       // until something passes or the server has no more.
       var next = page
       for _ in 0..<10 {
-        let result = try await content.fetch(shortcut: shortcut, contentType: type, page: next)
+        let result = try await content.fetch(shortcut: key.shortcut, contentType: key.type, page: next)
         let kept = filter.apply(to: result.items)
         let current = result.pagination.current
         let hasMore = current < result.pagination.total
@@ -177,10 +195,6 @@ private struct ShelfListGrid<Header: View>: View {
         next = current + 1
       }
       return ItemsPage(items: [], pagination: nil)
-    })
-  }
-
-  var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error", header: header)
+    }
   }
 }

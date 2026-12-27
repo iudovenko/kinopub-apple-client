@@ -642,6 +642,33 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "filter-genre-applied")
   }
 
+  /// «Все ›» of «Сейчас смотрят» opens the list; picking «Свежие» swaps the list under the same header, so the focus
+  /// stays on the segment instead of jumping away (the page used to be rebuilt).
+  func testShelfListSortKeepsFocus() {
+    let app = launch(["-mainRecoKind", "all"])
+    let all = app.descendants(matching: .any).matching(identifier: "main.shelf.hot.all").firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 15), "Нет «Все ›» у «Сейчас смотрят»")
+    // «Все ›» sits above the right end of its row: down to the row under it, right along the cards, then up.
+    let remote = XCUIRemote.shared
+    for _ in 0..<10 where !(focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    for _ in 0..<20 where focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "shelfList.hot").firstMatch
+      .waitForExistence(timeout: 8), "«Все ›» не открыл список")
+    let fresh = app.buttons["shelfList.sort.fresh"].firstMatch
+    XCTAssertTrue(fresh.waitForExistence(timeout: 5), "Нет «Свежие»")
+    walkFocus(app, to: fresh)
+    XCTAssertTrue(waitForFocus(fresh), "«Свежие» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "shelfList.fresh").firstMatch
+      .waitForExistence(timeout: 8), "Список не переключился на «Свежие»")
+    sleep(2)
+    attach(app, "shelf-list-fresh")
+    XCTAssertTrue(fresh.hasFocus, "После смены сортировки фокус ушёл с «Свежие» (фокус: \(focusedLabel(app)))")
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {
