@@ -118,7 +118,7 @@ struct MediaItemPrimaryButton: View {
 }
 
 /// A round «+» beside «Смотреть» that puts the title into «Смотреть позже»; once it is there, a check mark on a light
-/// plate (an iPhone and an iPad).
+/// plate.
 struct MediaItemWatchLaterButton: View {
   var model: MediaItemModel
   /// Icon area.
@@ -135,7 +135,9 @@ struct MediaItemWatchLaterButton: View {
         .font(.body.weight(.semibold))
         .frame(width: side, height: side)
     }
-    .buttonStyle(.glass(isAdded ? .regular.tint(Color.white.opacity(0.35)) : .regular))
+    .actionPlate(round: true, height: 66) {
+      $0.buttonStyle(.glass(isAdded ? .regular.tint(Color.white.opacity(0.35)) : .regular))
+    }
     .disabled(!model.itemLoaded || !model.bookmarkFoldersLoaded || !network.isOnline)
     .sensoryFeedback(.selection, trigger: isAdded)
     .help(Text(title))

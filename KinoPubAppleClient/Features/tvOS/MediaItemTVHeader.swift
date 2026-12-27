@@ -22,7 +22,7 @@ struct MediaItemTVHeader: View {
   @FocusState private var focus: Focus?
   @State private var showsPlot = false
 
-  private enum Focus: Hashable { case primary, fromStart, bookmarks, trailer, plot }
+  private enum Focus: Hashable { case primary, fromStart, watchLater, bookmarks, trailer, plot }
 
   @State private var isShown = false
 
@@ -60,7 +60,7 @@ struct MediaItemTVHeader: View {
       guard model.itemLoaded else { return }
       for _ in 0..<8 where focus == nil {
         try? await Task.sleep(for: .milliseconds(250))
-        focus = model.playbackTarget == nil ? .bookmarks : .primary
+        focus = model.playbackTarget == nil ? .watchLater : .primary
       }
     }
     .animation(.smooth(duration: 0.4), value: model.schedule)
@@ -165,6 +165,8 @@ struct MediaItemTVHeader: View {
         .focused($focus, equals: .fromStart)
         .accessibilityIdentifier("title.playFromStart")
       }
+      MediaItemWatchLaterButton(model: model, side: Self.style.iconSide)
+        .focused($focus, equals: .watchLater)
       MediaItemBookmarkMenu(model: model, compact: true, style: Self.style)
         .focused($focus, equals: .bookmarks)
       if item.trailer?.url?.isEmpty == false {
