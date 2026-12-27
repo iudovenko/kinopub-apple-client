@@ -50,7 +50,7 @@ enum DesignFixtures {
     SnapshotCache<[MediaCollection]>(name: "discover.collections", maxAge: week).save(collections, accountKey: account)
     SnapshotCache<[GenreGroup]>(name: "discover.genres", maxAge: 14 * 24 * 3600).save(fixtureGenres, accountKey: account)
     SnapshotCache<[ContinueItem]>(name: "continue", maxAge: 3 * 24 * 3600).save(continueItems(items), accountKey: account)
-    SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
+    SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes.own", maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
   }
 
   /// "Continue": two episodes, a movie, an episode up next, then three older ones (more than the iPad's five, so

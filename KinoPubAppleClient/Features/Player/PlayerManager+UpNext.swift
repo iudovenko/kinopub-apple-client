@@ -265,8 +265,10 @@ extension PlayerManager {
         item = try await service.fetchDetails(for: "\(show)").item
         #endif
         guard let self else { return }
+        self.catalogItem = item
         self.catalogEpisodes = Self.chainedEpisodes(of: item)
         self.catalogTitle = item.localizedTitle
+        self.loadInfoPoster()
         self.resolveUpNext()
       } catch {
         // Offline or a server hiccup: tried again on the next episode switch or when the connection is back.

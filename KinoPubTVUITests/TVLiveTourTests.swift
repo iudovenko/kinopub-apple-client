@@ -41,7 +41,7 @@ final class TVLiveTourTests: XCTestCase {
     let home = app.buttons["Главная"].firstMatch
     _ = home.waitForExistence(timeout: 15)
     for _ in 0..<8 where !(app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.elementType == .button
-                           && ["Поиск", "Главная", "Обзор", "Библиотека", "Профиль"].contains(app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.label)) {
+                           && ["Поиск", "Главная", "Обзор", "Библиотека", "Настройки"].contains(app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.label)) {
       press(.up)
     }
   }
@@ -71,7 +71,7 @@ final class TVLiveTourTests: XCTestCase {
     openTab(app, "Библиотека"); shot("09-library-tab")
     press(.down); shot("10-library-down1")
 
-    openTab(app, "Профиль"); shot("11-profile-tab")
+    openTab(app, "Настройки"); shot("11-profile-tab")
     press(.down); shot("12-profile-down1")
 
     openTab(app, "Поиск"); shot("13-search-tab")

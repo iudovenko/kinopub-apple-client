@@ -320,7 +320,7 @@ struct MediaItemDescriptionCard: View {
     MediaItemBookmarkMenu(model: model, compact: compact, style: actionStyle)
   }
 
-  /// A thin green line and «Чужие берега · осталось 24 мин» under the actions.
+  /// A thin white line and «Чужие берега · осталось 24 мин» under the actions.
   @ViewBuilder
   private var progressCaption: some View {
     let target = model.playbackTarget
@@ -328,7 +328,7 @@ struct MediaItemDescriptionCard: View {
       HStack(spacing: 10) {
         if let progress = target?.progress, progress > 0 {
           ProgressView(value: progress)
-            .tint(Color.KinoPub.accent)
+            .tint(Color.KinoPub.watchProgress)
             .frame(width: 120)
             .accessibilityHidden(true)
         }

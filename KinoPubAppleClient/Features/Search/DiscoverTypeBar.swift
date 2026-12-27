@@ -8,12 +8,17 @@ import KinoPubUI
 import KinoPubBackend
 
 /// Discover's type segments: «Всё» (the feed) and one per kind of content (that kind's catalog).
-/// The selected one is white with black text; one row that scrolls sideways.
+/// The selected one is white with black text; one row that scrolls sideways. A TV has only `mainKinds`, each with a
+/// feed of its own.
 struct DiscoverTypeBar: View {
+
+  static let mainKinds: [MediaType] = [.movie, .serial]
 
   let selected: MediaType?
   let onSelectAll: () -> Void
   let onSelect: (MediaType) -> Void
+  /// Only «Фильмы» and «Сериалы».
+  var mainKindsOnly = false
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
   /// Segments are hidden past the trailing edge.
@@ -22,8 +27,10 @@ struct DiscoverTypeBar: View {
   var body: some View {
     ScrollView(.horizontal) {
       HStack(spacing: 2) {
-        segment(Text("Discover_All"), isSelected: selected == nil, identifier: "discover.type.all", action: onSelectAll)
-        ForEach(MediaType.discoverOrder) { type in
+        if !mainKindsOnly {
+          segment(Text("Discover_All"), isSelected: selected == nil, identifier: "discover.type.all", action: onSelectAll)
+        }
+        ForEach(mainKindsOnly ? Self.mainKinds : MediaType.discoverOrder) { type in
           segment(Text(type.filterTitle), isSelected: selected == type, identifier: "discover.type.\(type.rawValue)") {
             onSelect(type)
           }

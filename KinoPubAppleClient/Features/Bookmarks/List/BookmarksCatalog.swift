@@ -27,6 +27,11 @@ class BookmarksCatalog {
   private var contentService: VideoContentService
   private var errorHandler: ErrorHandler
   private var bag = Set<AnyCancellable>()
+  /// The last page loaded of the shown folder.
+  private var page = 1
+  private var isLoadingMore = false
+  /// Bumped by every load from the start: an older answer is dropped.
+  private var loadGeneration = 0
 
   /// The folders.
   public var items: [Bookmark] = Bookmark.skeletonMock()
@@ -41,7 +46,18 @@ class BookmarksCatalog {
   public var folderItems: [MediaItem] = MediaItem.skeletonMock()
   public var folderLoaded = false
   public var folderFailed = false
-  public var order: Order = .server
+  public var order: Order = .server {
+    didSet { if order != .server { Task { await loadAll() } } }
+  }
+  /// The server has more titles of the shown folder than are loaded.
+  private(set) var hasMore = false
+
+  /// The folder shown.
+  var selectedFolder: Bookmark? { items.first { $0.id == selectedFolderId } }
+  /// How many titles the folder has, not only the loaded ones.
+  var folderCount: Int {
+    hasMore ? max(selectedFolder.flatMap { Int($0.count) } ?? 0, folderItems.count) : folderItems.count
+  }
 
   static let lastFolderKey = "bookmarks.selectedFolder"
 
@@ -103,26 +119,38 @@ class BookmarksCatalog {
     folderItems = MediaItem.skeletonMock()
     folderLoaded = false
     folderFailed = false
+    hasMore = false
     await fetchFolderItems()
   }
 
   func fetchFolderItems() async {
     guard let folderId = selectedFolderId else { return }
+    // A refresh brings back as much of the folder as was on screen.
+    let pages = folderLoaded ? page : 1
+    loadGeneration += 1
+    let generation = loadGeneration
     do {
-      var loaded: [MediaItem]
-      #if DEBUG
-      if let fixture = DesignFixtures.bookmarkItems(folderId: folderId) { loaded = fixture } else {
-        loaded = try await contentService.fetchBookmarkItems(id: "\(folderId)").items
-      }
-      #else
-      loaded = try await contentService.fetchBookmarkItems(id: "\(folderId)").items
-      #endif
-      guard folderId == selectedFolderId else { return }
+      var loaded: [MediaItem] = []
+      var more = false
+      var last = 0
+      repeat {
+        last += 1
+        let result = try await fetchPage(last, folderId: folderId)
+        let known = Set(loaded.map(\.id))
+        let fresh = result.items.filter { !known.contains($0.id) }
+        loaded += fresh
+        more = Self.hasMore(result, receivedNew: !fresh.isEmpty)
+      } while more && last < pages
+      guard folderId == selectedFolderId, generation == loadGeneration else { return }
       folderItems = loaded
+      page = last
+      hasMore = more
+      isLoadingMore = false
       folderFailed = false
       folderLoaded = true
+      if order != .server { await loadAll() }
     } catch {
-      guard folderId == selectedFolderId else { return }
+      guard folderId == selectedFolderId, generation == loadGeneration else { return }
       Logger.app.debug("fetch bookmark items error: \(error)")
       if folderItems.contains(where: { $0.skeleton ?? false }) {
         folderItems = []
@@ -132,6 +160,21 @@ class BookmarksCatalog {
           Task { await self?.fetchFolderItems() }
         })
       }
+    }
+  }
+
+  /// The next page once the last card shows up.
+  func loadMore(after item: MediaItem) async {
+    guard hasMore, sortedItems.last?.id == item.id else { return }
+    await loadNextPage()
+  }
+
+  /// Every page: an order of our own is only right over the whole folder.
+  func loadAll() async {
+    while hasMore, !Task.isCancelled {
+      let before = page
+      await loadNextPage()
+      if page == before { return }
     }
   }
 
@@ -148,6 +191,41 @@ class BookmarksCatalog {
     folderLoaded = false
     Logger.app.debug("refetch bookmarks")
     await fetchItems()
+  }
+
+  private func loadNextPage() async {
+    guard folderLoaded, hasMore, !isLoadingMore, let folderId = selectedFolderId else { return }
+    isLoadingMore = true
+    let generation = loadGeneration
+    let next = page + 1
+    do {
+      let result = try await fetchPage(next, folderId: folderId)
+      guard generation == loadGeneration else { return }
+      let known = Set(folderItems.map(\.id))
+      let fresh = result.items.filter { !known.contains($0.id) }
+      folderItems += fresh
+      page = next
+      hasMore = Self.hasMore(result, receivedNew: !fresh.isEmpty)
+      isLoadingMore = false
+    } catch {
+      // Quietly: the loaded part stays, and the last card asks again when it next shows up.
+      Logger.app.debug("fetch more bookmark items error: \(error)")
+      if generation == loadGeneration { isLoadingMore = false }
+    }
+  }
+
+  private func fetchPage(_ page: Int, folderId: Int) async throws -> ItemsPage {
+    #if DEBUG
+    if let fixture = DesignFixtures.bookmarkItems(folderId: folderId) {
+      return ItemsPage(items: page == 1 ? fixture : [], pagination: nil)
+    }
+    #endif
+    return try await contentService.fetchBookmarkItems(id: "\(folderId)", page: page)
+  }
+
+  private static func hasMore(_ result: ItemsPage, receivedNew: Bool) -> Bool {
+    guard receivedNew, let pagination = result.pagination else { return false }
+    return pagination.current < pagination.total
   }
 
   private func subscribeForAuth() {

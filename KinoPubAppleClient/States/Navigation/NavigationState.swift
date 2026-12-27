@@ -46,6 +46,8 @@ struct PlayerLink<Label: View>: View {
 class NavigationState {
   var columnVisibility = NavigationSplitViewVisibility.automatic
   var selectedTab: NavigationTabs = .main
+  /// The app has just opened and Home's banner is not there yet (see `ChromeMetrics.coversStart`).
+  var isStarting = true
   // A pushed player would sit inside the tab / sidebar layout and squeeze the video: players are opened with
   // `PlayerLink` (sets `player`). As a fallback, player routes still appended by a `NavigationLink(value:)` are turned
   // into `player` (presented full screen) instead of being pushed.

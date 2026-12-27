@@ -2,7 +2,7 @@
 //  CardStatusOverlay.swift
 //  KinoPubUI
 //
-//  The marks a poster carries: a green ✓ on a dark circle top right when watched and a 3 pt progress line at the
+//  The marks a poster carries: a white ✓ on a dark circle top right when watched and a white progress line at the
 //  bottom; episodes watched and «downloaded» are only spoken (see `accessibilityValue`). The screen root provides `watchStatus` once, so every
 //  poster grid and shelf gets the marks without new parameters.
 //
@@ -66,6 +66,7 @@ public extension EnvironmentValues {
 
 public struct CardStatusOverlay: View {
   let status: WatchStatus
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(status: WatchStatus) { self.status = status }
 
@@ -73,19 +74,20 @@ public struct CardStatusOverlay: View {
     ZStack {
       if status.watched {
         Image(systemName: "checkmark")
-          .font(.system(size: 11, weight: .bold))
-          .foregroundStyle(Color.KinoPub.accent)
-          .frame(width: 22, height: 22)
-          .background(Color(red: 11 / 255, green: 11 / 255, blue: 13 / 255).opacity(0.72), in: Circle())
+          .font(.system(size: (metrics.posterMarkHeight ?? 22) / 2, weight: .bold))
+          .foregroundStyle(.white)
+          .frame(width: metrics.posterMarkHeight ?? 22, height: metrics.posterMarkHeight ?? 22)
+          .background(.black.opacity(0.62), in: Circle())
+          .overlay { Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1) }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-          .padding(6)
+          .padding(metrics.posterMarkInset)
           .accessibilityIdentifier("card.status.watched")
       }
       if let progress = status.progress {
         GeometryReader { proxy in
           ZStack(alignment: .leading) {
             Rectangle().fill(Color.white.opacity(0.35))
-            Rectangle().fill(Color.KinoPub.accent).frame(width: proxy.size.width * progress)
+            Rectangle().fill(Color.KinoPub.watchProgress).frame(width: proxy.size.width * progress)
           }
           .frame(height: 4)
           .frame(maxHeight: .infinity, alignment: .bottom)

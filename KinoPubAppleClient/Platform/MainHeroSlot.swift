@@ -10,10 +10,12 @@ import SwiftUI
 
 struct MainHeroSlot: View {
   let continueModel: ContinueWatchingModel
+  /// The art the hero shows now, for the page's backdrop.
+  @Binding var artURL: URL?
 
   var body: some View {
 #if os(tvOS)
-    MainHeroView(continueModel: continueModel)
+    MainHeroView(continueModel: continueModel, artURL: $artURL)
 #else
     EmptyView()
 #endif

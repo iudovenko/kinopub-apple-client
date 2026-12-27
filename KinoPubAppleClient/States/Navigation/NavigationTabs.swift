@@ -10,8 +10,17 @@ import Foundation
 /// Switches for unfinished parts of the app. Launch arguments land in UserDefaults too (`-showTVTab YES`).
 enum AppFeatureFlags {
   static let showTVTabKey = "showTVTab"
+  /// A TV: the tabs in a bar at the top centre; off means the sidebar.
+  static let tabsOnTopKey = "tabsOnTop"
   /// «New episodes» on Home: on by default; off means the shelf is not even created, so it costs no requests.
   static let showNewEpisodesKey = "home.showNewEpisodes"
+}
+
+/// The rarer buttons of a TV's player, each switched on in Profile (`ChromeMetrics.offersPlayerButtons`); off at first.
+enum PlayerButtonFlags {
+  static let speedKey = "player.button.speed"
+  static let sleepTimerKey = "player.button.sleepTimer"
+  static let pictureInPictureKey = "player.button.pictureInPicture"
 }
 
 enum NavigationTabs {

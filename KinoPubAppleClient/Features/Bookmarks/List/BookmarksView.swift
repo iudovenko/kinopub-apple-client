@@ -20,6 +20,8 @@ struct BookmarksView: View {
   @Environment(\.appContext) var appContext
   @State private var catalogHolder: LazyModel<BookmarksCatalog>
   private var catalog: BookmarksCatalog { catalogHolder.value }
+  /// The focused title's art behind the page.
+  @State private var backdrop = FocusedArt()
   
   /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
   private let embedded: Bool
@@ -58,7 +60,15 @@ struct BookmarksView: View {
           bookmarksList
         }
       }
-      .background(Color.KinoPub.background)
+      .fullBleedContent()
+      .background {
+        if metrics.libraryTitleSize != nil {
+          FocusedArtBackdrop(art: backdrop)
+        } else {
+          Color.KinoPub.background.ignoresSafeArea()
+        }
+      }
+      .onChange(of: catalog.folderItems.first?.id) { showFirstArt() }
       .refreshable(action: catalog.refresh)
       .task {
         await catalog.fetchItems()
@@ -77,16 +87,52 @@ struct BookmarksView: View {
   var bookmarksList: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId) { id in
-          Task { await catalog.select(folderId: id) }
+        if let size = metrics.libraryTitleSize {
+          headline(size: size)
+          if catalog.isLoaded, catalog.items.count > 1 { segments }
+        } else {
+          segments
+            .skeleton(enabled: !catalog.isLoaded)
         }
-        .skeleton(enabled: !catalog.isLoaded)
         folderContent
       }
-      .padding(.vertical, 8)
+      .padding(.vertical, metrics.libraryTitleSize == nil ? 8 : metrics.screenVerticalInset)
     }
     .standardPosterContextActions(contentService: appContext.contentService,
                                   onBookmarksChanged: { Task { await catalog.refreshAfterBookmarkChange() } })
+  }
+
+  private var segments: some View {
+    BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId) { id in
+      Task { await catalog.select(folderId: id) }
+    }
+  }
+
+  /// A TV: «Смотреть позже» over «89 тайтлов», the order at the right end.
+  private func headline(size: CGFloat) -> some View {
+    HStack(alignment: .bottom, spacing: 40) {
+      VStack(alignment: .leading, spacing: 6) {
+        if catalog.isLoaded, let folder = catalog.selectedFolder {
+          Text(verbatim: BookmarkFolderTitle.localized(folder.title))
+            .font(.system(size: size, weight: .heavy))
+            .foregroundStyle(Color.KinoPub.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityAddTraits(.isHeader)
+          Text("Bookmark_ItemsCount \(catalog.folderLoaded ? catalog.folderCount : Int(folder.count) ?? 0)")
+            .font(.system(size: metrics.chipTextSize ?? 17, weight: .medium))
+            .foregroundStyle(.white.opacity(0.7))
+        } else {
+          SkeletonBar(width: 480, height: size)
+          SkeletonBar(width: 160, height: metrics.chipTextSize ?? 17)
+        }
+      }
+      Spacer(minLength: 0)
+      if catalog.folderLoaded, catalog.folderItems.count > 1 { orderMenu }
+    }
+    .padding(.horizontal, screenInset)
+    // From any poster of the first row, up leads to the order at the far end.
+    .focusGroup()
   }
 
   @ViewBuilder
@@ -103,51 +149,68 @@ struct BookmarksView: View {
                        identifier: "bookmarks.emptyFolder")
         .frame(minHeight: 360)
     } else {
-      header
-        .padding(.horizontal, screenInset)
+      if metrics.libraryTitleSize == nil {
+        header
+          .padding(.horizontal, screenInset)
+      }
       LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
         ForEach(catalog.sortedItems) { item in
           if item.skeleton ?? false {
             ContentItemView(mediaItem: item, showsStatus: true)
           } else {
             NavigationLink(value: AppRoute.details(item)) {
-              ContentItemView(mediaItem: item, showsStatus: true)
+              // A TV: the kind and what is watched, not «не начат» under every poster.
+              ContentItemView(mediaItem: item, showsStatus: metrics.libraryTitleSize == nil)
+                .onButtonFocus { backdrop.show(URL(string: item.posters.medium)) }
             }
-            .buttonStyle(.plain)
+            .cardButtonStyle()
+            .opensTitle(item.id)
             .accessibilityIdentifier("bookmarks.poster")
+            .task { await catalog.loadMore(after: item) }
           }
         }
       }
       .padding(.horizontal, screenInset)
+      .padding(.top, metrics.cardFocusRoom)
     }
   }
 
   /// «По порядку ▾  9 тайтлов»: the API has no date added, so only a local order.
   private var header: some View {
-    @Bindable var catalog = catalog
-    return HStack(alignment: .firstTextBaseline, spacing: 10) {
-      Menu {
-        Picker("Bookmarks_Order", selection: $catalog.order) {
-          ForEach(BookmarksCatalog.Order.allCases) { order in
-            Text(Self.title(of: order)).tag(order)
-          }
-        }
-      } label: {
-        HStack(spacing: 4) {
-          Text(Self.title(of: catalog.order))
-          Image(systemName: "chevron.down").font(.caption.weight(.bold))
-        }
-        .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
-        .foregroundStyle(Color.KinoPub.text)
-      }
-      .accessibilityIdentifier("bookmarks.sort")
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      orderMenu
       if catalog.folderLoaded {
-        Text("Bookmark_ItemsCount \(catalog.folderItems.count)")
+        Text("Bookmark_ItemsCount \(catalog.folderCount)")
           .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
       }
       Spacer(minLength: 0)
     }
+  }
+
+  private var orderMenu: some View {
+    @Bindable var catalog = catalog
+    return Menu {
+      Picker("Bookmarks_Order", selection: $catalog.order) {
+        ForEach(BookmarksCatalog.Order.allCases) { order in
+          Text(Self.title(of: order)).tag(order)
+        }
+      }
+    } label: {
+      HStack(spacing: 4) {
+        Text(Self.title(of: catalog.order))
+        Image(systemName: "chevron.down").font(.caption.weight(.bold))
+      }
+      .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
+      .foregroundStyle(Color.KinoPub.text)
+    }
+    .accessibilityIdentifier("bookmarks.sort")
+  }
+
+  /// Until a poster has the focus the page takes the first title's colours.
+  private func showFirstArt() {
+    guard metrics.libraryTitleSize != nil, let first = catalog.sortedItems.first, first.skeleton != true else { return }
+    backdrop.show(URL(string: first.posters.medium))
   }
 
   private static func title(of order: BookmarksCatalog.Order) -> LocalizedStringKey {

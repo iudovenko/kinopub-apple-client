@@ -30,9 +30,11 @@ public struct TopShelfSnapshot: Codable, Equatable, Sendable {
     public let progress: Double?
     public let season: Int?
     public let episode: Int?
+    /// What the full-screen banner says about the title; nil until the app has loaded its page.
+    public var details: Details?
 
     public init(id: Int, title: String, subtitle: String? = nil, imageURL: URL? = nil, progress: Double? = nil,
-                season: Int? = nil, episode: Int? = nil) {
+                season: Int? = nil, episode: Int? = nil, details: Details? = nil) {
       self.id = id
       self.title = title
       self.subtitle = subtitle
@@ -40,11 +42,32 @@ public struct TopShelfSnapshot: Codable, Equatable, Sendable {
       self.progress = progress.map { min(max($0, 0), 1) }
       self.season = season
       self.episode = episode
+      self.details = details
     }
 
     /// Select on the Top Shelf: the title page. Play: playback where it stopped.
     public var displayURL: URL { DeepLink.item(id: id).url }
     public var playURL: URL { DeepLink.play(id: id, season: season, episode: episode).url }
+  }
+
+  public struct Details: Codable, Equatable, Sendable {
+    public let summary: String?
+    public let genre: String?
+    public let year: Int?
+    /// Of the movie or one episode, in seconds.
+    public let duration: Double?
+    public let is4K: Bool
+    /// «КП 8,5», «IMDb 8,7».
+    public let ratings: [String]
+
+    public init(summary: String?, genre: String?, year: Int?, duration: Double?, is4K: Bool, ratings: [String]) {
+      self.summary = summary
+      self.genre = genre
+      self.year = year
+      self.duration = duration
+      self.is4K = is4K
+      self.ratings = ratings
+    }
   }
 }
 
@@ -72,8 +95,10 @@ public struct FileTopShelfSnapshotStore: TopShelfSnapshotStore {
     file = directory?.appendingPathComponent("TopShelf", isDirectory: true).appendingPathComponent("snapshot.json")
   }
 
+  /// In the container's caches: a real Apple TV refuses writes anywhere else in it (a simulator does not).
   public init(appGroup: String = Self.appGroup) {
-    self.init(directory: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup))
+    let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+    self.init(directory: container?.appendingPathComponent("Library/Caches", isDirectory: true))
   }
 
   public func save(_ snapshot: TopShelfSnapshot) {

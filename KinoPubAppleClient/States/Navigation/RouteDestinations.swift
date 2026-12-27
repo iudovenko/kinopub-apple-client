@@ -12,6 +12,7 @@ import KinoPubBackend
 enum RouteDestinations {
 
   static func mediaItem(id: Int,
+                        preview: MediaItem? = nil,
                         appContext: AppContextProtocol,
                         errorHandler: ErrorHandler,
                         focusEpisodes: Bool = false) -> MediaItemView {
@@ -19,7 +20,8 @@ enum RouteDestinations {
                                         itemsService: appContext.contentService,
                                         downloadManager: appContext.downloadManager,
                                         errorHandler: errorHandler,
-                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase,
+                                        preview: preview ?? ContinueDetailsCache.shared.item(for: id)))
   }
 
   static func player(_ item: any PlayableItem, watchMode: WatchMode, shuffle: Bool = false,
@@ -52,10 +54,36 @@ extension View {
   /// split view's detail) a destination did not inherit them from above the stack: «Продолжить › Все» was empty.
   func appRouteDestinations(appContext: AppContextProtocol, errorHandler: ErrorHandler,
                             home: HomeDestinationModels? = nil) -> some View {
-    navigationDestination(for: AppRoute.self) { route in
-      appRouteDestination(route, appContext: appContext, errorHandler: errorHandler)
-        .homeModels(home)
-    }
+    modifier(AppRouteDestinations(appContext: appContext, errorHandler: errorHandler, home: home))
+  }
+}
+
+private struct AppRouteDestinations: ViewModifier {
+  let appContext: AppContextProtocol
+  let errorHandler: ErrorHandler
+  let home: HomeDestinationModels?
+  @Environment(\.chromeMetrics) private var metrics
+  @Namespace private var namespace
+  @State private var origin = ZoomOrigin()
+
+  private var zoom: Namespace.ID? { metrics.showsTitleHero ? namespace : nil }
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.zoomOrigin, origin)
+      .environment(\.zoomNamespace, zoom)
+      .navigationDestination(for: AppRoute.self) { route in
+        destination(route)
+          .homeModels(home)
+          .environment(\.zoomOrigin, origin)
+          .environment(\.zoomNamespace, zoom)
+      }
+  }
+
+  @ViewBuilder
+  private func destination(_ route: AppRoute) -> some View {
+    let page = appRouteDestination(route, appContext: appContext, errorHandler: errorHandler)
+    if case .details(let item) = route { page.opened(title: item.id, from: origin, in: zoom) } else { page }
   }
 }
 
@@ -81,7 +109,7 @@ private extension View {
 private func appRouteDestination(_ route: AppRoute, appContext: AppContextProtocol, errorHandler: ErrorHandler) -> some View {
       switch route {
       case .details(let item):
-        RouteDestinations.mediaItem(id: item.id, appContext: appContext, errorHandler: errorHandler)
+        RouteDestinations.mediaItem(id: item.id, preview: item, appContext: appContext, errorHandler: errorHandler)
       case .detailsById(let id):
         RouteDestinations.mediaItem(id: id, appContext: appContext, errorHandler: errorHandler)
       case .episodes(let id):

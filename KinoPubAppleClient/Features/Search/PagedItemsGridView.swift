@@ -39,6 +39,8 @@ final class PagedItemsModel {
     guard !started else { return }
     started = true
     await reload()
+    // Left before the answer came: the next visit asks again instead of showing blank posters for good.
+    if phase == .loading { started = false }
   }
 
   func reload() async {
@@ -97,50 +99,87 @@ final class PagedItemsModel {
 }
 
 /// Scrollable poster grid with an optional header, skeletons while loading, an error state and pagination.
-struct PagedItemsGridView<Header: View>: View {
+struct PagedItemsGridView<Header: View, Controls: View>: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.screenInset) private var screenInset
   var model: PagedItemsModel
   var errorIdentifier = "pagedItems.error"
+  /// A TV's headline (see `WallPage`); elsewhere the navigation bar and `header` say it.
+  let title: Text
+  var subtitle: Text?
+  var cover: URL?
+  @ViewBuilder let controls: () -> Controls
   @ViewBuilder let header: () -> Header
 
-  private var columns: [GridItem] { PosterGrid.columns(sizeClass, metrics: metrics) }
+  @FocusState private var focus: Int?
+  /// The focus waits on a blank poster: the first real one takes it over.
+  @State private var waitsOnPlaceholder = false
+
+  private var isWall: Bool { metrics.libraryTitleSize != nil }
 
   var body: some View {
-    ScrollView {
-      header()
+    WallPage(title: title, subtitle: subtitle, cover: cover,
+             firstArt: model.phase == .loaded ? URL(string: model.items.first?.posters.medium ?? "") : cover) {
+      controls()
+    } content: {
+      if !isWall { header() }
       switch model.phase {
       case .failed:
         ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: errorIdentifier) {
           Task { await model.reload() }
         }
-        .frame(minHeight: 300)
+        .frame(minHeight: isWall ? 560 : 300)
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
           Task { await model.reload() }
         }
       case .loading, .loaded:
         if model.phase == .loaded && model.items.isEmpty {
           ContentUnavailableView("Search_NoResults", systemImage: "film.stack")
-            .frame(minHeight: 300)
+            .frame(maxWidth: .infinity, minHeight: isWall ? 560 : 300)
             .accessibilityIdentifier("pagedItems.empty")
         } else {
-          LazyVGrid(columns: columns, spacing: 22) {
-            ForEach(model.items) { item in
-              NavigationLink(value: AppRoute.details(item)) {
-                ContentItemView(mediaItem: item, showsOriginalTitle: true)
-                  .onAppear { model.loadMore(after: item) }
-              }
-              .buttonStyle(.plain)
-            }
-          }
-          .padding(16)
+          grid
         }
       }
     }
-    .background(Color.KinoPub.background)
     .refreshable { await model.reload() }
-    .task { await model.start() }
+    // Another order or list is another model: the page and its controls stay, only the posters change.
+    .task(id: ObjectIdentifier(model)) { await model.start() }
+    .onChange(of: ObjectIdentifier(model)) { waitsOnPlaceholder = false }
+    .onChange(of: focus) { _, id in
+      if id != nil { waitsOnPlaceholder = model.phase == .loading }
+    }
+    .onChange(of: model.phase) { _, phase in
+      guard phase == .loaded, waitsOnPlaceholder, let first = model.items.first else { return }
+      waitsOnPlaceholder = false
+      Task { focus = first.id }
+    }
+  }
+
+  private var grid: some View {
+    LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: metrics.posterGridRowSpacing ?? 22) {
+      ForEach(model.items) { item in
+        Group {
+          if item.skeleton ?? false {
+            // Takes the focus while the page loads (with nowhere to stand it went off to the tabs) and opens nothing.
+            Button {} label: { ContentItemView(mediaItem: item, showsOriginalTitle: true) }
+          } else {
+            NavigationLink(value: AppRoute.details(item)) {
+              ContentItemView(mediaItem: item, showsOriginalTitle: true)
+                .showsArtInFocus(item)
+                .onAppear { model.loadMore(after: item) }
+            }
+            .opensTitle(item.id)
+          }
+        }
+        .cardButtonStyle()
+        .focused($focus, equals: item.id)
+      }
+    }
+    .padding(.horizontal, isWall ? screenInset : 16)
+    .padding(.vertical, isWall ? metrics.cardFocusRoom : 16)
   }
 }

@@ -65,6 +65,10 @@ public final class VideoContentServiceImpl: VideoContentService {
     return response
   }
 
+  public func fetchBookmarkItems(id: String, page: Int) async throws -> ItemsPage {
+    try await apiClient.performRequest(with: BookmarkItemsRequest(id: id, page: page), decodingType: ItemsPage.self)
+  }
+
   public func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership] {
     async let folders = apiClient.performRequest(with: BookmarksRequest(), decodingType: ArrayData<Bookmark>.self)
     async let containing = apiClient.performRequest(with: ItemBookmarkFoldersRequest(itemId: itemId),

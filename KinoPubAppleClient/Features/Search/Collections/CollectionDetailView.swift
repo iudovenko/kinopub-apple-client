@@ -34,11 +34,23 @@ struct CollectionDetailView: View {
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "collectionDetail.error") {
+    PagedItemsGridView(model: paged, errorIdentifier: "collectionDetail.error", title: Text(verbatim: info.collection.title),
+                       subtitle: Self.counters(info.collection), cover: URL(string: info.collection.posterURL ?? "")) {
+      EmptyView()
+    } header: {
       CollectionHeader(collection: info.collection)
     }
     .navigationTitle(info.collection.title)
     .inlineNavigationTitle()
+  }
+
+  /// «👥 1,2 тыс.   👁 40 тыс.» as one text.
+  private static func counters(_ collection: MediaCollection) -> Text? {
+    var parts: [Text] = []
+    if let watchers = collection.watchers, watchers > 0 { parts.append(Text("\(Image(systemName: "person.2")) \(watchers.compactCount)")) }
+    if let views = collection.views, views > 0 { parts.append(Text("\(Image(systemName: "eye")) \(views.compactCount)")) }
+    guard let first = parts.first else { return nil }
+    return parts.count == 1 ? first : Text("\(first)    \(parts[1])")
   }
 }
 
@@ -89,39 +101,48 @@ struct GenreItemsView: View {
   let genreIds: [Int]
   let content: VideoContentService
   @State private var sort: ItemsSort = .updated
-
-  var body: some View {
-    GenreItemsGrid(genreIds: genreIds, sort: sort, content: content)
-      .id(sort)
-      .navigationTitle(title)
-      .inlineNavigationTitle()
-      .toolbar {
-        ToolbarItem(placement: .primaryTrailing) {
-          Menu {
-            Picker("Sort_Title", selection: $sort) {
-              ForEach(ItemsSort.allCases) { sort in
-                Text(sort.label).tag(sort)
-              }
-            }
-          } label: {
-            Image(systemName: "arrow.up.arrow.down")
-          }
-        }
-      }
-  }
-}
-
-private struct GenreItemsGrid: View {
   @State private var paged: PagedItemsModel
 
-  init(genreIds: [Int], sort: ItemsSort, content: VideoContentService) {
-    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: true) { page in
-      try await content.discoverItems(type: nil, genreIds: genreIds, countryIds: [], year: nil,
-                                      sort: sort, descending: sort != .title, page: page)
-    })
+  init(title: String, genreIds: [Int], content: VideoContentService) {
+    self.title = title
+    self.genreIds = genreIds
+    self.content = content
+    _paged = State(wrappedValue: Self.model(genreIds: genreIds, sort: .updated, content: content))
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "genreItems.error") { EmptyView() }
+    PagedItemsGridView(model: paged, errorIdentifier: "genreItems.error", title: Text(verbatim: title)) {
+      sortMenu { WallMenuLabel(title: sort.label) }
+    } header: {
+      EmptyView()
+    }
+    .onChange(of: sort) { paged = Self.model(genreIds: genreIds, sort: sort, content: content) }
+    .navigationTitle(title)
+    .inlineNavigationTitle()
+    .toolbar {
+      ToolbarItem(placement: .primaryTrailing) {
+        sortMenu { Image(systemName: "arrow.up.arrow.down") }
+      }
+    }
+  }
+
+  private func sortMenu(@ViewBuilder label: () -> some View) -> some View {
+    Menu {
+      Picker("Sort_Title", selection: $sort) {
+        ForEach(ItemsSort.allCases) { sort in
+          Text(sort.label).tag(sort)
+        }
+      }
+    } label: {
+      label()
+    }
+    .accessibilityIdentifier("genreItems.sort")
+  }
+
+  private static func model(genreIds: [Int], sort: ItemsSort, content: VideoContentService) -> PagedItemsModel {
+    PagedItemsModel(emptyIsFailure: true) { page in
+      try await content.discoverItems(type: nil, genreIds: genreIds, countryIds: [], year: nil,
+                                      sort: sort, descending: sort != .title, page: page)
+    }
   }
 }

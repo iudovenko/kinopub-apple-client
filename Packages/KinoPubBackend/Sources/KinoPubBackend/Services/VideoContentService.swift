@@ -14,6 +14,8 @@ public protocol VideoContentService {
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem>
   func fetchBookmarks() async throws -> ArrayData<Bookmark>
   func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem>
+  /// One page of a folder's titles; `fetchBookmarkItems(id:)` is the first one.
+  func fetchBookmarkItems(id: String, page: Int) async throws -> ItemsPage
   /// Every bookmark folder, flagged with whether the item is in it.
   func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership]
   /// Toggles the item's membership in a folder; returns the new membership when the server reports it.
@@ -42,6 +44,10 @@ public protocol VideoContentService {
 extension VideoContentService {
   public func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry] {
     page == 1 ? try await fetchHistory() : []
+  }
+
+  public func fetchBookmarkItems(id: String, page: Int) async throws -> ItemsPage {
+    ItemsPage(items: page == 1 ? try await fetchBookmarkItems(id: id).items : [], pagination: nil)
   }
 }
 

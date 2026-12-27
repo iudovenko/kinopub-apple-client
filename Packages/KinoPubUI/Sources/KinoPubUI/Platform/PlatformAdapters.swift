@@ -122,6 +122,85 @@ public extension View {
 #endif
   }
 
+  /// An action beside others (a round icon, or a capsule with a name). On a TV a quiet plate of `height`, white with a
+  /// dark label in focus: the system styles there draw a platter much bigger than the label, or a white one under a
+  /// white icon. The label sets no colour of its own (see `actionLabelColor`). Elsewhere the caller's own style.
+  @ViewBuilder
+  func actionPlate(round: Bool, height: CGFloat = 60, @ViewBuilder elsewhere: (Self) -> some View) -> some View {
+#if os(tvOS)
+    buttonStyle(TVActionPlateStyle(round: round, height: height))
+#else
+    elsewhere(self)
+#endif
+  }
+
+  /// The colour of such an action's label; on a TV its plate decides.
+  @ViewBuilder
+  func actionLabelColor(_ color: Color) -> some View {
+#if os(tvOS)
+    self
+#else
+    foregroundStyle(color)
+#endif
+  }
+
+  /// «Все ›» of a shelf. In a TV's focus a white capsule with dark text; the label uses semantic colours.
+  @ViewBuilder
+  func seeAllButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVSeeAllButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// A card that opens something. A TV puts no platter around it: what is marked with `artworkLift` rises, tilts and
+  /// shines under the finger, as an icon of the Home Screen. Not the system `.borderless`: it lifts the picture inside
+  /// the card as well, which then stretches in its frame.
+  @ViewBuilder
+  func cardButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVCardButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// «Loading» everywhere below: a TV has the ring (`LoadingRing`), the petals are tiny on it; elsewhere the system's.
+  @ViewBuilder
+  func platformProgressStyle() -> some View {
+#if os(tvOS)
+    progressViewStyle(RingProgressStyle())
+#else
+    self
+#endif
+  }
+
+  /// A button that is a row of a system list. A TV's list draws the row's platter and turns its text dark in focus.
+  @ViewBuilder
+  func listRowButtonStyle() -> some View {
+#if os(tvOS)
+    self
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// Inside a button's label: runs `action` when that button gets the focus.
+  func onButtonFocus(perform action: @escaping () -> Void) -> some View {
+    modifier(ButtonFocusObserver(action: action))
+  }
+
+  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all.
+  @ViewBuilder
+  func artworkLift(cornerRadius: CGFloat) -> some View {
+#if os(tvOS)
+    modifier(TVArtworkLift(cornerRadius: cornerRadius))
+#else
+    self
+#endif
+  }
+
   /// A button that is a whole settings row (logout, hidden titles). A TV draws a platter per row, as its system
   /// Settings do: white with black text in focus; touch screens keep the plain row.
   @ViewBuilder
@@ -144,14 +223,14 @@ public extension View {
 #endif
   }
 
-  /// A menu picker in a form row. A TV draws such a picker as its value alone, so the row puts the title beside it;
-  /// elsewhere the picker shows its own title.
+  /// A picker in a form row: a menu. A TV opens the choices as a list with a tick, as its Settings do (inside a
+  /// `NavigationStack`); its menu pickers draw the value alone.
   @ViewBuilder
-  func titledMenuRow(_ title: LocalizedStringKey) -> some View {
+  func menuRowPicker() -> some View {
 #if os(tvOS)
-    LabeledContent { labelsHidden() } label: { Text(title) }
+    pickerStyle(.navigationLink)
 #else
-    self
+    pickerStyle(.menu)
 #endif
   }
 
@@ -187,6 +266,26 @@ public extension View {
   func keepsOnBack() -> some View {
 #if os(tvOS)
     onExitCommand {}
+#else
+    self
+#endif
+  }
+
+  /// The remote's Play/Pause button while this view has the focus; nil leaves it to the system. Nothing elsewhere.
+  @ViewBuilder
+  func onPlayButton(_ action: (() -> Void)?) -> some View {
+#if os(tvOS)
+    onPlayPauseCommand(perform: action)
+#else
+    self
+#endif
+  }
+
+  /// The remote's Back button inside this view; nil leaves it to the system. Nothing on touch screens and a Mac.
+  @ViewBuilder
+  func onBack(_ action: (() -> Void)?) -> some View {
+#if os(tvOS)
+    onExitCommand(perform: action)
 #else
     self
 #endif
@@ -235,6 +334,16 @@ public extension View {
 #endif
   }
 
+  /// Opens out of the card marked with `matchedTransitionSource` (a TV); elsewhere pages are pushed as usual.
+  @ViewBuilder
+  func zoomsOpen(from source: some Hashable, in namespace: Namespace.ID) -> some View {
+#if os(tvOS)
+    navigationTransition(.zoom(sourceID: source, in: namespace))
+#else
+    self
+#endif
+  }
+
   /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a TV and a Mac keep their own.
   func inlineLargeTitle() -> some View {
 #if os(iOS)
@@ -253,12 +362,15 @@ public extension View {
 #endif
   }
 
-  /// iPad: the tab bar turns into a sidebar on request. A TV keeps its system tab bar at the top.
-  func sidebarAdaptableTabs() -> some View {
-#if os(iOS) || os(macOS)
-    tabViewStyle(.sidebarAdaptable)
+  /// iPad: the tab bar turns into a sidebar on request. A TV: the sidebar of the Apple TV app, folded into the
+  /// current tab's name in the corner while the focus is in the content; `onTop` keeps a TV's tabs in a bar at the
+  /// top centre.
+  @ViewBuilder
+  func sidebarAdaptableTabs(onTop: Bool = false) -> some View {
+#if os(tvOS)
+    if onTop { tabViewStyle(.tabBarOnly) } else { tabViewStyle(.sidebarAdaptable) }
 #else
-    self
+    tabViewStyle(.sidebarAdaptable)
 #endif
   }
 
@@ -359,6 +471,85 @@ public struct PlatformShareLink<Label: View>: View {
 }
 
 #if os(tvOS)
+/// The capsule goes around the label without moving it: unfocused, the text ends at the screen's margin.
+private struct TVSeeAllButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Link(configuration: configuration)
+  }
+
+  private struct Link: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+      configuration.label
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .background {
+          // The label has 12 pt of its own on the left.
+          Capsule().fill(Color.white.opacity(isFocused ? 1 : 0))
+            .padding(EdgeInsets(top: -8, leading: -12, bottom: -8, trailing: -24))
+        }
+        .scaleEffect(configuration.isPressed ? 1 : (isFocused ? 1.05 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 12, y: 6)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+
+private struct TVCardButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .scaleEffect(configuration.isPressed ? 0.96 : 1)
+      .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+  }
+}
+
+private struct TVArtworkLift: ViewModifier {
+  let cornerRadius: CGFloat
+  @Environment(\.artworkZoomSource) private var zoom
+
+  func body(content: Content) -> some View {
+    source(content)
+      .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      .hoverEffect(.highlight)
+  }
+
+  /// Under the lift: a transition source cuts what it holds to its bounds, and a card that grows inside one does not
+  /// look grown.
+  @ViewBuilder
+  private func source(_ content: Content) -> some View {
+    if let zoom { content.matchedTransitionSource(id: zoom.id, in: zoom.namespace) } else { content }
+  }
+}
+
+private struct TVActionPlateStyle: ButtonStyle {
+  let round: Bool
+  let height: CGFloat
+
+  func makeBody(configuration: Configuration) -> some View {
+    Plate(configuration: configuration, round: round, height: height)
+  }
+
+  private struct Plate: View {
+    let configuration: ButtonStyleConfiguration
+    let round: Bool
+    let height: CGFloat
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+      configuration.label
+        .foregroundStyle(isFocused ? Color.black : Color.white)
+        .padding(.horizontal, round ? 0 : 24)
+        .frame(width: round ? height : nil, height: height)
+        .background(Color.white.opacity(isFocused ? 1 : 0.18), in: Capsule())
+        .scaleEffect(configuration.isPressed ? 1 : (isFocused ? 1.06 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: isFocused ? 12 : 0, y: isFocused ? 6 : 0)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+
 /// The focused chip grows a little, gets a light fill behind its label and a shadow.
 private struct TVChipButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
@@ -468,3 +659,29 @@ private struct SearchFieldPlacement: ViewModifier {
   }
 }
 #endif
+
+private struct ButtonFocusObserver: ViewModifier {
+  let action: () -> Void
+  @Environment(\.isFocused) private var isFocused
+
+  func body(content: Content) -> some View {
+    content.onChange(of: isFocused) { _, focused in
+      if focused { action() }
+    }
+  }
+}
+
+/// A page opens out of this card's artwork (a TV, see `zoomsOpen`); `artworkLift` marks the place.
+public struct ArtworkZoomSource {
+  let id: UUID
+  let namespace: Namespace.ID
+
+  public init(id: UUID, namespace: Namespace.ID) {
+    self.id = id
+    self.namespace = namespace
+  }
+}
+
+public extension EnvironmentValues {
+  @Entry var artworkZoomSource: ArtworkZoomSource?
+}

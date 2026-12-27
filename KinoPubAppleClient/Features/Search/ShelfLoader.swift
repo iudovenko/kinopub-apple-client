@@ -163,12 +163,32 @@ struct ShelfHeader: View {
   var inset: CGFloat?
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.pageFocus) private var pageFocus
+  @Environment(\.shelfID) private var shelfID
   /// Controls on the right of the title row (the kind switch of the personal picks), before «All ›».
   var accessory: AnyView?
   /// Room on the right for a control floating over the row (Home's dice on an iPad).
   var trailingExtra: CGFloat = 0
+  /// How far the shelf's cards run. When they end before «Все ›», nothing below leads up to it, so the whole title row
+  /// takes the focus of a TV. A longer row needs no help: there Up from the left cards goes on to the shelf above.
+  var cardsWidth: CGFloat?
+  @State private var width: CGFloat = 0
 
   var body: some View {
+    Group {
+      if let cardsWidth, seeAll != nil, cardsWidth < width - 2 * (inset ?? screenInset) - Self.seeAllRoom {
+        row.focusGroup()
+      } else {
+        row
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+  }
+
+  /// About the width of «Все 10 ›» on a TV.
+  private static let seeAllRoom: CGFloat = 130
+
+  private var row: some View {
     HStack(alignment: .center, spacing: 12) {
       titles
       Spacer(minLength: 0)
@@ -180,12 +200,13 @@ struct ShelfHeader: View {
             Image(systemName: "chevron.right").imageScale(.small)
           }
           .font(.system(size: metrics.seeAllSize, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.7))
+          .foregroundStyle(Color.primary.opacity(0.7))
           .padding(.leading, 12)
           .frame(minHeight: 36)
           .contentShape(Rectangle().inset(by: -6))
         }
-        .buttonStyle(.plain)
+        .seeAllButtonStyle()
+        .disabled(pageFocus?.allowsSeeAll(of: shelfID) == false)
         .accessibilityLabel(Text("Shelf_All"))
         .accessibilityHint(Text("Shelf_All_Hint"))
         .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")

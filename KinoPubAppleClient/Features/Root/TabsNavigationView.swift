@@ -22,6 +22,9 @@ struct TabsNavigationView: View {
   /// The TV tab is hidden until it works reliably; Profile has the switch.
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
 
+  /// Only a TV has the switch (Profile), see `ChromeMetrics.offersTabsOnTop`.
+  @AppStorage(AppFeatureFlags.tabsOnTopKey) private var tabsOnTop = false
+
   /// iPad: the tabs are in the sidebar now (reported from inside a tab, where the placement is known).
   @State private var tabsInSidebar = false
 
@@ -34,14 +37,15 @@ struct TabsNavigationView: View {
 #endif
       mainTab
       searchTab
-      if showTVTab { tvTab }
       libraryTab
+      if showTVTab { tvTab }
       profileTab
 #if !os(tvOS)
       findTab
 #endif
     }
-    .sidebarAdaptableTabs()
+    .sidebarAdaptableTabs(onTop: tabsOnTop)
+    .modifier(StartCover())
     .onChange(of: showTVTab) { _, shown in
       if !shown, navigationState.selectedTab == .tv { navigationState.selectedTab = .main }
     }
@@ -132,6 +136,10 @@ struct TabsNavigationView: View {
     }
   }
 
+  /// «Настройки» on a TV: the screen is laid out as the system's (see `ChromeMetrics.profileIsSettings`).
+  private var namesSettings: Bool { PlatformChrome.platformDefault.metrics.profileIsSettings }
+  private var profileTitle: LocalizedStringKey { namesSettings ? "Tab_Settings" : "Profile" }
+
   @TabContentBuilder<NavigationTabs>
   var profileTab: some TabContent<NavigationTabs> {
     Tab(value: NavigationTabs.profile) {
@@ -144,14 +152,14 @@ struct TabsNavigationView: View {
       Label {
         if !network.isOnline && tabsInSidebar {
           VStack(alignment: .leading, spacing: 1) {
-            Text("Profile")
+            Text(profileTitle)
             Text("Sidebar_NoConnection").font(.caption).foregroundStyle(.secondary)
           }
         } else {
-          Text("Profile")
+          Text(profileTitle)
         }
       } icon: {
-        Image(systemName: "person.crop.circle")
+        Image(systemName: namesSettings ? "gearshape" : "person.crop.circle")
       }
     }
     // An icon at the trailing end of the iPad tab bar (as the Apple TV app's account): with the sidebar toggle the

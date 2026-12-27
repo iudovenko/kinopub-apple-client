@@ -12,6 +12,8 @@ import KinoPubBackend
 
 struct GenresListView: View {
   @Environment(\.appContext) private var appContext
+  @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.screenInset) private var screenInset
   @State private var loader = ShelfLoader<[GenreGroup]>(snapshot: .init(name: "discover.genres", maxAge: 14 * 24 * 3600), freshFor: 24 * 3600)
   @State private var retryCount = 0
 
@@ -20,21 +22,23 @@ struct GenresListView: View {
   var body: some View {
     Group {
       if let groups = loader.value, !groups.isEmpty {
-        ScrollView {
-          LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(groups) { group in
-              NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
-                Text(group.title)
-                  .font(.subheadline.weight(.semibold))
-                  .foregroundStyle(Color.KinoPub.text)
-                  .lineLimit(1)
-                  .frame(maxWidth: .infinity, minHeight: 48)
-                  .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        WallPage(title: Text("Shelf_Genres")) {
+          EmptyView()
+        } content: {
+          if let width = metrics.tileWidth {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: metrics.cardSpacing)], spacing: metrics.cardSpacing) {
+              ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+                NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
+                  DiscoverTile(title: Text(group.title), symbol: group.symbol, index: index)
+                }
+                .cardButtonStyle()
               }
-              .buttonStyle(.plain)
             }
+            .padding(.horizontal, screenInset)
+            .padding(.top, metrics.cardFocusRoom)
+          } else {
+            tiles(groups)
           }
-          .padding(16)
         }
         .accessibilityIdentifier("genresList")
       } else if loader.failed {
@@ -50,5 +54,21 @@ struct GenresListView: View {
       let content = appContext.contentService
       await loader.load(label: "genresList", token: retryCount) { GenreGroup.group(try await SharedGenres.fetch(using: content)) }
     }
+  }
+  private func tiles(_ groups: [GenreGroup]) -> some View {
+    LazyVGrid(columns: columns, spacing: 12) {
+      ForEach(groups) { group in
+        NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
+          Text(group.title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.KinoPub.text)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(16)
   }
 }

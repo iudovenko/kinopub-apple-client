@@ -10,9 +10,12 @@ import Foundation
 public struct BookmarkItemsRequest: Endpoint {
 
   private var id: String
+  private var page: Int?
 
-  public init(id: String) {
+  /// The server answers with 20 titles at a time; no page means the first one.
+  public init(id: String, page: Int? = nil) {
     self.id = id
+    self.page = page
   }
 
   public var path: String {
@@ -24,7 +27,8 @@ public struct BookmarkItemsRequest: Endpoint {
   }
 
   public var parameters: [String: Any]? {
-    nil
+    guard let page, page > 1 else { return nil }
+    return ["page": "\(page)"]
   }
 
   public var headers: [String: String]? {

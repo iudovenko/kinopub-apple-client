@@ -46,6 +46,15 @@ public enum PlatformChrome: Sendable, Hashable {
     true
 #endif
   }
+
+  /// The player lists audio tracks and subtitles in its own menus instead of the system's.
+  public static var playerListsTracks: Bool {
+#if os(tvOS)
+    true
+#else
+    false
+#endif
+  }
 }
 
 /// Sizes of the shared screens per chrome.
@@ -60,10 +69,12 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let showsHomeHaze: Bool
   /// A big title on top of Home.
   public let showsHomeHero: Bool
-  /// Home's hero on a TV: its height (the art runs higher, under the tabs) and title size. Small enough that the
-  /// «Продолжить» row is on screen at launch: one title must not take the whole TV.
+  /// Home's hero on a TV: its height (the art runs higher, under the tabs) and title size. As in the Apple TV app
+  /// the art takes most of the screen, and the next row peeks from under it.
   public let homeHeroHeight: CGFloat
   public let homeHeroTitleSize: CGFloat
+  /// Home holds only one's own titles (being watched, new episodes, the library), no picks of the service.
+  public let homeHoldsOwnTitles: Bool
   /// Between Home's shelves.
   public let shelfSpacing: CGFloat
   /// Between cards in a shelf.
@@ -72,7 +83,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let seeAllSize: CGFloat
   public let posterWidth: CGFloat
   public let posterCornerRadius: CGFloat
-  /// Between the poster and its caption.
+  /// The focused card's artwork lifts by itself, its caption staying below (a TV): everything drawn over the poster
+  /// is then part of it, or it would be left behind.
+  public let liftsArtwork: Bool
+  /// Between the poster and its caption; on a TV the focused poster grows into this gap.
   public let posterStackSpacing: CGFloat
   public let posterTitleSize: CGFloat
   public let posterSubtitleSize: CGFloat
@@ -80,6 +94,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let posterBadgeSize: CGFloat
   public let posterBadgeCompactSize: CGFloat
   public let posterBadgeHeight: CGFloat
+  /// «4K» and ✓ in the poster's corners: their height and margin (nil: the small touch-screen marks).
+  public let posterMarkHeight: CGFloat?
+  public let posterMarkInset: CGFloat
   /// «Продолжить» cards in one row of this width; nil keeps the phone strip / iPad grid.
   public let continueCardWidth: CGFloat?
   /// Padding of the caption inside a «Продолжить» card.
@@ -87,6 +104,11 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// Title of a regular «Продолжить» card; nil keeps `.headline`.
   public let continueTitleSize: CGFloat?
   public let continueCaptionSize: CGFloat
+  /// Kinopoisk and IMDb on a «Продолжить» card, after where you are.
+  public let continueShowsRatings: Bool
+  /// The start is covered until Home's banner is there: a TV first opens its tab menu over the page, and there
+  /// is no way to start with the menu folded.
+  public let coversStart: Bool
   /// Title page: side margin, widest column, and whether a full-screen header (art, big title) replaces the card.
   public let titleInset: CGFloat
   public let titleMaxWidth: CGFloat
@@ -98,17 +120,7 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let posterGridMinimum: CGFloat?
   public let posterGridSpacing: CGFloat?
   public let posterGridRowSpacing: CGFloat?
-  /// Search tab: «Популярное» under recent queries instead of the genre tiles; kinds, filters and the list layout
-  /// on the results (a TV keeps the keyboard and a plain grid of results).
-  public let searchStartShowsPopular: Bool
-  public let searchOffersRefinements: Bool
   public let offersListLayout: Bool
-  /// Search tab: side margin of what is under the field (nil: the screen inset). A TV may put its keyboard in a
-  /// column on the left, so the pane is narrow and already inside the overscan margin: only the focus lift needs room.
-  public let searchInset: CGFloat?
-  /// Search tab: the system draws the backdrop behind the keyboard and the results (a TV), so the screen adds none;
-  /// its own fill would be a black rectangle beside the keyboard.
-  public let searchKeepsSystemBackdrop: Bool
   /// Text of the recent-query chips; nil: `.subheadline`.
   public let chipTextSize: CGFloat?
   /// Kind segments, «Фильтры» and filter chips: height and side padding (nil: the touch sizes), room above and
@@ -117,16 +129,16 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let chipPadding: CGFloat?
   public let chipFocusRoom: CGFloat
   public let fadesTypeBarEdge: Bool
-  /// The pinned kind bar sits on the screen's background (a TV has no glass bar behind it, so content would show
-  /// through under the chips).
-  public let opaqueTypeBar: Bool
-  /// Genre tiles (nil: 44 / 48 tall, 10 apart) and the collection cards on Обзор (nil: a third of the width, 100 tall,
-  /// 112 × 72 cover).
+  /// «Обзор» as two feeds, movies and series, each under full-screen banners (otherwise one feed for
+  /// everything, the kinds as catalogs).
+  public let discoverSplitsKinds: Bool
+  /// Genre tiles: coloured cards of this height, in one row at this width (nil: quiet tiles 44 / 48 tall, 10 apart, in
+  /// a grid). Collections on Обзор: the cover with the name under it, this wide (nil: a third of the width, the name
+  /// beside a small cover).
   public let tileHeight: CGFloat?
   public let tileSpacing: CGFloat?
   public let collectionCardWidth: CGFloat?
-  public let collectionCardHeight: CGFloat?
-  public let collectionCoverSize: CGSize?
+  public let tileWidth: CGFloat?
   /// The title page's episodes: one row of 16:9 cards this wide (nil: the rows list, two to a line on an iPad).
   public let episodeCardWidth: CGFloat?
   /// Section titles on the title page («Серии», «В ролях»; nil: `.title2` heavy).
@@ -162,6 +174,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// Settings / profile columns: the widest they grow and their side inset (nil: the screen inset).
   public let settingsMaxWidth: CGFloat
   public let settingsInset: CGFloat?
+  /// The library as in the Apple TV app: the folder's name in this size on top with the count under it, over the art
+  /// of the focused title (nil: folder segments and a line with the order, on a plain background).
+  public let libraryTitleSize: CGFloat?
   /// Profile as the system Settings of a TV: the account in a column this wide on the left, one column of rows on the
   /// right (nil: the account on top, the groups under it).
   public let settingsAccountWidth: CGFloat?
@@ -169,52 +184,75 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let settingsRowsShareCard: Bool
   /// «Отправить логи» (a share sheet; a TV has none).
   public let offersLogExport: Bool
+  /// The search answers by kind, movies and series apart, on big posters.
+  public let searchSplitsKinds: Bool
+  /// Side margin of the search tab's own content (nil: the screen's). A TV's results share the screen with the
+  /// system keyboard, which has margins of its own.
+  public let searchInset: CGFloat?
+  /// A setting puts the tabs in a bar at the top centre instead of the sidebar.
+  public let offersTabsOnTop: Bool
+  /// Profile has switches for the player's rarer buttons (a TV shows every one of them in its bar).
+  public let offersPlayerButtons: Bool
+  /// The filter's sheet on a TV: the system's own is so narrow that the rows touch its edges.
+  public let filterSheetSize: CGSize?
+  /// The lists of the filter (genres, years, scores) open inside its sheet, as in a TV's Settings, and Back closes
+  /// them (otherwise menus, and sheets on top with «Готово»).
+  public let pushesFilterLists: Bool
+  /// Empty and error states: their text and icon times this.
+  public let stateScale: CGFloat
+  /// The profile tab is called «Настройки».
+  public let profileIsSettings: Bool
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
-      homeHeroHeight = 450; homeHeroTitleSize = 76
+      homeHeroHeight = 740; homeHeroTitleSize = 76; homeHoldsOwnTitles = true
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24
-      posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
+      liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 26; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32
+      posterMarkHeight = 38; posterMarkInset = 12
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
+      continueShowsRatings = false; coversStart = true
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
-      searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
-      searchInset = 40; searchKeepsSystemBackdrop = true
-      chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
-      tileHeight = 88; tileSpacing = 40
-      collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
-      episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
+      offersListLayout = false; chipTextSize = 26
+      searchSplitsKinds = true; searchInset = 40; offersTabsOnTop = true; offersPlayerButtons = true
+      chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; discoverSplitsKinds = true
+      tileHeight = 170; tileWidth = 300; tileSpacing = 40; collectionCardWidth = 430
+      filterSheetSize = CGSize(width: 1100, height: 880)
+      pushesFilterLists = true; stateScale = 1.6; profileIsSettings = true
+      episodeCardWidth = 460; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
       tabRootShowsTitle = false; randomInFilterBar = true; factsScale = 2
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
       activationOpensLink = false; activationCopiesCode = false
       cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 0; offersLogExport = false
-      settingsAccountWidth = 620; settingsRowsShareCard = false
+      libraryTitleSize = 64; settingsAccountWidth = 620; settingsRowsShareCard = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
-      showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0
+      showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0; homeHoldsOwnTitles = false
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15
-      posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
+      liftsArtwork = false; posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
       posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20
+      posterMarkHeight = nil; posterMarkInset = 6
       continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
-      continueCaptionSize = 14
+      continueCaptionSize = 14; continueShowsRatings = true; coversStart = false
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
       posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
-      searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
-      searchInset = nil; searchKeepsSystemBackdrop = false
-      chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
-      tileHeight = nil; tileSpacing = nil
-      collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
+      offersListLayout = true; chipTextSize = nil
+      searchSplitsKinds = false; searchInset = nil; offersTabsOnTop = false; offersPlayerButtons = false
+      chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; discoverSplitsKinds = false
+      tileHeight = nil; tileWidth = nil; tileSpacing = nil; collectionCardWidth = nil
+      filterSheetSize = nil
+      pushesFilterLists = false; stateScale = 1; profileIsSettings = false
       episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20
       tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil
       activationOpensLink = true; activationCopiesCode = true
       cardFocusRoom = 0; typeBarFadeWidth = 32; settingsMaxWidth = 1100; settingsInset = nil; offersLogExport = true
-      settingsAccountWidth = nil; settingsRowsShareCard = true
+      libraryTitleSize = nil; settingsAccountWidth = nil; settingsRowsShareCard = true
     }
   }
 }

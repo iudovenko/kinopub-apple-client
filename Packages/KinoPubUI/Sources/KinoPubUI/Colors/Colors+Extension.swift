@@ -18,6 +18,8 @@ extension Color {
   /// only the accent colors are brand-specific (defined in code: no dependency on the package's asset bundle).
   public struct KinoPub {
     public static let accent = Color(red: 0x6B / 255, green: 0xC7 / 255, blue: 0x88 / 255)
+    /// How far a title or an episode is watched: the lines on cards and pages.
+    public static let watchProgress = Color.white
     public static let accentRed = Color(red: 0xD9 / 255, green: 0x53 / 255, blue: 0x4F / 255)
     public static let accentBlue = Color(red: 0x04 / 255, green: 0x73 / 255, blue: 0xD8 / 255)
     public static let text = Color.primary

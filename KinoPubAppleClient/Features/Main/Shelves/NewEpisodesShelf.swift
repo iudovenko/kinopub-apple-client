@@ -16,7 +16,7 @@ struct NewEpisodesEntry: Identifiable, Hashable, Codable {
   var id: Int { item.id }
 }
 
-/// Shows from the history and the newest bookmark folders that have episodes after the furthest watched one.
+/// Shows the user really watches that got episodes since (`NewEpisodesResolver.isOwn` / `hasNews`).
 /// Kept light for a flaky backend: bounded candidates, three requests at a time, nothing retried.
 @MainActor
 @Observable
@@ -28,7 +28,7 @@ final class NewEpisodesModel {
   private(set) var finishedRefresh = 0
   private let hidden: ContinueHiddenStore
 
-  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600)
+  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes.own", maxAge: 3 * 24 * 3600)
 
   init(hidden: ContinueHiddenStore = NewEpisodesHidden.store()) {
     self.hidden = hidden
@@ -44,7 +44,7 @@ final class NewEpisodesModel {
     withAnimation(.snappy) { entries.removeAll { $0.id == entry.id } }
   }
 
-  private static let maxCandidates = 10
+  private static let maxCandidates = 16
   private static let maxFolders = 3
   private static let concurrency = 3
 
@@ -73,12 +73,21 @@ final class NewEpisodesModel {
       var reachedServer = false
       let history = try? await SharedHistory.fetch(content: content, fresh: force)
       if history != nil { reachedServer = true }
-      for entry in history ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+      var rows = history ?? []
+      if let history, let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: history) { rows += more }
+      // Rows are per episode, the newest first.
+      for entry in rows where entry.isSeries && seenAt[entry.item.id] == nil { seenAt[entry.item.id] = entry.lastSeen }
       // The server already knows which started shows have unwatched episodes: one request, and shows outside the
       // history are found too.
       if let serials = try? await actions.fetchWatchingSerials() {
         reachedServer = true
-        for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
+        // It lists every show ever opened, if only for a few seconds: the user's own ones, the latest watched first.
+        let own = serials.filter {
+          $0.new > 0 && NewEpisodesResolver.isOwn(watched: $0.watched, inHistory: seenAt[$0.id] != nil)
+        }
+        for serial in own.sorted(by: { seenAt[$0.id] ?? 0 > seenAt[$1.id] ?? 0 }) {
+          add(serial.id, item: nil, lastSeen: seenAt[serial.id])
+        }
       } else {
         // Older server / request failed: history, then the newest bookmark folders.
         for (id, lastSeen) in seenAt.sorted(by: { $0.value > $1.value }) { add(id, item: nil, lastSeen: lastSeen) }
@@ -105,6 +114,7 @@ final class NewEpisodesModel {
             if let known = seed?.item { item = known }
             else if let loaded = await ContinueDetailsCache.shared.details(for: id, content: content) { item = loaded }
             else { return nil }
+            guard NewEpisodesResolver.hasNews(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen, now: .now) else { return nil }
             summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
             return NewEpisodesEntry(item: item, summary: summary)
           }
@@ -155,12 +165,21 @@ struct NewEpisodesShelf: View {
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
-                    count: visible.count)
+                    count: visible.count,
+                    cardsWidth: CGFloat(visible.count) * (metrics.posterWidth + metrics.cardSpacing))
         ScrollView(.horizontal) {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
-              NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
-                .buttonStyle(.plain)
+              NavigationLink(value: AppRoute.details(entry.item)) {
+                NewEpisodesCard(entry: entry, extras: [
+                  .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
+                  .custom("hideShelf", "NewEpisodes_HideShelf", "rectangle.stack.badge.minus") { hideShelf() },
+                ])
+                .frame(width: metrics.posterWidth)
+                .reportsShelfFocus()
+              }
+                .cardButtonStyle()
+                .opensTitle(entry.id)
             }
           }
           .padding(.horizontal, screenInset)
@@ -173,44 +192,38 @@ struct NewEpisodesShelf: View {
         .padding(.bottom, 12)
       }
     }
+    .shelfArea()
     .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
       Task { await model.load(content: content, actions: actions, token: key, force: true) }
     }
   }
 
-  private func card(_ entry: NewEpisodesEntry) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      // The card's own menu (hide this show / the shelf), not the poster's.
-      ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false,
-                      caption: Text(NewEpisodesCaption.text(entry))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle))
-        .overlay(alignment: .topLeading) {
-          Text("+\(entry.summary.unwatched)")
-            .font(.caption.weight(.bold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.white, in: Capsule())
-            .foregroundStyle(.black)
-            .padding(6)
-        }
-    }
-    .frame(width: metrics.posterWidth)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
-      + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))
-    .accessibilityValue(Text.cardValue(nil, ratings: TitleRatings(entry.item)))
-    .accessibilityAddTraits(.isButton)
-    .accessibilityIdentifier("main.newEpisodes.card")
-    .titleActions(entry.titleMenu(extras: [
-      .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
-      .custom("hideShelf", "NewEpisodes_HideShelf", "rectangle.stack.badge.minus") { hideShelf() },
-    ]))
-  }
-
   /// Turns the whole shelf off (a Profile switch brings it back).
   private func hideShelf() {
     withAnimation { UserDefaults.standard.set(false, forKey: AppFeatureFlags.showNewEpisodesKey) }
+  }
+}
+
+/// A show's poster with «+3» and which episode is next.
+private struct NewEpisodesCard: View {
+  let entry: NewEpisodesEntry
+  let extras: [TitleAction]
+
+  var body: some View {
+    // The card's own menu (hide this show / the shelf), not the poster's.
+    ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false,
+                    caption: Text(NewEpisodesCaption.text(entry))
+                      .fontWeight(.semibold)
+                      .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle),
+                    cornerBadge: Text("+\(entry.summary.unwatched)"))
+      .showsArtInFocus(entry.item)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(verbatim: "\(entry.item.localizedTitle), +\(entry.summary.unwatched), "
+        + EpisodeLabel.full(season: entry.summary.next.season, episode: entry.summary.next.episode)))
+      .accessibilityValue(Text.cardValue(nil, ratings: TitleRatings(entry.item)))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityIdentifier("main.newEpisodes.card")
+      .titleActions(entry.titleMenu(extras: extras))
   }
 }
 
@@ -232,6 +245,7 @@ struct NewEpisodesListView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.screenInset) private var screenInset
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.chromeMetrics) private var metrics
   @State private var own = NewEpisodesModel()
   @State private var loading = false
   @State private var opening: Int?
@@ -249,7 +263,9 @@ struct NewEpisodesListView: View {
     let columns = sizeClass == .regular
       ? [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
       : [GridItem(.flexible(), alignment: .top)]
-    ScrollView {
+    WallPage(title: Text("NewEpisodes_Title"), firstArt: URL(string: model.entries.first?.item.posters.medium ?? "")) {
+      EmptyView()
+    } content: {
       if model.entries.isEmpty {
         Group {
           if loading {
@@ -261,6 +277,20 @@ struct NewEpisodesListView: View {
           }
         }
         .frame(maxWidth: .infinity)
+      } else if metrics.libraryTitleSize != nil {
+        LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
+          ForEach(model.entries) { entry in
+            NavigationLink(value: AppRoute.details(entry.item)) {
+              NewEpisodesCard(entry: entry, extras: [
+                .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
+              ])
+            }
+            .cardButtonStyle()
+            .opensTitle(entry.id)
+          }
+        }
+        .padding(.horizontal, screenInset)
+        .padding(.top, metrics.cardFocusRoom)
       } else {
         LazyVStack(alignment: .leading, spacing: 12) {
           ForEach(sections, id: \.entries.first?.id) { section in
@@ -278,7 +308,6 @@ struct NewEpisodesListView: View {
       }
     }
     .newEpisodesMarks()
-    .background(Color.KinoPub.background)
     .navigationTitle("NewEpisodes_Title")
     .inlineLargeTitle()
     .accessibilityIdentifier("newEpisodesList")

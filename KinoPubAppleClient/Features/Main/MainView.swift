@@ -20,6 +20,10 @@ struct MainView: View {
   /// The phone's bar gets its backing once the feed is under it.
   @State private var barBacked = false
 
+  /// What the hero shows (a TV): the page behind it takes the colours.
+  @State private var heroArtURL: URL?
+  @State private var pageFocus = PageFocus()
+
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
   @State private var continueModel = ContinueWatchingModel()
@@ -77,7 +81,7 @@ struct MainView: View {
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: metrics.shelfSpacing) {  // the mockup's tighter rhythm between shelves
-          MainHeroSlot(continueModel: continueModel)
+          MainHeroSlot(continueModel: continueModel, artURL: $heroArtURL)
           if !network.isOnline {
             offlineBanner
               .padding(.horizontal, screenInset)
@@ -86,6 +90,7 @@ struct MainView: View {
         }
         .padding(.vertical, metrics.screenVerticalInset)
       }
+      .environment(\.pageFocus, metrics.homeHoldsOwnTitles ? pageFocus : nil)
       .accessibilityIdentifier("main.feed")
       // The phone's inline «Главная» sits over the feed once the big title has scrolled away: a dark backing then
       // (as on the title page), or the shelf titles read through it. Fires only when the value flips.
@@ -107,10 +112,12 @@ struct MainView: View {
           MainHaze(first: continueModel.items.first, scroll: hazeScroll)
             // Up to the screen's edge: under the status bar too, not a black strip above the feed.
             .ignoresSafeArea(edges: .top)
+        } else if metrics.showsHomeHero {
+          ArtBackdrop(url: heroArtURL)
         }
       }
       // A TV: shelves run to the screen's edge (under the overscan margin) and keep their own 80 pt inset.
-      .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .horizontal : [])
+      .fullBleedContent()
       .overlay(alignment: .top) {
         if refreshFailed {
           refreshFailedCapsule
@@ -161,6 +168,7 @@ struct MainView: View {
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
                             home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)
+      .onChange(of: pageFocus.isOnHero) { _, isOnHero in if isOnHero { navigationState.isStarting = false } }
     }
     // Outside the stack, so the pushed «Все» screens get them too: Home's models and its ways to open a title.
     .environment(continueModel)

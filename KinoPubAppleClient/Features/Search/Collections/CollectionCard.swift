@@ -12,22 +12,54 @@ struct CollectionCard: View {
 
   let collection: MediaCollection
   var isSkeleton: Bool = false
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
+    if metrics.liftsArtwork { captioned } else { overlaid }
+  }
+
+  /// A TV: the cover, which lifts in focus, with the name under it, as every card there.
+  private var captioned: some View {
+    VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
+      Color.KinoPub.skeleton
+        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+        .overlay { cover }
+        .clipShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
+        .artworkLift(cornerRadius: metrics.posterCornerRadius)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(collection.title)
+          .font(.system(size: 26, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(2)
+          .multilineTextAlignment(.leading)
+        CollectionCounters(collection: collection)
+          .font(.system(size: metrics.posterSubtitleSize + 1, weight: .medium))
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .skeleton(enabled: isSkeleton)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var cover: some View {
+    CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
+      switch phase {
+      case .success(let image):
+        image.resizable().scaledToFill()
+      case .failure:
+        Image(systemName: "rectangle.stack").font(.largeTitle).foregroundStyle(.secondary)
+      default:
+        Color.clear
+      }
+    }
+  }
+
+  private var overlaid: some View {
     Color.KinoPub.skeleton
       .aspectRatio(16.0 / 10.0, contentMode: .fit)
-      .overlay {
-        CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
-          switch phase {
-          case .success(let image):
-            image.resizable().scaledToFill()
-          case .failure:
-            Image(systemName: "rectangle.stack").font(.largeTitle).foregroundStyle(.secondary)
-          default:
-            Color.clear
-          }
-        }
-      }
+      .overlay { cover }
       .overlay(alignment: .bottom) {
         VStack(alignment: .leading, spacing: 2) {
           Text(collection.title)
@@ -61,6 +93,20 @@ struct CollectionCard: View {
   }
 }
 
+/// How many follow and watched a collection.
+struct CollectionCounters: View {
+  let collection: MediaCollection
+
+  var body: some View {
+    HStack(spacing: 14) {
+      if let watchers = collection.watchers, watchers > 0 { Label(watchers.compactCount, systemImage: "person.2") }
+      if let views = collection.views, views > 0 { Label(views.compactCount, systemImage: "eye") }
+    }
+    .labelStyle(.titleAndIcon)
+    .lineLimit(1)
+  }
+}
+
 /// A collection on the Discover shelf, as in the mockup: the cover on the left, the name and the counters on the
 /// right, on a quiet card. (The API gives one cover per collection and no item count.)
 struct CollectionRowCard: View {
@@ -71,7 +117,7 @@ struct CollectionRowCard: View {
   var body: some View {
     HStack(spacing: 12) {
       Color.KinoPub.skeleton
-        .frame(width: metrics.collectionCoverSize?.width ?? 112, height: metrics.collectionCoverSize?.height ?? 72)
+        .frame(width: 112, height: 72)
         .overlay {
           CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
             switch phase {
@@ -98,7 +144,7 @@ struct CollectionRowCard: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(14)
-    .frame(height: metrics.collectionCardHeight ?? 100)
+    .frame(height: 100)
     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
     .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

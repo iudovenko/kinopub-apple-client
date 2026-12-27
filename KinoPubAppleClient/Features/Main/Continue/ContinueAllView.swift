@@ -4,6 +4,7 @@
 //
 //  «Продолжить» › «Все»: every started title, one row each, newest first — to get back to a show, not to dig through
 //  every episode (the per-episode history is in Profile). Pushed from Home and shares its model.
+//  A TV: Home's own cards in a grid over the focused one's colours, as «Библиотека».
 //
 
 import SwiftUI
@@ -16,6 +17,9 @@ struct ContinueAllView: View {
   @Environment(\.appContext) private var appContext
   @Environment(\.titleNavigation) private var titleNavigation
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
+  /// The focused title's art behind the page (a TV).
+  @State private var focusedArt = FocusedArt()
   @State private var kind: Kind = .all
   @Environment(\.horizontalSizeClass) private var sizeClass
   /// The narrowest caption column of the rows, measured: the list picks one caption form for every row.
@@ -50,6 +54,57 @@ struct ContinueAllView: View {
   }
 
   var body: some View {
+    Group {
+      if let titleSize = metrics.libraryTitleSize {
+        wall(titleSize: titleSize)
+      } else {
+        list
+      }
+    }
+    .navigationTitle("Continue_Title")
+    .inlineLargeTitle()
+    .hidesNavigationBar(!metrics.tabRootShowsTitle)
+    .accessibilityIdentifier("continue.all")
+  }
+
+  private func wall(titleSize: CGFloat) -> some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack(alignment: .bottom, spacing: 40) {
+          VStack(alignment: .leading, spacing: 6) {
+            Text("Continue_Title")
+              .font(.system(size: titleSize, weight: .heavy))
+              .foregroundStyle(Color.KinoPub.text)
+              .accessibilityAddTraits(.isHeader)
+            countText
+          }
+          Spacer(minLength: 0)
+          kindSwitch
+        }
+        // From any card of the first row, up leads to the switch at the far end.
+        .focusGroup()
+        if let model {
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: metrics.cardSpacing)], spacing: metrics.shelfSpacing) {
+            ForEach(rows) { item in
+              ContinueCard(item: item, model: model) {
+                await navigationState.play($0, content: appContext.contentService)
+              }
+            }
+          }
+          .padding(.top, metrics.cardFocusRoom)
+        }
+      }
+      .padding(.horizontal, screenInset)
+      .padding(.vertical, metrics.screenVerticalInset)
+    }
+    .fullBleedContent()
+    .environment(\.focusedArt, focusedArt)
+    .background { FocusedArtBackdrop(art: focusedArt) }
+    // Before the focus reaches a card the page already has the first one's colours.
+    .onAppear { focusedArt.show(rows.first?.heroArtURL) }
+  }
+
+  private var list: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
         // Phone: the count on a line of its own, the switch across the width under it (side by side the count was cut).
@@ -83,14 +138,11 @@ struct ContinueAllView: View {
       .padding(.vertical, 8)
     }
     .background(Color.KinoPub.background)
-    .navigationTitle("Continue_Title")
-    .inlineLargeTitle()
-    .accessibilityIdentifier("continue.all")
   }
 
   private var countText: some View {
     Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")
-      .font(.subheadline)
+      .font(metrics.chipTextSize.map { .system(size: $0, weight: .medium) } ?? .subheadline)
       .foregroundStyle(Color.KinoPub.subtitle)
       .lineLimit(1)
   }
@@ -102,14 +154,14 @@ struct ContinueAllView: View {
         let isSelected = value == kind
         Button { withAnimation(.snappy) { kind = value } } label: {
           Text(value.title)
-            .font(.subheadline.weight(.semibold))
+            .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
             .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: 32)
+            .padding(.horizontal, metrics.chipPadding ?? 14)
+            .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: metrics.chipHeight ?? 32)
             .background { if isSelected { Capsule().fill(Color.white) } }
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .chipButtonStyle()
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("continue.filter.\(value)")
       }

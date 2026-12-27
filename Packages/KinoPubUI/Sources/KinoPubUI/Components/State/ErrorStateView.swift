@@ -16,6 +16,7 @@ public struct ErrorStateView: View {
   private let secondaryTitle: LocalizedStringKey?
   private let secondaryAction: (() -> Void)?
   private let identifier: String
+  @Environment(\.chromeMetrics) private var metrics
 
   /// `secondaryTitle` / `secondaryAction`: an optional way out under the retry button (e.g. "Open Downloads").
   public init(message: LocalizedStringKey = "Error_Server",
@@ -33,34 +34,34 @@ public struct ErrorStateView: View {
   }
 
   public var body: some View {
+    let scale = metrics.stateScale
     // The designer's whole-page failure: the icon in a circle, the reason, a white «↻ Повторить».
     VStack(spacing: 12) {
       Image(systemName: "wifi.exclamationmark")
-        .font(.system(size: 22, weight: .semibold))
+        .font(.system(size: 22 * scale, weight: .semibold))
         .foregroundStyle(Color.KinoPub.text)
-        .frame(width: 64, height: 64)
+        .frame(width: 64 * scale, height: 64 * scale)
         .background(Color.white.opacity(0.08), in: Circle())
         .padding(.bottom, 4)
         .accessibilityHidden(true)
       Text(message)
-        .font(.system(size: 20, weight: .bold))
+        .font(.system(size: 20 * scale, weight: .bold))
         .multilineTextAlignment(.center)
         .foregroundStyle(Color.KinoPub.text)
-        .frame(maxWidth: 440)
+        .frame(maxWidth: 440 * scale)
       HStack(spacing: 10) {
         Button(action: action) {
           Label(retryTitle, systemImage: "arrow.clockwise")
             .font(.headline)
-            .foregroundStyle(Color.black)
+            .actionLabelColor(.black)
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color.white)
+        .actionPlate(round: false, height: 66) { $0.buttonStyle(.glassProminent).tint(Color.white) }
         .accessibilityIdentifier("\(identifier).retry")
         if let secondaryTitle, let secondaryAction {
           Button(action: secondaryAction) {
-            Text(secondaryTitle).font(.headline).foregroundStyle(Color.KinoPub.text)
+            Text(secondaryTitle).font(.headline).actionLabelColor(Color.KinoPub.text)
           }
-          .buttonStyle(.glass)
+          .actionPlate(round: false, height: 66) { $0.buttonStyle(.glass) }
         }
       }
       .controlSize(.large)

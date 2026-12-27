@@ -142,6 +142,9 @@ class PlayerManager: ObservableObject {
   var shufflePick: (key: String, next: Episode)?
   /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
   @Published var catalogEpisodes: [Episode]?
+  /// The show itself, from the same request, and the poster for the system's info card.
+  var catalogItem: MediaItem?
+  var infoPoster: Data?
   /// The show's title, from the same request (the «Episodes» panel header).
   @Published var catalogTitle: String? {
     // The show's name arrives after the item started: the system controls get it then.
@@ -157,6 +160,16 @@ class PlayerManager: ObservableObject {
   /// Selection groups of the current item, loaded when it became ready.
   var audibleGroup: AVMediaSelectionGroup?
   var legibleGroup: AVMediaSelectionGroup?
+  /// What is known about each option of `audibleGroup`, in its order.
+  var audioVoices: [AudioVoice] = []
+  /// The stream's own names of `legibleGroup`'s options («RUS #05»), in its order.
+  var subtitleNames: [String?] = []
+  /// By those names: what sets subtitles of one language apart.
+  var subtitleSurveys: [String: SubtitleSurvey] = [:]
+  /// The tracks the player itself put on (the restored choice or the stream's default): only another pick is a
+  /// person's choice and is remembered.
+  var appliedAudio: AVMediaSelectionOption?
+  var appliedSubtitle: AVMediaSelectionOption?
   /// Bumped when the tracks or the picked ones change, so the settings menu redraws.
   @Published var selectionRevision = 0
   /// The speed the menu shows (the remembered one).
@@ -544,10 +557,12 @@ class PlayerManager: ObservableObject {
   // MARK: - Item, buffering & recovery
 
   func makeItem(url: URL) -> AVPlayerItem {
-    let item = AVPlayerItem(url: url)
+    // A trailer has no menus of ours.
+    let item = PlatformChrome.playerListsTracks && watchMode == .media
+      ? AVPlayerItem(asset: OwnMenusAsset(url: url)) : AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
 #if os(iOS) || os(tvOS)
-    item.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+    item.externalMetadata = itemMetadata
 #endif
     return item
   }
@@ -555,7 +570,7 @@ class PlayerManager: ObservableObject {
   /// Title and «С2 · Э4 · Чужие берега» over the system scrubber (and on the Now Playing screen).
   func applyTitleMetadata() {
 #if os(iOS) || os(tvOS)
-    player.currentItem?.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+    player.currentItem?.externalMetadata = itemMetadata
 #endif
   }
 
@@ -609,6 +624,12 @@ class PlayerManager: ObservableObject {
       NotificationCenter.default.removeObserver(observer)
     }
     selectionObserver = nil
+    // The previous item's tracks: their options mean nothing to this one.
+    audibleGroup = nil
+    legibleGroup = nil
+    audioVoices = []
+    subtitleNames = []
+    subtitleSurveys = [:]
     guard let item = player.currentItem else { return }
 
     statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in

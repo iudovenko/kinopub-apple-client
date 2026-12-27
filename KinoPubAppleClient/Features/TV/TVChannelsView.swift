@@ -13,6 +13,8 @@ struct TVChannelsView: View {
   private var model: TVChannelsModel { modelHolder.value }
   @State private var playing: TVChannel?
   @Environment(NetworkMonitor.self) private var network: NetworkMonitor
+  @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.screenInset) private var screenInset
 
   init(model: @autoclosure @escaping () -> TVChannelsModel) {
     _modelHolder = State(wrappedValue: LazyModel(model))
@@ -39,7 +41,8 @@ struct TVChannelsView: View {
         }
       }
       .navigationTitle("Tab_TV")
-      .searchable(text: $model.query, prompt: Text("TV_SearchPrompt"))
+      .listSearchable(text: $model.query, prompt: Text("TV_SearchPrompt"))
+      .hidesNavigationBar(!metrics.tabRootShowsTitle)
       .refreshable { await model.load() }
       .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in Task { await model.load() } }
     }
@@ -52,16 +55,21 @@ struct TVChannelsView: View {
   }
 
   private var grid: some View {
-    ScrollView {
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 14) {
+    let isWall = metrics.libraryTitleSize != nil
+    return WallPage(title: Text("Tab_TV")) {
+      EmptyView()
+    } content: {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.tileWidth ?? 150), spacing: isWall ? metrics.cardSpacing : 14)],
+                spacing: isWall ? metrics.cardSpacing : 14) {
         ForEach(model.visibleChannels) { channel in
           Button { playing = channel } label: { cell(channel) }
-            .buttonStyle(.plain)
+            .cardButtonStyle()
             .accessibilityLabel(channel.title)
             .accessibilityIdentifier("tv.channel")
         }
       }
-      .padding(16)
+      .padding(.horizontal, isWall ? screenInset : 16)
+      .padding(.vertical, isWall ? metrics.cardFocusRoom : 16)
       .accessibilityIdentifier("tv.grid")
     }
   }
@@ -73,14 +81,15 @@ struct TVChannelsView: View {
       } placeholder: {
         Image(systemName: "tv").font(.largeTitle).foregroundStyle(.secondary)
       }
-      .frame(height: 70)
+      .frame(height: metrics.tileHeight.map { $0 * 0.6 } ?? 70)
       Text(channel.title)
-        .font(.subheadline.weight(.semibold))
+        .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
         .lineLimit(2)
         .multilineTextAlignment(.center)
     }
     .padding(12)
-    .frame(maxWidth: .infinity, minHeight: 140)
+    .frame(maxWidth: .infinity, minHeight: metrics.tileHeight.map { $0 + 30 } ?? 140)
     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+    .artworkLift(cornerRadius: 18)
   }
 }

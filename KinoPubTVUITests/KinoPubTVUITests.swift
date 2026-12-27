@@ -34,7 +34,7 @@ final class KinoPubTVUITests: XCTestCase {
   /// The tabs are at the top and the remote walks across them.
   func testTabsAreOnTopAndTakeFocus() {
     let app = launch()
-    for title in ["Главная", "Обзор", "Библиотека", "Профиль"] {
+    for title in ["Главная", "Обзор", "Библиотека", "Настройки"] {
       XCTAssertTrue(app.buttons[title].firstMatch.waitForExistence(timeout: 15), "Нет вкладки «\(title)»")
     }
     let remote = XCUIRemote.shared
@@ -551,7 +551,7 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "library")
     XCTAssertFalse(app.staticTexts["Закладки"].exists, "Серый заголовок «Закладки» над экраном")
     XCUIRemote.shared.press(.right)
-    XCTAssertTrue(waitForFocus(app.buttons["Профиль"].firstMatch), "«Профиль» не в фокусе")
+    XCTAssertTrue(waitForFocus(app.buttons["Настройки"].firstMatch), "«Профиль» не в фокусе")
     sleep(3)
     attach(app, "profile")
     XCTAssertTrue(app.staticTexts["kinofan"].exists, "Профиль не открылся")

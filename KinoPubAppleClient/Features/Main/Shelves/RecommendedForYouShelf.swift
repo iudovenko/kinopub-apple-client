@@ -124,7 +124,17 @@ struct RecommendationsListView: View {
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    ScrollView {
+    let isWall = metrics.libraryTitleSize != nil
+    WallPage(title: Text("Reco_Main_Title"), firstArt: URL(string: store.items(kind: kind).first?.posters.medium ?? "")) {
+      SegmentSwitch(values: [ContentKind.all, .movies, .series], selected: $kind, identifierPrefix: "recoList.kind") {
+        switch $0 {
+        case .all: "Reco_Kind_All"
+        case .movies: "Reco_Kind_Movies"
+        case .series: "Reco_Kind_Series"
+        }
+      }
+    } content: {
+      if !isWall {
       Picker("Reco_Main_Title", selection: $kind) {
         Text("Reco_Kind_All").tag(ContentKind.all)
         Text("Reco_Kind_Movies").tag(ContentKind.movies)
@@ -134,6 +144,7 @@ struct RecommendationsListView: View {
       .padding(.horizontal, screenInset)
       .padding(.top, 8)
       .accessibilityIdentifier("recoList.kind")
+      }
       let items = store.items(kind: kind)
       if items.isEmpty {
         Text("Reco_Nothing")
@@ -141,19 +152,22 @@ struct RecommendationsListView: View {
           .foregroundStyle(Color.KinoPub.subtitle)
           .padding(.vertical, 40)
       } else {
-        LazyVGrid(columns: sizeClass == .compact ? PosterGrid.columns(sizeClass, metrics: metrics)
+        LazyVGrid(columns: sizeClass == .compact || isWall ? PosterGrid.columns(sizeClass, metrics: metrics)
                                                  : [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)],
-                  spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
+                  spacing: sizeClass == .compact || isWall ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
           ForEach(items) { item in
-            NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
-              .buttonStyle(.plain)
+            NavigationLink(value: AppRoute.details(item)) {
+              ContentItemView(mediaItem: item).showsArtInFocus(item)
+            }
+              .cardButtonStyle()
+              .opensTitle(item.id)
               .accessibilityIdentifier("recoList.card")
           }
         }
-        .padding(16)
+        .padding(.horizontal, isWall ? screenInset : 16)
+        .padding(.vertical, isWall ? metrics.cardFocusRoom : 16)
       }
     }
-    .background(Color.KinoPub.background)
     .navigationTitle("Reco_Main_Title")
     .inlineNavigationTitle()
     .accessibilityIdentifier("recoList")

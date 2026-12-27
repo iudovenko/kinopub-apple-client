@@ -98,11 +98,18 @@ class MediaItemModel {
   public var bookmarkFoldersLoaded: Bool = false
   /// «Похожее»: titles the server finds similar; empty while loading or when it has none.
   public var similar: [MediaItem] = []
+  /// When the show's episodes air (see `loadSchedule`); nil while unknown.
+  var schedule: EpisodeSchedule?
+  /// What the screen that opened the page already knew: its art and name show at once, before the details come.
+  let preview: MediaItem?
   /// Folders whose toggle request is still running: further taps on them are ignored so a rollback cannot invert state.
   var bookmarkTogglesInFlight = Set<Int>()
 
   /// Watched state of a single-video item (movie).
   var isWatched: Bool { movieState.isWatched }
+
+  /// The title as far as it is known; nil before anything is.
+  var knownItem: MediaItem? { itemLoaded ? mediaItem : preview }
 
   /// Seasons present: `MediaItem.isSeries` is also `true` when `seasons` is nil.
   var hasSeasons: Bool { mediaItem.seasons?.isEmpty == false }
@@ -111,7 +118,9 @@ class MediaItemModel {
        itemsService: VideoContentService,
        downloadManager: DownloadManager<DownloadMeta>,
        errorHandler: ErrorHandler,
-       downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>? = nil) {
+       downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>? = nil,
+       preview: MediaItem? = nil) {
+    self.preview = preview
     self.downloadedFilesDatabase = downloadedFilesDatabase
     self.itemsService = itemsService
     self.mediaItemId = mediaItemId

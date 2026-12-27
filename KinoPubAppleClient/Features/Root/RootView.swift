@@ -19,6 +19,7 @@ struct RootView: View {
     container
       .appChrome()
       .playerPresentation()
+      .platformProgressStyle()
       .environment(navigationState)
   }
 
@@ -73,7 +74,8 @@ private struct AppChrome: ViewModifier {
       .task(id: DeepLinkTrigger(link: pendingLink, signedIn: authState.userState == .authorized)) {
         guard let link = pendingLink, authState.userState == .authorized else { return }
         pendingLink = nil
-        await navigationState.open(link, content: appContext.contentService)
+        // Its own task: clearing the link restarts this one, which cancelled a «play» link while its title loaded.
+        Task { await navigationState.open(link, content: appContext.contentService) }
       }
   }
 }

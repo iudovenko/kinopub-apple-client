@@ -368,16 +368,19 @@ struct MultiSelectSheet: View {
   let options: [Option]
   /// The criterion this sheet edits: only it is copied back, so nothing else changed meanwhile is overwritten.
   let field: WritableKeyPath<CatalogFilter, Set<Int>>
+  /// Inside the filter's own stack (a TV): no stack and no buttons of its own, Back applies.
+  let isPushed: Bool
   @State private var text = ""
   @State private var draft: CatalogFilter
 
   init(title: LocalizedStringKey, searchPrompt: LocalizedStringKey, filter: Binding<CatalogFilter>,
-       options: [Option], field: WritableKeyPath<CatalogFilter, Set<Int>>) {
+       options: [Option], field: WritableKeyPath<CatalogFilter, Set<Int>>, isPushed: Bool = false) {
     self.title = title
     self.searchPrompt = searchPrompt
     _filter = filter
     self.options = options
     self.field = field
+    self.isPushed = isPushed
     _draft = State(initialValue: filter.wrappedValue)
   }
 
@@ -385,48 +388,57 @@ struct MultiSelectSheet: View {
     let query = text.trimmingCharacters(in: .whitespaces)
     let matching = query.isEmpty ? options : options.filter { TextMatch.contains($0.title, query) }
     // Selected first, so the current choice is visible without scrolling.
-    return matching.filter { $0.isSelected(draft) } + matching.filter { !$0.isSelected(draft) }
+    // Pushed, a row picked with the remote stays where it is: the ones picked before come first.
+    let picked = isPushed ? filter : draft
+    return matching.filter { $0.isSelected(picked) } + matching.filter { !$0.isSelected(picked) }
   }
 
   var body: some View {
-    NavigationStack {
-      Group {
-        if options.isEmpty {
-          VStack(spacing: 12) {
-            ProgressView()
-            Text("Filter_Loading")
-              .foregroundStyle(Color.KinoPub.subtitle)
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-          List(visible) { option in
-            let selected = option.isSelected(draft)
-            Button {
-              option.toggle(&draft)
-            } label: {
-              HStack {
-                Text(option.title)
-                  .foregroundStyle(Color.KinoPub.text)
-                Spacer()
-                if selected {
-                  Image(systemName: "checkmark")
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color.KinoPub.accent)
-                }
-              }
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-          }
-          .listSearchable(text: $text, prompt: Text(searchPrompt))
+    Group {
+      if isPushed { list } else { NavigationStack { list }.presentationDetents([.medium, .large]) }
+    }
+    .onDisappear(perform: commit)
+  }
+
+  private var list: some View {
+    Group {
+      if options.isEmpty {
+        VStack(spacing: 12) {
+          ProgressView()
+          Text("Filter_Loading")
+            .foregroundStyle(Color.KinoPub.subtitle)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        List(visible) { option in
+          let selected = option.isSelected(draft)
+          Button {
+            option.toggle(&draft)
+          } label: {
+            HStack {
+              Text(option.title)
+                .actionLabelColor(Color.KinoPub.text)
+              Spacer()
+              if selected {
+                Image(systemName: "checkmark")
+                  .fontWeight(.semibold)
+                  .actionLabelColor(Color.KinoPub.accent)
+              }
+            }
+            .contentShape(Rectangle())
+          }
+          .listRowButtonStyle()
+          .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+        .listSearchable(text: $text, prompt: Text(searchPrompt))
       }
-      .navigationTitle(title)
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
+    }
+    .navigationTitle(title)
+    #if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    #endif
+    .toolbar {
+      if !isPushed {
         ToolbarItem(placement: .cancellationAction) {
           Button("Search_Clear") { draft[keyPath: field] = [] }
             .disabled(!options.contains { $0.isSelected(draft) })
@@ -439,8 +451,6 @@ struct MultiSelectSheet: View {
         }
       }
     }
-    .presentationDetents([.medium, .large])
-    .onDisappear(perform: commit)
   }
 
   private func commit() {
@@ -457,8 +467,11 @@ struct YearRangeSheet: View {
   @Binding var filter: CatalogFilter
   /// Applied on "Done" or dismissal, like `MultiSelectSheet`.
   @State private var draft: CatalogFilter
+  /// Inside the filter's own stack (a TV), see `MultiSelectSheet`.
+  private let isPushed: Bool
 
-  init(filter: Binding<CatalogFilter>) {
+  init(filter: Binding<CatalogFilter>, isPushed: Bool = false) {
+    self.isPushed = isPushed
     _filter = filter
     _draft = State(initialValue: filter.wrappedValue)
   }
@@ -466,32 +479,41 @@ struct YearRangeSheet: View {
   private var years: [Int] { Array((CatalogFilter.minYear...CatalogFilter.maxYear).reversed()) }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Picker("Filter_From", selection: Binding(get: { draft.yearFrom }, set: { value in
-          draft.yearFrom = value
-          if let value, let to = draft.yearTo, to < value { draft.yearTo = value }
-        })) {
-          Text("Filter_Any").tag(Int?.none)
-          ForEach(years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
-        }
-        Picker("Filter_To", selection: Binding(get: { draft.yearTo }, set: { value in
-          draft.yearTo = value
-          if let value, let from = draft.yearFrom, from > value { draft.yearFrom = value }
-        })) {
-          Text("Filter_Any").tag(Int?.none)
-          ForEach(years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
-        }
-        Section {
-          Button("Filter_Reset", role: .destructive) { draft.setYear(nil) }
-            .disabled(!draft.yearActive)
-        }
+    Group {
+      if isPushed { form } else { NavigationStack { form }.presentationDetents([.medium]) }
+    }
+    .onDisappear(perform: commit)
+  }
+
+  private var form: some View {
+    Form {
+      Picker("Filter_From", selection: Binding(get: { draft.yearFrom }, set: { value in
+        draft.yearFrom = value
+        if let value, let to = draft.yearTo, to < value { draft.yearTo = value }
+      })) {
+        Text("Filter_Any").tag(Int?.none)
+        ForEach(years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
       }
-      .navigationTitle("Filter_Year")
-      #if os(iOS)
-      .navigationBarTitleDisplayMode(.inline)
-      #endif
-      .toolbar {
+      .menuRowPicker()
+      Picker("Filter_To", selection: Binding(get: { draft.yearTo }, set: { value in
+        draft.yearTo = value
+        if let value, let from = draft.yearFrom, from > value { draft.yearFrom = value }
+      })) {
+        Text("Filter_Any").tag(Int?.none)
+        ForEach(years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
+      }
+      .menuRowPicker()
+      Section {
+        Button("Filter_Reset", role: .destructive) { draft.setYear(nil) }
+          .disabled(!draft.yearActive)
+      }
+    }
+    .navigationTitle("Filter_Year")
+    #if os(iOS)
+    .navigationBarTitleDisplayMode(.inline)
+    #endif
+    .toolbar {
+      if !isPushed {
         ToolbarItem(placement: .confirmationAction) {
           Button("Filter_Done") {
             commit()
@@ -500,8 +522,6 @@ struct YearRangeSheet: View {
         }
       }
     }
-    .presentationDetents([.medium])
-    .onDisappear(perform: commit)
   }
 
   private func commit() {

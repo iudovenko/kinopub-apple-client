@@ -32,6 +32,7 @@ public struct MessageStateView: View {
   private let primary: Action?
   private let secondary: Action?
   private let identifier: String
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(systemImage: String, title: LocalizedStringKey, message: LocalizedStringKey? = nil,
               primary: Action? = nil, secondary: Action? = nil, identifier: String) {
@@ -44,16 +45,17 @@ public struct MessageStateView: View {
   }
 
   public var body: some View {
-    VStack(spacing: 10) {
+    let scale = metrics.stateScale
+    return VStack(spacing: 10) {
       Image(systemName: systemImage)
-        .font(.system(size: 22, weight: .semibold))
+        .font(.system(size: 22 * scale, weight: .semibold))
         .foregroundStyle(Color.KinoPub.text)
-        .frame(width: 64, height: 64)
+        .frame(width: 64 * scale, height: 64 * scale)
         .background(Color.white.opacity(0.08), in: Circle())
         .padding(.bottom, 6)
         .accessibilityHidden(true)
       Text(title)
-        .font(.system(size: 22, weight: .bold))
+        .font(.system(size: 22 * scale, weight: .bold))
         .foregroundStyle(Color.KinoPub.text)
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
@@ -63,23 +65,22 @@ public struct MessageStateView: View {
           .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
           .multilineTextAlignment(.center)
-          .frame(maxWidth: 440)
+          .frame(maxWidth: 440 * scale)
       }
       if primary != nil || secondary != nil {
         HStack(spacing: 10) {
           if let primary {
-            Button(action: primary.perform) { label(primary).foregroundStyle(Color.black) }
-              .buttonStyle(.glassProminent)
-              .tint(Color.white)
+            Button(action: primary.perform) { label(primary).actionLabelColor(.black) }
+              .actionPlate(round: false, height: 66) { $0.buttonStyle(.glassProminent).tint(Color.white) }
               .accessibilityIdentifier(primary.identifier ?? "\(identifier).primary")
           }
           if let secondary {
             Button(action: secondary.perform) {
               label(secondary)
-                .foregroundStyle(secondary.isDestructive ? Color(red: 1, green: 105 / 255, blue: 97 / 255)
+                .actionLabelColor(secondary.isDestructive ? Color(red: 1, green: 105 / 255, blue: 97 / 255)
                                  : Color.KinoPub.text)
             }
-            .buttonStyle(.glass)
+            .actionPlate(round: false, height: 66) { $0.buttonStyle(.glass) }
             .accessibilityIdentifier(secondary.identifier ?? "\(identifier).secondary")
           }
         }

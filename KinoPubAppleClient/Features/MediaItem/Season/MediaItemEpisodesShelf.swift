@@ -40,23 +40,21 @@ struct MediaItemEpisodesShelf: View {
   }
 
   @State private var highlighted: Episode.ID?
-  /// Some card of the card row has focus.
-  @State private var cardFocused = false
-  private static let headerAnchor = "mediaItem.episodes.headerAnchor"
 
   var body: some View {
-    ScrollViewReader { proxy in
-      VStack(alignment: .leading, spacing: 14) {
-        header
-          .padding(.horizontal, horizontalInset)
-          .id(Self.headerAnchor)
-        rows
-      }
-      // A card row (TV): when focus comes down into it, bring «Серии» into view with it (the system scrolls just
-      // enough to show the focused card, which hides the header).
-      .onChange(of: cardFocused) { _, focused in
-        guard focused else { return }
-        withAnimation(.snappy) { proxy.scrollTo(Self.headerAnchor, anchor: UnitPoint(x: 0.5, y: 0.08)) }
+    Group {
+      if let width = metrics.episodeCardWidth {
+        EpisodesRail(model: model, inset: horizontalInset, cardWidth: width) {
+          stats
+          randomButton
+          seasonMenu
+        } card: { card($0) }
+      } else {
+        VStack(alignment: .leading, spacing: 14) {
+          header
+            .padding(.horizontal, horizontalInset)
+          rowsList
+        }
       }
     }
     .task {
@@ -69,30 +67,7 @@ struct MediaItemEpisodesShelf: View {
     }
   }
 
-  /// The season's episodes: as rows, two to a line on an iPad and one on a phone; as one row of 16:9 cards where
-  /// the metrics say so (a TV).
-  @ViewBuilder
-  private var rows: some View {
-    if let width = metrics.episodeCardWidth {
-      ScrollView(.horizontal) {
-        LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
-          ForEach(episodes) { episode in
-            card(episode, reportsFocus: true)
-              .frame(width: width)
-              .id(episode.id)
-          }
-        }
-        .padding(.horizontal, horizontalInset)
-        .padding(.vertical, metrics.chipFocusRoom)
-      }
-      .scrollIndicators(.never)
-      .shelfScrollClip()
-      .focusGroup()
-    } else {
-      rowsList
-    }
-  }
-
+  /// The season's episodes as rows, two to a line on an iPad and one on a phone.
   private var rowsList: some View {
     let columns = sizeClass == .regular
       ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -194,7 +169,7 @@ struct MediaItemEpisodesShelf: View {
                    downloaded > 0 ? String(localized: "MediaItem_DownloadedInline \(downloaded)") : nil].compactMap { $0 }
       if !parts.isEmpty {
         Text(verbatim: parts.joined(separator: " · "))
-          .font(.footnote)
+          .font(metrics.chipTextSize.map { .system(size: $0 - 2) } ?? .footnote)
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(1)
       }
@@ -211,16 +186,21 @@ struct MediaItemEpisodesShelf: View {
               let episode = all.first(where: { $0.id == id }) else { return }
         (onPlayRandom ?? onPlayFromStart)(episode)
       } label: {
-        Label("MediaItem_RandomEpisode", systemImage: "dice")
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.text)
+        let label = Label("MediaItem_RandomEpisode", systemImage: "dice")
+          .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
+          .actionLabelColor(Color.KinoPub.text)
           .labelStyle(RandomLabelStyle(compact: sizeClass == .compact))
-          .padding(.horizontal, sizeClass == .compact ? 10 : 14)
-          .frame(height: metrics.chipHeight ?? 36)
-          .glassEffect(.regular.interactive(), in: Capsule())
-          .contentShape(Capsule())
+        if metrics.episodeCardWidth == nil {
+          label
+            .padding(.horizontal, sizeClass == .compact ? 10 : 14)
+            .frame(height: 36)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .contentShape(Capsule())
+        } else {
+          label
+        }
       }
-      .buttonStyle(.plain)
+      .actionPlate(round: false) { $0.buttonStyle(.plain) }
       .fixedSize()
       .accessibilityIdentifier("title.randomEpisode")
     }
@@ -243,9 +223,11 @@ struct MediaItemEpisodesShelf: View {
           .contentShape(Circle())
       }
       .menuStyle(.button)
-      .buttonStyle(.glass)
-      .buttonBorderShape(.circle)
-      .tint(Color.KinoPub.text)
+      .actionPlate(round: true) {
+        $0.buttonStyle(.glass)
+          .buttonBorderShape(.circle)
+          .tint(Color.KinoPub.text)
+      }
       .accessibilityLabel(Text("MediaItem_SeasonActions"))
       .accessibilityIdentifier("mediaItem.seasonMenu")
     }
@@ -253,18 +235,17 @@ struct MediaItemEpisodesShelf: View {
 
   // MARK: - Card
 
-  private func card(_ episode: Episode, reportsFocus: Bool = false) -> some View {
+  private func card(_ episode: Episode) -> some View {
     let state = model.state(of: episode)
     let downloaded = model.isDownloaded(episode: episode)
     // A card plays from 0:00 and offers the saved position; only «Продолжить» resumes on its own.
     return PlayerLink(item: episode, start: .beginning) {
-      FocusReporter(isOn: reportsFocus, focused: $cardFocused) {
       EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: metrics.episodeCardWidth == nil,
                       isHighlighted: highlighted == episode.id,
-                      isUpNext: state.inProgress && model.upNext?.id == episode.id)
-      }
+                      isUpNext: (state.inProgress || metrics.episodeCardWidth != nil) && model.upNext?.id == episode.id,
+                      airDate: model.airDate(of: episode))
     }
-    .buttonStyle(.plain)
+    .cardButtonStyle()
     .contextMenu {
       Button {
         onPlayFromStart(episode)
@@ -290,7 +271,6 @@ struct MediaItemEpisodesShelf: View {
   }
 }
 
-
 /// The dice with «Случайная серия» on an iPad; the dice alone on a phone, where the header is narrow.
 private struct RandomLabelStyle: LabelStyle {
   let compact: Bool
@@ -298,21 +278,6 @@ private struct RandomLabelStyle: LabelStyle {
     HStack(spacing: 7) {
       configuration.icon
       if !compact { configuration.title }
-    }
-  }
-}
-
-/// Tells whether the button around it has focus (a TV); does nothing when off.
-private struct FocusReporter<Content: View>: View {
-  let isOn: Bool
-  @Binding var focused: Bool
-  @ViewBuilder let content: Content
-  @Environment(\.isFocused) private var isFocused
-
-  var body: some View {
-    content.onChange(of: isFocused) { _, now in
-      guard isOn else { return }
-      focused = now
     }
   }
 }

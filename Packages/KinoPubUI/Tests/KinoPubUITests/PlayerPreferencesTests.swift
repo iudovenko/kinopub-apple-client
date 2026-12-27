@@ -37,6 +37,32 @@ final class PlayerPreferencesTests: XCTestCase {
     XCTAssertNil(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "fr", name: "Other"), in: dubs))
   }
 
+  func testStudioWinsOverNumberedNames() {
+    let choice = MediaSelectionChoice(language: "rus", name: "02. Многоголосый (RUS)", studio: "LostFilm", kind: "Многоголосый")
+    let next = [
+      MediaSelectionCandidate(language: "rus", name: "01. Дубляж (RUS)", studio: "Невафильм", kind: "Дубляж"),
+      MediaSelectionCandidate(language: "rus", name: "02. Многоголосый (RUS)", studio: "Кубик в Кубе", kind: "Многоголосый"),
+      MediaSelectionCandidate(language: "rus", name: "03. Многоголосый (RUS)", studio: "LostFilm", kind: "Многоголосый")
+    ]
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: choice, in: next), 2)
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: choice, in: Array(next.prefix(2))), 1)
+  }
+
+  func testKindBeatsTheFirstTrackOfTheLanguage() {
+    let choice = MediaSelectionChoice(language: "rus", name: "04. Многоголосый (RUS)", studio: "LostFilm", kind: "Многоголосый")
+    let next = [
+      MediaSelectionCandidate(language: "rus", name: "01. Дубляж (RUS)", studio: nil, kind: "Дубляж"),
+      MediaSelectionCandidate(language: "rus", name: "02. Многоголосый (RUS)", studio: "NewStudio", kind: "Многоголосый")
+    ]
+    XCTAssertEqual(MediaSelectionMatcher.bestMatch(for: choice, in: next), 1)
+  }
+
+  func testChoiceStoredByAnOlderVersionStillReads() throws {
+    let old = Data(#"{"audio":{"language":"rus","name":"Russian","isOff":false}}"#.utf8)
+    XCTAssertEqual(try JSONDecoder().decode(TitleMediaSelection.self, from: old).audio,
+                   MediaSelectionChoice(language: "rus", name: "Russian"))
+  }
+
   func testOffAndEmptyNeverMatch() {
     XCTAssertNil(MediaSelectionMatcher.bestMatch(for: .off, in: dubs))
     XCTAssertNil(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "ru", name: "Дубляж"), in: []))

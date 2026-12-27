@@ -197,7 +197,7 @@ struct PlayerView: View {
       VStack(spacing: 14) {
         Image(systemName: "wifi.exclamationmark").font(.largeTitle)
         Text("Player_Error").font(.headline)
-        // White, as every primary action: green is only for progress, ✓ and toggles.
+        // White, as every primary action: green is only for ✓ and toggles.
         Button { playerManager.retryPlayback() } label: {
           Label("Player_Retry", systemImage: "arrow.clockwise").font(.headline).foregroundStyle(Color.black)
         }

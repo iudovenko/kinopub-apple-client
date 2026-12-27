@@ -15,11 +15,17 @@ public struct MediaSelectionChoice: Codable, Equatable, Sendable {
   public var language: String?
   public var name: String?
   public var isOff: Bool
+  /// Who voiced it («LostFilm») and how («Многоголосый»), where the API says so: the same in every episode, while the
+  /// stream's names are numbered anew in each.
+  public var studio: String?
+  public var kind: String?
 
-  public init(language: String?, name: String?, isOff: Bool = false) {
+  public init(language: String?, name: String?, isOff: Bool = false, studio: String? = nil, kind: String? = nil) {
     self.language = language
     self.name = name
     self.isOff = isOff
+    self.studio = studio
+    self.kind = kind
   }
 
   public static let off = MediaSelectionChoice(language: nil, name: nil, isOff: true)
@@ -30,11 +36,15 @@ public struct MediaSelectionCandidate: Equatable, Sendable {
   public var language: String?
   public var name: String
   public var isForced: Bool
+  public var studio: String?
+  public var kind: String?
 
-  public init(language: String?, name: String, isForced: Bool = false) {
+  public init(language: String?, name: String, isForced: Bool = false, studio: String? = nil, kind: String? = nil) {
     self.language = language
     self.name = name
     self.isForced = isForced
+    self.studio = studio
+    self.kind = kind
   }
 }
 
@@ -42,8 +52,9 @@ public enum MediaSelectionMatcher {
 
   /// Index of the candidate that best matches a remembered choice, or `nil` when nothing fits
   /// (the caller then keeps the stream's own default).
-  /// Order: name + language, then name only, then language only. Several dubs often share a language
-  /// and differ only by name, so the name is the stronger signal. Forced subtitles are only picked by exact name.
+  /// Order: the studio (with the same kind of translation first), name + language, name only, the kind of
+  /// translation, then language only. Several dubs often share a language and differ only by studio or name, so those
+  /// are the stronger signals. Forced subtitles are only picked by exact name.
   public static func bestMatch(for choice: MediaSelectionChoice, in candidates: [MediaSelectionCandidate]) -> Int? {
     guard !choice.isOff, !candidates.isEmpty else { return nil }
     let name = normalizedName(choice.name)
@@ -58,8 +69,22 @@ public enum MediaSelectionMatcher {
       return primaryLanguage(candidate.language) == language
     }
 
+    func sameStudio(_ candidate: MediaSelectionCandidate) -> Bool {
+      guard let studio = normalizedName(choice.studio) else { return false }
+      return normalizedName(candidate.studio) == studio && languageMatches(candidate)
+    }
+    func sameKind(_ candidate: MediaSelectionCandidate) -> Bool {
+      guard let kind = normalizedName(choice.kind) else { return false }
+      return normalizedName(candidate.kind) == kind && languageMatches(candidate)
+    }
+
+    // Two tracks of one studio (stereo and 5.1): the one of the same name.
+    if let index = candidates.firstIndex(where: { sameStudio($0) && sameKind($0) && nameMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameStudio($0) && sameKind($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameStudio($0) }) { return index }
     if let index = candidates.firstIndex(where: { nameMatches($0) && languageMatches($0) }) { return index }
     if let index = candidates.firstIndex(where: { nameMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameKind($0) }) { return index }
     if let index = candidates.firstIndex(where: { !$0.isForced && languageMatches($0) }) { return index }
     return nil
   }

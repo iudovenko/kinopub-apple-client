@@ -14,6 +14,7 @@ import KinoPubBackend
 struct ShelfListView: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   let content: VideoContentService
   /// The list shown: opened from one shelf, switched with «Популярные | Свежие | Горячие» (as on kino.watch).
   @State private var shortcut: MediaShortcut
@@ -21,20 +22,26 @@ struct ShelfListView: View {
   /// Narrows the loaded pages on the device: these lists take only a type on the server.
   @State private var filter = CatalogFilter()
   @State private var showFilters = false
-  /// Bumped when the filter changes (`CatalogFilter` is not hashable): a fresh list.
-  @State private var filterVersion = 0
+  @State private var paged: PagedItemsModel
   @State private var genres: [GenreGroup] = []
   @State private var countries: [Country] = []
 
   init(shortcut: MediaShortcut, content: VideoContentService) {
     _shortcut = State(initialValue: shortcut)
     self.content = content
+    let type = MediaType(rawValue: UserDefaults.standard.string(forKey: "shelfList.type") ?? "") == .serial ? MediaType.serial : .movie
+    _paged = State(wrappedValue: Self.model(shortcut: shortcut, type: type, filter: CatalogFilter(), content: content))
   }
 
   private var type: MediaType { MediaType(rawValue: typeRaw) == .serial ? .serial : .movie }
 
   var body: some View {
-    ShelfListGrid(shortcut: shortcut, type: type, filter: filter, content: content) {
+    PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error",
+                       title: Text(type == .serial ? "Shelf_Series" : "Shelf_Movies")) {
+      SegmentSwitch(values: ShortcutSegment.order, selected: $shortcut, identifierPrefix: "shelfList.sort",
+                    title: ShortcutSegment.title)
+      wallFilterButton
+    } header: {
       // The segment and «Фильтр» do not shrink: on a narrow phone the row was wider than the screen and widened the
       // whole scroll content (grid cut on both sides). Too narrow: «Фильтр» keeps only its icon.
       ViewThatFits(in: .horizontal) {
@@ -44,9 +51,10 @@ struct ShelfListView: View {
       .padding(.horizontal, screenInset)
       .padding(.vertical, 8)
     }
-    .id(ListKey(shortcut: shortcut, type: type, filter: filterVersion))
-    .onChange(of: filter) { filterVersion += 1 } // another list: a fresh model, a fresh first page
-    .background(Color.KinoPub.background)
+    // Another list: a fresh model, a fresh first page. The page itself stays, and with it the focus on the switch.
+    .onChange(of: shortcut) { reload() }
+    .onChange(of: typeRaw) { reload() }
+    .onChange(of: filter) { reload() }
     .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
     .inlineLargeTitle(when: sizeClass == .compact)
     // Movies / Series in the title's menu («Фильмы ▾»).
@@ -95,10 +103,43 @@ struct ShelfListView: View {
     .accessibilityIdentifier("shelfList.filter")
   }
 
-  private struct ListKey: Hashable {
-    let shortcut: MediaShortcut
-    let type: MediaType
-    let filter: Int
+  /// The same button in a TV's headline.
+  private var wallFilterButton: some View {
+    let count = filter.criteriaCount
+    return Button { showFilters = true } label: {
+      Label { count > 0 ? Text("Discover_FiltersCount \(count)") : Text("Discover_Filters") } icon: {
+        Image(systemName: "line.3.horizontal.decrease")
+      }
+      .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
+    }
+    .actionPlate(round: false) { $0 }
+    .fixedSize()
+    .accessibilityIdentifier("shelfList.filter")
+  }
+
+  private func reload() {
+    paged = Self.model(shortcut: shortcut, type: type, filter: filter, content: content)
+  }
+
+  private static func model(shortcut: MediaShortcut, type: MediaType, filter: CatalogFilter,
+                            content: VideoContentService) -> PagedItemsModel {
+    // A filter may leave a page empty: that is not a sick server then.
+    PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
+      // Filtered on the device: a page that leaves nothing would end the list, so keep fetching (up to 10 pages)
+      // until something passes or the server has no more.
+      var next = page
+      for _ in 0..<10 {
+        let result = try await content.fetch(shortcut: shortcut, contentType: type, page: next)
+        let kept = filter.apply(to: result.items)
+        let current = result.pagination.current
+        let hasMore = current < result.pagination.total
+        if !kept.isEmpty || !hasMore || !filter.isActive {
+          return ItemsPage(items: kept, pagination: result.pagination)
+        }
+        next = current + 1
+      }
+      return ItemsPage(items: [], pagination: nil)
+    }
   }
 }
 
@@ -117,11 +158,13 @@ private struct FilterLabelStyle: LabelStyle {
 
 /// «Популярные | Свежие | Горячие»: each segment as wide as its label, the shown one a white pill.
 private struct ShortcutSegment: View {
+  static let order: [MediaShortcut] = [.popular, .fresh, .hot]
+
   @Binding var selected: MediaShortcut
 
   var body: some View {
     HStack(spacing: 2) {
-      ForEach([MediaShortcut.popular, .fresh, .hot], id: \.self) { value in
+      ForEach(Self.order, id: \.self) { value in
         let isSelected = value == selected
         Button { withAnimation(.snappy) { selected = value } } label: {
           Text(Self.title(value))
@@ -151,36 +194,5 @@ private struct ShortcutSegment: View {
     case .fresh: "Shelf_Sort_Fresh"
     case .popular: "Shelf_Sort_Popular"
     }
-  }
-}
-
-private struct ShelfListGrid<Header: View>: View {
-  @State private var paged: PagedItemsModel
-  @ViewBuilder let header: () -> Header
-
-  init(shortcut: MediaShortcut, type: MediaType, filter: CatalogFilter, content: VideoContentService,
-       @ViewBuilder header: @escaping () -> Header) {
-    self.header = header
-    // A filter may leave a page empty: that is not a sick server then.
-    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
-      // Filtered on the device: a page that leaves nothing would end the list, so keep fetching (up to 10 pages)
-      // until something passes or the server has no more.
-      var next = page
-      for _ in 0..<10 {
-        let result = try await content.fetch(shortcut: shortcut, contentType: type, page: next)
-        let kept = filter.apply(to: result.items)
-        let current = result.pagination.current
-        let hasMore = current < result.pagination.total
-        if !kept.isEmpty || !hasMore || !filter.isActive {
-          return ItemsPage(items: kept, pagination: result.pagination)
-        }
-        next = current + 1
-      }
-      return ItemsPage(items: [], pagination: nil)
-    })
-  }
-
-  var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error", header: header)
   }
 }

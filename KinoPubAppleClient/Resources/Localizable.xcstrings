@@ -1151,13 +1151,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "not started"
+            "value": "Not started"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "не начат"
+            "value": "Не начат"
           }
         }
       }
@@ -1168,13 +1168,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "started"
+            "value": "Started"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "начат"
+            "value": "Начат"
           }
         }
       }
@@ -1287,13 +1287,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "watched"
+            "value": "Watched"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "просмотрен"
+            "value": "Просмотрен"
           }
         }
       }
@@ -5461,6 +5461,142 @@
         }
       }
     },
+    "Schedule_Awaited %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aired %@, coming soon"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вышла %@, скоро появится"
+          }
+        }
+      }
+    },
+    "Schedule_Ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The series has ended"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сериал завершён"
+          }
+        }
+      }
+    },
+    "Schedule_NewEpisode %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New episode: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая серия: %@"
+          }
+        }
+      }
+    },
+    "Schedule_NewSeason %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New season: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый сезон: %@"
+          }
+        }
+      }
+    },
+    "Schedule_NotOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not out yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не вышла"
+          }
+        }
+      }
+    },
+    "Schedule_Soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming soon"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скоро появится"
+          }
+        }
+      }
+    },
+    "Schedule_Source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Release dates: TVmaze"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Даты выхода серий: TVmaze"
+          }
+        }
+      }
+    },
+    "Schedule_Unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No date for new episodes yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дата новых серий пока неизвестна"
+          }
+        }
+      }
+    },
     "MediaItem_RandomEpisode": {
       "extractionState": "manual",
       "localizations": {
@@ -5878,13 +6014,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "concert"
+            "value": "Concert"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "концерт"
+            "value": "Концерт"
           }
         }
       }
@@ -5895,13 +6031,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "documentary"
+            "value": "Documentary"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "документальный фильм"
+            "value": "Документальный фильм"
           }
         }
       }
@@ -5912,13 +6048,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "docuseries"
+            "value": "Docuseries"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "документальный сериал"
+            "value": "Документальный сериал"
           }
         }
       }
@@ -5929,13 +6065,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "movie"
+            "value": "Movie"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "фильм"
+            "value": "Фильм"
           }
         }
       }
@@ -5946,13 +6082,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "series"
+            "value": "Series"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "сериал"
+            "value": "Сериал"
           }
         }
       }
@@ -6958,6 +7094,57 @@
         }
       }
     },
+    "Player_Subtitles_OtherLanguages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Languages"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие языки"
+          }
+        }
+      }
+    },
+    "Player_Subtitles_Partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "partial"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "неполные"
+          }
+        }
+      }
+    },
+    "Player_Subtitles_SDH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SDH"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "для слабослышащих"
+          }
+        }
+      }
+    },
     "Player_ShowPage": {
       "extractionState": "manual",
       "localizations": {
@@ -7564,6 +7751,40 @@
         }
       }
     },
+    "Profile_Row_PictureInPicture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture in Picture"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картинка в картинке"
+          }
+        }
+      }
+    },
+    "Profile_Row_TabsOnTop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs at the top centre"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладки сверху по центру"
+          }
+        }
+      }
+    },
     "Profile_Row_TV": {
       "extractionState": "manual",
       "localizations": {
@@ -7645,6 +7866,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Главная"
+          }
+        }
+      }
+    },
+    "Profile_Section_PlayerButtons": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Player Buttons"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кнопки плеера"
           }
         }
       }
@@ -8234,6 +8472,23 @@
         }
       }
     },
+    "Search_Kind_Other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое"
+          }
+        }
+      }
+    },
     "Search_Layout_Grid": {
       "extractionState": "manual",
       "localizations": {
@@ -8336,6 +8591,40 @@
         }
       }
     },
+    "Search_PopularMovies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popular movies"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Популярные фильмы"
+          }
+        }
+      }
+    },
+    "Search_PopularSeries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popular series"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Популярные сериалы"
+          }
+        }
+      }
+    },
     "Search_Prompt": {
       "extractionState": "manual",
       "localizations": {
@@ -8417,6 +8706,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить"
+          }
+        }
+      }
+    },
+    "Search_ShowAll %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all · %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать все · %lld"
           }
         }
       }
@@ -8650,6 +8956,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Новинки"
+          }
+        }
+      }
+    },
+    "Shelf_MoreKinds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More to explore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё разделы"
           }
         }
       }
@@ -9115,6 +9438,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Поиск"
+          }
+        }
+      }
+    },
+    "Start_Loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting your movies and shows ready…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готовим ваши фильмы и сериалы…"
+          }
+        }
+      }
+    },
+    "Tab_Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки"
           }
         }
       }

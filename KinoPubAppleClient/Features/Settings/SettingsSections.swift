@@ -75,6 +75,24 @@ struct PlaybackSettingsRows: View {
   }
 }
 
+/// «Кнопки плеера»: what stands in a TV's player beside the audio, the subtitles, the quality and the episodes.
+struct PlayerButtonsRows: View {
+  @AppStorage(PlayerButtonFlags.speedKey) private var speed = false
+  @AppStorage(PlayerButtonFlags.sleepTimerKey) private var sleepTimer = false
+  @AppStorage(PlayerButtonFlags.pictureInPictureKey) private var pictureInPicture = false
+
+  var body: some View {
+    SettingsToggle("Player_Settings_Speed", isOn: $speed)
+      .accessibilityIdentifier("profile.playerSpeed")
+    SettingsDivider()
+    SettingsToggle("Player_SleepTimer", isOn: $sleepTimer)
+      .accessibilityIdentifier("profile.playerSleepTimer")
+    SettingsDivider()
+    SettingsToggle("Profile_Row_PictureInPicture", isOn: $pictureInPicture)
+      .accessibilityIdentifier("profile.playerPictureInPicture")
+  }
+}
+
 /// «Загрузки»: default quality, Wi‑Fi only.
 struct DownloadSettingsRows: View {
   @Environment(\.appContext) private var appContext
@@ -108,11 +126,18 @@ struct DownloadSettingsRows: View {
 struct HomeSettingsRows: View {
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
+  @AppStorage(AppFeatureFlags.tabsOnTopKey) private var tabsOnTop = false
+  @Environment(\.chromeMetrics) private var metrics
   /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero.
   @State private var hiddenCount = 0
 
   var body: some View {
     Group {
+    if metrics.offersTabsOnTop {
+      SettingsToggle("Profile_Row_TabsOnTop", isOn: $tabsOnTop)
+        .accessibilityIdentifier("profile.tabsOnTop")
+      SettingsDivider()
+    }
     SettingsToggle("Profile_Row_NewEpisodes", isOn: $showNewEpisodes)
       .accessibilityIdentifier("profile.showNewEpisodes")
     SettingsDivider()

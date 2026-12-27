@@ -15,6 +15,39 @@ final class PlayerTransportMenuTests: XCTestCase {
     XCTAssertEqual(picked.items.filter(\.isChecked).map(\.action), [.quality("720p")])
   }
 
+  func testAudioIsGroupedByLanguageAndHiddenForOneTrack() {
+    let tracks = [PlayerAudioTrack(id: 0, title: "Дубляж", language: "Русский"),
+                  PlayerAudioTrack(id: 1, title: "Оригинал", language: "Английский"),
+                  PlayerAudioTrack(id: 2, title: "LostFilm", language: "Русский")]
+    XCTAssertNil(group(.audio, PlayerMenuInput(audioTracks: [tracks[0]])))
+    let audio = group(.audio, PlayerMenuInput(audioTracks: tracks, selectedAudio: 2))!
+    XCTAssertEqual(audio.items.map(\.action), [.audio(0), .audio(2), .audio(1)])
+    XCTAssertEqual(audio.items.map(\.section), [.language("Русский"), .language("Русский"), .language("Английский")])
+    XCTAssertEqual(audio.items.filter(\.isChecked).map(\.title), [.audioTrack("LostFilm")])
+    let single = group(.audio, PlayerMenuInput(audioTracks: [tracks[0], tracks[2]]))!
+    XCTAssertEqual(single.items.map(\.section), [nil, nil])
+  }
+
+  func testSubtitlesOfOneLanguageAreNumberedAndTheReadersLanguagesComeFirst() {
+    let tracks = PlayerSubtitleTrack.list([(0, "Украинский", nil), (1, "Английский", nil), (2, "Русский", nil),
+                                           (4, "Русский", nil), (5, "Арабский", nil)],
+                                          preferred: ["Русский", "Английский"])
+    XCTAssertEqual(tracks.map(\.title), ["Русский", "Русский 2", "Английский", "Арабский", "Украинский"])
+    XCTAssertEqual(tracks.map(\.id), [2, 4, 1, 5, 0])
+    XCTAssertNil(group(.subtitles, PlayerMenuInput()))
+    let menu = group(.subtitles, PlayerMenuInput(subtitleTracks: tracks, selectedSubtitle: 4))!
+    XCTAssertEqual(menu.items.first?.action, .subtitle(nil))
+    XCTAssertEqual(menu.items.filter(\.isChecked).map(\.title), [.subtitleTrack("Русский 2")])
+    XCTAssertEqual(menu.items.map(\.section), [nil, nil, nil, nil, .otherLanguages, .otherLanguages])
+    XCTAssertTrue(group(.subtitles, PlayerMenuInput(subtitleTracks: tracks))!.items[0].isChecked)
+  }
+
+  func testSubtitlesSayWhatSetsThemApart() {
+    let tracks = PlayerSubtitleTrack.list([(0, "Русский", "для слабослышащих"), (1, "Русский", nil), (2, "Русский", nil)], preferred: [])
+    XCTAssertEqual(tracks.map(\.title), ["Русский · для слабослышащих", "Русский", "Русский 2"])
+    XCTAssertEqual(tracks.map(\.ordinal), [1, 2, 3])
+  }
+
   func testSpeedOnlyWhenAskedFor() {
     XCTAssertNil(group(.speed, PlayerMenuInput(speeds: [1, 1.5])))
     let speed = group(.speed, PlayerMenuInput(speeds: [1, 1.5], speed: 1.5, includesSpeed: true))!
@@ -31,6 +64,11 @@ final class PlayerTransportMenuTests: XCTestCase {
     XCTAssertTrue(on.items.last!.isDestructive)
     XCTAssertTrue(on.items.contains { $0.title == .sleepEndMovie })
     XCTAssertEqual(on.items.filter(\.isChecked).map(\.action), [.sleepTimer(.minutes(20))])
+  }
+
+  func testSleepTimerCanBeLeftOutUnlessItRuns() {
+    XCTAssertNil(group(.sleepTimer, PlayerMenuInput(includesSleepTimer: false)))
+    XCTAssertNotNil(group(.sleepTimer, PlayerMenuInput(sleepTimer: .minutes(10), includesSleepTimer: false)))
   }
 
   func testEpisodesOnlyForSeries() {

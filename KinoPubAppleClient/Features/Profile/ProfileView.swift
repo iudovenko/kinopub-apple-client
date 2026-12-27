@@ -38,7 +38,7 @@ struct ProfileView: View {
         if let accountWidth = metrics.settingsAccountWidth { splitLayout(accountWidth) } else { stackedLayout }
       }
       .background(Color.KinoPub.background)
-      .navigationTitle("Profile")
+      .navigationTitle(metrics.profileIsSettings ? "Tab_Settings" : "Profile")
       // TV: the tab bar names the tab; the grey bar title is not shown (as on Обзор).
       .hidesNavigationBar(!metrics.tabRootShowsTitle)
 #if os(iOS)
@@ -286,8 +286,12 @@ struct ProfileView: View {
 
   // MARK: - Groups
 
+  @ViewBuilder
   private var watchingGroup: some View {
     SettingsGroup("Profile_Section_Watching") { PlaybackSettingsRows() }
+    if metrics.offersPlayerButtons {
+      SettingsGroup("Profile_Section_PlayerButtons") { PlayerButtonsRows() }
+    }
   }
 
   private var downloadsGroup: some View {

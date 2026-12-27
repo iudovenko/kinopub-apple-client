@@ -23,8 +23,11 @@ struct PersonFilmographyView: View {
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged) {
-      Text(query.role == .director ? "Person_Director" : "Person_Actor")
+    let role = Text(query.role == .director ? "Person_Director" : "Person_Actor")
+    PagedItemsGridView(model: paged, title: Text(verbatim: query.name), subtitle: role) {
+      EmptyView()
+    } header: {
+      role
         .font(.subheadline)
         .foregroundStyle(Color.KinoPub.subtitle)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -117,8 +117,6 @@ struct MediaItemBookmarkMenu: View {
   /// Round, icon only.
   var compact: Bool
   var style: MediaItemActionStyle
-  /// A TV header passes its focus: the focused platter is white, so the icon turns black (the white tint hid it).
-  var isFocused: Bool = false
   @Environment(NetworkMonitor.self) private var network: NetworkMonitor
   /// Bumped on every folder tap (not on load / rollback) to drive the haptic.
   @State private var bookmarkTapCount: Int = 0
@@ -165,13 +163,15 @@ struct MediaItemBookmarkMenu: View {
       }
       .font(.subheadline.weight(.semibold))
       .frame(minHeight: style.iconSide)
-      .foregroundStyle(isFocused ? Color.black : Color.KinoPub.text)
+      .actionLabelColor(Color.KinoPub.text)
     }
     .menuStyle(.button)
-    .buttonStyle(.glass)
-    .buttonBorderShape(.capsule)
-    .controlSize(style.controlSize)
-    .tint(Color.KinoPub.text)
+    .actionPlate(round: compact, height: 66) {
+      $0.buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(style.controlSize)
+        .tint(Color.KinoPub.text)
+    }
     .keepsMenuOpenOnAction()
     .disabled(isSkeleton || !(model.bookmarkFoldersLoaded && network.isOnline))
     .help(Text(members.isEmpty ? "Bookmark_Add" : "Bookmark_Saved"))

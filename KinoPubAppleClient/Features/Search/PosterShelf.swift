@@ -25,15 +25,20 @@ struct PosterShelf<Route: Hashable>: View {
   var inset: CGFloat?
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.focusedArt) private var focusedArt
   /// Posters without names under them (the title page's «Похожее», as in the mockup).
   var postersOnly = false
+  /// The remote's Play button on a poster (a TV); a press still opens the page.
+  var onPlay: ((MediaItem) -> Void)?
   /// The original title under the Russian one (Discover), not the kind (Home).
   var originalTitles = false
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
        seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat? = nil, postersOnly: Bool = false,
-       originalTitles: Bool = false, route: @escaping (MediaItem) -> Route) {
+       originalTitles: Bool = false,
+       onPlay: ((MediaItem) -> Void)? = nil, route: @escaping (MediaItem) -> Route) {
     self.inset = inset
+    self.onPlay = onPlay
     self.postersOnly = postersOnly
     self.originalTitles = originalTitles
     self.seeAll = seeAll
@@ -48,7 +53,8 @@ struct PosterShelf<Route: Hashable>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       if let title {
-        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset ?? screenInset)
+        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset ?? screenInset,
+                    cardsWidth: CGFloat(items.count) * (metrics.posterWidth + metrics.cardSpacing))
       }
       ScrollView(.horizontal) {
         LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
@@ -56,8 +62,14 @@ struct PosterShelf<Route: Hashable>: View {
             if isPlaceholder {
               poster(item)
             } else {
-              NavigationLink(value: route(item)) { poster(item) }
-                .buttonStyle(.plain)
+              NavigationLink(value: route(item)) {
+                poster(item)
+                  .reportsShelfFocus()
+                  .onButtonFocus { focusedArt?.show(URL(string: item.posters.medium)) }
+              }
+              .cardButtonStyle()
+              .opensTitle(item.id)
+              .onPlayButton(onPlay.map { play in { play(item) } })
             }
           }
         }
@@ -70,6 +82,7 @@ struct PosterShelf<Route: Hashable>: View {
       .accessibilityHidden(isPlaceholder)
     }
     .padding(.bottom, 6)
+    .shelfArea()
   }
 
   private func poster(_ item: MediaItem) -> some View {

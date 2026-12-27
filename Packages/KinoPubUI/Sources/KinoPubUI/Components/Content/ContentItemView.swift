@@ -27,12 +27,15 @@ public struct ContentItemView: View {
   private let showsQuality: Bool
   /// A line of the shelf's own in place of the kind («Далее: С3 · Э8» on «Новые серии»), right under the title.
   private let caption: Text?
+  /// A white capsule in the poster's top-leading corner («+3» on «Новые серии»), in place of «4K».
+  private let cornerBadge: Text?
   @Environment(\.watchStatus) private var watchStatus
   @Environment(\.chromeMetrics) private var metrics
 
   public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true,
               showsStatus: Bool = false, showsOriginalTitle: Bool = false, showsQuality: Bool = true,
-              caption: Text? = nil) {
+              caption: Text? = nil, cornerBadge: Text? = nil) {
+    self.cornerBadge = cornerBadge
     self.caption = caption
     self.showsStatus = showsStatus
     self.showsOriginalTitle = showsOriginalTitle
@@ -95,7 +98,7 @@ public struct ContentItemView: View {
     // The badge is drawn outside the combined element (inside it VoiceOver read «КП 8,1, IMDb 8,4» before the name,
     // hidden or not); placed over the poster's bounds. The value above says the scores.
     .overlayPreferenceValue(PosterBoundsKey.self) { anchor in
-      if let anchor, let ratings, !ratings.isEmpty {
+      if !metrics.liftsArtwork, let anchor, let ratings, !ratings.isEmpty {
         GeometryReader { proxy in
           let rect = proxy[anchor]
           Color.clear
@@ -131,13 +134,27 @@ public struct ContentItemView: View {
       .overlay {
         if let status { CardStatusOverlay(status: status) }
       }
+      .overlay {
+        if metrics.liftsArtwork, let ratings, !ratings.isEmpty {
+          Color.clear.posterRatings(ratings, liftedForProgress: status?.progress != nil)
+        }
+      }
       .overlay(alignment: .topLeading) {
-        if showsQuality, !isSkeleton, mediaItem.quality >= QualityFilter.uhd.minimumValue { QualityBadge() }
+        if let cornerBadge {
+          cornerBadge
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.white, in: Capsule())
+            .foregroundStyle(.black)
+            .padding(6)
+        } else if showsQuality, !isSkeleton, mediaItem.quality >= QualityFilter.uhd.minimumValue { QualityBadge() }
       }
       .clipShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
       .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
                 size: CGSize(width: 165, height: 250))
+      .artworkLift(cornerRadius: metrics.posterCornerRadius)
   }
 
   var title: some View {
@@ -153,7 +170,7 @@ public struct ContentItemView: View {
       .skeleton(enabled: isSkeleton)
   }
 
-  /// The kind under the title: «фильм», «сериал»; a series begun but not finished adds «· 5 из 10»
+  /// The kind under the title: «Фильм», «Сериал»; a series begun but not finished adds «· 5 из 10»
   /// (a movie's progress is the bar on the poster, a finished title the ✓).
   var kind: some View {
     Group {
@@ -216,18 +233,22 @@ private struct PosterBoundsKey: PreferenceKey {
   static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
-/// «4K» on a poster: dark with a thin light border, never green (green is progress and «watched»).
+/// «4K» on a poster: dark with a thin light border, as the ✓ on watched ones.
 struct QualityBadge: View {
+  @Environment(\.chromeMetrics) private var metrics
+
   var body: some View {
+    let height = metrics.posterMarkHeight ?? 18
+    let shape = RoundedRectangle(cornerRadius: height / 3, style: .continuous)
     Text(verbatim: "4K")
-      .font(.system(size: 10.5, weight: .heavy))
+      .font(.system(size: metrics.posterMarkHeight.map { $0 * 0.58 } ?? 10.5, weight: .heavy))
       .tracking(0.3)
       .foregroundStyle(.white)
-      .padding(.horizontal, 6)
-      .frame(height: 18)
-      .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-      .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
-      .padding(6)
+      .padding(.horizontal, height / 3)
+      .frame(height: height)
+      .background(.black.opacity(0.62), in: shape)
+      .overlay { shape.strokeBorder(.white.opacity(0.22), lineWidth: 1) }
+      .padding(metrics.posterMarkInset)
       .accessibilityHidden(true)
   }
 }
