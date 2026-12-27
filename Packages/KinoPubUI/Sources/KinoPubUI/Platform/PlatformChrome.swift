@@ -103,6 +103,12 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let searchStartShowsPopular: Bool
   public let searchOffersRefinements: Bool
   public let offersListLayout: Bool
+  /// Search tab: side margin of what is under the field (nil: the screen inset). A TV may put its keyboard in a
+  /// column on the left, so the pane is narrow and already inside the overscan margin: only the focus lift needs room.
+  public let searchInset: CGFloat?
+  /// Search tab: the system draws the backdrop behind the keyboard and the results (a TV), so the screen adds none;
+  /// its own fill would be a black rectangle beside the keyboard.
+  public let searchKeepsSystemBackdrop: Bool
   /// Text of the recent-query chips; nil: `.subheadline`.
   public let chipTextSize: CGFloat?
   /// Kind segments, «Фильтры» and filter chips: height and side padding (nil: the touch sizes), room above and
@@ -171,6 +177,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
+      searchInset = 40; searchKeepsSystemBackdrop = true
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
       tileHeight = 88; tileSpacing = 40
       collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
@@ -191,6 +198,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
       posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
       searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
+      searchInset = nil; searchKeepsSystemBackdrop = false
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
       tileHeight = nil; tileSpacing = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil

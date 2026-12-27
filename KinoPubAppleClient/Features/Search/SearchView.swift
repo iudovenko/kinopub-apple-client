@@ -23,7 +23,7 @@ enum SearchRole {
 }
 
 struct SearchView: View {
-  @Environment(\.screenInset) private var screenInset
+  @Environment(\.screenInset) private var rootInset
 
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
@@ -50,6 +50,15 @@ struct SearchView: View {
     self.role = role
   }
 
+  /// The search tab may have its own margin (a TV's results pane); the screens it opens keep the root's.
+  private var screenInset: CGFloat {
+    role == .search ? metrics.searchInset ?? rootInset : rootInset
+  }
+
+  private var backdrop: Color {
+    role == .search && metrics.searchKeepsSystemBackdrop ? .clear : Color.KinoPub.background
+  }
+
   private var routes: Binding<[AppRoute]> {
     @Bindable var navigationState = navigationState
     return role == .search ? $navigationState.findRoutes : $navigationState.searchRoutes
@@ -73,6 +82,7 @@ struct SearchView: View {
           resultsView
         }
       }
+      .environment(\.screenInset, screenInset)
       // Attached above the feed / catalog switch: a criterion picked on «Всё» turns the feed into the movie catalog
       // under the sheet, and a sheet attached lower would close with it.
       .sheet(isPresented: $showFilters) {
@@ -83,7 +93,7 @@ struct SearchView: View {
         // The search tab shows the kinds and filters once there are results to narrow.
         if role == .discover || (model.isSearching && metrics.searchOffersRefinements) { discoverBar }
       }
-      .background(Color.KinoPub.background)
+      .background(backdrop)
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
       .inlineLargeTitle()
