@@ -87,6 +87,9 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
   /// Documents/Downloads.
   let rootDirectory: URL
 
+  /// The system handed over everything that finished while the app was not running.
+  private var hasDeliveredBackgroundEvents = false
+
   private enum TaskOutcome {
     case saved(Int64)
     case failed(status: Int?)
@@ -227,6 +230,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
         result = .failure(error)
       }
       download.isPreparing = false
+      defer { self.releaseBackgroundEventsIfIdle() }
       guard self.activeDownloads[download.id] === download else { return }   // cancelled meanwhile
       switch result {
       case .success(let plan):
@@ -410,6 +414,7 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
       let size = missing.isEmpty ? HLSDownloadManifest<Meta>.directorySize(directory) : 0
       DispatchQueue.main.async {
         download.isFinalizing = false
+        defer { self.releaseBackgroundEventsIfIdle() }
         guard self.activeDownloads[download.id] === download else { return }
         if missing.isEmpty {
           self.complete(download, size: size)
@@ -437,6 +442,17 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
     try? FileManager.default.removeItem(at: download.directory.appendingPathComponent(HLSDownloadManifest<Meta>.filename))
     activeDownloads[download.id] = nil
     Logger.kit.info("[DOWNLOAD] finished \(download.id), \(size) bytes")
+  }
+
+  /// Lets the system suspend the app again, but not in the middle of the last check of a finished download (it would only
+  /// be recorded the next time the app is opened) or while playlists are fetched anew.
+  private func releaseBackgroundEventsIfIdle() {
+    guard hasDeliveredBackgroundEvents,
+          !activeDownloads.values.contains(where: { $0.isFinalizing || $0.isPreparing }) else { return }
+    hasDeliveredBackgroundEvents = false
+    activeDownloads.values.forEach(saveManifest)
+    backgroundCompletionHandler?()
+    backgroundCompletionHandler = nil
   }
 
   // MARK: - Persistence
@@ -578,8 +594,8 @@ public class DownloadManager<Meta: Codable & Equatable>: NSObject, URLSessionDow
 
   public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
     DispatchQueue.main.async {
-      self.backgroundCompletionHandler?()
-      self.backgroundCompletionHandler = nil
+      self.hasDeliveredBackgroundEvents = true
+      self.releaseBackgroundEventsIfIdle()
     }
   }
 }

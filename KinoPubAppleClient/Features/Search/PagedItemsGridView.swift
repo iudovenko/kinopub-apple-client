@@ -111,6 +111,8 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
   let title: Text
   var subtitle: Text?
   var cover: URL?
+  /// The page's frame when it has one of its own; otherwise the first titles'.
+  var art: PageArt?
   @ViewBuilder let controls: () -> Controls
   @ViewBuilder let header: () -> Header
 
@@ -118,11 +120,13 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
   /// The focus waits on a blank poster: the first real one takes it over.
   @State private var waitsOnPlaceholder = false
 
-  private var isWall: Bool { metrics.libraryTitleSize != nil }
+  private var isWall: Bool { metrics.showsWalls }
+  private var hasArt: Bool { model.phase == .loading || !model.items.isEmpty }
 
   var body: some View {
     WallPage(title: title, subtitle: subtitle, cover: cover,
-             firstArt: model.phase == .loaded ? URL(string: model.items.first?.posters.medium ?? "") : cover) {
+             firstArt: model.phase == .loaded ? URL(string: model.items.first?.posters.medium ?? "") : cover,
+             art: art ?? (model.phase == .loaded ? PageArt.first(of: model.items) : nil), hasArt: hasArt) {
       controls()
     } content: {
       if !isWall { header() }
@@ -131,21 +135,21 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
         ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: errorIdentifier) {
           Task { await model.reload() }
         }
-        .frame(minHeight: isWall ? 560 : 300)
+        .frame(minHeight: metrics.isFocusDriven ? 560 : 300)
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
           Task { await model.reload() }
         }
       case .loading, .loaded:
         if model.phase == .loaded && model.items.isEmpty {
           ContentUnavailableView("Search_NoResults", systemImage: "film.stack")
-            .frame(maxWidth: .infinity, minHeight: isWall ? 560 : 300)
+            .frame(maxWidth: .infinity, minHeight: metrics.isFocusDriven ? 560 : 300)
             .accessibilityIdentifier("pagedItems.empty")
         } else {
           grid
         }
       }
     }
-    .refreshable { await model.reload() }
+    .pageRefreshable { await model.reload() }
     // Another order or list is another model: the page and its controls stay, only the posters change.
     .task(id: ObjectIdentifier(model)) { await model.start() }
     .onChange(of: ObjectIdentifier(model)) { waitsOnPlaceholder = false }

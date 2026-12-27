@@ -56,6 +56,8 @@ struct BookmarksView: View {
             .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in Task { await catalog.refresh() } }
         } else if catalog.isLoaded && catalog.items.isEmpty {
           emptyView
+        } else if metrics.showsArtHeaders {
+          artPage
         } else {
           bookmarksList
         }
@@ -65,11 +67,11 @@ struct BookmarksView: View {
         if metrics.libraryTitleSize != nil {
           FocusedArtBackdrop(art: backdrop)
         } else {
-          Color.KinoPub.background.ignoresSafeArea()
+          PageBackground()
         }
       }
       .onChange(of: catalog.folderItems.first?.id) { showFirstArt() }
-      .refreshable(action: catalog.refresh)
+      .pageRefreshable { await catalog.refresh() }
       .task {
         await catalog.fetchItems()
       }
@@ -98,8 +100,30 @@ struct BookmarksView: View {
       }
       .padding(.vertical, metrics.libraryTitleSize == nil ? 8 : metrics.screenVerticalInset)
     }
-    .standardPosterContextActions(contentService: appContext.contentService,
-                                  onBookmarksChanged: { Task { await catalog.refreshAfterBookmarkChange() } })
+  }
+
+  /// iPhone and iPad: the folder's name on a big frame of one of its titles, the folders and the order under it.
+  private var artPage: some View {
+    let isBare = catalog.folderFailed || (catalog.folderLoaded && catalog.folderItems.isEmpty)
+    return ArtScroll(title: nil, art: catalog.folderLoaded ? PageArt.first(of: catalog.sortedItems) : nil, showsArt: !isBare) {
+      VStack(alignment: .leading, spacing: 14) {
+        if catalog.isLoaded, let folder = catalog.selectedFolder {
+          PageHeadline(title: Text(verbatim: BookmarkFolderTitle.localized(folder.title)),
+                       subtitle: Text("Bookmark_ItemsCount \(catalog.folderLoaded ? catalog.folderCount : Int(folder.count) ?? 0)"))
+            .contentTransition(.opacity)
+        } else {
+          SkeletonBar(width: 240, height: metrics.pageTitleSize * 0.8)
+          SkeletonBar(width: 110, height: metrics.heroTextSize)
+        }
+        if catalog.isLoaded, catalog.items.count > 1 {
+          segments
+            .padding(.horizontal, -screenInset)
+        }
+        if catalog.folderLoaded, catalog.folderItems.count > 1 { orderMenu }
+      }
+    } content: {
+      folderContent
+    }
   }
 
   private var segments: some View {
@@ -149,7 +173,7 @@ struct BookmarksView: View {
                        identifier: "bookmarks.emptyFolder")
         .frame(minHeight: 360)
     } else {
-      if metrics.libraryTitleSize == nil {
+      if !metrics.showsWalls {
         header
           .padding(.horizontal, screenInset)
       }
@@ -160,7 +184,7 @@ struct BookmarksView: View {
           } else {
             NavigationLink(value: AppRoute.details(item)) {
               // A TV: the kind and what is watched, not «не начат» under every poster.
-              ContentItemView(mediaItem: item, showsStatus: metrics.libraryTitleSize == nil)
+              ContentItemView(mediaItem: item, showsStatus: !metrics.showsWalls)
                 .onButtonFocus { backdrop.show(URL(string: item.posters.medium)) }
             }
             .cardButtonStyle()
@@ -201,8 +225,10 @@ struct BookmarksView: View {
         Text(Self.title(of: catalog.order))
         Image(systemName: "chevron.down").font(.caption.weight(.bold))
       }
-      .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
+      .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) }
+            ?? (metrics.showsArtHeaders ? .subheadline.weight(.semibold) : .title3.weight(.bold)))
       .foregroundStyle(Color.KinoPub.text)
+      .modifier(ControlGlass())
     }
     .accessibilityIdentifier("bookmarks.sort")
   }
@@ -260,7 +286,7 @@ private struct BookmarkFolderSegments: View {
           }
         }
         .padding(3)
-        .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+        .modifier(SwitchBacking())
         .padding(.horizontal, screenInset)
       }
       .scrollIndicators(.never)

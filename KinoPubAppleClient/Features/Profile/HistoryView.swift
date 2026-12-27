@@ -42,7 +42,7 @@ struct HistoryView: View {
   var body: some View {
     @Bindable var errorHandler = errorHandler
     Group {
-      if metrics.libraryTitleSize != nil { wall } else { list }
+      if metrics.showsWalls { wall } else { list }
     }
     .overlay {
       if model.isLoading && model.entries.isEmpty {
@@ -54,23 +54,26 @@ struct HistoryView: View {
       }
     }
     .navigationTitle("History_Title")
-    .refreshable { await model.load(content: appContext.contentService) }
+    .pageRefreshable { await model.load(content: appContext.contentService) }
     .task { await model.load(content: appContext.contentService) }
     .handleError(state: $errorHandler.state)
   }
 
-  /// A TV: the frames of what was watched, the latest first.
+  /// The frames of what was watched, the latest first.
   private var wall: some View {
-    WallPage(title: Text("History_Title"), firstArt: model.entries.first.flatMap(Self.frame)) {
+    WallPage(title: Text("History_Title"), firstArt: model.entries.first.flatMap(Self.frame),
+             art: model.entries.lazy.compactMap { PageArt($0.item.posters) }.first { !$0.isPoster },
+             hasArt: !model.entries.isEmpty) {
       EmptyView()
     } content: {
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: metrics.cardSpacing, alignment: .top)],
-                spacing: metrics.shelfSpacing) {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.wideGridMinimum ?? 400), spacing: metrics.cardSpacing, alignment: .top)],
+                spacing: max(metrics.shelfSpacing, 20)) {
         ForEach(model.entries, id: \.self) { entry in
           NavigationLink(value: AppRoute.detailsById(entry.item.id)) {
             HistoryCard(title: Self.title(entry), episode: Self.episode(entry), date: lastSeen(entry), frame: Self.frame(entry))
           }
           .cardButtonStyle()
+          .opensTitle(entry.item.id)
           .accessibilityIdentifier("history.card")
         }
       }
@@ -172,7 +175,7 @@ private struct HistoryCard: View {
         .artworkLift(cornerRadius: metrics.posterCornerRadius)
       VStack(alignment: .leading, spacing: 4) {
         Text(verbatim: title)
-          .font(.system(size: 26, weight: .semibold))
+          .font(.system(size: metrics.cardTitleSize, weight: .semibold))
           .foregroundStyle(Color.KinoPub.text)
         if let episode { line(Text(verbatim: episode)) }
         if let date { line(Text(date, format: .dateTime.day().month().hour().minute())) }
@@ -186,7 +189,7 @@ private struct HistoryCard: View {
 
   private func line(_ text: Text) -> some View {
     text
-      .font(.system(size: 20, weight: .medium))
+      .font(.system(size: metrics.cardTextSize, weight: .medium))
       .foregroundStyle(Color.KinoPub.subtitle)
   }
 }

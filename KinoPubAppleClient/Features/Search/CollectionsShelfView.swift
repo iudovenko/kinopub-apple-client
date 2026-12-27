@@ -42,7 +42,7 @@ struct CollectionsShelfView: View {
               ForEach(collections) { collection in
                 NavigationLink(value: AppRoute.collection(collection)) {
                   Group {
-                    if metrics.liftsArtwork {
+                    if metrics.collectionCardWidth != nil {
                       CollectionCard(collection: collection)
                     } else {
                       CollectionRowCard(collection: collection)
@@ -56,6 +56,7 @@ struct CollectionsShelfView: View {
                     }
                 }
                 .cardButtonStyle()
+                .opensCollection(collection.id)
               }
             }
             .padding(.horizontal, screenInset)

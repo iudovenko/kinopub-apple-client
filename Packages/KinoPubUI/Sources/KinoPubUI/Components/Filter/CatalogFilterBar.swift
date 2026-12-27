@@ -121,6 +121,7 @@ public extension CatalogFilter {
 /// immediately to the bound filter, sheet changes when the sheet closes (see `MultiSelectSheet`).
 @available(iOS 17.0, macOS 14.0, *)
 public struct CatalogFilterBar: View {
+  @Environment(\.chromeMetrics) private var metrics
 
   private enum Sheet: String, Identifiable {
     case genres, countries, years
@@ -335,10 +336,10 @@ public struct CatalogFilterBar: View {
         Image(systemName: "xmark.circle.fill")
       }
       .font(.subheadline.weight(.semibold))
-      .foregroundStyle(Color.KinoPub.accent)
+      .foregroundStyle(metrics.markTint)
       .padding(.horizontal, 12)
       .padding(.vertical, 8)
-      .overlay { Capsule().strokeBorder(Color.KinoPub.accent, lineWidth: 1) }
+      .overlay { Capsule().strokeBorder(metrics.markTint, lineWidth: 1) }
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
@@ -353,6 +354,7 @@ public struct CatalogFilterBar: View {
 /// screen under the sheet (shelves → catalog), which re-creates the bar and closes the sheet after the first pick.
 @available(iOS 17.0, macOS 14.0, *)
 struct MultiSelectSheet: View {
+  @Environment(\.chromeMetrics) private var metrics
 
   struct Option: Identifiable {
     let id: String
@@ -422,7 +424,7 @@ struct MultiSelectSheet: View {
               if selected {
                 Image(systemName: "checkmark")
                   .fontWeight(.semibold)
-                  .actionLabelColor(Color.KinoPub.accent)
+                  .actionLabelColor(metrics.markTint)
               }
             }
             .contentShape(Rectangle())

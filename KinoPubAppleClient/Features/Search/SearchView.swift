@@ -61,7 +61,7 @@ struct SearchView: View {
 
   @ViewBuilder
   private var backdrop: some View {
-    if splitsKinds {
+    if splitsKinds || metrics.showsArtHeaders {
       FocusedArtBackdrop(art: focusedArt)
     } else if !isHub {
       Color.KinoPub.background.ignoresSafeArea()
@@ -70,6 +70,9 @@ struct SearchView: View {
 
   /// A TV's «Обзор»: a feed per kind under full-screen banners, instead of one feed and a catalog per kind.
   private var splitsKinds: Bool { role == .discover && metrics.discoverSplitsKinds }
+  /// An iPhone and an iPad: the banners and the catalogs start at the top of the screen, the kinds and the filters are
+  /// in the bar over them.
+  private var hasArtPages: Bool { splitsKinds && metrics.showsArtHeaders }
   private var kind: MediaType { MediaType(rawValue: kindRaw) == .serial ? .serial : .movie }
 
   /// A criterion picked over a kind's feed opens that kind's catalog.
@@ -108,7 +111,7 @@ struct SearchView: View {
           resultsView
         }
       }
-      .environment(\.focusedArt, splitsKinds ? focusedArt : nil)
+      .environment(\.focusedArt, splitsKinds || metrics.showsArtHeaders ? focusedArt : nil)
       .environment(\.pageFocus, splitsKinds ? pageFocus : nil)
       // From a catalog Back leads to the kind's feed, not out of the tab.
       .onBack(splitsKinds && model.mode != .feed ? { model.resetFilter() } : nil)
@@ -128,7 +131,7 @@ struct SearchView: View {
       .background { backdrop }
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
-      .inlineLargeTitle()
+      .modifier(RootTitle(isOnArt: hasArtPages))
       // Over a TV's field the big title only takes the room of the results; the tab says the same.
       .hidesNavigationBar(isHub || (role == .discover && !metrics.tabRootShowsTitle))
       .modifier(SearchFieldModifier(isEnabled: role == .search && !isHub, query: $model.query, isPresented: $searchPresented) {
@@ -136,6 +139,12 @@ struct SearchView: View {
       })
       .onSubmit(of: .search) { model.commitQuery() }
       .toolbar { if role == .discover, !metrics.randomInFilterBar { toolbar } }
+      .toolbar { if hasArtPages { artToolbar } }
+      // The search takes the colours of what it has found first.
+      .onChange(of: model.visible.first?.id) {
+        guard metrics.showsArtHeaders, let first = model.visible.first, first.skeleton != true else { return }
+        focusedArt.show(URL(string: first.posters.medium))
+      }
       .sensoryFeedback(.selection, trigger: model.filter)
       .task { await model.loadFacets() }
       .alert("Search_Random_Nothing", isPresented: $pickFailed) {
@@ -167,6 +176,59 @@ struct SearchView: View {
       .disabled(model.isPicking)
       .accessibilityIdentifier("discover.random")
     }
+  }
+
+  /// The kinds in the middle of a phone's bar, at the leading edge of an iPad's (its tabs are in the middle); the
+  /// filters at the end; the way back from a catalog.
+  @ToolbarContentBuilder
+  private var artToolbar: some ToolbarContent {
+    if model.mode != .feed {
+      ToolbarItem(placement: .secondaryLeading) {
+        Button { model.resetFilter() } label: { Label("Tab_Discover", systemImage: "chevron.backward") }
+          .labelStyle(.iconOnly)
+          .accessibilityIdentifier("discover.back")
+      }
+    }
+    ToolbarItem(placement: sizeClass == .compact ? .principal : .secondaryLeading) { kindSwitch }
+      .plainBarItem()
+    ToolbarItem(placement: .primaryTrailing) {
+      let count = model.filter.criteriaCount
+      Button { showFilters = true } label: {
+        Label { count > 0 ? Text("Discover_FiltersCount \(count)") : Text("Discover_Filters") } icon: {
+          Image(systemName: count > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+        }
+      }
+      .labelStyle(.iconOnly)
+      .accessibilityIdentifier("discover.filters")
+    }
+  }
+
+  /// «Фильмы | Сериалы» on glass; a catalog of another kind has neither lit.
+  private var kindSwitch: some View {
+    HStack(spacing: 2) {
+      ForEach(DiscoverTypeBar.mainKinds) { type in
+        let isSelected = (model.mode == .feed ? kind : model.selectedSegment) == type
+        Button { withAnimation(.snappy) { select(type: type) } } label: {
+          Text(type.filterTitle)
+            .font(.system(size: 15, weight: .semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background { if isSelected { Capsule().fill(Color.white) } }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("discover.type.\(type.rawValue)")
+      }
+    }
+    .padding(4)
+    .glassEffect(.regular, in: Capsule())
+    .sensoryFeedback(.selection, trigger: kind)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("discover.types")
   }
 
   /// A random title from the catalog (with the picked kind and criteria), opened at once.
@@ -317,8 +379,8 @@ struct SearchView: View {
   private var catalogTop: some View {
     VStack(alignment: .leading, spacing: 14) {
       if splitsKinds {
-        discoverBar
-        if let type = model.filter.type {
+        if !hasArtPages { discoverBar }
+        if !hasArtPages, let type = model.filter.type {
           Text(type.filterTitle)
             .font(.system(size: metrics.libraryTitleSize ?? 34, weight: .heavy))
             .foregroundStyle(Color.KinoPub.text)
@@ -419,7 +481,13 @@ struct SearchView: View {
       VStack(alignment: .leading, spacing: 8) {
         RecentSearchesView(recents: model.recents, onSelect: { model.select(recent: $0) },
                            onRemove: { model.removeRecent($0) }, onClear: { model.clearRecents() })
-        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+        if metrics.showsArtHeaders {
+          ItemsShelfView(title: "Search_PopularMovies", shortcut: .popular, type: .movie, content: appContext.contentService,
+                         reloadToken: feedReloadToken, identifierPrefix: "search")
+          ItemsShelfView(title: "Search_PopularSeries", shortcut: .popular, type: .serial, content: appContext.contentService,
+                         reloadToken: feedReloadToken, identifierPrefix: "search")
+        }
+        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken, isGrid: metrics.showsArtHeaders)
       }
       .padding(.vertical, 8)
     }
@@ -437,7 +505,7 @@ struct SearchView: View {
           ZStack(alignment: .top) {
             DiscoverHeroView(type: kind, content: appContext.contentService)
               .id(kind)
-            discoverBar
+            if !hasArtPages { discoverBar }
           }
           kindShelves
             .id(kind)
@@ -457,12 +525,13 @@ struct SearchView: View {
       }
       // A TV's kinds stand right under the folded sidebar, so the next shelf peeks from under the banners.
       .padding(.top, splitsKinds ? 0 : metrics.screenVerticalInset)
-      .padding(.bottom, metrics.screenVerticalInset)
+      .padding(.bottom, hasArtPages ? 28 : metrics.screenVerticalInset)
     }
+    .modifier(BannerPage(isEnabled: hasArtPages))
     .scrollDismissesKeyboard(.interactively)
     // Shelves that failed behind the sign-in screen (no session yet) load again once it is accepted.
     .onChange(of: authState.signInCount) { feedReloadToken += 1 }
-    .refreshable {
+    .pageRefreshable {
       feedReloadToken += 1
       // Not awaited: the recommendations pipeline is slow, old shelves stay until the new ones are ready.
       let content = appContext.contentService
@@ -486,6 +555,55 @@ struct SearchView: View {
 
   @ViewBuilder
   private var resultsView: some View {
+    if hasArtPages { artCatalog } else { plainResults }
+  }
+
+  /// A catalog on an iPhone and an iPad: its name on the frame of the first title, the order and the criteria under it.
+  private var artCatalog: some View {
+    let found = model.phase == .loaded && !model.visible.isEmpty
+    return ArtScroll(title: nil, art: found ? PageArt.first(of: model.visible) : nil, showsArt: found || isLoading) {
+      VStack(alignment: .leading, spacing: 12) {
+        PageHeadline(title: Text(model.filter.type?.filterTitle ?? "Tab_Discover"))
+        catalogHeader
+        if model.filter.criteriaCount > 0 {
+          activeFilterChips
+            .padding(.horizontal, -screenInset)
+        }
+      }
+    } content: {
+      if model.phase == .failed {
+        MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash", title: "Catalog_LoadFailed",
+                         message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
+                         primary: .init("Error_Retry", systemImage: "arrow.clockwise",
+                                        identifier: "search.error.retry") { model.restart() },
+                         identifier: "search.error")
+          .frame(maxWidth: .infinity, minHeight: 420)
+          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
+      } else if model.phase == .loaded, model.visible.isEmpty {
+        noResultsView
+          .frame(minHeight: 420)
+      } else if layout == .grid {
+        posterGrid
+      } else {
+        LazyVStack(spacing: 14) {
+          ForEach(model.visible) { item in
+            NavigationLink(value: AppRoute.details(item)) { SearchResultRow(item: item) }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("search.result")
+              .posterContextMenu(for: item, isEnabled: !(item.skeleton ?? false))
+              .onAppear { model.loadMore(after: item) }
+          }
+          if model.hasMore, !isLoading { loadingFooter }
+        }
+        .padding(.horizontal, screenInset)
+      }
+    }
+    .allowsHitTesting(!isLoading)
+    .pageRefreshable { model.restart() }
+  }
+
+  @ViewBuilder
+  private var plainResults: some View {
     switch model.phase {
     case .failed:
       // A part of the page: segments, filters and the order stay above it.
@@ -540,6 +658,7 @@ struct SearchView: View {
       }
     }
     .listStyle(.plain)
+    .hidesScrollBackground()
     .allowsHitTesting(!isLoading)
     .scrollDismissesKeyboard(.interactively)
   }
@@ -551,6 +670,13 @@ struct SearchView: View {
   private var resultsGrid: some View {
     ScrollView {
       catalogTop
+      posterGrid
+    }
+    .allowsHitTesting(!isLoading)
+    .scrollDismissesKeyboard(.interactively)
+  }
+
+  private var posterGrid: some View {
       LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
         ForEach(model.visible) { item in
           NavigationLink(value: AppRoute.details(item)) {
@@ -577,9 +703,6 @@ struct SearchView: View {
       .padding(.horizontal, screenInset)
       .padding(.top, 4)
       .padding(.bottom, 16)
-    }
-    .allowsHitTesting(!isLoading)
-    .scrollDismissesKeyboard(.interactively)
   }
 
   private var loadingFooter: some View {
@@ -735,6 +858,39 @@ struct RecentSearchesView: View {
       }
       .padding(.bottom, 12)
     }
+  }
+}
+
+/// A feed under full-screen banners: from the very top of the screen, a blur under the bar once they are gone.
+private struct BannerPage: ViewModifier {
+  let isEnabled: Bool
+  @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.pageGeometry) private var page
+  @State private var isPastArt = false
+
+  func body(content: Content) -> some View {
+    if isEnabled {
+      let height = metrics.bannerHeight(on: page)
+      content
+        .ignoresSafeArea(.container, edges: .top)
+        .onScrollGeometryChange(for: Bool.self) {
+          $0.contentOffset.y + $0.contentInsets.top > height * 0.75
+        } action: { _, past in
+          isPastArt = past
+        }
+        .artBar(nil, isBacked: isPastArt)
+    } else {
+      content
+    }
+  }
+}
+
+/// The big title beside the toolbar buttons; none over a page's art.
+private struct RootTitle: ViewModifier {
+  let isOnArt: Bool
+
+  func body(content: Content) -> some View {
+    if isOnArt { content.inlineNavigationTitle() } else { content.inlineLargeTitle() }
   }
 }
 

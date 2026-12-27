@@ -57,7 +57,7 @@ struct PlayerEpisodesPanel: View {
               .accessibilityIdentifier("player.episodes.retry")
             }
           } else {
-            ProgressView().controlSize(.large)
+            ProgressView().controlSize(.large).tint(.white)
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

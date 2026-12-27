@@ -74,6 +74,14 @@ class BookmarksCatalog {
     self.contentService = itemsService
     self.authState = authState
     self.errorHandler = errorHandler
+    // Changed anywhere in the app: a title added on its page is here at once.
+    NotificationCenter.default.publisher(for: .bookmarksChanged)
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] _ in
+        guard let self, self.isLoaded else { return }
+        Task { await self.refreshAfterBookmarkChange() }
+      }
+      .store(in: &bag)
   }
 
   func fetchItems() async {
@@ -181,6 +189,8 @@ class BookmarksCatalog {
   /// After the folder picker of a poster changed something: counts and the shown folder.
   func refreshAfterBookmarkChange() async {
     if let folders = try? await contentService.fetchBookmarks().items { items = folders }
+    // The first folder of all has just been made.
+    guard selectedFolder != nil else { return await fetchItems() }
     await fetchFolderItems()
   }
 

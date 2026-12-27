@@ -113,19 +113,26 @@ public struct ContentItemView: View {
     .posterContextMenu(for: mediaItem, isEnabled: !isSkeleton && showsMenu)
   }
 
+  private var posterURL: URL? {
+    URL(string: metrics.usesBigPosters && !mediaItem.posters.big.isEmpty ? mediaItem.posters.big : mediaItem.posters.medium)
+  }
+
   /// Poster fills the grid cell width and keeps the 2:3 cover ratio on every device.
   var poster: some View {
     Color.KinoPub.skeleton
       .aspectRatio(2.0 / 3.0, contentMode: .fit)
       .overlay {
-        CachedImage(url: URL(string: mediaItem.posters.medium), transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
+        CachedImage(url: posterURL, transaction: Transaction(animation: .easeIn(duration: 0.25))) { phase in
           switch phase {
           case .success(let image):
             image.resizable().scaledToFill()
+          case .failure where metrics.usesBigPosters:
+            // Offline: the smaller copy seen before is better than an empty card.
+            CachedImage(url: URL(string: mediaItem.posters.medium)) { phase in
+              if let image = phase.image { image.resizable().scaledToFill() } else { noPoster }
+            }
           case .failure:
-            Image(systemName: "film")
-              .font(.largeTitle)
-              .foregroundStyle(.secondary)
+            noPoster
           default:
             Color.clear
           }
@@ -155,6 +162,12 @@ public struct ContentItemView: View {
       .skeleton(enabled: isSkeleton,
                 size: CGSize(width: 165, height: 250))
       .artworkLift(cornerRadius: metrics.posterCornerRadius)
+  }
+
+  private var noPoster: some View {
+    Image(systemName: "film")
+      .font(.largeTitle)
+      .foregroundStyle(.secondary)
   }
 
   var title: some View {

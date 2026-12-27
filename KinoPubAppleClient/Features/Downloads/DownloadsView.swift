@@ -27,8 +27,9 @@ struct DownloadsView: View {
   /// Shows whose episodes are expanded.
   @State private var expandedShows = Set<Int>()
   @Environment(\.horizontalSizeClass) private var sizeClass
-  /// The finished downloads in two columns, as on the iPad board. «Выбрать» keeps one column: it selects list rows.
-  private var showsTwoColumns: Bool { sizeClass == .regular && !isEditing }
+  /// A Mac: the downloads as cards in two columns. An iPhone and an iPad have the system's grouped list.
+  private var showsCards: Bool { sizeClass == .regular && !metrics.showsArtHeaders && !isEditing }
+  @Environment(\.chromeMetrics) private var metrics
 
   /// What a delete confirmation will remove (ids as in `selection`).
   private struct PendingDelete: Identifiable {
@@ -41,7 +42,11 @@ struct DownloadsView: View {
   /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
   private let embedded: Bool
 
-  init(catalog: @autoclosure @escaping () -> DownloadsCatalog, embedded: Bool = false) {
+  /// Tells the library that rows are being picked.
+  @Binding private var isPicking: Bool
+
+  init(catalog: @autoclosure @escaping () -> DownloadsCatalog, embedded: Bool = false, isPicking: Binding<Bool> = .constant(false)) {
+    _isPicking = isPicking
     _catalogHolder = State(wrappedValue: LazyModel(catalog))
     self.embedded = embedded
   }
@@ -66,14 +71,16 @@ struct DownloadsView: View {
       ZStack {
         if catalog.isEmpty {
           emptyView
-        } else if showsTwoColumns {
+        } else if showsCards {
           downloadsGrid
         } else {
           downloadsList
         }
       }
-      .background(Color.KinoPub.background)
+      .background { PageBackground() }
       .toolbar { toolbarContent }
+      .onChange(of: isEditing) { _, editing in isPicking = editing }
+      .onDisappear { isPicking = false }
       .sensoryFeedback(.success, trigger: catalog.completedCount)
       .confirmationDialog(pendingDelete?.title ?? "",
                           isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
@@ -96,14 +103,10 @@ struct DownloadsView: View {
 
   @ToolbarContentBuilder
   private var toolbarContent: some ToolbarContent {
-    if !catalog.isEmpty {
+    // Beside the library's switch there is no room for «Выбрать»: it is in the menu.
+    if !catalog.isEmpty, isEditing || !metrics.showsArtHeaders {
       ToolbarItem(placement: .primaryTrailing) {
-        Button {
-          withAnimation {
-            isEditing.toggle()
-            if !isEditing { selection = [] }
-          }
-        } label: {
+        Button(action: toggleEditing) {
           Text(isEditing ? "Downloads_DoneEditing" : "Downloads_Select")
         }
       }
@@ -124,8 +127,18 @@ struct DownloadsView: View {
     }
   }
 
+  private func toggleEditing() {
+    withAnimation {
+      isEditing.toggle()
+      if !isEditing { selection = [] }
+    }
+  }
+
   private var optionsMenu: some View {
     Menu {
+      if metrics.showsArtHeaders, !catalog.isEmpty {
+        Button(action: toggleEditing) { Label("Downloads_Select", systemImage: "checkmark.circle") }
+      }
       if catalog.canPauseAll {
         Button { catalog.pauseAll() } label: { Label("Downloads_PauseAll", systemImage: "pause.circle") }
       }
@@ -157,10 +170,7 @@ struct DownloadsView: View {
       activeDownloadsList
       downloadedFilesList
     }
-    .listStyle(.plain)
-    .rowSpacing(10)
-    .hidesScrollBackground()
-    .background(Color.KinoPub.background)
+    .modifier(DownloadsListStyle())
     .listEditing(isEditing)
   }
 
@@ -173,7 +183,8 @@ struct DownloadsView: View {
           .selectionDisabled()
           .listRowBackground(Color.clear)
           .listRowSeparator(.hidden)
-          .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
+          .listRowInsets(metrics.showsArtHeaders ? EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4)
+                         : EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
       }
     }
   }
@@ -195,6 +206,7 @@ struct DownloadsView: View {
                           onToggle: {}, onCancel: {}, onDownloadNow: {})
           .selectionDisabled()
           .modifier(DownloadCardRow())
+          .modifier(CancelSwipe {})
       }
       #endif
       ForEach(catalog.activeDownloads) { download in
@@ -206,6 +218,7 @@ struct DownloadsView: View {
                           onDownloadNow: { catalog.downloadNow(download) })
           .tag(download.id)
           .modifier(DownloadCardRow())
+          .modifier(CancelSwipe { catalog.cancel(download: download) })
       }
       .onDelete(perform: { indexSet in
         catalog.deleteActiveDownload(at: indexSet)
@@ -298,6 +311,14 @@ struct DownloadsView: View {
   /// single long-press menu (the right card opened its neighbour's). «Выбрать» goes back to the List.
   private var downloadsGrid: some View {
     ScrollView {
+      cards
+        .padding(.horizontal, 20)
+        .padding(.bottom, 20)
+    }
+    .background(Color.KinoPub.background)
+  }
+
+  private var cards: some View {
       LazyVStack(alignment: .leading, spacing: 10) {
         let summary = catalog.storageSummary
         if summary.appBytes > 0 || summary.availableBytes != nil {
@@ -328,17 +349,13 @@ struct DownloadsView: View {
           sectionTitle("Downloads_Done")
             .padding(.top, 8)
         }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 2),
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: sizeClass == .regular ? 2 : 1),
                   alignment: .leading, spacing: 14) {
           ForEach(catalog.libraryEntries) { entry in
             libraryCard(entry)
           }
         }
       }
-      .padding(.horizontal, 20)
-      .padding(.bottom, 20)
-    }
-    .background(Color.KinoPub.background)
   }
 
   /// One card of the two-column grid: a film plays on tap, a show opens its episodes inside the card.
@@ -441,7 +458,6 @@ struct DownloadsView: View {
                                     identifier: "downloads.empty.find") { navigationState.selectedTab = .search },
                      identifier: "downloads.empty")
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.KinoPub.background)
   }
 }
 
@@ -460,7 +476,13 @@ private struct DownloadCard: ViewModifier {
 
 /// A row of the Downloads list as a card (as in the mockup), the list itself plain on black.
 private struct DownloadCardRow: ViewModifier {
+  @Environment(\.chromeMetrics) private var metrics
+
   func body(content: Content) -> some View {
+    if metrics.showsArtHeaders { content } else { card(content) }
+  }
+
+  private func card(_ content: Content) -> some View {
     content
       .padding(.vertical, 8)
       .listRowSeparator(.hidden)
@@ -471,6 +493,40 @@ private struct DownloadCardRow: ViewModifier {
           .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
           .padding(.horizontal, 20)
       )
+  }
+}
+
+/// «Отменить» on a swipe, where the row has no ✕ of its own (an iPhone and an iPad).
+private struct CancelSwipe: ViewModifier {
+  let action: () -> Void
+  @Environment(\.chromeMetrics) private var metrics
+
+  init(_ action: @escaping () -> Void) { self.action = action }
+
+  func body(content: Content) -> some View {
+    if metrics.showsArtHeaders {
+      content
+        // The line starts under the words, past the cover.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 74 }
+        .swipeActions(edge: .trailing) {
+          Button(role: .destructive, action: action) { Label("Download_Cancel", systemImage: "xmark") }
+        }
+    } else {
+      content
+    }
+  }
+}
+
+/// The system's grouped list on an iPhone and an iPad; the cards on black elsewhere.
+private struct DownloadsListStyle: ViewModifier {
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    if metrics.showsArtHeaders {
+      content
+    } else {
+      content.listStyle(.plain).rowSpacing(10).hidesScrollBackground()
+    }
   }
 }
 

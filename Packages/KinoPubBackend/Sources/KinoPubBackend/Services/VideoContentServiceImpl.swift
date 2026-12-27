@@ -83,6 +83,26 @@ public final class VideoContentServiceImpl: VideoContentService {
     return try await apiClient.performRequest(with: request, decodingType: ToggleBookmarkResponse.self).isMember
   }
 
+  public func setBookmark(item itemId: Int, folder folderId: Int, isMember: Bool) async throws -> Bool {
+    guard !isWriteBlocked() else { return isMember }
+    // The server only toggles: a title added meanwhile (the site, another device) would be taken out instead.
+    guard try await isInFolder(item: itemId, folder: folderId) != isMember else { return isMember }
+    // By its documentation the answer does not say whether the title was added or removed: ask.
+    _ = try await toggleBookmark(item: itemId, folder: folderId)
+    return (try? await isInFolder(item: itemId, folder: folderId)) ?? isMember
+  }
+
+  public func createBookmarkFolder(title: String) async throws -> BookmarkFolderRef {
+    guard !isWriteBlocked() else { throw APIClientError.serverBusy }
+    return try await apiClient.performRequest(with: CreateBookmarkFolderRequest(title: title),
+                                              decodingType: CreateBookmarkFolderResponse.self).folder
+  }
+
+  private func isInFolder(item itemId: Int, folder folderId: Int) async throws -> Bool {
+    try await apiClient.performRequest(with: ItemBookmarkFoldersRequest(itemId: itemId),
+                                       decodingType: ItemBookmarkFoldersResponse.self).folders.contains { $0.id == folderId }
+  }
+
   // MARK: - Search / Discover
 
   public func searchItems(query: String, type: MediaType?, page: Int?) async throws -> ItemsPage {

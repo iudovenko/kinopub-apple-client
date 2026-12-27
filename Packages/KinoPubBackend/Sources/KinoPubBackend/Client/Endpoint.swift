@@ -13,6 +13,12 @@ public protocol Endpoint {
   var headers: [String: String]? { get }
   var parameters: [String: Any]? { get }
   var forceSendAsGetParams: Bool { get }
+  /// The parameters go in the body as an HTML form (`a=1&b=2`) instead of JSON.
+  var sendsForm: Bool { get }
+}
+
+public extension Endpoint {
+  var sendsForm: Bool { false }
 }
 
 extension Endpoint {

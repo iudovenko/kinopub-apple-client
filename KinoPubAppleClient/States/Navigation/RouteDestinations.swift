@@ -66,15 +66,17 @@ private struct AppRouteDestinations: ViewModifier {
   @Namespace private var namespace
   @State private var origin = ZoomOrigin()
 
-  private var zoom: Namespace.ID? { metrics.showsTitleHero ? namespace : nil }
+  private var zoom: Namespace.ID? { metrics.opensWithZoom ? namespace : nil }
 
   func body(content: Content) -> some View {
     content
+      .measuresPage()
       .environment(\.zoomOrigin, origin)
       .environment(\.zoomNamespace, zoom)
       .navigationDestination(for: AppRoute.self) { route in
         destination(route)
           .homeModels(home)
+          .measuresPage()
           .environment(\.zoomOrigin, origin)
           .environment(\.zoomNamespace, zoom)
       }
@@ -83,7 +85,13 @@ private struct AppRouteDestinations: ViewModifier {
   @ViewBuilder
   private func destination(_ route: AppRoute) -> some View {
     let page = appRouteDestination(route, appContext: appContext, errorHandler: errorHandler)
-    if case .details(let item) = route { page.opened(title: item.id, from: origin, in: zoom) } else { page }
+    switch route {
+    case .details(let item): page.opened(.title(item.id), from: origin, in: zoom)
+    // A TV pushes these as usual.
+    case .detailsById(let id) where !metrics.isFocusDriven: page.opened(.title(id), from: origin, in: zoom)
+    case .collection(let collection) where !metrics.isFocusDriven: page.opened(.collection(collection.id), from: origin, in: zoom)
+    default: page
+    }
   }
 }
 

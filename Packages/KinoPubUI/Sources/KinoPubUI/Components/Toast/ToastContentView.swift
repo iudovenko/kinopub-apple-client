@@ -16,6 +16,7 @@ public struct ToastContentView: View {
   public var systemImage: String
   public var actionTitle: LocalizedStringKey?
   public var action: (() -> Void)?
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(text: String,
               systemImage: String = "exclamationmark.triangle.fill",
@@ -48,7 +49,7 @@ public struct ToastContentView: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.KinoPub.accent)
+        .foregroundStyle(metrics.markTint)
       }
     }
     .padding(.leading, 16)

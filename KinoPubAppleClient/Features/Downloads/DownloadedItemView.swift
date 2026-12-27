@@ -13,11 +13,13 @@ import KinoPubUI
 /// the download is running), so the Downloads tab still shows it offline.
 private struct DownloadPoster: View {
   let url: String
-  var size = CGSize(width: 52, height: 78)
+  @Environment(\.chromeMetrics) private var metrics
+  @Environment(NetworkMonitor.self) private var network
+  private var size: CGSize { metrics.showsArtHeaders ? CGSize(width: 60, height: 90) : CGSize(width: 52, height: 78) }
 
   var body: some View {
     // Offline, a medium / big copy of the same poster seen on the title page is better than a blank tile.
-    CachedImage(url: URL(string: url).map { ImagePipeline.shared.bestOfflineURL(for: $0) }, pinned: true) { phase in
+    CachedImage(url: source, pinned: true) { phase in
       if let image = phase.image {
         image.resizable()
           .renderingMode(.original)
@@ -35,6 +37,21 @@ private struct DownloadPoster: View {
     .frame(width: size.width, height: size.height)
     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     .accessibilityHidden(true)
+  }
+
+  private var source: URL? {
+    metrics.showsArtHeaders ? DownloadArt.url(url, isOnline: network.isOnline)
+      : URL(string: url).map { ImagePipeline.shared.bestOfflineURL(for: $0) }
+  }
+}
+
+/// A download remembers the small cover (165 points wide): the big one of the same picture is shown instead, offline
+/// whichever is on the device.
+enum DownloadArt {
+  static func url(_ string: String, isOnline: Bool) -> URL? {
+    guard let url = URL(string: string) else { return nil }
+    let big = PosterURLVariants.biggest(of: url)
+    return isOnline ? big : ImagePipeline.shared.bestOfflineURL(for: big)
   }
 }
 
@@ -256,8 +273,8 @@ struct ActiveDownloadInfo: Identifiable {
   }
 }
 
-/// A download in flight, as on the designer's board: title + episode, a bar (green running, white paused, red
-/// failed), one status line, and the actions the state allows — pause / resume, «Повторить» after a failure,
+/// A download in flight, as on the designer's board: title + episode, a bar (white running, dimmer paused, red
+/// failed; green on a Mac), one status line, and the actions the state allows — pause / resume, «Повторить» after a failure,
 /// only ✕ while queued.
 struct ActiveDownloadRow: View {
 
@@ -268,8 +285,68 @@ struct ActiveDownloadRow: View {
   let onCancel: () -> Void
   /// «Скачать сейчас» on a row waiting for Wi-Fi: this one goes over cellular.
   var onDownloadNow: () -> Void = {}
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
+    if metrics.showsArtHeaders { listRow } else { boardRow }
+  }
+
+  /// iPhone and iPad, as in the system's own lists: the cover, three lines, and one round button with the progress around
+  /// it. «Отменить» is a swipe or a long press.
+  private var listRow: some View {
+    HStack(spacing: 14) {
+      DownloadPoster(url: download.metadata.imageUrl)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(download.metadata.groupTitle)
+          .font(.headline)
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(2)
+        if let episode = download.metadata.episodeLabel() {
+          Text(episode)
+            .font(.subheadline)
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+            .accessibilityLabel(download.metadata.episodeLabel(spoken: true) ?? episode)
+        }
+        statusLine
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityElement(children: .combine)
+      ringButton
+    }
+    .contextMenu {
+      if waiting { Button(action: onDownloadNow) { Label("Download_Now", systemImage: "arrow.down.circle") } }
+      Button(role: .destructive, action: onCancel) { Label("Download_Cancel", systemImage: "xmark") }
+    }
+  }
+
+  private var ringButton: some View {
+    let isFailed = download.state == .failed
+    let icon = isFailed ? "arrow.clockwise" : (waiting ? "arrow.down" : toggleIcon)
+    return Button(action: waiting ? onDownloadNow : onToggle) {
+      Image(systemName: icon)
+        .font(.system(size: 13, weight: .bold))
+        .contentTransition(.symbolEffect(.replace))
+        .foregroundStyle(isFailed ? barColor : Color.KinoPub.text)
+        .frame(width: 34, height: 34)
+        .background {
+          Circle().stroke(Color.white.opacity(0.18), lineWidth: 3)
+          Circle().trim(from: 0, to: min(max(download.progress, 0), 1))
+            .stroke(barColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .animation(.linear(duration: 0.3), value: download.progress)
+        }
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
+    }
+    .buttonStyle(.borderless)
+    .accessibilityLabel(Text(isFailed ? "Download_Retry" : (waiting ? "Download_Now" : toggleLabel)))
+    .accessibilityValue(Text(download.progress, format: .percent.precision(.fractionLength(0))))
+    .accessibilityIdentifier(isFailed ? "download.retry" : (waiting ? "download.now" : "download.toggle"))
+  }
+
+  /// A Mac: every action has a button of its own, the progress is a line.
+  private var boardRow: some View {
     HStack(spacing: 14) {
       DownloadPoster(url: download.metadata.imageUrl)
       VStack(alignment: .leading, spacing: 6) {
@@ -349,7 +426,7 @@ struct ActiveDownloadRow: View {
     switch download.state {
     case .failed: return Color(red: 1, green: 105 / 255, blue: 97 / 255)
     case .paused: return Color.white.opacity(0.45)
-    default: return waiting ? Color.white.opacity(0.45) : Color.KinoPub.accent
+    default: return waiting ? Color.white.opacity(0.45) : metrics.markTint
     }
   }
 
@@ -370,20 +447,20 @@ struct ActiveDownloadRow: View {
     if download.state == .failed {
       Label(failureText, systemImage: "exclamationmark.triangle")
         .foregroundStyle(Color(red: 1, green: 105 / 255, blue: 97 / 255))
-        .statusStyle()
+        .statusStyle(lines: metrics.showsArtHeaders ? 2 : 1)
     } else if waiting {
       Label(joined([String(localized: "Download_WaitingForWiFi"), totalText]), systemImage: "wifi")
         .foregroundStyle(Color.KinoPub.subtitle)
-        .statusStyle()
+        .statusStyle(lines: metrics.showsArtHeaders ? 2 : 1)
     } else if isQueued {
       Label(joined([String(localized: "Download_Waiting"), totalText]), systemImage: "clock")
         .foregroundStyle(Color.KinoPub.subtitle)
-        .statusStyle()
+        .statusStyle(lines: metrics.showsArtHeaders ? 2 : 1)
     } else {
       Text(statusText)
         .monospacedDigit()
         .foregroundStyle(Color.KinoPub.subtitle)
-        .statusStyle()
+        .statusStyle(lines: metrics.showsArtHeaders ? 2 : 1)
     }
   }
 
@@ -439,7 +516,17 @@ struct ActiveDownloadRow: View {
 }
 
 private extension View {
-  func statusStyle() -> some View {
-    font(.caption).lineLimit(1)
+  func statusStyle(lines: Int) -> some View {
+    font(.caption).lineLimit(lines).labelStyle(StatusLabelStyle())
+  }
+}
+
+/// The icon right beside the words: a list would give it a column of its own.
+private struct StatusLabelStyle: LabelStyle {
+  func makeBody(configuration: LabelStyleConfiguration) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 5) {
+      configuration.icon
+      configuration.title
+    }
   }
 }

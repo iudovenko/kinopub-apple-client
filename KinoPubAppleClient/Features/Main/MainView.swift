@@ -17,9 +17,6 @@ struct MainView: View {
   @Environment(NetworkMonitor.self) private var network
   @Environment(AuthState.self) private var authState
   @Environment(\.horizontalSizeClass) private var sizeClass
-  /// The phone's bar gets its backing once the feed is under it.
-  @State private var barBacked = false
-
   /// What the hero shows (a TV): the page behind it takes the colours.
   @State private var heroArtURL: URL?
   @State private var pageFocus = PageFocus()
@@ -81,24 +78,20 @@ struct MainView: View {
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: metrics.shelfSpacing) {  // the mockup's tighter rhythm between shelves
-          MainHeroSlot(continueModel: continueModel, artURL: $heroArtURL)
+          if metrics.showsHomeHero { MainHeroView(continueModel: continueModel, artURL: $heroArtURL) }
           if !network.isOnline {
             offlineBanner
               .padding(.horizontal, screenInset)
+              .padding(.top, metrics.showsArtHeaders ? 8 : 0)
           }
           shelves
         }
         .padding(.vertical, metrics.screenVerticalInset)
+        .padding(.bottom, metrics.showsArtHeaders ? 28 : 0)
       }
+      .modifier(HomeArtBar())
       .environment(\.pageFocus, metrics.homeHoldsOwnTitles ? pageFocus : nil)
       .accessibilityIdentifier("main.feed")
-      // The phone's inline «Главная» sits over the feed once the big title has scrolled away: a dark backing then
-      // (as on the title page), or the shelf titles read through it. Fires only when the value flips.
-      .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, backed in
-        barBacked = backed
-      }
-      .navigationBarBackground(barBacked && sizeClass == .compact ? .visible : .hidden,
-                               fill: Color.KinoPub.background.opacity(0.92))
       // Clamped: once the haze is off screen further scrolling changes nothing, so nothing is redrawn.
       .onScrollGeometryChange(for: MainHazeScroll.Position.self) { geometry in
         MainHazeScroll.Position(offset: min(max(geometry.contentOffset.y + geometry.contentInsets.top, 0), 600),
@@ -123,7 +116,7 @@ struct MainView: View {
           refreshFailedCapsule
             .padding(.top, 8)
             .motionTransition(.move(edge: .top).combined(with: .opacity))
-        } else if isRefreshing, sizeClass == .regular {
+        } else if isRefreshing, metrics.showsArtHeaders || sizeClass == .regular {
           ProgressView()
             .tint(Color.KinoPub.text)
             .frame(width: 36, height: 36)
@@ -163,7 +156,7 @@ struct MainView: View {
       }
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
-      .hidesNavigationBar(sizeClass == .regular)
+      .hidesNavigationBar(sizeClass == .regular || metrics.showsArtHeaders)
       .background(Color.KinoPub.background)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
                             home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
@@ -189,6 +182,35 @@ struct MainView: View {
                       actions: appContext.actionsService,
                       reloadToken: reloadToken,
                       onContinue: { item in await openContinue(item) })
+  }
+}
+
+/// Home on an iPhone and an iPad: the banners start at the very top of the screen; once they have scrolled away, what
+/// goes under the status bar blurs.
+private struct HomeArtBar: ViewModifier {
+  @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.pageGeometry) private var page
+  @State private var isPastArt = false
+
+  func body(content: Content) -> some View {
+    if metrics.showsArtHeaders {
+      let height = metrics.bannerHeight(on: page)
+      content
+        .ignoresSafeArea(.container, edges: .top)
+        .clearTopEdge(true)
+        .onScrollGeometryChange(for: Bool.self) {
+          $0.contentOffset.y + $0.contentInsets.top > height * 0.75
+        } action: { _, past in
+          isPastArt = past
+        }
+        .overlay(alignment: .top) {
+          TopBlur(reach: 10)
+            .opacity(isPastArt ? 1 : 0)
+            .animation(.easeInOut(duration: 0.2), value: isPastArt)
+        }
+    } else {
+      content
+    }
   }
 }
 

@@ -17,6 +17,10 @@ struct MediaItemDescriptionCard: View {
 
   enum Layout { case regular, compact }
 
+  /// An iPhone and an iPad show the card in parts: what lies on the art, what is read under it, and «···» in the
+  /// navigation bar.
+  enum Part { case whole, stage, story, menu }
+
   var model: MediaItemModel
   @Environment(\.appContext) private var appContext
   @Environment(NetworkMonitor.self) private var network: NetworkMonitor
@@ -28,6 +32,8 @@ struct MediaItemDescriptionCard: View {
   var onPrimaryVisible: (Bool) -> Void = { _ in }
   /// iPad: every action in one row beside the poster; phone: the primary button gets a row of its own.
   var layout: Layout = .compact
+  var part: Part = .whole
+  @Environment(\.chromeMetrics) private var metrics
   @ScaledMetric(relativeTo: .largeTitle) private var regularTitleSize: CGFloat = 34
   /// Icon area of the round buttons (44 pt circles at the default size); grows with Dynamic Type.
   @ScaledMetric(relativeTo: .body) private var actionSide: CGFloat = 18
@@ -41,6 +47,143 @@ struct MediaItemDescriptionCard: View {
   private var hasNoVideo: Bool { !isSkeleton && model.playbackTarget == nil }
 
   var body: some View {
+    switch part {
+    case .whole: whole
+    case .stage: stage
+    case .story: story
+    case .menu: moreMenu
+    }
+  }
+
+  /// On the art: the name in big letters, what it is, what to press; in the middle on a phone, at the left on an iPad.
+  private var stage: some View {
+    // What the card that opened the page already knew is here at once; the rest comes with the title.
+    let known = model.knownItem ?? mediaItem
+    let isCentered = metrics.heroIsCentered
+    return VStack(alignment: isCentered ? .center : .leading, spacing: 12) {
+      VStack(alignment: isCentered ? .center : .leading, spacing: 4) {
+        Text(known.localizedTitle)
+          .font(.system(size: metrics.homeHeroTitleSize, weight: .heavy))
+          .foregroundStyle(.white)
+          .lineLimit(4)
+          .minimumScaleFactor(0.6)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.isHeader)
+          .accessibilityIdentifier("mediaItem.title")
+        if !known.originalTitle.isEmpty, known.originalTitle != known.localizedTitle {
+          Text(known.originalTitle)
+            .font(.system(size: metrics.heroTextSize, weight: .medium))
+            .foregroundStyle(.white.opacity(0.7))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .shadow(color: .black.opacity(0.35), radius: 12, y: 2)
+      .skeleton(enabled: model.knownItem == nil)
+      Text(verbatim: stageMeta(known))
+        .font(.system(size: metrics.heroTextSize, weight: .medium))
+        .foregroundStyle(.white.opacity(0.85))
+        .skeleton(enabled: model.knownItem == nil)
+        .accessibilityIdentifier("mediaItem.meta")
+      stageMarks
+      release
+      stageActions
+        .padding(.top, 4)
+      progressCaption
+      noVideoHint
+    }
+    .multilineTextAlignment(isCentered ? .center : .leading)
+    .frame(maxWidth: isCentered ? .infinity : 760, alignment: isCentered ? .center : .leading)
+  }
+
+  /// Under the art: running downloads and the plot.
+  private var story: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      downloadStatus
+      plot
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// «2019 · 2 сезона · Комедия, Фантастика».
+  private func stageMeta(_ item: MediaItem) -> String {
+    [item.year > 0 ? "\(item.year)" : nil,
+     item.seasonsSummary ?? item.movieRuntime,
+     item.genres.prefix(2).compactMap(\.title).joined(separator: ", ")]
+      .compactMap { $0 }
+      .filter { !$0.isEmpty }
+      .joined(separator: " · ")
+  }
+
+  /// «КП 8,0  IMDb 8,5  👍 8,9» and «4K  CC  AC3», on one line when they fit.
+  private var stageMarks: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 12) {
+        ratings
+        likes
+        chips
+      }
+      VStack(alignment: metrics.heroIsCentered ? .center : .leading, spacing: 8) {
+        HStack(spacing: 12) {
+          ratings
+          likes
+        }
+        chips
+      }
+    }
+    .skeleton(enabled: isSkeleton)
+  }
+
+  @ViewBuilder
+  private var chips: some View {
+    let chips = techChips
+    if !chips.isEmpty {
+      HStack(spacing: 6) {
+        ForEach(chips, id: \.self) { chip(text: $0) }
+      }
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("title.techChips")
+    }
+  }
+
+  /// «Новая серия: среда, 30 декабря · С4 · Э11», once the schedule is known; quiet when there is no date.
+  @ViewBuilder
+  private var release: some View {
+    if let next = model.nextRelease {
+      let episode = ReleaseText.episode(next)
+      HStack(spacing: 7) {
+        Image(systemName: episode == nil ? "calendar" : "calendar.badge.clock")
+        Text(verbatim: ReleaseText.headline(next))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+        if let episode { Text(verbatim: episode).foregroundStyle(.white.opacity(0.65)).fixedSize() }
+      }
+      .font(.system(size: 14, weight: .semibold))
+      .foregroundStyle(.white.opacity(episode == nil ? 0.65 : 1))
+      .padding(.horizontal, episode == nil ? 0 : 12)
+      .padding(.vertical, episode == nil ? 0 : 6)
+      .background(.white.opacity(episode == nil ? 0 : 0.16), in: Capsule())
+      .transition(.opacity)
+      .accessibilityElement(children: .combine)
+      .accessibilityIdentifier("title.release")
+    }
+  }
+
+  @ViewBuilder
+  private var noVideoHint: some View {
+    if hasNoVideo {
+      Text(noVideoHintKey)
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .accessibilityIdentifier("title.noVideo.hint")
+    }
+  }
+
+  private var noVideoHintKey: LocalizedStringKey {
+    if metrics.showsArtHeaders { return "WatchLater_NoVideoHint" }
+    return mediaItem.seasons?.isEmpty == false ? "MediaItem_NoVideoHint_Series" : "MediaItem_NoVideoHint_Movie"
+  }
+
+  private var whole: some View {
     VStack(alignment: .leading, spacing: 12) {
       VStack(alignment: .leading, spacing: 6) {
         Text(mediaItem.localizedTitle)
@@ -61,12 +204,7 @@ struct MediaItemDescriptionCard: View {
       actionsRow
         .padding(.top, 4)
       progressCaption
-      if hasNoVideo {
-        Text(mediaItem.seasons?.isEmpty == false ? "MediaItem_NoVideoHint_Series" : "MediaItem_NoVideoHint_Movie")
-          .font(.footnote)
-          .foregroundStyle(Color.KinoPub.subtitle)
-          .accessibilityIdentifier("title.noVideo.hint")
-      }
+      noVideoHint
       downloadStatus
       plot
         .padding(.top, 2)
@@ -145,7 +283,7 @@ struct MediaItemDescriptionCard: View {
       HStack(spacing: 3) {
         Image(systemName: "hand.thumbsup.fill")
           .font(.system(size: 12))
-          .foregroundStyle(Color.KinoPub.accent)
+          .foregroundStyle(metrics.markTint)
         Text(verbatim: score)
           .font(.system(size: 15, weight: .semibold))
           .foregroundStyle(Color.KinoPub.text)
@@ -262,6 +400,16 @@ struct MediaItemDescriptionCard: View {
     }
   }
 
+  /// On the art only «▶ Продолжить» and a round «+»: everything else is in «···» in the navigation bar.
+  private var stageActions: some View {
+    HStack(spacing: 8) {
+      primaryButton(long: layout == .compact ? nil : true, hidesEpisode: layout == .compact)
+      MediaItemWatchLaterButton(model: model, side: actionSide)
+        .modifier(RoundActions(controlSize: actionControlSize))
+    }
+    .frame(maxWidth: layout == .compact ? 480 : nil)
+  }
+
   private var secondaryActions: some View { secondaryActions(compactBookmark: false) }
 
   @ViewBuilder
@@ -269,31 +417,36 @@ struct MediaItemDescriptionCard: View {
     bookmarkMenu(compact: compactBookmark)
       .layoutPriority(1)
     Group {
-      if hasTrailer || isSkeleton {
-        PlayerLink(item: mediaItem, watchMode: .trailer) {
-          roundLabel("Trailer", systemImage: "play.rectangle")
-        }
-        .help(Text("Trailer"))
-        .accessibilityIdentifier("title.trailer")
-        .disabled(isSkeleton)
-      }
-      if !hasNoVideo, PlatformChrome.supportsDownloads {
-        Button(action: onDownload) {
-          roundLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
-                     systemImage: isMovieDownloaded ? "checkmark.circle" : "arrow.down.to.line")
-        }
-        .help(Text("Download"))
-        .accessibilityIdentifier("title.download")
-        .disabled(isSkeleton)
-      }
+      trailerButton
+      if !hasNoVideo { downloadButton }
       moreMenu
     }
-    .buttonStyle(.glass)
-    .buttonBorderShape(.circle)
-    .controlSize(actionControlSize)
-    .tint(Color.KinoPub.text)
-    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    .accessibilityShowsLargeContentViewer()
+    .modifier(RoundActions(controlSize: actionControlSize))
+  }
+
+  @ViewBuilder
+  private var trailerButton: some View {
+    if hasTrailer || isSkeleton {
+      PlayerLink(item: mediaItem, watchMode: .trailer) {
+        roundLabel("Trailer", systemImage: "play.rectangle")
+      }
+      .help(Text("Trailer"))
+      .accessibilityIdentifier("title.trailer")
+      .disabled(isSkeleton)
+    }
+  }
+
+  @ViewBuilder
+  private var downloadButton: some View {
+    if PlatformChrome.supportsDownloads {
+      Button(action: onDownload) {
+        roundLabel(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
+                   systemImage: isMovieDownloaded ? "checkmark.circle" : "arrow.down.to.line")
+      }
+      .help(Text("Download"))
+      .accessibilityIdentifier("title.download")
+      .disabled(isSkeleton)
+    }
   }
 
   private func roundLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
@@ -311,9 +464,9 @@ struct MediaItemDescriptionCard: View {
   }
 
   /// `long`: the spelled-out episode or the short code; nil (phone, the button fills its row) picks what fits.
-  func primaryButton(long: Bool?) -> some View {
+  func primaryButton(long: Bool?, hidesEpisode: Bool = false) -> some View {
     MediaItemPrimaryButton(model: model, long: long, style: actionStyle, onPlayFromStart: onPlayFromStart,
-                           onPrimaryVisible: onPrimaryVisible)
+                           onPrimaryVisible: onPrimaryVisible, hidesEpisode: hidesEpisode)
   }
 
   func bookmarkMenu(compact: Bool) -> some View {
@@ -329,15 +482,21 @@ struct MediaItemDescriptionCard: View {
         if let progress = target?.progress, progress > 0 {
           ProgressView(value: progress)
             .tint(Color.KinoPub.watchProgress)
-            .frame(width: 120)
+            .frame(width: part == .stage && layout == .compact ? 60 : 120)
             .accessibilityHidden(true)
         }
-        Text(Self.caption(for: target, spoken: true) ?? caption)
+        Text(stageEpisode(target).map { "\($0) · \(caption)" } ?? Self.caption(for: target, spoken: true) ?? caption)
           .font(.footnote)
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(2)
       }
     }
+  }
+
+  /// «С2 · Э4» for the caption where the button does not name the episode (a phone).
+  private func stageEpisode(_ target: PlaybackTarget?) -> String? {
+    guard part == .stage, layout == .compact, let target, target.kind != .start else { return nil }
+    return target.episodeLabel
   }
 
   static func primaryTitle(for target: PlaybackTarget?, spoken: Bool = false, long: Bool = false) -> LocalizedStringKey {
@@ -382,38 +541,36 @@ struct MediaItemDescriptionCard: View {
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 
-  /// «Буду смотреть», «Просмотрено» (movies), «Поделиться», «Смотреть сначала».
+  /// «···»: on a Mac what has no button of its own, in the bar of an iPhone and an iPad everything but «Смотреть» and «+».
   private var moreMenu: some View {
     Menu {
-      if model.supportsWatchlist {
-        Toggle(isOn: Binding(get: { model.inWatchlist },
-                             set: { _ in model.toggleWatchlist(using: appContext.actionsService) })) {
-          Label("Watchlist_Add", systemImage: "eye")
+      if part == .menu {
+        Section {
+          downloadItem
+          if hasTrailer {
+            PlayerLink(item: mediaItem, watchMode: .trailer) { Label("Trailer", systemImage: "play.rectangle") }
+              .accessibilityIdentifier("title.trailer")
+          }
+          playFromStartItem
         }
-        .accessibilityIdentifier("title.watchlist")
-      }
-      if !model.hasSeasons {
-        Toggle(isOn: Binding(get: { model.isWatched },
-                             set: { _ in model.toggleWatched(using: appContext.actionsService) })) {
-          Label("Mark_Watched", systemImage: "checkmark.circle")
+        Section {
+          MediaItemFoldersMenu(model: model)
+          watchlistItem
+          watchedItem
         }
-        .accessibilityIdentifier("title.watched")
-      }
-      if let url = URL(string: "https://kino.pub/item/view/\(model.mediaItemId)") {
-        PlatformShareLink(item: url) {
-          Label("MediaItem_Share", systemImage: "square.and.arrow.up")
-        }
-        .accessibilityIdentifier("title.share")
-      }
-      if let target = model.playbackTarget, target.kind == .resume {
-        Button {
-          onPlayFromStart(target.item)
-        } label: {
-          Label("MediaItem_PlayFromStart", systemImage: "arrow.counterclockwise")
-        }
+        Section { shareItem }
+      } else {
+        watchlistItem
+        watchedItem
+        shareItem
+        playFromStartItem
       }
     } label: {
-      roundLabel("MediaItem_MoreActions", systemImage: "ellipsis")
+      if part == .menu {
+        Label("MediaItem_MoreActions", systemImage: "ellipsis")
+      } else {
+        roundLabel("MediaItem_MoreActions", systemImage: "ellipsis")
+      }
     }
     .menuStyle(.button)
     .help(Text("MediaItem_MoreActions"))
@@ -422,6 +579,61 @@ struct MediaItemDescriptionCard: View {
     .sensoryFeedback(.selection, trigger: model.inWatchlist)
     .sensoryFeedback(.selection, trigger: model.isWatched)
     .disabled(isSkeleton)
+  }
+
+  @ViewBuilder
+  private var downloadItem: some View {
+    if !hasNoVideo, PlatformChrome.supportsDownloads {
+      Button(action: onDownload) {
+        Label(isMovieDownloaded ? "MediaItem_Downloaded" : "Download",
+              systemImage: isMovieDownloaded ? "checkmark.circle" : "arrow.down.to.line")
+      }
+      .accessibilityIdentifier("title.download")
+    }
+  }
+
+  @ViewBuilder
+  private var watchlistItem: some View {
+    if model.supportsWatchlist {
+      Toggle(isOn: Binding(get: { model.inWatchlist },
+                           set: { _ in model.toggleWatchlist(using: appContext.actionsService) })) {
+        // The server's list of followed series, not the «Смотреть позже» folder.
+        Label(metrics.showsArtHeaders ? "Watchlist_Follow" : "Watchlist_Add", systemImage: metrics.showsArtHeaders ? "bell" : "eye")
+      }
+      .accessibilityIdentifier("title.watchlist")
+    }
+  }
+
+  @ViewBuilder
+  private var watchedItem: some View {
+    if !model.hasSeasons {
+      Toggle(isOn: Binding(get: { model.isWatched },
+                           set: { _ in model.toggleWatched(using: appContext.actionsService) })) {
+        Label("Mark_Watched", systemImage: "checkmark.circle")
+      }
+      .accessibilityIdentifier("title.watched")
+    }
+  }
+
+  @ViewBuilder
+  private var shareItem: some View {
+    if let url = URL(string: "https://kino.pub/item/view/\(model.mediaItemId)") {
+      PlatformShareLink(item: url) {
+        Label("MediaItem_Share", systemImage: "square.and.arrow.up")
+      }
+      .accessibilityIdentifier("title.share")
+    }
+  }
+
+  @ViewBuilder
+  private var playFromStartItem: some View {
+    if let target = model.playbackTarget, target.kind == .resume {
+      Button {
+        onPlayFromStart(target.item)
+      } label: {
+        Label("MediaItem_PlayFromStart", systemImage: "arrow.counterclockwise")
+      }
+    }
   }
 
   /// Progress of this title's running downloads (the episodes already on the device are counted in their header).
@@ -482,7 +694,7 @@ struct MediaItemDescriptionCard: View {
     .lineSpacing(spacing)
     .fixedSize(horizontal: false, vertical: true)
     // About 75–80 characters a line at most: longer lines are hard to read.
-    .frame(maxWidth: isRegular ? 600 : 560, alignment: .leading)
+    .frame(maxWidth: metrics.showsArtHeaders ? 720 : (isRegular ? 600 : 560), alignment: .leading)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { plotWidth = $0 }
     .skeleton(enabled: isSkeleton)
   }
@@ -530,10 +742,26 @@ struct MediaItemDescriptionCard: View {
 }
 
 
+/// The round glass buttons beside «Смотреть».
+private struct RoundActions: ViewModifier {
+  let controlSize: ControlSize
+
+  func body(content: Content) -> some View {
+    content
+      .buttonStyle(.glass)
+      .buttonBorderShape(.circle)
+      .controlSize(controlSize)
+      .tint(Color.KinoPub.text)
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      .accessibilityShowsLargeContentViewer()
+  }
+}
+
 /// One running download: episode, progress bar, state and pause / resume.
 private struct DownloadProgressRow: View {
   var download: Download<DownloadMeta>
   let showsEpisode: Bool
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     HStack(spacing: 12) {
@@ -547,7 +775,7 @@ private struct DownloadProgressRow: View {
             .foregroundStyle(download.state == .failed ? Color.KinoPub.accentRed : Color.KinoPub.subtitle)
         }
         ProgressView(value: Double(min(max(download.progress, 0), 1)))
-          .tint(download.state == .paused ? Color.secondary : Color.KinoPub.accent)
+          .tint(download.state == .paused ? Color.secondary : metrics.markTint)
       }
       Button {
         switch download.state {
@@ -559,7 +787,7 @@ private struct DownloadProgressRow: View {
           .font(.title2)
       }
       .buttonStyle(.plain)
-      .foregroundStyle(Color.KinoPub.accent)
+      .foregroundStyle(metrics.markTint)
       .accessibilityLabel(Text(download.state == .inProgress || download.state == .queued ? "Download_Pause" : "Download_Resume"))
     }
   }

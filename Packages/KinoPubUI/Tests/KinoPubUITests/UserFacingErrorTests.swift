@@ -174,6 +174,11 @@ final class ImagePipelineTests: XCTestCase {
                    ["https://cdn.example.com/poster/item/medium/123.jpg?v=2",
                     "https://cdn.example.com/poster/item/big/123.jpg?v=2"])
     XCTAssertTrue(PosterURLVariants.variants(of: URL(string: "https://cdn.example.com/a/123.jpg")!).isEmpty)
+    let big = PosterURLVariants.biggest(of: small)
+    XCTAssertTrue(big.pathComponents.contains("big"))
+    XCTAssertEqual(PosterURLVariants.biggest(of: big), big)
+    let plain = URL(string: "https://cdn.example.com/a/123.jpg")!
+    XCTAssertEqual(PosterURLVariants.biggest(of: plain), plain)
   }
 
   func testOrphanedPosters() {

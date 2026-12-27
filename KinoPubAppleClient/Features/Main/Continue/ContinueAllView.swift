@@ -4,7 +4,7 @@
 //
 //  «Продолжить» › «Все»: every started title, one row each, newest first — to get back to a show, not to dig through
 //  every episode (the per-episode history is in Profile). Pushed from Home and shares its model.
-//  A TV: Home's own cards in a grid over the focused one's colours, as «Библиотека».
+//  Everywhere but on a Mac: Home's own cards in a grid over their colours, as «Библиотека».
 //
 
 import SwiftUI
@@ -57,6 +57,14 @@ struct ContinueAllView: View {
     Group {
       if let titleSize = metrics.libraryTitleSize {
         wall(titleSize: titleSize)
+      } else if metrics.showsArtHeaders {
+        WallPage(title: Text("Continue_Title"), subtitle: Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)"),
+                 art: rows.lazy.compactMap { PageArt($0.entry.item.posters) }.first { !$0.isPoster }, hasArt: !rows.isEmpty) {
+          kindSwitch
+        } content: {
+          cards
+            .padding(.horizontal, screenInset)
+        }
       } else {
         list
       }
@@ -83,16 +91,8 @@ struct ContinueAllView: View {
         }
         // From any card of the first row, up leads to the switch at the far end.
         .focusGroup()
-        if let model {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: metrics.cardSpacing)], spacing: metrics.shelfSpacing) {
-            ForEach(rows) { item in
-              ContinueCard(item: item, model: model) {
-                await navigationState.play($0, content: appContext.contentService)
-              }
-            }
-          }
+        cards
           .padding(.top, metrics.cardFocusRoom)
-        }
       }
       .padding(.horizontal, screenInset)
       .padding(.vertical, metrics.screenVerticalInset)
@@ -102,6 +102,21 @@ struct ContinueAllView: View {
     .background { FocusedArtBackdrop(art: focusedArt) }
     // Before the focus reaches a card the page already has the first one's colours.
     .onAppear { focusedArt.show(rows.first?.heroArtURL) }
+  }
+
+  /// Home's own cards.
+  @ViewBuilder
+  private var cards: some View {
+    if let model {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.wideGridMinimum ?? 400), spacing: metrics.cardSpacing)],
+                spacing: metrics.shelfSpacing) {
+        ForEach(rows) { item in
+          ContinueCard(item: item, model: model) {
+            await navigationState.play($0, content: appContext.contentService)
+          }
+        }
+      }
+    }
   }
 
   private var list: some View {
@@ -147,6 +162,8 @@ struct ContinueAllView: View {
       .lineLimit(1)
   }
 
+  private var isStretched: Bool { sizeClass == .compact && !metrics.showsArtHeaders }
+
   /// Все / Сериалы / Фильмы: the app's capsule switch (the shown one is a white pill with black text).
   private var kindSwitch: some View {
     HStack(spacing: 2) {
@@ -157,7 +174,7 @@ struct ContinueAllView: View {
             .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
             .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
             .padding(.horizontal, metrics.chipPadding ?? 14)
-            .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: metrics.chipHeight ?? 32)
+            .frame(maxWidth: isStretched ? .infinity : nil, minHeight: metrics.chipHeight ?? 32)
             .background { if isSelected { Capsule().fill(Color.white) } }
             .contentShape(Capsule())
         }
@@ -167,9 +184,9 @@ struct ContinueAllView: View {
       }
     }
     .padding(3)
-    .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+    .modifier(SwitchBacking())
     .sensoryFeedback(.selection, trigger: kind)
-    .fixedSize(horizontal: sizeClass != .compact, vertical: true)
+    .fixedSize(horizontal: !isStretched, vertical: true)
   }
 }
 

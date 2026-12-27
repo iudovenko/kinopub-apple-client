@@ -2,12 +2,12 @@
 //  MainHeroView.swift
 //  KinoPubAppleClient
 //
-//  Apple TV Home's hero (docs/specs/tvos.md §1.2): the titles being watched, each a full-screen banner over its art,
-//  the latest first and in focus on launch. One button goes on watching (a long press opens the title's menu),
-//  the other opens the title's page; moving past them turns to the next banner. Nothing to continue: «Сейчас смотрят» with «Смотреть».
+//  Home's hero (docs/specs/tvos.md §1.2): the titles being watched, each a full-screen banner over its art, the latest
+//  first (on a TV in focus on launch). One button goes on watching (a long press opens the title's menu), the other
+//  opens the title's page, as a tap on the art does. A swipe, or moving past the buttons with the remote, turns to the
+//  next banner. Nothing to continue: «Сейчас смотрят» with «Смотреть».
 //
 
-#if os(tvOS)
 import SwiftUI
 import KinoPubUI
 import KinoPubBackend
@@ -20,6 +20,7 @@ struct MainHeroView: View {
   @Environment(NavigationState.self) private var navigationState
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.pageGeometry) private var page
   /// The title being opened.
   @State private var openingId: Int?
   /// «Сейчас смотрят» from the snapshot the shelf below keeps: the hero when nothing is being watched.
@@ -27,8 +28,9 @@ struct MainHeroView: View {
                                                                      maxAge: 7 * 24 * 3600),
                                                      freshFor: 6 * 3600)
 
-  /// The feed's top padding plus the safe area above the hero.
-  private static let riseUnderTabs: CGFloat = 180
+  /// The feed's top padding plus the safe area above the hero (on an iPhone the feed itself starts at the very top).
+  private var rise: CGFloat { metrics.isFocusDriven ? 180 : 0 }
+  private var height: CGFloat { metrics.bannerHeight(on: page) }
   private static let limit = 8
 
   /// One page of the hero: a title being watched, or one of «Сейчас смотрят».
@@ -57,9 +59,9 @@ struct MainHeroView: View {
     let pages = pages
     VStack(spacing: 0) {
       if !pages.isEmpty {
-        HeroPager(pages: pages, height: metrics.homeHeroHeight, rise: Self.riseUnderTabs, takesFocus: true,
-                  artURL: artURL, onTurn: { artURL = artURL($0) }) { banner($0, focus: $1) }
-          .onChange(of: pages.first?.id, initial: true) { artURL = pages.first.flatMap(artURL) }
+        HeroPager(pages: pages, height: height, rise: rise, takesFocus: true,
+                  art: art, onTurn: { artURL = art($0)?.url }) { banner($0, focus: $1) }
+          .onChange(of: pages.first?.id, initial: true) { artURL = pages.first.flatMap(art)?.url }
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("main.hero")
       } else if isPending {
@@ -67,6 +69,10 @@ struct MainHeroView: View {
       }
     }
     .animation(.easeOut(duration: 0.25), value: isPending)
+    // No banner to wait for: the start screen goes at once.
+    .onChange(of: isPending, initial: true) { _, isPending in
+      if !metrics.isFocusDriven, !isPending, self.pages.isEmpty { navigationState.isStarting = false }
+    }
     .task(id: continueModel.items.isEmpty) {
       // The shelf below loads the same list, so normally this comes from its snapshot.
       guard continueModel.items.isEmpty, hot.value == nil else { return }
@@ -86,60 +92,70 @@ struct MainHeroView: View {
     pages.isEmpty && (continueModel.isFirstLoadPending || (hot.value == nil && !hot.failed))
   }
 
-  /// The hero's shape while it loads: blank art under the same fades, bars for the eyebrow, title and caption, and
-  /// two blank buttons. Nothing in it is focusable (the focus stays in the tab bar until the real hero takes it).
+  /// The hero's shape while it loads: blank art under the same fades, bars for the title and caption, and two blank
+  /// buttons. Nothing in it is focusable (the focus stays in the tab bar until the real hero takes it).
   private var skeleton: some View {
-    ZStack(alignment: .bottomLeading) {
+    ZStack(alignment: .bottom) {
       Color.KinoPub.skeleton
-        .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
+        .frame(height: height + rise)
         .frame(maxWidth: .infinity)
-    .modifier(HeroArtFades())
-      VStack(alignment: .leading, spacing: 12) {
-        SkeletonBar(width: 560, height: metrics.homeHeroTitleSize * 0.8)
-        SkeletonBar(width: 380, height: 24)
-        HStack(spacing: 24) {
-          SkeletonBar(width: 300, height: 66)
-          SkeletonBar(width: 220, height: 66)
+        .modifier(HeroArtFades())
+      VStack(alignment: metrics.heroIsCentered ? .center : .leading, spacing: metrics.heroSpacing / 2) {
+        SkeletonBar(width: metrics.homeHeroTitleSize * 7.4, height: metrics.homeHeroTitleSize * 0.8)
+        SkeletonBar(width: metrics.homeHeroTitleSize * 5, height: metrics.heroTextSize)
+        HStack(spacing: metrics.isFocusDriven ? 24 : 10) {
+          SkeletonBar(width: metrics.heroPillHeight * 4.5, height: metrics.heroPillHeight)
+          SkeletonBar(width: metrics.heroPillHeight * (metrics.isFocusDriven ? 3.3 : 1), height: metrics.heroPillHeight)
         }
         .padding(.top, 12)
       }
-      .padding(.leading, screenInset)
-      .padding(.bottom, 32)
+      .padding(.horizontal, screenInset)
+      .padding(.bottom, metrics.isFocusDriven ? 32 : metrics.heroBottomInset)
+      .frame(maxWidth: .infinity, alignment: metrics.heroIsCentered ? .center : .leading)
     }
-    .frame(height: metrics.homeHeroHeight, alignment: .bottom)
+    .frame(height: height, alignment: .bottom)
     .frame(maxWidth: .infinity)
     .loadingPlaceholder(title: "Hero_ContinueWatching", identifier: "main.hero.loading")
     .transition(.opacity)
   }
 
-  private func artURL(_ subject: Subject) -> URL? {
+  private func art(_ subject: Subject) -> PageArt? {
     switch subject {
     case .resume(let item):
-      item.heroArtURL
+      PageArt(item.entry.item.posters) ?? PageArt(item.heroArtURL?.absoluteString)
     case .hot(let item):
-      URL(string: item.posters.wide ?? item.posters.big)
+      PageArt(item)
     }
   }
 
   private func banner(_ subject: Subject, focus: FocusState<HeroTarget<Int>?>.Binding) -> some View {
     let page = pageRoute(subject)
-    return VStack(alignment: .leading, spacing: 24) {
-      text(subject)
-      HStack(spacing: 24) {
-        mainButton(subject, isLast: page == nil)
-          .focused(focus, equals: HeroTarget(page: subject.id))
-        if let page {
-          NavigationLink(value: page) {
-            lastPill(BannerPill(title: Text(isSeries(subject) ? "Hero_AboutSeries" : "Hero_AboutMovie")))
+    return ZStack {
+      if !metrics.isFocusDriven {
+        NavigationLink(value: page ?? titleRoute(subject)) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityHidden(true)
+      }
+      VStack(alignment: metrics.heroIsCentered ? .center : .leading, spacing: metrics.heroSpacing) {
+        text(subject)
+          .allowsHitTesting(false)
+        HStack(spacing: metrics.isFocusDriven ? 24 : 10) {
+          mainButton(subject, isLast: page == nil)
+            .focused(focus, equals: HeroTarget(page: subject.id))
+          if let page {
+            NavigationLink(value: page) {
+              lastPill(BannerPill(title: Text(isSeries(subject) ? "Hero_AboutSeries" : "Hero_AboutMovie"),
+                                  systemImage: metrics.isFocusDriven ? nil : "info", isRound: !metrics.isFocusDriven,
+                                  isMain: false))
+            }
+            .focused(focus, equals: HeroTarget(page: subject.id, isSecond: true))
+            .accessibilityIdentifier("main.hero.about")
           }
-          .focused(focus, equals: HeroTarget(page: subject.id, isSecond: true))
-          .accessibilityIdentifier("main.hero.about")
         }
       }
+      .padding(metrics.heroIsCentered ? .horizontal : .leading, screenInset)
+      .padding(.bottom, metrics.heroBottomInset)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: metrics.heroIsCentered ? .bottom : .bottomLeading)
     }
-    .padding(.leading, screenInset)
-    .padding(.bottom, 48)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
   }
 
   @ViewBuilder
@@ -159,10 +175,15 @@ struct MainHeroView: View {
   }
 
   /// The last button reaches the edge of the page, so the next banner is right beside it for the remote.
+  @ViewBuilder
   private func lastPill(_ pill: BannerPill) -> some View {
-    pill
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .contentShape(Rectangle())
+    if metrics.isFocusDriven {
+      pill
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    } else {
+      pill
+    }
   }
 
   /// Where the second button leads; nil when the main one already opens the page (a series from «Сейчас смотрят»).
@@ -170,6 +191,13 @@ struct MainHeroView: View {
     switch subject {
     case .resume(let item): .detailsById(item.id)
     case .hot(let item): Self.movieTypes.contains(item.type) ? .details(item) : nil
+    }
+  }
+
+  private func titleRoute(_ subject: Subject) -> AppRoute {
+    switch subject {
+    case .resume(let item): .detailsById(item.id)
+    case .hot(let item): .details(item)
     }
   }
 
@@ -181,7 +209,7 @@ struct MainHeroView: View {
   }
 
   private func text(_ subject: Subject) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: metrics.heroIsCentered ? .center : .leading, spacing: metrics.isFocusDriven ? 12 : 8) {
       // A title being watched needs no label: the button says «Продолжить», and so does the row right below.
       if case .hot = subject {
         Text("Shelf_Hot")
@@ -191,21 +219,25 @@ struct MainHeroView: View {
       Text(verbatim: title(subject))
         .font(.system(size: metrics.homeHeroTitleSize, weight: .heavy))
         .foregroundStyle(.white)
-        .lineLimit(1)
+        .lineLimit(metrics.isFocusDriven ? 1 : 3)
         .minimumScaleFactor(0.6)
+        .multilineTextAlignment(metrics.heroIsCentered ? .center : .leading)
+        .shadow(color: .black.opacity(metrics.isFocusDriven ? 0 : 0.35), radius: 12, y: 2)
       if let caption = caption(subject) {
         caption
-          .font(.system(size: 24, weight: .medium))
+          .font(.system(size: metrics.heroTextSize, weight: .medium))
           .foregroundStyle(.white.opacity(0.85))
           .lineLimit(1)
       }
       if case .resume(let item) = subject, let progress = item.progress, progress > 0 {
-        ProgressLine(progress: progress, height: 6)
-          .frame(width: 520, height: 6)
+        let height: CGFloat = metrics.isFocusDriven ? 6 : 4
+        ProgressLine(progress: progress, height: height)
+          .frame(width: metrics.isFocusDriven ? 520 : 200, height: height)
           .clipShape(Capsule())
+          .padding(.top, metrics.isFocusDriven ? 0 : 4)
       }
     }
-    .frame(maxWidth: 900, alignment: .leading)
+    .frame(maxWidth: metrics.heroTextWidth, alignment: metrics.heroIsCentered ? .center : .leading)
   }
 
   private func pillTitle(_ subject: Subject) -> Text {
@@ -278,4 +310,3 @@ struct MainHeroView: View {
 
   private static let movieTypes: Set<String> = ["movie", "documovie", "3D", "concert"]
 }
-#endif

@@ -197,7 +197,7 @@ struct SettingsGroup<Content: View>: View {
       if metrics.settingsRowsShareCard {
         rows(spacing: 0)
           .padding(.horizontal, 18)
-          .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+          .background(Color.white.opacity(metrics.showsArtHeaders ? 0.09 : 0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
           .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
       } else {
         rows(spacing: 14)

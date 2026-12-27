@@ -33,6 +33,7 @@ struct EpisodeCardView: View {
   var season: Int?
 
   @Environment(\.chromeMetrics) private var metrics
+  private var isTV: Bool { metrics.isFocusDriven }
 
   private var progress: Double? {
     guard state.inProgress else { return nil }
@@ -127,12 +128,12 @@ struct EpisodeCardView: View {
       VStack(alignment: .leading, spacing: 4) {
         if !cardEyebrow.isEmpty {
           Text(verbatim: cardEyebrow)
-            .font(.system(size: 20, weight: .medium))
+            .font(.system(size: metrics.cardTextSize, weight: .medium))
             .foregroundStyle(Color.KinoPub.subtitle)
             .lineLimit(1)
         }
         Text(MediaItemDescriptionCard.title(of: episode))
-          .font(.system(size: 26, weight: .semibold))
+          .font(.system(size: metrics.cardTitleSize, weight: .semibold))
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
           .multilineTextAlignment(.leading)
@@ -146,32 +147,37 @@ struct EpisodeCardView: View {
   @ViewBuilder
   private var cardMarks: some View {
     LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-      .frame(height: 110)
+      .frame(height: metrics.cardMarkSize * 5.24)
       .frame(maxHeight: .infinity, alignment: .bottom)
-    HStack(spacing: 12) {
+    HStack(spacing: isTV ? 12 : 7) {
       Image(systemName: state.isWatched ? "checkmark.circle.fill" : "play.fill")
-        .font(.system(size: state.isWatched ? 24 : 18, weight: .bold))
+        .font(.system(size: isTV ? (state.isWatched ? 24 : 18) : (state.isWatched ? 15 : 12), weight: .bold))
       if let progress, progress > 0 {
-        ProgressLine(progress: progress, height: 6)
+        ProgressLine(progress: progress, height: isTV ? 6 : 4)
           .clipShape(Capsule())
-          .frame(maxWidth: 150)
+          .frame(maxWidth: isTV ? 150 : 90)
       }
       if let time = leftText ?? durationText {
         Text(verbatim: time)
-          .font(.system(size: 21, weight: .semibold))
+          .font(.system(size: metrics.cardMarkSize, weight: .semibold))
           .lineLimit(1)
           .fixedSize()
       }
+      if !isTV, isDownloaded {
+        Spacer(minLength: 0)
+        Image(systemName: "arrow.down.to.line")
+          .font(.system(size: metrics.cardMarkSize, weight: .bold))
+      }
     }
     .foregroundStyle(.white)
-    .padding(18)
+    .padding(isTV ? 18 : 11)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
     if isUpNext || isPlaying {
       Text(isPlaying ? "Player_NowPlaying" : (state.inProgress ? "Hero_Continue" : "Continue_Next"))
-        .font(.system(size: 20, weight: .bold))
+        .font(.system(size: isTV ? 20 : 12, weight: .bold))
         .foregroundStyle(.black)
-        .padding(.horizontal, 16)
-        .frame(height: 38)
+        .padding(.horizontal, isTV ? 16 : 10)
+        .frame(height: isTV ? 38 : 24)
         .background(Color.white, in: Capsule())
         .padding(metrics.posterMarkInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -218,6 +224,12 @@ struct EpisodeCardView: View {
       .overlay { if !isRow, state.isWatched { Color.black.opacity(0.45) } }
       .overlay { if !isRow { cardMarks } }
       .clipShape(RoundedRectangle(cornerRadius: isRow ? 8 : metrics.posterCornerRadius, style: .continuous))
+      .overlay {
+        // The page was opened to pick this one (a TV shows it with the focus).
+        if !isRow, !isTV, isHighlighted {
+          RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous).strokeBorder(.white, lineWidth: 2.5)
+        }
+      }
       .overlay { RoundedRectangle(cornerRadius: isRow ? 8 : metrics.posterCornerRadius, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
   }
 }

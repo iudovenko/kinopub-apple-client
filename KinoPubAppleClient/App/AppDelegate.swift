@@ -31,6 +31,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
   
   func application(_ application: UIApplication,
                    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    DownloadActivity.shared.start(manager: AppContext.shared.downloadManager)
     UIDevice.current.beginGeneratingDeviceOrientationNotifications()
     #if DEBUG
     // Landscape checks on a simulator that ignores the UI test's rotation (a headless iPhone simulator).

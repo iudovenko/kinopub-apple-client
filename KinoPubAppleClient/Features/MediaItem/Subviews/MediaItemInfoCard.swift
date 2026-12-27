@@ -132,14 +132,16 @@ struct MediaItemPeopleSection: View {
   }
 
   private func line(_ label: LocalizedStringKey, names: [String], role: PersonQuery.Role) -> some View {
-    let layout = dynamicTypeSize.isAccessibilitySize
+    // Over the names on an iPhone and an iPad: beside them it left room for one name in a row.
+    let isStacked = metrics.showsArtHeaders || dynamicTypeSize.isAccessibilitySize
+    let layout = isStacked
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
       : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
     return layout {
       Text(label)
         .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
         .foregroundStyle(Color.KinoPub.subtitle)
-        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : (metrics.peopleLabelWidth ?? labelWidth), alignment: .leading)
+        .frame(width: isStacked ? nil : (metrics.peopleLabelWidth ?? labelWidth), alignment: .leading)
       PeoplePills(names: names, role: role, collapsedCount: collapsedCount)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

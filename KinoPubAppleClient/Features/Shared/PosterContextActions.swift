@@ -16,6 +16,11 @@ enum BookmarkFolderTitle {
   }
 }
 
+extension Notification.Name {
+  /// A title was put into a folder or taken out; `object` is the page that did it, if one did.
+  static let bookmarksChanged = Notification.Name("bookmarksChanged")
+}
+
 // MARK: - Poster context menu
 
 extension View {
@@ -50,15 +55,18 @@ private struct StandardPosterContextActions: ViewModifier {
     content
       .posterContextActions(bookmarking: picker)
       .sheet(item: $picker.target, onDismiss: {
-        if didToggle { onBookmarksChanged?() }
+        if didToggle {
+          NotificationCenter.default.post(name: .bookmarksChanged, object: nil)
+          onBookmarksChanged?()
+        }
         didToggle = false
       }) { item in
         BookmarkFoldersSheet(itemTitle: item.localizedTitle,
                              folderTitle: BookmarkFolderTitle.localized,
                              load: { try await contentService.fetchBookmarkFolders(forItem: item.id) },
-                             toggle: { folderId in
+                             toggle: { folderId, isMember in
                                didToggle = true
-                               return try await contentService.toggleBookmark(item: item.id, folder: folderId)
+                               return try await contentService.setBookmark(item: item.id, folder: folderId, isMember: isMember)
                              })
           .presentationDetents([.medium, .large])
       }

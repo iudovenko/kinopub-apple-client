@@ -220,9 +220,24 @@ public final class ImagePipeline: @unchecked Sendable {
   /// Decodes eagerly (off the main thread) so scrolling does not pay for it on first draw.
   static func decode(_ data: Data) -> CGImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    if let limit = maxPixelSize, let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+       let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+       max(width, height) > limit {
+      let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceShouldCacheImmediately: true,
+                     kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: limit] as CFDictionary
+      if let reduced = CGImageSourceCreateThumbnailAtIndex(source, 0, options) { return reduced }
+    }
     let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
     return CGImageSourceCreateImageAtIndex(source, 0, options)
   }
+
+  /// The wide frames are 3840 × 2160, 33 MB each once decoded: a phone or an iPad with several banners would run out
+  /// of memory. This still covers their sharpest screens. nil: as they come.
+#if os(iOS)
+  private static let maxPixelSize: Int? = 2752
+#else
+  private static let maxPixelSize: Int? = nil
+#endif
 }
 
 /// The same poster in other sizes: kino.pub poster URLs differ only by a `small` / `medium` / `big` path segment.
@@ -240,6 +255,11 @@ public enum PosterURLVariants {
       builder.path = parts.dropFirst().reduce("") { $0 + "/" + $1 }
       return builder.url
     }
+  }
+
+  /// The «big» variant of `url`, or `url` itself when it has no size segment.
+  public static func biggest(of url: URL) -> URL {
+    variants(of: url).first { $0.pathComponents.contains("big") } ?? url
   }
 
   /// Poster URLs of `removed` (non-empty) that no entry of `remaining` uses, e.g. the posters to unpin after

@@ -35,7 +35,8 @@ struct CollectionDetailView: View {
 
   var body: some View {
     PagedItemsGridView(model: paged, errorIdentifier: "collectionDetail.error", title: Text(verbatim: info.collection.title),
-                       subtitle: Self.counters(info.collection), cover: URL(string: info.collection.posterURL ?? "")) {
+                       subtitle: Self.counters(info.collection), cover: URL(string: info.collection.posterURL ?? ""),
+                       art: PageArt(info.collection)) {
       EmptyView()
     } header: {
       CollectionHeader(collection: info.collection)
@@ -100,6 +101,7 @@ struct GenreItemsView: View {
   let title: String
   let genreIds: [Int]
   let content: VideoContentService
+  @Environment(\.chromeMetrics) private var metrics
   @State private var sort: ItemsSort = .updated
   @State private var paged: PagedItemsModel
 
@@ -120,8 +122,11 @@ struct GenreItemsView: View {
     .navigationTitle(title)
     .inlineNavigationTitle()
     .toolbar {
-      ToolbarItem(placement: .primaryTrailing) {
-        sortMenu { Image(systemName: "arrow.up.arrow.down") }
+      // Over a page's art the order is on the art itself.
+      if !metrics.showsArtHeaders {
+        ToolbarItem(placement: .primaryTrailing) {
+          sortMenu { Image(systemName: "arrow.up.arrow.down") }
+        }
       }
     }
   }

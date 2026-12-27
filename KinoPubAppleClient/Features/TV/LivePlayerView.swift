@@ -6,6 +6,7 @@
 import SwiftUI
 import AVKit
 import KinoPubBackend
+import KinoPubUI
 
 /// Follows one live stream: loading until it plays, failed when AVFoundation reports an error or nothing plays
 /// within 20 s (AVKit alone would show a bare crossed-out play icon on a black screen).
@@ -99,7 +100,7 @@ struct LivePlayerView: View {
         .font(.headline)
         .multilineTextAlignment(.center)
       HStack(spacing: 12) {
-        Button("Player_Retry") { start() }
+        Button { start() } label: { Text("Player_Retry").actionLabelColor(.black) }
           .buttonStyle(.borderedProminent)
           .tint(Color.white)
         Button("Player_Back") { dismiss() }

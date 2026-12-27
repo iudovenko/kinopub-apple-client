@@ -83,6 +83,11 @@ struct PosterShelf<Route: Hashable>: View {
     }
     .padding(.bottom, 6)
     .shelfArea()
+    // Nothing gives the page its colours yet: the first shelf does (without a remote there is no card in focus).
+    .onChange(of: isPlaceholder ? nil : items.first?.id, initial: true) {
+      guard !metrics.isFocusDriven, !isPlaceholder, let focusedArt, focusedArt.url == nil, let first = items.first else { return }
+      focusedArt.show(URL(string: first.posters.medium))
+    }
   }
 
   private func poster(_ item: MediaItem) -> some View {

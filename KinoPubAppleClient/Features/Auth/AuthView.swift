@@ -27,14 +27,17 @@ struct AuthView: View {
   var body: some View {
     @Bindable var errorHandler = errorHandler
     ZStack {
-      Color.KinoPub.background.edgesIgnoringSafeArea(.all)
-      VStack(spacing: metrics.activationSpacing) {
-        titleView
-        codeBlock
-        if !metrics.activationOpensLink { status }
-        buttons
+      PageBackground()
+      if metrics.showsArtHeaders {
+        // A phone on its side has no room for all of it.
+        ViewThatFits(in: .vertical) {
+          activation
+          ScrollView { activation.padding(.vertical, 24) }
+            .scrollIndicators(.never)
+        }
+      } else {
+        activation
       }
-      .padding(EdgeInsets.init(top: 0, leading: metrics.activationInset, bottom: 0, trailing: metrics.activationInset))
     }
     .interactiveDismissDisabled(true)
     .keepsOnBack()
@@ -53,8 +56,21 @@ struct AuthView: View {
     .handleError(state: $errorHandler.state)
   }
   
+  private var activation: some View {
+    VStack(spacing: metrics.activationSpacing) {
+      if metrics.showsArtHeaders { AppLogo(size: 96) }
+      titleView
+      codeBlock
+      if showsStatus { status }
+      buttons
+    }
+    .padding(.horizontal, metrics.activationInset)
+  }
+
+  private var showsStatus: Bool { !metrics.activationOpensLink || metrics.showsArtHeaders }
+
   var titleView: some View {
-    VStack(spacing: 20) {
+    VStack(spacing: metrics.showsArtHeaders ? 10 : 20) {
       // The stored session stopped working: say why the code is asked for again.
       if authState.sessionExpired {
         Label("Auth_SessionExpired", systemImage: "person.crop.circle.badge.exclamationmark")
@@ -64,18 +80,19 @@ struct AuthView: View {
           .accessibilityIdentifier("auth.sessionExpired")
       }
       Text("Auth_CodeActivationTitle")
-        .font(.system(size: metrics.activationTitleSize, weight: Font.Weight.semibold))
-        .frame(alignment: .leading)
+        .font(.system(size: metrics.activationTitleSize, weight: metrics.showsArtHeaders ? .heavy : .semibold))
+        .multilineTextAlignment(.center)
         .foregroundStyle(Color.KinoPub.text)
       // A TV cannot open the site itself: the text says where to go and that the screen updates on its own.
       Text(metrics.activationOpensLink ? "Auth_CodeActivationText" : "Auth_CodeActivationText_TV")
         .lineLimit(nil)
         .font(.system(size: metrics.activationTextSize, weight: Font.Weight.regular))
-        .foregroundStyle(Color.KinoPub.text)
+        .foregroundStyle(metrics.showsArtHeaders ? Color.white.opacity(0.75) : Color.KinoPub.text)
         .multilineTextAlignment(.center)
-        .padding(.top, 16)
+        .frame(maxWidth: metrics.showsArtHeaders ? 440 : nil)
+        .padding(.top, metrics.showsArtHeaders ? 0 : 16)
     }
-    .background(Color.KinoPub.background)
+    .background { if !metrics.showsArtHeaders { Color.KinoPub.background } }
     .fixedSize(horizontal: false, vertical: true)
   }
 
@@ -192,13 +209,33 @@ struct AuthView: View {
   var buttons: some View {
     if metrics.activationOpensLink, model.phase != .expired {
       Button("Auth_Activate", action: { if let url = model.activationURL { openURL(url) } })
-        .outlinedActionButton()
+        .modifier(ActivationButton())
         .accessibilityIdentifier("auth.activate")
     }
     if model.phase == .expired || !metrics.activationOpensLink {
       Button("Auth_GetNewCode", action: { model.requestNewCode() })
-        .outlinedActionButton()
+        .modifier(ActivationButton())
         .accessibilityIdentifier("auth.newCode")
+    }
+  }
+}
+
+/// The wide white button of an iPhone and an iPad; the outlined one of a Mac.
+private struct ActivationButton: ViewModifier {
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    if metrics.showsArtHeaders {
+      content
+        .font(.headline)
+        .foregroundStyle(.black)
+        .buttonSizing(.flexible)
+        .buttonStyle(.glassProminent)
+        .tint(.white)
+        .controlSize(.large)
+        .frame(maxWidth: 360)
+    } else {
+      content.outlinedActionButton()
     }
   }
 }

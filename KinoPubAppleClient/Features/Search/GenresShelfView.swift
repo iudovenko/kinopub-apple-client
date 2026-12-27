@@ -17,6 +17,8 @@ struct GenresShelfView: View {
   let content: VideoContentService
   /// Changes on pull-to-refresh.
   var reloadToken = 0
+  /// Every genre at once, two across a phone (the search tab): browsing by genre is what the page is for.
+  var isGrid = false
   @State private var retryCount = 0
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
@@ -36,7 +38,9 @@ struct GenresShelfView: View {
       } else if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Genres", seeAll: .genres, seeAllIdentifier: "discover.genres.all")
-          if let width = metrics.tileWidth {
+          if isGrid, let width = metrics.tileWidth {
+            wall(groups, width: width)
+          } else if let width = metrics.tileWidth {
             row(groups, width: width)
           } else {
             grid(groups)
@@ -47,7 +51,16 @@ struct GenresShelfView: View {
       }
     }
   }
-  /// A TV: every genre in one row of coloured cards.
+  private func wall(_ groups: [GenreGroup], width: CGFloat) -> some View {
+    let spacing = metrics.tileSpacing ?? metrics.cardSpacing
+    return LazyVGrid(columns: [GridItem(.adaptive(minimum: width - 24), spacing: spacing)], spacing: spacing) {
+      ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in tile(group, index: index) }
+    }
+    .padding(.horizontal, screenInset)
+    .padding(.top, metrics.cardFocusRoom)
+  }
+
+  /// Every genre in one row of coloured cards (not on a Mac).
   private func row(_ groups: [GenreGroup], width: CGFloat) -> some View {
     ScrollView(.horizontal) {
       LazyHStack(spacing: metrics.cardSpacing) {

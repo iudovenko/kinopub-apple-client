@@ -46,6 +46,7 @@ struct LibraryShelves: View {
     .onChange(of: navigationState.selectedTab) { _, tab in
       if tab == .main { visits += 1 }
     }
+    .onReceive(NotificationCenter.default.publisher(for: .bookmarksChanged).receive(on: DispatchQueue.main)) { _ in visits += 1 }
   }
 
   private struct Folder: Codable, Identifiable {
@@ -58,7 +59,9 @@ struct LibraryShelves: View {
 
   private func load() async {
     await loader.load(label: "library", token: token) {
-      let folders = try await content.fetchBookmarks().items.filter { $0.count != "0" }.prefix(Self.folderLimit)
+      // «Смотреть позже» is always among them, however many folders there are.
+      let folders = try await content.fetchBookmarks().items.filter { $0.count != "0" }.enumerated()
+        .filter { $0.offset < Self.folderLimit || WatchLaterFolder.isWatchLater($0.element.title) }.map(\.element)
       var loaded: [Folder] = []
       for folder in folders {
         let items = try await content.fetchBookmarkItems(id: "\(folder.id)", page: 1).items

@@ -37,6 +37,17 @@ public extension ToolbarItemPlacement {
   }
 }
 
+public extension ToolbarContent {
+  /// An item that draws its own glass: the bar puts none around it.
+  func plainBarItem() -> some ToolbarContent {
+#if os(iOS)
+    sharedBackgroundVisibility(.hidden)
+#else
+    self
+#endif
+  }
+}
+
 public extension View {
   /// A small title in the navigation bar on iOS; a Mac always shows the title in the window toolbar.
   func inlineNavigationTitle() -> some View {
@@ -191,11 +202,14 @@ public extension View {
     modifier(ButtonFocusObserver(action: action))
   }
 
-  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all.
+  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all. On touch
+  /// screens the place a page opens out of (`ArtworkZoomSource`).
   @ViewBuilder
   func artworkLift(cornerRadius: CGFloat) -> some View {
 #if os(tvOS)
     modifier(TVArtworkLift(cornerRadius: cornerRadius))
+#elseif os(iOS)
+    modifier(TouchArtworkSource(cornerRadius: cornerRadius))
 #else
     self
 #endif
@@ -334,10 +348,11 @@ public extension View {
 #endif
   }
 
-  /// Opens out of the card marked with `matchedTransitionSource` (a TV); elsewhere pages are pushed as usual.
+  /// Opens out of the card marked with `matchedTransitionSource` (a TV, an iPhone and an iPad); a Mac pushes pages as
+  /// usual.
   @ViewBuilder
   func zoomsOpen(from source: some Hashable, in namespace: Namespace.ID) -> some View {
-#if os(tvOS)
+#if !os(macOS)
     navigationTransition(.zoom(sourceID: source, in: namespace))
 #else
     self
@@ -430,6 +445,17 @@ public extension View {
 #endif
   }
 
+  /// While the page is at its top its art runs clear under the bar; the system's soft edge comes in once something
+  /// scrolls under it. Nothing on a TV and a Mac.
+  @ViewBuilder
+  func clearTopEdge(_ isClear: Bool) -> some View {
+#if os(iOS)
+    scrollEdgeEffectHidden(isClear, for: .top)
+#else
+    self
+#endif
+  }
+
   /// Hides a list's or form's own background (not available on a TV, whose lists have none).
   func hidesScrollBackground() -> some View {
 #if os(tvOS)
@@ -469,6 +495,55 @@ public struct PlatformShareLink<Label: View>: View {
 #endif
   }
 }
+
+#if os(iOS)
+/// The card shrinks a little under the finger, picture and caption together. Before the press is carried out the card
+/// says that the page opens out of it (`ArtworkZoomSource.willOpen`), hence a primitive style: it runs the action.
+private struct TouchCardButtonStyle: PrimitiveButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Card(configuration: configuration)
+  }
+
+  private struct Card: View {
+    let configuration: PrimitiveButtonStyleConfiguration
+    @Environment(\.artworkZoomSource) private var zoom
+
+    var body: some View {
+      Button(role: configuration.role) {
+        zoom?.willOpen()
+        configuration.trigger()
+      } label: {
+        configuration.label
+      }
+      .buttonStyle(PressedCardStyle())
+    }
+  }
+}
+
+private struct PressedCardStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .contentShape(Rectangle())
+      .scaleEffect(configuration.isPressed ? 0.96 : 1)
+      .animation(.snappy(duration: 0.22), value: configuration.isPressed)
+  }
+}
+
+private struct TouchArtworkSource: ViewModifier {
+  let cornerRadius: CGFloat
+  @Environment(\.artworkZoomSource) private var zoom
+
+  func body(content: Content) -> some View {
+    if let zoom {
+      content.matchedTransitionSource(id: zoom.id, in: zoom.namespace) { source in
+        source.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      }
+    } else {
+      content
+    }
+  }
+}
+#endif
 
 #if os(tvOS)
 /// The capsule goes around the label without moving it: unfocused, the text ends at the screen's margin.
@@ -671,14 +746,17 @@ private struct ButtonFocusObserver: ViewModifier {
   }
 }
 
-/// A page opens out of this card's artwork (a TV, see `zoomsOpen`); `artworkLift` marks the place.
+/// A page opens out of this card's artwork (see `zoomsOpen`); `artworkLift` marks the place.
 public struct ArtworkZoomSource {
   let id: UUID
   let namespace: Namespace.ID
+  /// The card is pressed; its page is about to open. (A TV knows the card by its focus.)
+  let willOpen: @MainActor () -> Void
 
-  public init(id: UUID, namespace: Namespace.ID) {
+  public init(id: UUID, namespace: Namespace.ID, willOpen: @escaping @MainActor () -> Void = {}) {
     self.id = id
     self.namespace = namespace
+    self.willOpen = willOpen
   }
 }
 

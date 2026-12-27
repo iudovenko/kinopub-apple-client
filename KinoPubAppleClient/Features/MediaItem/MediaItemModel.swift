@@ -104,6 +104,7 @@ class MediaItemModel {
   let preview: MediaItem?
   /// Folders whose toggle request is still running: further taps on them are ignored so a rollback cannot invert state.
   var bookmarkTogglesInFlight = Set<Int>()
+  private var isCreatingWatchLater = false
 
   /// Watched state of a single-video item (movie).
   var isWatched: Bool { movieState.isWatched }
@@ -247,11 +248,38 @@ class MediaItemModel {
     Task {
       defer { bookmarkTogglesInFlight.remove(folderId) }
       do {
-        let serverState = try await itemsService.toggleBookmark(item: mediaItemId, folder: folderId)
-        // Trust the server when it reports the resulting membership.
-        if let serverState { setBookmark(folderId: folderId, isMember: serverState) }
+        let isMember = try await itemsService.setBookmark(item: mediaItemId, folder: folderId, isMember: !wasMember)
+        setBookmark(folderId: folderId, isMember: isMember)
+        NotificationCenter.default.post(name: .bookmarksChanged, object: self)
       } catch {
         setBookmark(folderId: folderId, isMember: wasMember)
+        errorHandler.setError(error)
+        // The folder was deleted or made anew elsewhere: the next tap must use the current ones.
+        if (error as? APIClientError)?.httpStatus == 404 { await fetchBookmarkFolders() }
+      }
+    }
+  }
+
+  // MARK: Watch later
+
+  /// The person's «Смотреть позже» folder, for movies and series alike; nil when there is none yet.
+  var watchLaterFolder: BookmarkFolderMembership? { bookmarkFolders.first { WatchLaterFolder.isWatchLater($0.title) } }
+
+  var isInWatchLater: Bool { watchLaterFolder?.isMember ?? isCreatingWatchLater }
+
+  /// Puts the title into «Смотреть позже» or takes it out; the folder is made the first time.
+  func toggleWatchLater() {
+    guard bookmarkFoldersLoaded, !isCreatingWatchLater else { return }
+    if let folder = watchLaterFolder { return toggleBookmark(folderId: folder.id) }
+    isCreatingWatchLater = true
+    Task {
+      defer { isCreatingWatchLater = false }
+      do {
+        let title = String(localized: "WatchLater_Title")
+        let folder = try await itemsService.createBookmarkFolder(title: title)
+        bookmarkFolders.append(BookmarkFolderMembership(id: folder.id, title: folder.title ?? title, isMember: false))
+        toggleBookmark(folderId: folder.id)
+      } catch {
         errorHandler.setError(error)
       }
     }

@@ -35,8 +35,12 @@ public struct TonightPicker {
 public enum WatchLaterFolder {
   private static let names: Set<String> = ["буду смотреть", "смотреть позже", "watch later"]
 
+  public static func isWatchLater(_ title: String) -> Bool {
+    names.contains(title.trimmingCharacters(in: .whitespaces).lowercased())
+  }
+
   /// The folder named like a watch-later list (case ignored), otherwise the first one.
   public static func defaultFolder(in folders: [Bookmark]) -> Bookmark? {
-    folders.first { names.contains($0.title.trimmingCharacters(in: .whitespaces).lowercased()) } ?? folders.first
+    folders.first { isWatchLater($0.title) } ?? folders.first
   }
 }

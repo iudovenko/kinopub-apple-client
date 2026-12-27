@@ -172,6 +172,7 @@ struct MediaItemEpisodesShelf: View {
           .font(metrics.chipTextSize.map { .system(size: $0 - 2) } ?? .footnote)
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(1)
+          .minimumScaleFactor(0.8)
       }
     }
   }
@@ -190,7 +191,7 @@ struct MediaItemEpisodesShelf: View {
           .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
           .actionLabelColor(Color.KinoPub.text)
           .labelStyle(RandomLabelStyle(compact: sizeClass == .compact))
-        if metrics.episodeCardWidth == nil {
+        if !metrics.isFocusDriven {
           label
             .padding(.horizontal, sizeClass == .compact ? 10 : 14)
             .frame(height: 36)

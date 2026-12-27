@@ -7,8 +7,8 @@ import SwiftUI
 import KinoPubUI
 import KinoPubBackend
 
-/// A genre or a kind of content. A TV: a coloured card with the name and a faint symbol, which lifts in focus.
-/// Elsewhere a quiet tile with the name on the left and › on the right.
+/// A genre or a kind of content: a coloured card with the name and a faint symbol (on a TV it lifts in focus). On a Mac
+/// a quiet tile with the name on the left and › on the right.
 struct DiscoverTile: View {
   let title: Text
   let symbol: String
@@ -18,7 +18,7 @@ struct DiscoverTile: View {
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    if metrics.liftsArtwork { card } else { tile }
+    if metrics.tileWidth != nil { card } else { tile }
   }
 
   private var card: some View {
@@ -29,19 +29,19 @@ struct DiscoverTile: View {
                           startPoint: .topLeading, endPoint: .bottomTrailing)
       .overlay(alignment: .topTrailing) {
         Image(systemName: symbol)
-          .font(.system(size: 76, weight: .semibold))
+          .font(.system(size: metrics.tileSymbolSize, weight: .semibold))
           .foregroundStyle(.white.opacity(0.22))
-          .padding(18)
+          .padding(metrics.isFocusDriven ? 18 : 12)
           .accessibilityHidden(true)
       }
       .overlay(alignment: .bottomLeading) {
         title
-          .font(.system(size: 28, weight: .bold))
+          .font(.system(size: metrics.isFocusDriven ? 28 : 18, weight: .bold))
           .foregroundStyle(.white)
           .lineLimit(2)
           .minimumScaleFactor(0.7)
           .multilineTextAlignment(.leading)
-          .padding(20)
+          .padding(metrics.isFocusDriven ? 20 : 12)
       }
       .frame(height: metrics.tileHeight)
       .clipShape(shape)

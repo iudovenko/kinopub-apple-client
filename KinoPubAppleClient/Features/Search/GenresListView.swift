@@ -22,11 +22,13 @@ struct GenresListView: View {
   var body: some View {
     Group {
       if let groups = loader.value, !groups.isEmpty {
-        WallPage(title: Text("Shelf_Genres")) {
+        // Coloured cards have no frame to show: the big name alone.
+        WallPage(title: Text("Shelf_Genres"), hasArt: false) {
           EmptyView()
         } content: {
           if let width = metrics.tileWidth {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: metrics.cardSpacing)], spacing: metrics.cardSpacing) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.isFocusDriven ? width : width - 24), spacing: metrics.cardSpacing)],
+                      spacing: metrics.cardSpacing) {
               ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                 NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
                   DiscoverTile(title: Text(group.title), symbol: group.symbol, index: index)

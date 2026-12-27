@@ -13,6 +13,7 @@ import KinoPubUI
 struct EpisodesDownloadSheet: View {
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.chromeMetrics) private var metrics
 
   let mediaItem: MediaItem
   /// Episodes of a series, or the movie as a single item.
@@ -88,24 +89,40 @@ struct EpisodesDownloadSheet: View {
         }
       }
       .safeAreaInset(edge: .bottom) {
-        Button {
-          confirm()
-        } label: {
-          Text(confirmTitle)
-            .font(.headline)
-            .foregroundStyle(Color.black)
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .tint(Color.white)
-        .disabled(!canConfirm)
-        .padding()
-        .barBackground()
+        confirmButton
       }
     }
     .task { await loadOptions() }
     .presentationDetents([.large])
+  }
+
+  /// Floats over the list as a glass capsule on an iPhone and an iPad; a Mac keeps it on a bar.
+  @ViewBuilder
+  private var confirmButton: some View {
+    let button = Button {
+      confirm()
+    } label: {
+      Text(confirmTitle)
+        .font(.headline)
+        .foregroundStyle(canConfirm || !metrics.showsArtHeaders ? Color.black : Color.KinoPub.subtitle)
+        .frame(maxWidth: .infinity)
+    }
+    .controlSize(.large)
+    .tint(Color.white)
+    .disabled(!canConfirm)
+    if metrics.showsArtHeaders {
+      button
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.capsule)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 8)
+    } else {
+      button
+        .buttonStyle(.borderedProminent)
+        .padding()
+        .barBackground()
+    }
   }
 
   // MARK: - Options
@@ -178,7 +195,7 @@ struct EpisodesDownloadSheet: View {
       HStack(spacing: 12) {
         Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
           .font(.title3)
-          .foregroundStyle(isOn ? Color.KinoPub.accent : Color.secondary)
+          .foregroundStyle(isOn ? metrics.markTint : Color.secondary)
         Text(title)
           .foregroundStyle(Color.KinoPub.text)
         Spacer(minLength: 0)
@@ -246,7 +263,7 @@ struct EpisodesDownloadSheet: View {
       HStack(spacing: 12) {
         Image(systemName: downloaded || isOn ? "checkmark.circle.fill" : "circle")
           .font(.title3)
-          .foregroundStyle(downloaded ? Color.secondary : (isOn ? Color.KinoPub.accent : Color.secondary))
+          .foregroundStyle(downloaded ? Color.secondary : (isOn ? metrics.markTint : Color.secondary))
         VStack(alignment: .leading, spacing: 2) {
           Text("\(episode?.number ?? 0). \(episode?.fixedTitle ?? item.name)")
             .foregroundStyle(Color.KinoPub.text)

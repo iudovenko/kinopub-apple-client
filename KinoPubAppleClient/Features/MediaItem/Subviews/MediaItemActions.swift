@@ -30,6 +30,8 @@ struct MediaItemPrimaryButton: View {
   var style: MediaItemActionStyle
   var onPlayFromStart: (any PlayableItem) -> Void
   var onPrimaryVisible: (Bool) -> Void = { _ in }
+  /// Just «Продолжить»: the episode is named under the buttons.
+  var hidesEpisode = false
 
   private var isSkeleton: Bool { !model.itemLoaded }
   private var hasNoVideo: Bool { !isSkeleton && model.playbackTarget == nil }
@@ -81,7 +83,11 @@ struct MediaItemPrimaryButton: View {
 
   private func primaryLabel(for target: PlaybackTarget?, long: Bool?) -> some View {
     Label {
-      if style.fillsWidth {
+      if hidesEpisode {
+        Text(target?.kind == .resume ? "Continue_Resume" : "Watch")
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      } else if style.fillsWidth {
         // «Продолжить: С2 · Э4»: the short form always, as in the phone mockup.
         Text(MediaItemDescriptionCard.primaryTitle(for: target))
           .lineLimit(1)
@@ -108,6 +114,54 @@ struct MediaItemPrimaryButton: View {
     .fixedSize(horizontal: style.sizesToFit, vertical: false)
     // VoiceOver reads «Продолжить: сезон 1, серия 6» instead of the abbreviated «С1 · Э6».
     .accessibilityLabel(Text(MediaItemDescriptionCard.primaryTitle(for: target, spoken: true)))
+  }
+}
+
+/// A round «+» beside «Смотреть» that puts the title into «Смотреть позже»; once it is there, a check mark on a light
+/// plate (an iPhone and an iPad).
+struct MediaItemWatchLaterButton: View {
+  var model: MediaItemModel
+  /// Icon area.
+  var side: CGFloat
+  @Environment(NetworkMonitor.self) private var network: NetworkMonitor
+
+  var body: some View {
+    let isAdded = model.isInWatchLater
+    let title: LocalizedStringKey = isAdded ? "WatchLater_Added" : "WatchLater_Title"
+    Button { model.toggleWatchLater() } label: {
+      Label(title, systemImage: isAdded ? "checkmark" : "plus")
+        .labelStyle(.iconOnly)
+        .contentTransition(.symbolEffect(.replace))
+        .font(.body.weight(.semibold))
+        .frame(width: side, height: side)
+    }
+    .buttonStyle(.glass(isAdded ? .regular.tint(Color.white.opacity(0.35)) : .regular))
+    .disabled(!model.itemLoaded || !model.bookmarkFoldersLoaded || !network.isOnline)
+    .sensoryFeedback(.selection, trigger: isAdded)
+    .help(Text(title))
+    .accessibilityAddTraits(isAdded ? .isSelected : [])
+    .accessibilityIdentifier("title.watchLater")
+  }
+}
+
+/// «Папки закладок ›» inside «···»: the person's other folders; «Смотреть позже» has the button.
+struct MediaItemFoldersMenu: View {
+  var model: MediaItemModel
+
+  var body: some View {
+    let folders = model.bookmarkFolders.filter { $0.id != model.watchLaterFolder?.id }
+    if !folders.isEmpty {
+      Menu {
+        ForEach(folders) { folder in
+          Toggle(BookmarkFolderTitle.localized(folder.title),
+                 isOn: Binding(get: { folder.isMember }, set: { _ in model.toggleBookmark(folderId: folder.id) }))
+        }
+      } label: {
+        Label("Bookmark_MenuTitle", systemImage: folders.contains(where: \.isMember) ? "bookmark.fill" : "bookmark")
+      }
+      .keepsMenuOpenOnAction()
+      .accessibilityIdentifier("mediaItem.bookmarks")
+    }
   }
 }
 

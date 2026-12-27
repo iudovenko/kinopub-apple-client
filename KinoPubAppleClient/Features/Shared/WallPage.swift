@@ -3,8 +3,8 @@
 //  KinoPubAppleClient
 //
 //  A pushed page that is a wall of cards (a collection, a genre, «Все ›» of a shelf, the history). A TV puts the name
-//  in big letters on top, its controls at the far end, all over the focused card's colours, as the library; elsewhere
-//  the navigation bar has the name and the page is plain.
+//  in big letters on top, its controls at the far end, all over the focused card's colours, as the library; an iPhone
+//  and an iPad put it on a big frame (`ArtScroll`); on a Mac the title bar has the name and the page is plain.
 //
 
 import SwiftUI
@@ -17,13 +17,17 @@ struct WallPage<Controls: View, Content: View>: View {
   var cover: URL?
   /// The page's colours until a card has the focus.
   var firstArt: URL?
-  /// Only a TV shows them here.
+  /// The frame an iPhone and an iPad start the page with; nil while it is not known yet.
+  var art: PageArt?
+  /// false: nothing was found or the load failed, so there is nothing to show a frame of.
+  var hasArt = true
+  /// Not on a Mac.
   @ViewBuilder let controls: () -> Controls
   @ViewBuilder let content: () -> Content
 
   @Environment(\.chromeMetrics) private var metrics
   @Environment(\.screenInset) private var screenInset
-  @State private var art = FocusedArt()
+  @State private var focused = FocusedArt()
 
   var body: some View {
     Group {
@@ -36,9 +40,23 @@ struct WallPage<Controls: View, Content: View>: View {
           .padding(.vertical, metrics.screenVerticalInset)
         }
         .fullBleedContent()
-        .environment(\.focusedArt, art)
-        .background { FocusedArtBackdrop(art: art) }
-        .onChange(of: firstArt, initial: true) { art.show(firstArt) }
+        .environment(\.focusedArt, focused)
+        .background { FocusedArtBackdrop(art: focused) }
+        .onChange(of: firstArt, initial: true) { focused.show(firstArt) }
+      } else if metrics.showsArtHeaders {
+        ArtScroll(title: title, art: art, showsArt: hasArt) {
+          VStack(alignment: .leading, spacing: 14) {
+            PageHeadline(title: title, subtitle: subtitle)
+            ScrollView(.horizontal) {
+              HStack(spacing: 10) { controls() }
+            }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .shelfScrollClip()
+          }
+        } content: {
+          content()
+        }
       } else {
         ScrollView { content() }
           .background(Color.KinoPub.background)
@@ -93,7 +111,41 @@ struct WallMenuLabel: View {
       Text(title)
       Image(systemName: "chevron.down").font(.caption.weight(.bold))
     }
-    .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
+    .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) }
+          ?? (metrics.showsArtHeaders ? .subheadline.weight(.semibold) : .title3.weight(.bold)))
+    .modifier(ControlGlass())
+  }
+}
+
+/// The glass capsule of a control on a page's art (an iPhone and an iPad).
+struct ControlGlass: ViewModifier {
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    if metrics.showsArtHeaders {
+      content
+        .foregroundStyle(Color.KinoPub.text)
+        .padding(.horizontal, 16)
+        .frame(height: 38)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .frame(minHeight: 44)
+        .contentShape(Capsule())
+    } else {
+      content
+    }
+  }
+}
+
+/// What a capsule switch lies on: glass over a page's art, a quiet grey elsewhere.
+struct SwitchBacking: ViewModifier {
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    if metrics.showsArtHeaders {
+      content.glassEffect(.regular, in: Capsule())
+    } else {
+      content.background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+    }
   }
 }
 
@@ -126,7 +178,7 @@ struct SegmentSwitch<Value: Hashable>: View {
       }
     }
     .padding(3)
-    .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
+    .modifier(SwitchBacking())
     .sensoryFeedback(.selection, trigger: selected)
     .fixedSize()
   }

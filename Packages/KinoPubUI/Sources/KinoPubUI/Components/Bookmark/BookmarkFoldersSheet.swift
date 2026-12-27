@@ -14,9 +14,10 @@ public struct BookmarkFoldersSheet: View {
   private let itemTitle: String
   private let folderTitle: (String) -> String
   private let load: @MainActor () async throws -> [BookmarkFolderMembership]
-  private let toggle: @MainActor (Int) async throws -> Bool?
+  private let toggle: @MainActor (Int, Bool) async throws -> Bool?
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.chromeMetrics) private var metrics
   @State private var folders: [BookmarkFolderMembership] = []
   @State private var isLoading = true
   @State private var loadFailed = false
@@ -26,11 +27,11 @@ public struct BookmarkFoldersSheet: View {
   /// - Parameters:
   ///   - folderTitle: Localizes server folder names ("Movies" → "Фильмы").
   ///   - load: Every folder with the item's membership.
-  ///   - toggle: Toggles the item in a folder; returns the new membership when the server reports it.
+  ///   - toggle: Puts the item into a folder (true) or takes it out; returns the new membership when the server reports it.
   public init(itemTitle: String,
               folderTitle: @escaping (String) -> String = { $0 },
               load: @escaping @MainActor () async throws -> [BookmarkFolderMembership],
-              toggle: @escaping @MainActor (Int) async throws -> Bool?) {
+              toggle: @escaping @MainActor (Int, Bool) async throws -> Bool?) {
     self.itemTitle = itemTitle
     self.folderTitle = folderTitle
     self.load = load
@@ -80,7 +81,7 @@ public struct BookmarkFoldersSheet: View {
               if folder.isMember {
                 Image(systemName: "checkmark")
                   .font(.body.weight(.semibold))
-                  .foregroundStyle(Color.KinoPub.accent)
+                  .foregroundStyle(metrics.markTint)
               }
             }
             .contentShape(Rectangle())
@@ -119,7 +120,7 @@ public struct BookmarkFoldersSheet: View {
     Task {
       defer { inFlight.remove(id) }
       do {
-        if let serverState = try await toggle(id) { setMembership(id, serverState) }
+        if let serverState = try await toggle(id, !wasMember) { setMembership(id, serverState) }
       } catch {
         setMembership(id, wasMember)
         toggleFailed = true

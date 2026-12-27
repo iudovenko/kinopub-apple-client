@@ -26,7 +26,7 @@ struct TitleStage: View {
 
   var body: some View {
     ZStack {
-      ArtBackdrop(url: item.flatMap(MediaItemBackdropView.imageURL))
+      ArtBackdrop(url: item.flatMap(MediaItemBackdrop.imageURL))
       if let item {
         art(item)
           .scaleEffect(settled || reduceMotion ? 1 : 1.12)
@@ -42,10 +42,10 @@ struct TitleStage: View {
   }
 
   private func art(_ item: MediaItem) -> some View {
-    let hasWide = MediaItemBackdropView.hasWideImage(item)
+    let hasWide = MediaItemBackdrop.hasWideImage(item)
     return Color.clear
       .overlay {
-        CachedImage(url: MediaItemBackdropView.imageURL(item), transaction: Transaction(animation: .easeOut(duration: 0.6))) { phase in
+        CachedImage(url: MediaItemBackdrop.imageURL(item), transaction: Transaction(animation: .easeOut(duration: 0.6))) { phase in
           if case .success(let image) = phase {
             image.resizable().scaledToFill().blur(radius: hasWide ? 0 : 40, opaque: true)
           } else {

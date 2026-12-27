@@ -21,6 +21,9 @@ public protocol VideoContentService {
   /// Toggles the item's membership in a folder; returns the new membership when the server reports it.
   @discardableResult
   func toggleBookmark(item itemId: Int, folder folderId: Int) async throws -> Bool?
+  /// Puts the item into a folder or takes it out, whatever its state was; returns the membership the server confirms.
+  func setBookmark(item itemId: Int, folder folderId: Int, isMember: Bool) async throws -> Bool
+  func createBookmarkFolder(title: String) async throws -> BookmarkFolderRef
   func fetchHistory() async throws -> [HistoryEntry]
   /// One page of the history (newest first); `fetchHistory()` is the first page of 40.
   func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry]
@@ -45,6 +48,12 @@ extension VideoContentService {
   public func fetchHistory(page: Int, perPage: Int) async throws -> [HistoryEntry] {
     page == 1 ? try await fetchHistory() : []
   }
+
+  public func setBookmark(item itemId: Int, folder folderId: Int, isMember: Bool) async throws -> Bool {
+    try await toggleBookmark(item: itemId, folder: folderId) ?? isMember
+  }
+
+  public func createBookmarkFolder(title: String) async throws -> BookmarkFolderRef { throw APIClientError.urlError }
 
   public func fetchBookmarkItems(id: String, page: Int) async throws -> ItemsPage {
     ItemsPage(items: page == 1 ? try await fetchBookmarkItems(id: id).items : [], pagination: nil)

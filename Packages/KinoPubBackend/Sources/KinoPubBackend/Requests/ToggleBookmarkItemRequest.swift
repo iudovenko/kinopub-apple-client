@@ -6,8 +6,7 @@
 import Foundation
 
 /// Adds the item to / removes it from a bookmark folder: `POST /v1/bookmarks/toggle-item` with `item` and `folder`.
-/// Parameters go in the query string, like the other POST endpoint (`/oauth2/device`): the builder would otherwise
-/// send a JSON body without a content type. Kept as POST so the client never retries it (a retry would toggle back).
+/// Parameters go in the body: in the query string the server does not see them and answers 404. Kept as POST so the client never retries it (a retry would toggle back).
 public struct ToggleBookmarkItemRequest: Endpoint {
 
   public var itemId: Int
@@ -34,5 +33,7 @@ public struct ToggleBookmarkItemRequest: Endpoint {
     nil
   }
 
-  public var forceSendAsGetParams: Bool { true }
+  public var forceSendAsGetParams: Bool { false }
+
+  public var sendsForm: Bool { true }
 }

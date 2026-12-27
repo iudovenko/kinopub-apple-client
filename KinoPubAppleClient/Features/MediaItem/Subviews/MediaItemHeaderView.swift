@@ -41,19 +41,9 @@ struct MediaItemPosterView: View {
   }
 }
 
-/// Wide backdrop at the top of the title page, fading into the page background (Apple TV style).
-/// Uses the wide poster when the item has one, otherwise a blurred portrait poster so the hero never stays empty.
-struct MediaItemBackdropView: View {
-
-  var mediaItem: MediaItem
-  var height: CGFloat
-
-  private var wideURL: URL? {
-    guard let wide = mediaItem.posters.wide, !wide.isEmpty else { return nil }
-    return URL(string: wide)
-  }
-
-  /// `true` when a real wide image exists (compact layouts show the portrait poster instead of a blurred one).
+/// Which picture stands behind a title page.
+enum MediaItemBackdrop {
+  /// `true` when a real wide image exists (a portrait poster is blurred instead).
   static func hasWideImage(_ item: MediaItem) -> Bool {
     item.posters.wide?.isEmpty == false
   }
@@ -62,38 +52,9 @@ struct MediaItemBackdropView: View {
   static func imageURL(_ item: MediaItem) -> URL? {
     URL(string: item.posters.wide.flatMap { $0.isEmpty ? nil : $0 } ?? item.posters.big)
   }
-
-  var body: some View {
-    Color.KinoPub.background
-      .frame(height: height)
-      .frame(maxWidth: .infinity)
-      .overlay {
-        CachedImage(url: wideURL ?? URL(string: mediaItem.posters.big),
-                   transaction: Transaction(animation: .easeIn(duration: 0.3))) { phase in
-          if case .success(let image) = phase {
-            if wideURL != nil {
-              image.resizable().scaledToFill()
-            } else {
-              image.resizable().scaledToFill()
-                .blur(radius: 40, opaque: true)
-                .opacity(0.6)
-            }
-          } else {
-            Color.KinoPub.skeleton.opacity(0.4)
-          }
-        }
-      }
-      .overlay {
-        LinearGradient(stops: [.init(color: Color.KinoPub.background.opacity(0), location: 0.35),
-                               .init(color: Color.KinoPub.background, location: 1)],
-                       startPoint: .top, endPoint: .bottom)
-      }
-      .clipped()
-      .accessibilityHidden(true)
-  }
 }
 
-/// iPad: the frame of the title, dimmed, behind the top of the page; it fades into black downwards and towards the
+/// Mac: the frame of the title, dimmed, behind the top of the page; it fades into black downwards and towards the
 /// text on the left.
 struct MediaItemAmbientBackdrop: View {
 
@@ -108,7 +69,7 @@ struct MediaItemAmbientBackdrop: View {
         CachedImage(url: URL(string: mediaItem.posters.wide.flatMap { $0.isEmpty ? nil : $0 } ?? mediaItem.posters.big),
                    transaction: Transaction(animation: .easeIn(duration: 0.4))) { phase in
           if case .success(let image) = phase {
-            if MediaItemBackdropView.hasWideImage(mediaItem) {
+            if MediaItemBackdrop.hasWideImage(mediaItem) {
               image.resizable().scaledToFill()
             } else {
               image.resizable().scaledToFill().blur(radius: 40, opaque: true)
@@ -139,9 +100,6 @@ struct MediaItemAmbientBackdrop: View {
 }
 
 #Preview {
-  VStack {
-    MediaItemBackdropView(mediaItem: MediaItem.mock(), height: 300)
-    MediaItemPosterView(mediaItem: MediaItem.mock(), isSkeleton: true)
-      .frame(width: 240)
-  }
+  MediaItemPosterView(mediaItem: MediaItem.mock(), isSkeleton: true)
+    .frame(width: 240)
 }

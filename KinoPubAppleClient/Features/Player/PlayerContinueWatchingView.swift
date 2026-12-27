@@ -13,6 +13,7 @@ import KinoPubUI
 struct PlayerNextEpisodeCard: View {
 
   var offer: NextEpisodeOffer
+  @Environment(\.chromeMetrics) private var metrics
   /// A phone on its side: one-line title and tighter padding, so it fits above AVKit's ▶.
   var compact = false
   var onWatchNow: () -> Void
@@ -68,7 +69,7 @@ struct PlayerNextEpisodeCard: View {
         .stroke(.white.opacity(0.25), lineWidth: 4)
       Circle()
         .trim(from: 0, to: offer.progress)
-        .stroke(Color.KinoPub.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        .stroke(metrics.markTint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
         .rotationEffect(.degrees(-90))
         .animation(.linear(duration: 0.5), value: offer.progress)
       Text(offer.secondsLeft, format: .number)

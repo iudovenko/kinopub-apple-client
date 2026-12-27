@@ -124,8 +124,9 @@ struct RecommendationsListView: View {
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    let isWall = metrics.libraryTitleSize != nil
-    WallPage(title: Text("Reco_Main_Title"), firstArt: URL(string: store.items(kind: kind).first?.posters.medium ?? "")) {
+    let isWall = metrics.showsWalls
+    WallPage(title: Text("Reco_Main_Title"), firstArt: URL(string: store.items(kind: kind).first?.posters.medium ?? ""),
+             art: PageArt.first(of: store.items(kind: kind)), hasArt: !store.items(kind: kind).isEmpty) {
       SegmentSwitch(values: [ContentKind.all, .movies, .series], selected: $kind, identifierPrefix: "recoList.kind") {
         switch $0 {
         case .all: "Reco_Kind_All"
@@ -151,6 +152,7 @@ struct RecommendationsListView: View {
           .font(.subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
           .padding(.vertical, 40)
+          .padding(.horizontal, screenInset)
       } else {
         LazyVGrid(columns: sizeClass == .compact || isWall ? PosterGrid.columns(sizeClass, metrics: metrics)
                                                  : [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)],

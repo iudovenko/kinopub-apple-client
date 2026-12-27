@@ -91,12 +91,15 @@ enum DesignFixtures {
     }
   }
 
-  /// Bookmark folders of a seeded title page: the item sits in the first one.
+  /// Bookmark folders of a seeded title page: the item sits in the first one, with `-fixtureWatchLater YES` in
+  /// «Смотреть позже» too.
   static func bookmarkFolders(id: Int) -> [BookmarkFolderMembership]? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), id >= 990_000 else { return nil }
     return [BookmarkFolderMembership(id: 1, title: "Смотрю", isMember: true),
             BookmarkFolderMembership(id: 2, title: "Избранное", isMember: false),
-            BookmarkFolderMembership(id: 3, title: "На выходные", isMember: false)]
+            BookmarkFolderMembership(id: 3, title: "На выходные", isMember: false),
+            BookmarkFolderMembership(id: 4, title: "Смотреть позже",
+                                     isMember: UserDefaults.standard.bool(forKey: "fixtureWatchLater"))]
   }
 
   /// The title page of a seeded title (the server is not asked): series get two seasons of episodes, some

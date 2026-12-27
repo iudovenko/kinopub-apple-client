@@ -37,7 +37,7 @@ struct ProfileView: View {
       Group {
         if let accountWidth = metrics.settingsAccountWidth { splitLayout(accountWidth) } else { stackedLayout }
       }
-      .background(Color.KinoPub.background)
+      .background { PageBackground() }
       .navigationTitle(metrics.profileIsSettings ? "Tab_Settings" : "Profile")
       // TV: the tab bar names the tab; the grey bar title is not shown (as on Обзор).
       .hidesNavigationBar(!metrics.tabRootShowsTitle)
@@ -55,7 +55,7 @@ struct ProfileView: View {
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
-      .refreshable { await model.reload() }
+      .pageRefreshable { await model.reload() }
     }
   }
 
@@ -199,8 +199,8 @@ struct ProfileView: View {
       .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     } else if sizeClass == .compact {
       // iPhone: the account, then «История просмотров ›» as a plain row (docs/specs/iphone.md).
-      VStack(alignment: .leading, spacing: 14) {
-        account
+      VStack(alignment: .leading, spacing: 22) {
+        bigAccount
         historyRow
       }
     } else {
@@ -242,12 +242,38 @@ struct ProfileView: View {
     .accessibilityElement(children: .combine)
   }
 
+  /// iPhone: who is signed in, in the middle under the title.
+  private var bigAccount: some View {
+    VStack(spacing: 12) {
+      Image(systemName: "person.fill")
+        .font(.system(size: 44))
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: 104, height: 104)
+        .glassEffect(.regular, in: Circle())
+        .accessibilityHidden(true)
+      VStack(spacing: 4) {
+        Text(model.userData.username)
+          .font(.title.weight(.heavy))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+        Text(subscriptionText)
+          .font(.subheadline)
+          .foregroundStyle(.white.opacity(0.7))
+          .multilineTextAlignment(.center)
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .skeleton(enabled: model.userData.skeleton ?? false)
+    .accessibilityElement(children: .combine)
+  }
+
   private var historyRow: some View {
     NavigationLink(value: AppRoute.history) {
       historyLabel
         .padding(.horizontal, 16)
         .frame(minHeight: 52)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

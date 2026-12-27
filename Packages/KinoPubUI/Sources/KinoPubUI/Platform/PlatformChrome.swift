@@ -3,8 +3,8 @@
 //  KinoPubUI
 //
 //  Which kind of screen the shared views are drawn on, and the sizes that follow from it (docs/specs/tvos.md §3).
-//  Screens read `\.chromeMetrics` instead of asking which platform they run on. Phone, pad and Mac carry today's
-//  values; a TV gets the 10-foot ones.
+//  Screens read `\.chromeMetrics` instead of asking which platform they run on. Phone and pad look like the Apple TV
+//  app on an iPhone, a TV gets the 10-foot sizes, a Mac keeps its own.
 //
 
 import SwiftUI
@@ -202,6 +202,47 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let stateScale: CGFloat
   /// The profile tab is called «Настройки».
   public let profileIsSettings: Bool
+  /// A remote moves the focus over the screen (a TV): banners turn with it and cards light up under it. Otherwise a
+  /// finger or a pointer does.
+  public let isFocusDriven: Bool
+  /// iPhone and iPad, as in the Apple TV app: a page starts with its art from the very top of the screen, under the
+  /// status bar, dissolving into its own colours; the page's big title lies on the art.
+  public let showsArtHeaders: Bool
+  /// A title opens out of its card and folds back into it.
+  public let opensWithZoom: Bool
+  /// Posters are drawn from the big file: the medium one is softer than a phone's screen at this size.
+  public let usesBigPosters: Bool
+  /// The title on a page's art (bookmarks, a genre, a collection, history…).
+  public let pageTitleSize: CGFloat
+  /// Banners: text and buttons in the middle (a phone) or at the leading edge; sizes of the text under the title,
+  /// of the buttons and of the page dots; the widest the text grows; room under it.
+  public let heroIsCentered: Bool
+  public let heroTextSize: CGFloat
+  public let heroTextWidth: CGFloat
+  public let heroSpacing: CGFloat
+  public let heroBottomInset: CGFloat
+  public let heroPillTextSize: CGFloat
+  public let heroPillHeight: CGFloat
+  public let heroPillPadding: CGFloat
+  public let heroDotSize: CGFloat
+  /// 16:9 cards (episodes, history, collections, channels): the name, the line beside it, the marks on the picture.
+  public let cardTitleSize: CGFloat
+  public let cardTextSize: CGFloat
+  public let cardMarkSize: CGFloat
+  /// The symbol a coloured genre card carries.
+  public let tileSymbolSize: CGFloat
+  /// Posters across a phone's grid.
+  public let posterGridColumns: Int
+  /// Smallest 16:9 card in a wall of them (nil: rows).
+  public let wideGridMinimum: CGFloat?
+
+  /// The height of art that starts at the top of a `page` this big: most of a screen for a banner or a title, about
+  /// half for a list's header (`share` of it). Never so tall that a wide frame would show only a sliver.
+  public func artHeight(on page: CGSize, share: CGFloat = 1) -> CGFloat {
+    guard page.width > 0, page.height > 0 else { return 560 * share }
+    let full = heroIsCentered ? min(page.height * 0.74, page.width * 1.62) : min(page.height * 0.74, page.width * 0.82)
+    return (full * share).rounded()
+  }
 
   public init(_ chrome: PlatformChrome) {
     switch chrome {
@@ -229,14 +270,55 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationOpensLink = false; activationCopiesCode = false
       cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 0; offersLogExport = false
       libraryTitleSize = 64; settingsAccountWidth = 620; settingsRowsShareCard = false
-    case .phone, .pad, .mac:
-      screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
+      isFocusDriven = true; showsArtHeaders = false; opensWithZoom = true; usesBigPosters = false; pageTitleSize = 64
+      heroIsCentered = false; heroTextSize = 24; heroTextWidth = 900; heroSpacing = 24; heroBottomInset = 48
+      heroPillTextSize = 29; heroPillHeight = 66; heroPillPadding = 36; heroDotSize = 10
+      cardTitleSize = 26; cardTextSize = 20; cardMarkSize = 21; tileSymbolSize = 76
+      posterGridColumns = 3; wideGridMinimum = 400
+    case .phone, .pad:
+      let isPhone = chrome == .phone
+      screenInset = isPhone ? 16 : 24; screenVerticalInset = 0; fullBleedFeed = false; showsHomeHaze = false
+      showsHomeHero = true; homeHeroHeight = 0; homeHeroTitleSize = isPhone ? 36 : 54; homeHoldsOwnTitles = true
+      shelfSpacing = isPhone ? 14 : 20; cardSpacing = isPhone ? 12 : 16; shelfTitleSize = isPhone ? 22 : 24; seeAllSize = 15
+      liftsArtwork = false; posterWidth = isPhone ? 150 : 176; posterCornerRadius = 14; posterStackSpacing = 7
+      posterTitleSize = 15; posterSubtitleSize = 13
+      posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20
+      posterMarkHeight = nil; posterMarkInset = 6
+      continueCardWidth = isPhone ? 300 : 350; continueCaptionInset = 16; continueTitleSize = 18
+      continueCaptionSize = 14; continueShowsRatings = false; coversStart = true
+      titleInset = isPhone ? 20 : 32; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
+      posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
+      offersListLayout = true; chipTextSize = nil
+      searchSplitsKinds = false; searchInset = nil; offersTabsOnTop = false; offersPlayerButtons = false
+      chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; discoverSplitsKinds = true
+      tileHeight = isPhone ? 104 : 124; tileWidth = isPhone ? 176 : 220; tileSpacing = isPhone ? 12 : 16
+      collectionCardWidth = isPhone ? 300 : 350
+      filterSheetSize = nil
+      pushesFilterLists = false; stateScale = 1; profileIsSettings = false
+      episodeCardWidth = isPhone ? 290 : 330; sectionTitleSize = isPhone ? 22 : 24; peopleLabelWidth = nil
+      episodesPanelTitleSize = 20
+      tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1
+      activationTitleSize = isPhone ? 30 : 36; activationTextSize = 17; activationCodeSize = isPhone ? 48 : 56
+      activationCodeHeight = isPhone ? 56 : 64
+      activationCodeMonospaced = true; activationSpacing = 28; activationInset = 24; activationQRSize = nil
+      activationOpensLink = true; activationCopiesCode = true
+      cardFocusRoom = 0; typeBarFadeWidth = 32; settingsMaxWidth = isPhone ? 1100 : 760; settingsInset = nil; offersLogExport = true
+      libraryTitleSize = nil; settingsAccountWidth = nil; settingsRowsShareCard = true
+      isFocusDriven = false; showsArtHeaders = true; opensWithZoom = true; usesBigPosters = true
+      pageTitleSize = isPhone ? 36 : 50
+      heroIsCentered = isPhone; heroTextSize = isPhone ? 15 : 18; heroTextWidth = isPhone ? .infinity : 560
+      heroSpacing = isPhone ? 16 : 20; heroBottomInset = isPhone ? 34 : 44
+      heroPillTextSize = 17; heroPillHeight = 50; heroPillPadding = 26; heroDotSize = 7
+      cardTitleSize = isPhone ? 16 : 17; cardTextSize = 13; cardMarkSize = 13; tileSymbolSize = 48
+      posterGridColumns = 2; wideGridMinimum = isPhone ? 300 : 320
+    case .mac:
+      screenInset = 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0; homeHoldsOwnTitles = false
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15
       liftsArtwork = false; posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
       posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20
       posterMarkHeight = nil; posterMarkInset = 6
-      continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
+      continueCardWidth = nil; continueCaptionInset = 20; continueTitleSize = nil
       continueCaptionSize = 14; continueShowsRatings = true; coversStart = false
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
       posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
@@ -253,6 +335,11 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationOpensLink = true; activationCopiesCode = true
       cardFocusRoom = 0; typeBarFadeWidth = 32; settingsMaxWidth = 1100; settingsInset = nil; offersLogExport = true
       libraryTitleSize = nil; settingsAccountWidth = nil; settingsRowsShareCard = true
+      isFocusDriven = false; showsArtHeaders = false; opensWithZoom = false; usesBigPosters = false; pageTitleSize = 34
+      heroIsCentered = false; heroTextSize = 15; heroTextWidth = 560; heroSpacing = 16; heroBottomInset = 40
+      heroPillTextSize = 17; heroPillHeight = 50; heroPillPadding = 26; heroDotSize = 7
+      cardTitleSize = 16; cardTextSize = 13; cardMarkSize = 13; tileSymbolSize = 44
+      posterGridColumns = 3; wideGridMinimum = nil
     }
   }
 }
@@ -260,4 +347,11 @@ public struct ChromeMetrics: Sendable, Equatable {
 public extension EnvironmentValues {
   @Entry var platformChrome: PlatformChrome = .platformDefault
   var chromeMetrics: ChromeMetrics { platformChrome.metrics }
+}
+
+public extension ChromeMetrics {
+  /// Progress, checkmarks and picked chips: white where the art leads (an iPhone, an iPad), else the brand's green.
+  var markTint: Color { showsArtHeaders ? .white : Color.KinoPub.accent }
+  /// The selected tab in the tab bar: the system blue on an iPhone and an iPad.
+  var selectedTabTint: Color { showsArtHeaders ? .blue : Color.KinoPub.text }
 }

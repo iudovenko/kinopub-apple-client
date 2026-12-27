@@ -50,9 +50,9 @@ struct TabsNavigationView: View {
       if !shown, navigationState.selectedTab == .tv { navigationState.selectedTab = .main }
     }
     // The sidebar fills the selected row with the tint when it has focus and draws the label white on it: a grey
-    // fill keeps «Главная» readable; the tab bar draws the selected name in the tint, so there it stays white. Inside
+    // fill keeps «Главная» readable; the tab bar draws the selected name in the tint (the system blue). Inside
     // each tab white is the tint again.
-    .tint(tabsInSidebar ? Color(white: 0.45) : Color.KinoPub.text)
+    .tint(tabsInSidebar ? Color(white: 0.45) : PlatformChrome.platformDefault.metrics.selectedTabTint)
     .minimizesTabBarOnScroll()
     .platformChrome(.resolved(sizeClass: sizeClass))
     // Content scrolling under the bars fades softly into the glass, with no hairline under the toolbar (as in the

@@ -21,9 +21,11 @@ struct CollectionsView: View {
   /// The focus waits on a blank card: the first real one takes it over.
   @State private var waitsOnPlaceholder = false
 
+  private var isWall: Bool { metrics.collectionCardWidth != nil }
+
   private var columns: [GridItem] {
     [GridItem(.adaptive(minimum: metrics.collectionCardWidth.map { $0 - 40 } ?? 220),
-              spacing: metrics.liftsArtwork ? metrics.cardSpacing : 16, alignment: .top)]
+              spacing: isWall ? metrics.cardSpacing : 16, alignment: .top)]
   }
 
   init(model: @autoclosure @escaping () -> CollectionsModel) {
@@ -57,8 +59,11 @@ struct CollectionsView: View {
     // A TV's field would put a whole keyboard over the page.
     .listSearchable(text: $model.query, prompt: Text("Collections_SearchPrompt"))
     .toolbar {
-      ToolbarItem(placement: .primaryTrailing) {
-        sortMenu { Image(systemName: "arrow.up.arrow.down") }
+      // Over a page's art the order is on the art itself.
+      if !metrics.showsArtHeaders {
+        ToolbarItem(placement: .primaryTrailing) {
+          sortMenu { Image(systemName: "arrow.up.arrow.down") }
+        }
       }
     }
     .task { model.start() }
@@ -73,10 +78,11 @@ struct CollectionsView: View {
   }
 
   private func grid(skeleton: Bool) -> some View {
-    WallPage(title: Text("Collections_Title"), firstArt: URL(string: model.visibleItems.first?.posterURL ?? "")) {
+    WallPage(title: Text("Collections_Title"), firstArt: URL(string: model.visibleItems.first?.posterURL ?? ""),
+             art: model.visibleItems.first.flatMap { PageArt($0) }) {
       sortMenu { WallMenuLabel(title: model.sort.label) }
     } content: {
-      LazyVGrid(columns: columns, spacing: metrics.liftsArtwork ? metrics.shelfSpacing : 16) {
+      LazyVGrid(columns: columns, spacing: isWall ? max(metrics.shelfSpacing, 20) : 16) {
         if skeleton {
           ForEach(0..<8, id: \.self) { index in
             // Takes the focus while the page loads and opens nothing.
@@ -94,14 +100,15 @@ struct CollectionsView: View {
                 .onAppear { model.loadMore(after: collection) }
             }
             .cardButtonStyle()
+            .opensCollection(collection.id)
             .focused($focus, equals: collection.id)
           }
         }
       }
-      .padding(.horizontal, metrics.liftsArtwork ? screenInset : 16)
-      .padding(.vertical, metrics.liftsArtwork ? metrics.cardFocusRoom : 16)
+      .padding(.horizontal, isWall ? screenInset : 16)
+      .padding(.vertical, isWall ? metrics.cardFocusRoom : 16)
     }
-    .refreshable { model.retry() }
+    .pageRefreshable { model.retry() }
     .scrollDismissesKeyboard(.interactively)
   }
 

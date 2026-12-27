@@ -308,6 +308,23 @@ final class HLSDownloadEngineTests: XCTestCase {
     XCTAssertFalse(DownloadManager<String>.isOutOfSpace(NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError)))
   }
 
+  /// Relaunched in the background: the system must not suspend the app while a download is being prepared or checked.
+  func testBackgroundHandlerWaitsForTheWorkInHand() throws {
+    let manager = makeManager()
+    var isReleased = false
+    manager.backgroundCompletionHandler = { isReleased = true }
+    let download = try XCTUnwrap(manager.startDownload(id: "ep1", masterURL: masterURL,
+                                                       selection: HLSDownloadSelection(quality: 402), metadata: "Episode 1"))
+    XCTAssertTrue(download.isPreparing)
+    manager.urlSessionDidFinishEvents(forBackgroundURLSession: manager.session)
+    waitUntil { isReleased || !download.isPreparing }
+    XCTAssertFalse(download.isPreparing)
+    waitUntil { isReleased }
+    XCTAssertTrue(isReleased)
+    XCTAssertNil(manager.backgroundCompletionHandler)
+    waitUntil { manager.activeDownloads.isEmpty }
+  }
+
   func testCancelDeletesTheDirectory() throws {
     let manager = makeManager()
     manager.startDownload(id: "ep1", masterURL: masterURL, selection: selection, metadata: "meta")

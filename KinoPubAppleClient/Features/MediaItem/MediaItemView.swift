@@ -33,13 +33,14 @@ struct MediaItemView: View {
   @State private var primaryHidden = false
   /// The page is scrolled down (during the push the button is briefly off screen too: no bar then).
   @State private var scrolledDown = false
-  /// Phone: the backdrop has scrolled away; the navigation bar gets its backing and the title.
-  @State private var pastBackdrop = false
+  /// The name has gone under the bar: it blurs what is behind it and shows the title.
+  @State private var pastArt = false
   /// Opened to pick another episode: scroll to the episodes once loaded and highlight the up-next one.
   private let focusEpisodes: Bool
   @State private var episodesFocused = false
   /// iPad: room for the header (the facts card goes beside the details only when there is enough).
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.pageGeometry) private var page
   @State private var headerWidth: CGFloat = 1000
   @State private var stageScroll = TitleStageScroll()
 
@@ -48,27 +49,8 @@ struct MediaItemView: View {
     _itemModelHolder = State(wrappedValue: LazyModel(model))
   }
 
-#if os(iOS)
   @Environment(\.horizontalSizeClass) private var sizeClass
-  @Environment(\.verticalSizeClass) private var verticalSizeClass
-#endif
-
-  /// A phone on its side: little height, so the poster goes beside the details instead of above them.
-  private var isPhoneLandscape: Bool {
-#if os(iOS)
-    verticalSizeClass == .compact
-#else
-    false
-#endif
-  }
-
-  private var isRegular: Bool {
-#if os(iOS)
-    sizeClass == .regular
-#else
-    true
-#endif
-  }
+  private var isRegular: Bool { !metrics.showsArtHeaders || sizeClass == .regular }
 
   /// The same 20-pt margins as every other screen: the poster stands under the back button (as in the mockup).
   private var horizontalInset: CGFloat { metrics.titleInset }
@@ -95,6 +77,8 @@ struct MediaItemView: View {
     .background {
       if metrics.showsTitleHero {
         TitleStage(item: itemModel.knownItem, scroll: stageScroll)
+      } else if metrics.showsArtHeaders {
+        if itemModel.loadFailed { PageBackground() } else { ArtBackdrop(url: art?.url) }
       } else {
         Color.KinoPub.background.ignoresSafeArea()
       }
@@ -110,6 +94,12 @@ struct MediaItemView: View {
     // Back from a pushed screen or from the full screen player (a cover does not trigger `onAppear`).
     .onAppear { refreshAfterReturn() }
     .onChange(of: navigationState.playerDismissals) { refreshAfterReturn() }
+    // Changed from a poster's menu while this page was open.
+    .onReceive(NotificationCenter.default.publisher(for: .bookmarksChanged)) { change in
+      guard itemModel.itemLoaded, itemModel.bookmarkTogglesInFlight.isEmpty,
+            (change.object as? MediaItemModel) !== itemModel else { return }
+      Task { await itemModel.fetchBookmarkFolders() }
+    }
     // One sheet for series (pick episodes) and movies: quality, audio tracks, subtitles.
     .sheet(item: $downloadRequest) { request in
       EpisodesDownloadSheet(mediaItem: itemModel.mediaItem,
@@ -134,10 +124,11 @@ struct MediaItemView: View {
           })
           .id(Self.headerAnchor)
           .task(id: itemModel.itemLoaded) { await itemModel.loadSchedule() }
-        } else if isRegular {
-          regularHeader
+        } else if metrics.showsArtHeaders {
+          artHeader
+            .task(id: itemModel.itemLoaded) { await itemModel.loadSchedule() }
         } else {
-          compactHeader
+          regularHeader
         }
         if itemModel.itemLoaded, itemModel.hasSeasons {
           MediaItemEpisodesShelf(model: itemModel,
@@ -151,11 +142,6 @@ struct MediaItemView: View {
           .padding(.top, isRegular ? 32 : 28)
           .id(Self.episodesAnchor)
         }
-        if !isRegular {
-          MediaItemInfoCard(model: itemModel)
-            .padding(.horizontal, horizontalInset)
-            .padding(.top, 28)
-        }
         if itemModel.itemLoaded, MediaItemPeopleSection.hasPeople(itemModel.mediaItem) {
           MediaItemPeopleSection(mediaItem: itemModel.mediaItem, collapsedCount: isRegular ? 5 : 4)
             .padding(.horizontal, horizontalInset)
@@ -166,12 +152,27 @@ struct MediaItemView: View {
                       postersOnly: true) { AppRoute.details($0) }
             .padding(.top, 28)
         }
+        // The facts close the page, as in the Apple TV app.
+        if metrics.showsArtHeaders {
+          VStack(alignment: .leading, spacing: 10) {
+            MediaItemInfoCard(model: itemModel)
+            if itemModel.schedule != nil {
+              Text("Schedule_Source")
+                .font(.caption)
+                .foregroundStyle(Color.KinoPub.subtitle)
+            }
+          }
+          .frame(maxWidth: 720, alignment: .leading)
+          .padding(.horizontal, horizontalInset)
+          .padding(.top, 32)
+        }
       }
+      .animation(.smooth(duration: 0.4), value: itemModel.schedule)
       .padding(.bottom, 32)
       .frame(maxWidth: metrics.titleMaxWidth)
       .frame(maxWidth: .infinity)
       .background(alignment: .top) {
-        if isRegular, !metrics.showsTitleHero {
+        if !metrics.showsArtHeaders, !metrics.showsTitleHero {
           MediaItemAmbientBackdrop(mediaItem: itemModel.mediaItem, height: 560)
             .padding(.top, -200)
         }
@@ -185,12 +186,12 @@ struct MediaItemView: View {
     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 120 } action: { _, down in
       scrolledDown = down
     }
-    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 230 } action: { _, past in
-      pastBackdrop = past
+    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > artHeight * 0.62 } action: { _, past in
+      pastArt = past
     }
-    // Phone upright: the backdrop starts at the very top, under the status bar and the back button.
+    // iPhone and iPad: the art starts at the very top, under the status bar and the back button.
     // A TV: the header's art runs to every edge (under the tabs and the overscan margin).
-    .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .all : (isPhonePortrait ? .top : []))
+    .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .all : (metrics.showsArtHeaders ? .top : []))
     .task(id: itemModel.itemLoaded) { await focusEpisodesIfNeeded(proxy) }
     }
     .safeAreaInset(edge: .bottom) {
@@ -200,14 +201,16 @@ struct MediaItemView: View {
       }
     }
     .animation(.snappy, value: primaryHidden && scrolledDown)
-#if os(iOS)
-    // Phone: once the backdrop is gone, a backed bar with the title, so «Назад» never floats over the text.
-    .modifier(PhoneTitleBar(enabled: isPhonePortrait, title: itemModel.mediaItem.localizedTitle, showsTitle: pastBackdrop))
-    .animation(.easeInOut(duration: 0.2), value: pastBackdrop)
-#endif
+    .artBar(Text(verbatim: (itemModel.knownItem ?? itemModel.mediaItem).localizedTitle), isBacked: pastArt)
+    .toolbar {
+      if metrics.showsArtHeaders {
+        ToolbarItem(placement: .primaryTrailing) { description(.menu) }
+      }
+    }
   }
 
-  private var isPhonePortrait: Bool { !isRegular && !isPhoneLandscape }
+  private var art: PageArt? { PageArt(itemModel.knownItem) }
+  private var artHeight: CGFloat { metrics.artHeight(on: page.size) }
 
   private static let episodesAnchor = "mediaItem.episodes"
   private static let headerAnchor = "mediaItem.header"
@@ -221,11 +224,37 @@ struct MediaItemView: View {
     try? await Task.sleep(for: .milliseconds(350))
     // The episode to continue, in the middle of the screen (the rows of a phone no longer start at it).
     withAnimation(.snappy) {
-      if let next = itemModel.upNext { proxy.scrollTo(next.id, anchor: .center) } else { proxy.scrollTo(Self.episodesAnchor, anchor: .top) }
+      if metrics.episodeCardWidth != nil {
+        proxy.scrollTo(Self.episodesAnchor, anchor: UnitPoint(x: 0.5, y: 0.35))
+      } else if let next = itemModel.upNext { proxy.scrollTo(next.id, anchor: .center) } else { proxy.scrollTo(Self.episodesAnchor, anchor: .top) }
     }
   }
 
   // MARK: - Headers
+
+  /// iPhone and iPad: the title's art from the top of the screen with the name and the actions over its lower part, then
+  /// the plot over the art's colours.
+  private var artHeader: some View {
+    VStack(spacing: 0) {
+      description(.stage)
+        .padding(.horizontal, horizontalInset)
+        .padding(.top, page.top + 80)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, minHeight: artHeight, alignment: metrics.heroIsCentered ? .bottom : .bottomLeading)
+        .background(alignment: .top) { PageArtView(art: art, height: artHeight) }
+      description(.story)
+        .padding(.horizontal, horizontalInset)
+        .padding(.top, 14)
+    }
+  }
+
+  private func description(_ part: MediaItemDescriptionCard.Part) -> some View {
+    MediaItemDescriptionCard(model: itemModel,
+                             onDownload: { downloadRequest = DownloadRequest() },
+                             onPlayFromStart: { playFromStart($0) },
+                             onPrimaryVisible: { primaryHidden = !$0 },
+                             layout: isRegular ? .regular : .compact, part: part)
+  }
 
   /// iPad / large windows: a small poster, the details beside it and the facts card at the right, over the dimmed
   /// frame of the title; when the facts do not fit beside the details they go under them.
@@ -253,40 +282,8 @@ struct MediaItemView: View {
       .frame(width: 140)
   }
 
-  /// Phone: wide backdrop when the item has one, otherwise the poster; details underneath.
-  @ViewBuilder
-  var compactHeader: some View {
-    if isPhoneLandscape {
-      HStack(alignment: .top, spacing: 20) {
-        MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
-          .frame(width: 150)
-        details
-      }
-      .padding(.horizontal, horizontalInset)
-      .padding(.top, 8)
-    } else {
-      VStack(alignment: .leading, spacing: 16) {
-      if MediaItemBackdropView.hasWideImage(itemModel.mediaItem) {
-        MediaItemBackdropView(mediaItem: itemModel.mediaItem, height: 290)
-      } else {
-        MediaItemPosterView(mediaItem: itemModel.mediaItem, isSkeleton: !itemModel.itemLoaded)
-          .frame(maxWidth: 220)
-          .frame(maxWidth: .infinity)
-          // Under the status bar and the back button (the page starts at the screen's top edge).
-          .padding(.top, 100)
-      }
-      details
-        .padding(.horizontal, horizontalInset)
-      }
-    }
-  }
-
   var details: some View {
-    MediaItemDescriptionCard(model: itemModel,
-                             onDownload: { downloadRequest = DownloadRequest() },
-                             onPlayFromStart: { playFromStart($0) },
-                             onPrimaryVisible: { primaryHidden = !$0 },
-                             layout: isRegular ? .regular : .compact)
+    description(.whole)
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 
@@ -317,28 +314,6 @@ struct MediaItemView: View {
     }
   }
 }
-
-#if os(iOS)
-/// Phone upright: an inline title and a backed bar once the backdrop has scrolled away; nothing changes elsewhere.
-private struct PhoneTitleBar: ViewModifier {
-  let enabled: Bool
-  let title: String
-  let showsTitle: Bool
-
-  func body(content: Content) -> some View {
-    if enabled {
-      content
-        .navigationTitle(showsTitle ? title : "")
-        .inlineNavigationTitle()
-        .toolbarBackgroundVisibility(showsTitle ? .visible : .hidden, for: .navigationBar)
-        // iOS 26 bars are clear glass: once it is backed, an opaque dark fill keeps the episodes from showing through.
-        .toolbarBackground(Color.KinoPub.background.opacity(0.92), for: .navigationBar)
-    } else {
-      content
-    }
-  }
-}
-#endif
 
 #Preview {
   NavigationStack {

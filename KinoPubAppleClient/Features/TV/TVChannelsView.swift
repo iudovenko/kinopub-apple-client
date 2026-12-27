@@ -25,6 +25,8 @@ struct TVChannelsView: View {
     NavigationStack {
       Group {
         switch model.phase {
+        case .loading where metrics.showsArtHeaders:
+          page { placeholders }
         case .loading:
           ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed:
@@ -43,7 +45,9 @@ struct TVChannelsView: View {
       .navigationTitle("Tab_TV")
       .listSearchable(text: $model.query, prompt: Text("TV_SearchPrompt"))
       .hidesNavigationBar(!metrics.tabRootShowsTitle)
-      .refreshable { await model.load() }
+      .pageRefreshable { await model.load() }
+      .measuresPage()
+      .background { if metrics.showsArtHeaders { PageBackground() } }
       .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in Task { await model.load() } }
     }
     .task { await model.load() }
@@ -55,22 +59,42 @@ struct TVChannelsView: View {
   }
 
   private var grid: some View {
-    let isWall = metrics.libraryTitleSize != nil
-    return WallPage(title: Text("Tab_TV")) {
-      EmptyView()
-    } content: {
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.tileWidth ?? 150), spacing: isWall ? metrics.cardSpacing : 14)],
-                spacing: isWall ? metrics.cardSpacing : 14) {
+    page {
         ForEach(model.visibleChannels) { channel in
           Button { playing = channel } label: { cell(channel) }
             .cardButtonStyle()
             .accessibilityLabel(channel.title)
             .accessibilityIdentifier("tv.channel")
         }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("tv.grid")
+  }
+
+  /// While the channels load: blank tiles where they will be.
+  private var placeholders: some View {
+    ForEach(0..<12, id: \.self) { _ in
+      RoundedRectangle(cornerRadius: 18, style: .continuous)
+        .fill(Color.white.opacity(0.08))
+        .frame(minHeight: metrics.tileHeight.map { $0 + 30 } ?? 140)
+        .accessibilityHidden(true)
+    }
+  }
+
+  private func page(@ViewBuilder _ tiles: () -> some View) -> some View {
+    let tiles = tiles()
+    let isWall = metrics.showsWalls
+    let minimum = metrics.isFocusDriven ? metrics.tileWidth ?? 150 : (metrics.tileWidth ?? 174) - 24
+    // A channel's logo is no frame to open the page with: the big name alone.
+    return WallPage(title: Text("Tab_TV"), hasArt: false) {
+      EmptyView()
+    } content: {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: isWall ? metrics.cardSpacing : 14)],
+                spacing: isWall ? metrics.cardSpacing : 14) {
+        tiles
       }
       .padding(.horizontal, isWall ? screenInset : 16)
       .padding(.vertical, isWall ? metrics.cardFocusRoom : 16)
-      .accessibilityIdentifier("tv.grid")
     }
   }
 

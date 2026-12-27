@@ -14,6 +14,7 @@ public struct FilterChipLabel: View {
   private let systemImage: String?
   private let isActive: Bool
   private let showsChevron: Bool
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(title: LocalizedStringKey, value: Text?, systemImage: String? = nil, isActive: Bool,
               showsChevron: Bool = true) {
@@ -49,7 +50,7 @@ public struct FilterChipLabel: View {
     .padding(.vertical, 8)
     .frame(minHeight: 40)
     // Design A: glass chips floating over the content, the active one tinted with the accent.
-    .glassEffect(isActive ? .regular.tint(Color.KinoPub.accent) : .regular, in: Capsule())
+    .glassEffect(isActive ? .regular.tint(metrics.markTint) : .regular, in: Capsule())
     .contentShape(Capsule())
   }
 }

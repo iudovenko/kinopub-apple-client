@@ -263,7 +263,8 @@ struct NewEpisodesListView: View {
     let columns = sizeClass == .regular
       ? [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
       : [GridItem(.flexible(), alignment: .top)]
-    WallPage(title: Text("NewEpisodes_Title"), firstArt: URL(string: model.entries.first?.item.posters.medium ?? "")) {
+    WallPage(title: Text("NewEpisodes_Title"), firstArt: URL(string: model.entries.first?.item.posters.medium ?? ""),
+             art: PageArt.first(of: model.entries.map(\.item)), hasArt: loading || !model.entries.isEmpty) {
       EmptyView()
     } content: {
       if model.entries.isEmpty {
@@ -277,7 +278,7 @@ struct NewEpisodesListView: View {
           }
         }
         .frame(maxWidth: .infinity)
-      } else if metrics.libraryTitleSize != nil {
+      } else if metrics.showsWalls {
         LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
           ForEach(model.entries) { entry in
             NavigationLink(value: AppRoute.details(entry.item)) {

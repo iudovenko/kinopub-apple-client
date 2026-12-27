@@ -15,10 +15,10 @@ struct CollectionCard: View {
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    if metrics.liftsArtwork { captioned } else { overlaid }
+    if metrics.collectionCardWidth != nil { captioned } else { overlaid }
   }
 
-  /// A TV: the cover, which lifts in focus, with the name under it, as every card there.
+  /// The cover (on a TV it lifts in focus) with the name under it.
   private var captioned: some View {
     VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
       Color.KinoPub.skeleton
@@ -29,7 +29,7 @@ struct CollectionCard: View {
         .artworkLift(cornerRadius: metrics.posterCornerRadius)
       VStack(alignment: .leading, spacing: 4) {
         Text(collection.title)
-          .font(.system(size: 26, weight: .semibold))
+          .font(.system(size: metrics.cardTitleSize, weight: .semibold))
           .foregroundStyle(Color.KinoPub.text)
           .lineLimit(2)
           .multilineTextAlignment(.leading)
@@ -44,7 +44,7 @@ struct CollectionCard: View {
   }
 
   private var cover: some View {
-    CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
+    CachedImage(url: URL(string: (metrics.usesBigPosters ? collection.artURL : collection.posterURL) ?? "")) { phase in
       switch phase {
       case .success(let image):
         image.resizable().scaledToFill()

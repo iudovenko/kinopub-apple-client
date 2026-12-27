@@ -34,26 +34,22 @@ struct StartCover: ViewModifier {
   }
 }
 
-/// The logo over soft colours, under it what the wait is for.
+/// The logo (over soft colours on a TV), under it what the wait is for.
 private struct SplashView: View {
+  private let isTV = PlatformChrome.platformDefault.metrics.isFocusDriven
   @State private var isLit = false
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     ZStack {
-      SplashColors()
-      VStack(spacing: 44) {
-        Image("kinopub_icon")
-          .resizable()
-          .scaledToFit()
-          // Black with a white letter in the file: white with a black one, as on the Home Screen.
-          .colorInvert()
-          .frame(width: 190, height: 190)
-          .shadow(color: .black.opacity(0.35), radius: 40, y: 16)
-        HStack(spacing: 22) {
+      if metrics.showsArtHeaders { PageBackground() } else { SplashColors() }
+      VStack(spacing: isTV ? 44 : 32) {
+        AppLogo(size: isTV ? 190 : 128)
+        HStack(spacing: isTV ? 22 : 12) {
           ProgressView()
             .progressViewStyle(.circular)
           Text("Start_Loading")
-            .font(.system(size: 31, weight: .semibold))
+            .font(.system(size: isTV ? 31 : 17, weight: .semibold))
             .foregroundStyle(.white.opacity(0.85))
         }
       }
@@ -64,6 +60,31 @@ private struct SplashView: View {
     .ignoresSafeArea()
     .accessibilityElement(children: .combine)
     .onAppear { withAnimation(.easeOut(duration: 0.6)) { isLit = true } }
+  }
+}
+
+struct AppLogo: View {
+  let size: CGFloat
+
+  var body: some View {
+    Image("kinopub_icon")
+      .resizable()
+      .scaledToFit()
+      // Black with a white letter in the file: white with a black one, as on the Home Screen.
+      .colorInvert()
+      .frame(width: size, height: size)
+      .shadow(color: .black.opacity(0.35), radius: 40, y: 16)
+      .accessibilityHidden(true)
+  }
+}
+
+/// Behind a page that has no art of its own (settings, sign-in, the library): the system's plain background.
+struct PageBackground: View {
+  var body: some View {
+    Color.KinoPub.background
+      .ignoresSafeArea()
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 

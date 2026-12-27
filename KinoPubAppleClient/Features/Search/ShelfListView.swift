@@ -38,6 +38,7 @@ struct ShelfListView: View {
   var body: some View {
     PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error",
                        title: Text(type == .serial ? "Shelf_Series" : "Shelf_Movies")) {
+      if metrics.showsArtHeaders { typeMenu }
       SegmentSwitch(values: ShortcutSegment.order, selected: $shortcut, identifierPrefix: "shelfList.sort",
                     title: ShortcutSegment.title)
       wallFilterButton
@@ -58,13 +59,7 @@ struct ShelfListView: View {
     .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
     .inlineLargeTitle(when: sizeClass == .compact)
     // Movies / Series in the title's menu («Фильмы ▾»).
-    .toolbarTitleMenu {
-      Picker("Shelf_All", selection: $typeRaw) {
-        Text("Shelf_Movies").tag(MediaType.movie.rawValue)
-        Text("Shelf_Series").tag(MediaType.serial.rawValue)
-      }
-      .accessibilityIdentifier("shelfList.type")
-    }
+    .toolbarTitleMenu { typePicker }
     .sheet(isPresented: $showFilters) {
       CatalogFilterSheet(filter: $filter, genres: genres, countries: countries, hasQuery: false)
     }
@@ -75,6 +70,20 @@ struct ShelfListView: View {
       countries = (await loadedCountries ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
     }
     .accessibilityIdentifier("shelfList.\(shortcut.rawValue)")
+  }
+
+  private var typePicker: some View {
+    Picker("Shelf_All", selection: $typeRaw) {
+      Text("Shelf_Movies").tag(MediaType.movie.rawValue)
+      Text("Shelf_Series").tag(MediaType.serial.rawValue)
+    }
+    .accessibilityIdentifier("shelfList.type")
+  }
+
+  /// «Фильмы ⌄» on the page's art: the bar has no title to hang the menu on.
+  private var typeMenu: some View {
+    Menu { typePicker } label: { WallMenuLabel(title: type == .serial ? "Shelf_Series" : "Shelf_Movies") }
+      .accessibilityIdentifier("shelfList.typeMenu")
   }
 
   private func headerRow(compactFilter: Bool) -> some View {
@@ -112,7 +121,7 @@ struct ShelfListView: View {
       }
       .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
     }
-    .actionPlate(round: false) { $0 }
+    .actionPlate(round: false) { $0.modifier(ControlGlass()) }
     .fixedSize()
     .accessibilityIdentifier("shelfList.filter")
   }
