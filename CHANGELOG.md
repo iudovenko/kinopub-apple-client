@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased (develop)
+
+### New
+- **Downloads keep going in the background** (iPhone, iPad): a system progress item shows how much is left while the
+  app is away; when all is done it says «Скачано».
+- **Titles under «Похожее»** on the title page, not only posters.
+- **Big bookmark folders** load in full (the server pages them by 20).
+- **«Новые серии»** shows only shows you actually watch.
+- **Apple TV profile** in the style of the system Settings: the account on the left, one column of rows on the right,
+  quality in a menu, watch history as the first row (contributed by Vladimir Anisimov, PR #1).
+
+### Changed
+- **Apple TV search** shows the system backdrop beside the keyboard instead of a black rectangle, and four posters a
+  row (PR #1).
+
+### Fixed
+- **Bookmarks** could not be added or removed (the server wants the parameters in the request body).
+- **Finished movies** leave «Продолжить»: 90 % of a movie (the credits) counts as watched, 95 % of an episode.
+- **Movies in the history** were taken for series (the server sends season 0 for them).
+- **Top Shelf** on a real Apple TV keeps its snapshot in the caches, the only place tvOS lets the app write.
+- **Lists left while loading** (collections, genres, «Все ›») load again on return instead of staying blank.
+- **Apple TV focus** stays on «Свежие» / «Фильтр» / the sort menu when the list changes.
+- **kinopub:// links** could be dropped while their title loaded.
+
 ## 1.2 — 2026-12-22
 
 iPad, iPhone, the foldable iPhone and Apple TV. The Mac is not part of this release.

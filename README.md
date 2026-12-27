@@ -1,13 +1,13 @@
 # KinoPub (kino.watch) for iPhone, iPad, Mac and Apple TV — the up-to-date client
 
-![Version](https://img.shields.io/badge/version-1.1-brightgreen) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![macOS](https://img.shields.io/badge/macOS-26-blue) ![tvOS](https://img.shields.io/badge/tvOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.4-orange) ![Dependencies](https://img.shields.io/badge/dependencies-0-lightgrey)
+[![Release](https://img.shields.io/github/v/release/iudovenko/kinopub-apple-client?label=release&color=brightgreen)](https://github.com/iudovenko/kinopub-apple-client/releases/latest) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![macOS](https://img.shields.io/badge/macOS-26-blue) ![tvOS](https://img.shields.io/badge/tvOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.4-orange) ![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-lightgrey)
 
 > **Actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), rebuilt for iOS 26. Watch offline: download episodes and movies and play them without internet.
 
 An unofficial client for kino.pub, now also known as **kino.watch**. Dark theme, Liquid Glass, one codebase for every
 Apple screen.
 
-**Version 1.1**, December 20, 2026. See the [CHANGELOG](CHANGELOG.md).
+**Version 1.2**, December 22, 2026: [release notes](https://github.com/iudovenko/kinopub-apple-client/releases/tag/v1.2), [CHANGELOG](CHANGELOG.md). What is coming next: [ROADMAP](docs/ROADMAP.md) (next up — 1.3, a big Apple TV release).
 
 ## Platforms
 
@@ -16,8 +16,8 @@ Apple screen.
 | **iPad** | The main target: sidebar or top tabs, large cards, a facts card beside the description. |
 | **iPhone** | Phone layouts of every screen; the player rotates freely, episodes in a sheet. |
 | **iPhone Duo** (foldable) | Layouts follow the screen in use; the player, its rotation lock and the episodes adapt to a phone-sized or a large screen. |
-| **Mac** | A native window with a sidebar, the player in its own windows, keyboard shortcuts, Settings. |
-| **Apple TV** | 10-foot layouts driven by the Siri Remote, the system player, sign-in with a QR code, a «Continue» Top Shelf. |
+| **Mac** | *In development, builds from source, not in a release yet.* A native window with a sidebar, the player in its own windows, keyboard shortcuts, Settings. |
+| **Apple TV** | 10-foot layouts driven by the Siri Remote, the system player, sign-in with a QR code, a «Continue» Top Shelf, search over the system backdrop, a profile in the style of the system Settings. |
 
 Links `kinopub://item/{id}` and `kinopub://play/{id}?season=&episode=` open a title or start playback on every
 platform.
@@ -41,7 +41,9 @@ The app's interface is in Russian and English.
 - **Home:**
   - *Continue watching*: a large card plus a 2×2 grid, and *All* with every title you started;
   - you can hide a card;
-  - *Watching now*, *New episodes of your shows*, *Recommended for you* with an All / Movies / Series switch.
+  - skeletons in the real layout while Home loads for the first time;
+  - finished titles leave *Continue* (the credits count: 90 % of a movie, 95 % of an episode);
+  - *Watching now*, *New episodes* of the shows you actually watch, *Recommended for you* with an All / Movies / Series switch.
 - **Discover:**
   - content types and *New* / *Popular* shelves;
   - collections and genres, filters;
@@ -49,11 +51,12 @@ The app's interface is in Russian and English.
 - **Search:**
   - grid or list;
   - filters by type, year, genre, country and rating;
-  - recent searches.
+  - recent searches; «е» finds «ё».
 - **Title page:**
   - facts, director and cast with filmographies;
   - seasons and episodes with watch marks, «Resume: season 2, episode 4», a random episode;
-  - bookmark folders, trailer, downloads.
+  - *Similar* titles with their names;
+  - bookmark folders of any size, trailer, downloads.
 - **Kinopoisk and IMDb ratings** on posters, cards, rows and the title page. When one score is missing, the other is shown alone.
 - **Player:**
   - AVKit with AirPlay and Picture in Picture;
@@ -63,7 +66,8 @@ The app's interface is in Russian and English.
 - **Downloads:**
   - offline HLS with a choice of quality and audio track, optionally Wi‑Fi only;
   - shows are grouped by season;
-  - the next episode plays offline too.
+  - the next episode plays offline too;
+  - on iPhone and iPad downloads keep going in the background, with the system progress item showing what is left.
 - **Library:** bookmarks (folders as segments) and downloads on one screen.
 - **Profile:**
   - playback and download quality, shelf switches;
@@ -75,7 +79,7 @@ The app's interface is in Russian and English.
   - clear errors with *Retry*;
   - an offline banner.
 - **Accessibility:**
-  - VoiceOver and Dynamic Type;
+  - VoiceOver and Dynamic Type; Reduce Motion turns slides and zooms into fades;
   - the long-press menu, the «⋯» menu and VoiceOver offer the same actions.
 
 ## Requirements
@@ -111,6 +115,10 @@ Apple TV and Mac from the command line: `-scheme KinoPubTV -destination 'platfor
 | `Packages/KinoPubUI` | Shared components: posters, ratings, the title menu, states, styles; `PlatformChrome` / `ChromeMetrics` with the sizes for phone, iPad, Mac and TV, and thin platform adapters. |
 | `KinoPubTopShelf` | The Apple TV Top Shelf extension: «Continue» from the snapshot the app saves. |
 | `Packages/KinoPubLogging` | `OSLog` categories and the diagnostic journal behind *Send logs*. |
+| `KinoPubAppleClientUITests`, `KinoPubTVUITests`, `KinoPubMacUITests` | UI tests per platform, on fixtures. |
+| `KinoPubSnapshotTests`, `SnapshotSupport`, `SnapshotReferences` | Component and whole-screen snapshot tests and their reference images. |
+| `scripts/` | Performance runs and traces, Mac snapshot pulling, tvOS brand assets. |
+| `docs/` | [ROADMAP](docs/ROADMAP.md) and the design specs in `docs/specs/` (the record of decisions code comments refer to). |
 
 Models are `@Observable`. One `AppRoute` serves every tab.
 
@@ -123,6 +131,7 @@ Models are `@Observable`. One `AppRoute` serves every tab.
   - `ShowcaseTests` and `ReviewShotsTests` take screenshots of every screen.
 - **Apple TV:** `KinoPubTVUITests` (scheme `KinoPubTV`), driven by the Siri Remote on fixtures.
 - **Mac:** `KinoPubMacUITests` (scheme `KinoPubMac`); they move the mouse, so they need an unlocked Mac and the Accessibility and Screen Recording permissions.
+- **Snapshots** ([plan](docs/specs/snapshot-testing.md)): `ScreenSnapshotTests` (iPad, iPhone, foldable), `TVScreenSnapshotTests`, `MacScreenSnapshotTests` compare whole screens with `SnapshotReferences/`; components are in the `KinoPubSnapshots` scheme. Re-record with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all`. [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing) is the only dependency, and it is test-only.
 
 ```sh
 xcodebuild test -project KinoPubAppleClient.xcodeproj -scheme KinoPubAppleClient \
@@ -155,6 +164,24 @@ Tokens are masked, and stream URLs are cut down to the host. Nothing is sent any
 
 ## Contributing
 
-This is a fork of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client). Ideas and bugs go to Issues, fixes to pull requests.
+Ideas and bugs go to [Issues](https://github.com/iudovenko/kinopub-apple-client/issues), fixes and features to pull
+requests **against `develop`** (the default branch; `main` holds releases only, each with a tag).
 
-This app is not affiliated with kino.pub / kino.watch. Watching requires a subscription.
+- Read [CLAUDE.md](CLAUDE.md) for the project rules: one screen for all platforms with thin adapters (`ChromeMetrics`,
+  `PlatformAdapters`), no third-party runtime dependencies, Swift 5 language mode, deployment target 26.
+- Run `swift test` in the packages you changed and the UI tests of the platforms you touched, and check that tests
+  actually ran.
+- For anything visible, attach before/after screenshots and re-record the snapshot references.
+- Tests must stay read-only on a real account (`-readOnlyAccount YES`); never paste tokens or codes in issues or logs.
+
+## Credits
+
+- [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), the original client this fork grew from.
+- Vladimir Anisimov, for the Apple TV search and profile (PR #1) and the fixes taken from PR #2.
+- The agent skills in `.claude/skills/` are MIT-licensed, with their licences kept: SwiftUI Pro and Swift Concurrency
+  Pro by Paul Hudson, Swift FocusEngine Pro by Michael Haviv, SwiftUI Liquid Glass by FloWritesCode.
+
+## Disclaimer
+
+An unofficial app, not affiliated with kino.pub / kino.watch. It hosts no content; watching requires a kino.pub
+subscription.

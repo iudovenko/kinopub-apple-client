@@ -3,6 +3,7 @@
 Mockups: https://claude.ai/artifact/HRhMX7sJZQmYVnkgyNpgJZ (canvas «KinoPub — Mac», boards 0–9).
 Target: macOS 26 Tahoe, SwiftUI, Liquid Glass, dark only, Russian UI. Same app target as iOS
 (`SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"` already set for the app target in project.pbxproj).
+Status: **approved 16.12.2026, built (steps 1–7, 11 of [mac-architecture.md](mac-architecture.md)); not in a release yet.** Section 0 describes the code as it was before the Mac work.
 
 The А/Б choices are still open until the user picks. Defaults below follow the ★ options.
 
