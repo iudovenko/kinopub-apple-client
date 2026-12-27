@@ -39,6 +39,8 @@ final class PagedItemsModel {
     guard !started else { return }
     started = true
     await reload()
+    // Left before the answer came: the next visit asks again instead of showing blank posters for good.
+    if phase == .loading { started = false }
   }
 
   func reload() async {
