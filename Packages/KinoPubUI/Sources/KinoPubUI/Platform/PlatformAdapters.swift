@@ -122,14 +122,25 @@ public extension View {
 #endif
   }
 
-  /// A button that is a whole settings row (logout, «Скрытые тайтлы»). A TV draws the system platter, as around its
-  /// toggles (a plain button there shows no row and a faint focus); touch screens keep the plain row.
+  /// A button that is a whole settings row (logout, hidden titles). A TV draws a platter per row, as its system
+  /// Settings do: white with black text in focus; touch screens keep the plain row.
   @ViewBuilder
   func settingsRowButtonStyle() -> some View {
 #if os(tvOS)
-    buttonStyle(.bordered)
+    buttonStyle(TVSettingsRowButtonStyle())
 #else
     buttonStyle(.plain)
+#endif
+  }
+
+  /// A switch in a settings row. A TV shows it as a row with On / Off at the end (the texts come from the app:
+  /// this package has no strings); elsewhere the system switch.
+  @ViewBuilder
+  func settingsToggleStyle(on: Text, off: Text) -> some View {
+#if os(tvOS)
+    toggleStyle(TVSettingsToggleStyle(on: on, off: off))
+#else
+    self
 #endif
   }
 
@@ -365,6 +376,52 @@ private struct TVChipButtonStyle: ButtonStyle {
         .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 12, y: 6)
         .animation(.easeOut(duration: 0.15), value: isFocused)
     }
+  }
+}
+#endif
+
+#if os(tvOS)
+/// A settings row on its own platter. In focus the platter is white and the label is drawn as on a light screen, so
+/// its semantic colours (`primary`, `secondary`) turn dark by themselves.
+private struct TVSettingsRowButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Row(configuration: configuration)
+  }
+
+  private struct Row: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+      configuration.label
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+        .background {
+          // The shadow belongs to the platter: on the whole row it would also smudge the text.
+          RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(Color.white.opacity(isFocused ? 1 : 0.1))
+            .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 16, y: 8)
+        }
+        .scaleEffect(isFocused && !configuration.isPressed ? 1.025 : 1)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+
+private struct TVSettingsToggleStyle: ToggleStyle {
+  let on: Text
+  let off: Text
+
+  func makeBody(configuration: Configuration) -> some View {
+    Button { configuration.isOn.toggle() } label: {
+      HStack(spacing: 16) {
+        configuration.label
+        (configuration.isOn ? on : off).foregroundStyle(.secondary)
+      }
+    }
+    .buttonStyle(TVSettingsRowButtonStyle())
   }
 }
 #endif

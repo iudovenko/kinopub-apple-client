@@ -17,32 +17,61 @@ struct PlaybackSettingsRows: View {
   @AppStorage(StreamQualityPreference.defaultsKey) private var streamQuality = StreamQualityPreference.automatic
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      Text("Profile_Row_Quality")
-      Picker("Profile_StreamQuality", selection: $streamQuality) {
-        ForEach(StreamQualityPreference.options, id: \.self) { height in
-          if height == StreamQualityPreference.automatic {
-            Text("Quality_Auto").tag(height)
-          } else {
-            Text(verbatim: DownloadQualityPreference.label(for: height)).tag(height)
-          }
-        }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .accessibilityIdentifier("profile.streamQuality")
-      Text("Profile_Row_QualityHint")
-        .font(.footnote)
-        .foregroundStyle(Color.KinoPub.subtitle)
-    }
-    .padding(.vertical, 14)
+    if metrics.settingsRowsShareCard { qualitySegments } else { qualityMenu }
     SettingsDivider()
     SettingsToggle("Profile_Row_Autoplay", isOn: $autoplayNext)
     SettingsDivider()
     SettingsToggle("Profile_Row_Marks", isOn: $showWatchStatus)
       .accessibilityIdentifier("profile.showWatchStatus")
+  }
+
+  private var qualitySegments: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("Profile_Row_Quality")
+      qualityPicker
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("profile.streamQuality")
+      Text("Profile_Row_QualityHint")
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.subtitle)
+    }
+    .padding(.vertical, 14)
+  }
+
+  /// The quality as a row like the others, with the choice in a menu.
+  private var qualityMenu: some View {
+    Menu {
+      qualityPicker.pickerStyle(.inline)
+    } label: {
+      HStack(spacing: 16) {
+        Text("Profile_Row_Quality").foregroundStyle(Color.KinoPub.text)
+        Spacer(minLength: 8)
+        HStack(spacing: 10) {
+          qualityTitle(streamQuality)
+          Image(systemName: "chevron.up.chevron.down").imageScale(.small).accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.KinoPub.subtitle)
+      }
+    }
+    .settingsRowButtonStyle()
+    .accessibilityIdentifier("profile.streamQuality")
+  }
+
+  private var qualityPicker: some View {
+    Picker("Profile_StreamQuality", selection: $streamQuality) {
+      ForEach(StreamQualityPreference.options, id: \.self) { height in
+        qualityTitle(height).tag(height)
+      }
+    }
+  }
+
+  private func qualityTitle(_ height: Int) -> Text {
+    height == StreamQualityPreference.automatic
+      ? Text("Quality_Auto") : Text(verbatim: DownloadQualityPreference.label(for: height))
   }
 }
 
@@ -125,6 +154,7 @@ struct HomeSettingsRows: View {
 struct SettingsGroup<Content: View>: View {
   let title: LocalizedStringKey
   @ViewBuilder let content: Content
+  @Environment(\.chromeMetrics) private var metrics
 
   init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
     self.title = title
@@ -137,21 +167,34 @@ struct SettingsGroup<Content: View>: View {
         .font(.footnote.weight(.bold))
         .textCase(.uppercase)
         .foregroundStyle(Color.KinoPub.subtitle)
-        .padding(.leading, 6)
+        .padding(.leading, metrics.settingsRowsShareCard ? 6 : 28)  // over the text of the rows
         .accessibilityAddTraits(.isHeader)
-      VStack(alignment: .leading, spacing: 0) { content }
-        .font(.body)
-        .foregroundStyle(Color.KinoPub.text)
-        .padding(.horizontal, 18)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
+      if metrics.settingsRowsShareCard {
+        rows(spacing: 0)
+          .padding(.horizontal, 18)
+          .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+          .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.06)) }
+      } else {
+        rows(spacing: 14)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
+
+  private func rows(spacing: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: spacing) { content }
+      .font(.body)
+      .foregroundStyle(Color.KinoPub.text)
+  }
 }
 
+/// The hairline between rows of one card; rows on their own platters need none.
 struct SettingsDivider: View {
-  var body: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
+  @Environment(\.chromeMetrics) private var metrics
+
+  var body: some View {
+    if metrics.settingsRowsShareCard { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
+  }
 }
 
 /// A row with a switch; green is kept for switches.
@@ -172,6 +215,7 @@ struct SettingsToggle: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .switchTint(Color.KinoPub.accent)
+    .settingsToggleStyle(on: Text("Settings_On"), off: Text("Settings_Off"))
       .frame(minHeight: 52)
   }
 }

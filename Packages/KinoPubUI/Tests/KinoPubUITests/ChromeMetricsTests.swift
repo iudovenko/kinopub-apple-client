@@ -31,6 +31,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.episodeCardWidth); XCTAssertNil(m.sectionTitleSize); XCTAssertNil(m.peopleLabelWidth); XCTAssertEqual(m.episodesPanelTitleSize, 20)
       XCTAssertTrue(m.tabRootShowsTitle); XCTAssertFalse(m.randomInFilterBar); XCTAssertEqual(m.factsScale, 1)
       XCTAssertEqual(m.cardFocusRoom, 0); XCTAssertEqual(m.typeBarFadeWidth, 32); XCTAssertEqual(m.settingsMaxWidth, 1100)
+      XCTAssertNil(m.settingsAccountWidth); XCTAssertTrue(m.settingsRowsShareCard)
       XCTAssertNil(m.settingsInset); XCTAssertTrue(m.offersLogExport)
       XCTAssertEqual(m.posterBadgeSize, 11); XCTAssertEqual(m.posterBadgeHeight, 20)
     }
@@ -58,7 +59,8 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.episodeCardWidth, 360); XCTAssertEqual(m.sectionTitleSize, 38); XCTAssertEqual(m.peopleLabelWidth, 220); XCTAssertEqual(m.episodesPanelTitleSize, 38)
     XCTAssertFalse(m.tabRootShowsTitle); XCTAssertTrue(m.randomInFilterBar); XCTAssertEqual(m.factsScale, 2)
     XCTAssertGreaterThanOrEqual(m.cardFocusRoom, 24); XCTAssertGreaterThan(m.typeBarFadeWidth, 32)
-    XCTAssertEqual(m.settingsInset, m.screenInset); XCTAssertFalse(m.offersLogExport)
+    XCTAssertNotNil(m.settingsAccountWidth); XCTAssertFalse(m.settingsRowsShareCard)
+    XCTAssertEqual(m.settingsInset, 0); XCTAssertFalse(m.offersLogExport)
     XCTAssertGreaterThanOrEqual(m.posterBadgeSize, 20)
   }
 
