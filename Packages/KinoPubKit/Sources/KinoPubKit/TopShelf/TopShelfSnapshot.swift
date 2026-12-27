@@ -88,7 +88,7 @@ public struct NoopTopShelfSnapshotStore: TopShelfSnapshotStore {
 /// A JSON file in a directory (the App Group container). No directory (the group is not provisioned): nothing is
 /// kept, and the Top Shelf falls back to its static image.
 public struct FileTopShelfSnapshotStore: TopShelfSnapshotStore {
-  public static let appGroup = "group.com.iudovenko.kinopub"
+  public static let appGroup = "group.com.vladimiranisimov.kinopub"
   private let file: URL?
 
   public init(directory: URL?) {

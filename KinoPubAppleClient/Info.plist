@@ -10,7 +10,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.iudovenko.kinopub</string>
+			<string>com.vladimiranisimov.kinopub</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kinopub</string>
@@ -19,6 +19,8 @@
 	</array>
 	<key>ClientSecret</key>
 	<string>cgg3gtifu46urtfp2zp1nqtba0k2ezxh</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
