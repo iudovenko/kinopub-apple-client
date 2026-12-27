@@ -43,7 +43,28 @@ public enum AudioTrackLabel {
     return [main, tail].filter { !$0.isEmpty }.joined(separator: " ")
   }
 
-  static func channelLayout(_ channels: Int) -> String? {
+  /// What a person tells dubs of one language apart by, the studio first: «LostFilm · Многоголосый»; nil when the API
+  /// knows neither.
+  public static func voice(_ track: AudioTrackDescriptor) -> String? {
+    let parts = [track.authorTitle, track.typeTitle].compactMap { $0 }.filter { !$0.isEmpty }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
+  /// A stream's own name without its number and language: «01. Дубляж (RUS)» is «Дубляж».
+  public static func bareName(_ renditionName: String) -> String {
+    let bare = renditionName
+      .replacingOccurrences(of: #"^\s*\d+\.\s*"#, with: "", options: .regularExpression)
+      .replacingOccurrences(of: #"\s*\([A-Za-z]{2,3}\)(?=\s|$)"#, with: "", options: .regularExpression)
+    return bare.isEmpty ? renditionName : bare
+  }
+
+  /// What a stream's name says after the language: «AC3» of «09. Многоголосый. TVShows (RUS) AC3».
+  public static func format(_ renditionName: String) -> String? {
+    guard let language = renditionName.range(of: #"\([A-Za-z]{2,3}\)\s+(?=\S)"#, options: .regularExpression) else { return nil }
+    return renditionName[language.upperBound...].trimmingCharacters(in: .whitespaces)
+  }
+
+  public static func channelLayout(_ channels: Int) -> String? {
     switch channels {
     case ..<1: return nil
     case 1: return "1.0"

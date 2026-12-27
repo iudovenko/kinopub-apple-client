@@ -20,7 +20,9 @@ extension PlayerManager {
   /// Audio tracks of the current stream.
   var audioOptions: [PlayerTrackOption] {
     _ = selectionRevision
-    return audibleGroup.map { $0.options.enumerated().map { PlayerTrackOption(id: $0.offset, name: $0.element.displayName) } } ?? []
+    guard let group = audibleGroup else { return [] }
+    let names = audioNames.count == group.options.count ? audioNames : group.options.map(\.displayName)
+    return names.enumerated().map { PlayerTrackOption(id: $0.offset, name: $0.element) }
   }
 
   /// Index of the audio track playing now.

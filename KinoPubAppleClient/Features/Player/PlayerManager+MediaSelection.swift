@@ -26,9 +26,12 @@ extension PlayerManager {
     guard watchMode == .media, selectionObserver == nil else { return }
     let titleId = Self.watchMetadata(of: playItem).id
     let memory = selectionMemory.selection(forTitle: titleId)
+    let descriptors = audioDescriptors
     Task { @MainActor [weak self] in
       let audible = try? await item.asset.loadMediaSelectionGroup(for: .audible)
       let legible = try? await item.asset.loadMediaSelectionGroup(for: .legible)
+      var names: [String] = []
+      if let audible { names = AudioVoice.titles(await AudioVoice.voices(of: audible, descriptors: descriptors)) }
       guard let self, self.player.currentItem === item, self.selectionObserver == nil else { return }
 
       if let group = audible, let choice = memory.audio, let option = Self.option(matching: choice, in: group) {
@@ -43,10 +46,18 @@ extension PlayerManager {
       }
 
       self.audibleGroup = audible
+      self.audioNames = names
       self.legibleGroup = legible
       self.selectionRevision += 1
       self.observeMediaSelection(of: item, titleId: titleId)
     }
+  }
+
+  /// What the API says about the audio tracks of what is playing (studio, kind, channels).
+  private var audioDescriptors: [AudioTrackDescriptor] {
+    if let episode = playItem as? Episode { return episode.audios.map(AudioTrackDescriptor.init) }
+    if let item = playItem as? MediaItem { return item.videos?.first?.audios.map(AudioTrackDescriptor.init) ?? [] }
+    return []
   }
 
   func observeMediaSelection(of item: AVPlayerItem, titleId: Int) {

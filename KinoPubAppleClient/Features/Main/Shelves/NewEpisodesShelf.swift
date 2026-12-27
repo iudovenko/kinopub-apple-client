@@ -16,7 +16,8 @@ struct NewEpisodesEntry: Identifiable, Hashable, Codable {
   var id: Int { item.id }
 }
 
-/// Shows from the history and the newest bookmark folders that have episodes after the furthest watched one.
+/// Shows the user really watches that got episodes since (`NewEpisodesResolver.isOwn` / `hasNews`); without the
+/// server's list, the history and the newest bookmark folders.
 /// Kept light for a flaky backend: bounded candidates, three requests at a time, nothing retried.
 @MainActor
 @Observable
@@ -28,7 +29,9 @@ final class NewEpisodesModel {
   private(set) var finishedRefresh = 0
   private let hidden: ContinueHiddenStore
 
-  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600)
+  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: NewEpisodesModel.snapshotName, maxAge: 3 * 24 * 3600)
+  /// A new name with the «own shows» rule: the old shelf held every show ever opened.
+  static let snapshotName = "newEpisodes.own"
 
   init(hidden: ContinueHiddenStore = NewEpisodesHidden.store()) {
     self.hidden = hidden
@@ -44,7 +47,7 @@ final class NewEpisodesModel {
     withAnimation(.snappy) { entries.removeAll { $0.id == entry.id } }
   }
 
-  private static let maxCandidates = 10
+  private static let maxCandidates = 16
   private static let maxFolders = 3
   private static let concurrency = 3
 
@@ -73,12 +76,22 @@ final class NewEpisodesModel {
       var reachedServer = false
       let history = try? await SharedHistory.fetch(content: content, fresh: force)
       if history != nil { reachedServer = true }
-      for entry in history ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+      var rows = history ?? []
+      if let history, let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: history) { rows += more }
+      // Rows are per episode, the newest first: the first row of a show is its last view.
+      for entry in rows where entry.isSeries && seenAt[entry.item.id] == nil { seenAt[entry.item.id] = entry.lastSeen }
       // The server already knows which started shows have unwatched episodes: one request, and shows outside the
       // history are found too.
       if let serials = try? await actions.fetchWatchingSerials() {
         reachedServer = true
-        for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
+        // It lists every show ever opened, if only for a few seconds: only the user's own ones, the latest watched
+        // first.
+        let own = serials.filter {
+          $0.new > 0 && NewEpisodesResolver.isOwn(watched: $0.watched, inHistory: seenAt[$0.id] != nil)
+        }
+        for serial in own.sorted(by: { seenAt[$0.id] ?? 0 > seenAt[$1.id] ?? 0 }) {
+          add(serial.id, item: nil, lastSeen: seenAt[serial.id])
+        }
       } else {
         // Older server / request failed: history, then the newest bookmark folders.
         for (id, lastSeen) in seenAt.sorted(by: { $0.value > $1.value }) { add(id, item: nil, lastSeen: lastSeen) }
@@ -105,6 +118,7 @@ final class NewEpisodesModel {
             if let known = seed?.item { item = known }
             else if let loaded = await ContinueDetailsCache.shared.details(for: id, content: content) { item = loaded }
             else { return nil }
+            guard NewEpisodesResolver.hasNews(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen, now: .now) else { return nil }
             summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
             return NewEpisodesEntry(item: item, summary: summary)
           }

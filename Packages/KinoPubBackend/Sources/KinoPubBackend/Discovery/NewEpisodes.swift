@@ -55,6 +55,19 @@ public enum NewEpisodesResolver {
     return flat[index + 1].ref
   }
 
+  /// A show the user watches, not one opened once: in the recent history with an episode finished, or a few episodes
+  /// finished some time ago.
+  public static func isOwn(watched: Int, inHistory: Bool) -> Bool {
+    watched >= (inHistory ? 1 : 3)
+  }
+
+  /// Something came out since: after the last view, or in the last 30 days when the last view is too old to be known.
+  public static func hasNews(updatedAt: Int?, lastSeen: Int?, now: Date) -> Bool {
+    guard let updatedAt else { return false }
+    if let lastSeen { return updatedAt > lastSeen }
+    return TimeInterval(updatedAt) > now.timeIntervalSince1970 - 30 * 24 * 3600
+  }
+
   /// The show was updated after the user last watched it.
   public static func isFresh(updatedAt: Int?, lastSeen: Int?) -> Bool {
     guard let updatedAt, let lastSeen else { return false }

@@ -87,6 +87,16 @@ final class ContinueMoviesTests: XCTestCase {
     XCTAssertFalse(ContinueMovies.isFinishedInHistory(episode))
   }
 
+  func testMovieWithSeasonZeroIsAMovie() throws {
+    // The live history shape of a finished movie: season 0, episode 1, time == duration.
+    let json = #"{"time":7727,"counter":1,"item":{"id":129940,"title":"M","type":"movie"},"media":{"id":1,"number":1,"snumber":0,"duration":7727}}"#
+    let entry = try JSONDecoder().decode(HistoryEntry.self, from: Data(json.utf8))
+    XCTAssertFalse(entry.isSeries)
+    XCTAssertTrue(ContinueMovies.isFinishedInHistory(entry))
+    let episode = #"{"time":10,"item":{"id":2,"title":"S","type":"serial"},"media":{"id":2,"number":1,"snumber":1,"duration":100}}"#
+    XCTAssertTrue(try JSONDecoder().decode(HistoryEntry.self, from: Data(episode.utf8)).isSeries)
+  }
+
   func testWatchedThresholdBoundaries() {
     XCTAssertTrue(WatchedThreshold.isWatched(position: 90, duration: 100, isMovie: true))
     XCTAssertFalse(WatchedThreshold.isWatched(position: 89.9, duration: 100, isMovie: true))

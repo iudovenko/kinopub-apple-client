@@ -60,6 +60,24 @@ final class AudioTrackLabelTests: XCTestCase {
     XCTAssertEqual(AudioTrackLabel.text(track(1, channels: 4)), "Многоголосый · Дохалов (rus, 4ch)")
   }
 
+  func testVoiceNamesTheStudioFirst() {
+    XCTAssertEqual(AudioTrackLabel.voice(track(1)), "Дохалов · Многоголосый")
+    XCTAssertEqual(AudioTrackLabel.voice(track(1, type: "Оригинал", author: nil)), "Оригинал")
+    XCTAssertNil(AudioTrackLabel.voice(track(1, type: nil, author: "")))
+  }
+
+  func testBareNameDropsNumberAndLanguage() {
+    XCTAssertEqual(AudioTrackLabel.bareName("01. Многоголосый, закадровый (RUS)"), "Многоголосый, закадровый")
+    XCTAssertEqual(AudioTrackLabel.bareName("Дубляж"), "Дубляж")
+    XCTAssertEqual(AudioTrackLabel.bareName("09. Многоголосый. TVShows (RUS) AC3"), "Многоголосый. TVShows AC3")
+    XCTAssertEqual(AudioTrackLabel.bareName("02. "), "02. ")
+  }
+
+  func testFormatFollowsTheLanguage() {
+    XCTAssertEqual(AudioTrackLabel.format("09. Многоголосый. TVShows (RUS) AC3"), "AC3")
+    XCTAssertNil(AudioTrackLabel.format("01. Дубляж (RUS)"))
+  }
+
   func testMatchByLeadingNumber() {
     let tracks = [track(1), track(3, author: "BD CEE")]
     XCTAssertEqual(AudioTrackLabel.match(renditionName: "03. Многоголосый (RUS)", position: 0, of: 2, in: tracks)?.index, 3)

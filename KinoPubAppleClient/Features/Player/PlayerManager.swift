@@ -156,6 +156,8 @@ class PlayerManager: ObservableObject {
   let selectionMemory = MediaSelectionMemory()
   /// Selection groups of the current item, loaded when it became ready.
   var audibleGroup: AVMediaSelectionGroup?
+  /// The menu's names of the audio tracks, in the group's order (empty until they are read: `displayName` then).
+  var audioNames: [String] = []
   var legibleGroup: AVMediaSelectionGroup?
   /// Bumped when the tracks or the picked ones change, so the settings menu redraws.
   @Published var selectionRevision = 0
