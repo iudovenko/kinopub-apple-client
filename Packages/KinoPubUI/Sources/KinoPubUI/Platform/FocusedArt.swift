@@ -80,7 +80,9 @@ private struct FocusedArtPage: ViewModifier {
     content
       .environment(\.focusedArt, isOn ? art : nil)
       .background {
-        if isOn { FocusedArtBackdrop(art: art) } else { fallback }
+        // The fallback reaches under the safe areas as `.background(Color)` did before: on the Mac the sidebar's
+        // glass and the title bar show the page's dark colour through them, not the window's lighter grey.
+        if isOn { FocusedArtBackdrop(art: art) } else { fallback.ignoresSafeArea() }
       }
   }
 }
