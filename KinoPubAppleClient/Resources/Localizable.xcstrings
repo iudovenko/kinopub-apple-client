@@ -1999,7 +1999,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Всё"
+            "value": "Все"
           }
         }
       }
@@ -3866,6 +3866,23 @@
         }
       }
     },
+    "Filter_AppliesAtOnce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes apply at once. Back closes the filters."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбор применяется сразу. «Назад» закрывает фильтры."
+          }
+        }
+      }
+    },
     "Filter_FindCountry": {
       "extractionState": "manual",
       "localizations": {
@@ -4083,6 +4100,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Загрузка…"
+          }
+        }
+      }
+    },
+    "Filter_LoadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list did not load. Close the filters and try again later."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Список не загрузился. Закройте фильтры и попробуйте позже."
           }
         }
       }
@@ -4320,7 +4354,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фильтр"
+            "value": "Фильтры"
           }
         }
       }
@@ -9092,6 +9126,59 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жанры"
+          }
+        }
+      }
+    },
+    "Genres_Count %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld genre"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld genres"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld жанра"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld жанров"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld жанр"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld жанров"
+                }
+              }
+            }
           }
         }
       }

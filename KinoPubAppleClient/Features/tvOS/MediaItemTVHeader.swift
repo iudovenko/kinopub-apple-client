@@ -6,7 +6,7 @@
 //  `titleColumnWidth` wide at the bottom left, as the Apple TV app's product page: title 96 pt, the original title
 //  29 pt, year · seasons / runtime · genres · country, KP / IMDb and the quality chips, TVmaze's release line, three
 //  lines of the plot (the rest in a sheet), the actions and the green progress. The same for a movie and a series; Up
-//  from the actions leads to the plot. The primary button and the bookmarks menu are the ones the iPhone / iPad card
+//  from the actions leads to the plot when it is cut short (only then it takes the focus), else to the tabs. The primary button and the bookmarks menu are the ones the iPhone / iPad card
 //  uses (MediaItemActions.swift), in TV sizes.
 //
 
@@ -23,6 +23,8 @@ struct MediaItemTVHeader: View {
   @Environment(\.chromeMetrics) private var metrics
   @FocusState private var focus: Focus?
   @State private var showsPlot = false
+  /// The plot's shown lines and the whole of it, measured (see `plotText`).
+  @State private var plotHeights = (shown: CGFloat(0), whole: CGFloat(0))
 
   private enum Focus: Hashable { case primary, fromStart, bookmarks, trailer, plot }
 
@@ -48,7 +50,7 @@ struct MediaItemTVHeader: View {
       // Over the art: a lift off it, whatever lies under the shade.
       .shadow(color: .black.opacity(0.5), radius: 14)
       .frame(maxWidth: .infinity, alignment: .leading)
-      // Across the whole width over the buttons: Up from any of them lands on the plot.
+      // Across the whole width over the buttons: Up from any of them lands on the plot (when it is cut short).
       .focusSection()
       VStack(alignment: .leading, spacing: 14) {
         buttons
@@ -134,23 +136,46 @@ struct MediaItemTVHeader: View {
       .accessibilityIdentifier("mediaItem.title")
   }
 
-  /// Three lines of the plot right above the buttons; the whole of it in a sheet.
+  /// Three lines of the plot right above the buttons. Only a plot cut short takes the focus (the whole of it in a
+  /// sheet); one that fits is plain text, and Up from the buttons goes past it.
   @ViewBuilder
   private var plot: some View {
     if !item.plot.isEmpty {
-      Button { showsPlot = true } label: {
-        Text(verbatim: item.plot)
-          .font(.system(size: 27))
-          .lineSpacing(3)
-          .lineLimit(metrics.titlePlotLines)
-          .multilineTextAlignment(.leading)
-          .frame(maxWidth: .infinity, alignment: .leading)
+      if plotIsCut {
+        Button { showsPlot = true } label: { plotText }
+          .buttonStyle(PlotButtonStyle())
+          .focused($focus, equals: .plot)
+          .accessibilityIdentifier("title.plot.more")
+      } else {
+        plotText
+          .foregroundStyle(.white.opacity(0.72))
+          .accessibilityIdentifier("title.plot")
       }
-      .buttonStyle(PlotButtonStyle())
-      .focused($focus, equals: .plot)
-      .accessibilityIdentifier("title.plot.more")
     }
   }
+
+  /// The plot in its lines, measured against the whole of it: `plotIsCut` when the whole is taller.
+  private var plotText: some View {
+    plotLines(metrics.titlePlotLines)
+      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { plotHeights.shown = $0 }
+      .background(alignment: .topLeading) {
+        plotLines(nil)
+          .fixedSize(horizontal: false, vertical: true)
+          .hidden()
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { plotHeights.whole = $0 }
+      }
+  }
+
+  private func plotLines(_ limit: Int?) -> some View {
+    Text(verbatim: item.plot)
+      .font(.system(size: 27))
+      .lineSpacing(3)
+      .lineLimit(limit)
+      .multilineTextAlignment(.leading)
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var plotIsCut: Bool { plotHeights.whole > plotHeights.shown + 1 }
 
   /// KP / IMDb and the quality chips, under the facts.
   private var ratingsRow: some View {

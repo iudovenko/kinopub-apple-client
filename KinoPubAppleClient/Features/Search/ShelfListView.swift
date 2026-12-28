@@ -66,7 +66,7 @@ struct ShelfListView: View {
       }
       .accessibilityIdentifier("shelfList.type")
     }
-    .sheet(isPresented: $showFilters) {
+    .pageSheet(isPresented: $showFilters) {
       CatalogFilterSheet(filter: $filter, genres: genres, countries: countries, hasQuery: false)
     }
     .task {
@@ -118,10 +118,9 @@ struct ShelfListView: View {
         .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
         .lineLimit(1)
         .fixedSize()
-        .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, metrics.chipPadding ?? 14)
         .frame(height: metrics.chipHeight ?? 36)
-        .glassEffect(filter.isActive ? .regular.tint(.white.opacity(0.25)) : .regular, in: Capsule())
+        .chipGlass(tinted: filter.isActive, faint: true)
         .frame(minHeight: 44)
         .contentShape(Capsule())
     }

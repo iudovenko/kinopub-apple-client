@@ -25,6 +25,9 @@ struct CollectionDetailView: View {
     let info = CollectionInfo(collection)
     _info = State(wrappedValue: info)
     _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: true) { page in
+      #if DEBUG
+      if let fixture = DesignFixtures.collectionItems(id: collection.id) { return ItemsPage(items: fixture, pagination: nil) }
+      #endif
       let view = try await content.fetchCollection(id: collection.id, page: page)
       if let loaded = view.collection {
         await MainActor.run { info.collection = loaded }
@@ -34,11 +37,18 @@ struct CollectionDetailView: View {
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "collectionDetail.error") {
+    // A TV: a wall named after the collection, «👁 10 тыс.» before the count (its own header would name it twice).
+    PagedItemsGridView(model: paged, errorIdentifier: "collectionDetail.error",
+                       wallTitle: Text(verbatim: info.collection.title), wallCaption: Self.views(info.collection)) {
       CollectionHeader(collection: info.collection)
     }
     .navigationTitle(info.collection.title)
     .inlineNavigationTitle()
+  }
+
+  private static func views(_ collection: MediaCollection) -> Text? {
+    guard let views = collection.views, views > 0 else { return nil }
+    return Text(Image(systemName: "eye")) + Text(verbatim: " " + views.compactCount)
   }
 }
 

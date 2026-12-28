@@ -50,8 +50,6 @@ struct SearchView: View {
   @State private var lastBarTarget: DiscoverBarTarget?
   /// A TV: which shelf of the feed has the focus, so only its «Все ›» shows.
   @State private var pageFocus = PageFocus()
-  /// A TV's Обзор: the focused title's art behind the page.
-  @State private var focusedArt = FocusedArt()
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
   @State private var feedReloadToken = 0
 
@@ -114,7 +112,7 @@ struct SearchView: View {
       .onBack(splitsKinds && model.mode != .feed ? { model.resetFilter() } : nil)
       // Attached above the feed / catalog switch: a criterion picked on «Всё» turns the feed into the movie catalog
       // under the sheet, and a sheet attached lower would close with it.
-      .sheet(isPresented: $showFilters) {
+      .pageSheet(isPresented: $showFilters) {
         CatalogFilterSheet(filter: sheetFilter, genres: model.genres, countries: model.countries,
                            hasQuery: model.mode == .search)
       }
@@ -127,8 +125,9 @@ struct SearchView: View {
       .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
       // The search tab's results share the screen with the system keyboard: its margins stay.
       .fullBleedContent(role == .discover)
-      // The search tab keeps the system's backdrop behind its keyboard.
-      .focusedArtBackdrop(focusedArt, fallback: backdrop, isEnabled: role == .discover)
+      // A calm page (the focused card's colours are Home's only); the search tab keeps the system's backdrop behind
+      // its keyboard. Under the safe areas: on the Mac the sidebar's glass and the title bar show the page's colour.
+      .background { backdrop.ignoresSafeArea() }
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
       .inlineLargeTitle()
@@ -191,10 +190,9 @@ struct SearchView: View {
     Button(action: pickRandom) {
       Label("Search_Random", systemImage: "dice")
         .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
-        .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, metrics.chipPadding ?? 14)
         .frame(height: metrics.chipHeight ?? 36)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .chipGlass()
         .contentShape(Capsule())
         .leavesShelves()
     }
@@ -330,11 +328,10 @@ struct SearchView: View {
         }
       }
       .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
-      // Picked criteria turn it white, as in the mockup.
-      .foregroundStyle(count > 0 ? Color.black : Color.KinoPub.text)
       .padding(.horizontal, metrics.chipPadding ?? 14)
       .frame(height: metrics.chipHeight ?? 36)
-      .glassEffect(count > 0 ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
+      // Picked criteria turn it white, as in the mockup.
+      .chipGlass(tinted: count > 0)
       .contentShape(Capsule())
       .leavesShelves()
     }
@@ -362,6 +359,8 @@ struct SearchView: View {
       catalogHeader
         .padding(.horizontal, screenInset)
         .padding(.top, 4)
+        // Across the width: Down from «Фильтры» at the far end reaches the order menu at the start.
+        .focusGroup()
     }
   }
 
@@ -529,30 +528,46 @@ struct SearchView: View {
 
   // MARK: Results
 
+  /// A TV's catalog without posters (an error, nothing found) still in a scroll view of its own, the screen tall. The
+  /// feed it replaced was a scroll view scrolled far down (to the kinds' tiles at its end): the tab bar stayed hidden
+  /// with that offset and the focus could leave «Фильтры» in no direction.
+  @ViewBuilder
+  private func catalogState<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    if splitsKinds {
+      ScrollView { content().containerRelativeFrame(.vertical, alignment: .top) }
+    } else {
+      content()
+    }
+  }
+
   @ViewBuilder
   private var resultsView: some View {
     switch model.phase {
     case .failed:
       // A part of the page: segments, filters and the order stay above it.
-      VStack(spacing: 0) {
-        if model.mode != .search {
-          catalogTop
+      catalogState {
+        VStack(spacing: 0) {
+          if model.mode != .search {
+            catalogTop
+          }
+        MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
+                         title: model.mode == .search ? "Search_LoadFailed" : "Catalog_LoadFailed",
+                         message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
+                         primary: .init("Error_Retry", systemImage: "arrow.clockwise",
+                                        identifier: "search.error.retry") { model.restart() },
+                         identifier: "search.error")
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-      MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
-                       title: model.mode == .search ? "Search_LoadFailed" : "Catalog_LoadFailed",
-                       message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
-                       primary: .init("Error_Retry", systemImage: "arrow.clockwise",
-                                      identifier: "search.error.retry") { model.restart() },
-                       identifier: "search.error")
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
     case .loading, .loaded:
       if model.phase == .loaded && model.visible.isEmpty {
         // The order and the count stay above, as over any catalog.
-        VStack(spacing: 0) {
-          catalogTop
-          noResultsView
+        catalogState {
+          VStack(spacing: 0) {
+            catalogTop
+            noResultsView
+          }
         }
       } else if layout == .grid || !metrics.offersListLayout {
         resultsGrid
@@ -692,7 +707,8 @@ struct SearchView: View {
   /// "Found: 120 · By rating · Filters: 3" (the order only for a search: while browsing it is the menu)
   @ViewBuilder
   private var summary: some View {
-    if !isLoading {
+    // Nothing found is not what a failed load says: no «Найдено: 0» beside the error.
+    if !isLoading, model.phase != .failed {
       HStack(spacing: 6) {
         countText
         // While browsing the order is the menu beside it.

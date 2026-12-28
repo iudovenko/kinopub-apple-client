@@ -45,7 +45,6 @@ struct CollectionsShelfView: View {
                   NavigationLink(value: AppRoute.collection(collection)) {
                     CollectionCaptionCard(collection: collection)
                       .reportsShelfFocus()
-                      .showsArtInFocus(URL(string: collection.posterURL ?? ""))
                   }
                   .cardButtonStyle()
                 } else {
@@ -56,7 +55,6 @@ struct CollectionsShelfView: View {
                         metrics.collectionCardWidth ?? (sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3)
                       }
                       .reportsShelfFocus()
-                      .showsArtInFocus(URL(string: collection.posterURL ?? ""))
                   }
                   .buttonStyle(.plain)
                 }

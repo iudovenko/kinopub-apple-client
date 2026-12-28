@@ -44,6 +44,10 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.episodeEyebrowSize); XCTAssertNil(m.episodeTitleSize); XCTAssertNil(m.episodeMarkSize)
       XCTAssertFalse(m.searchGroupsKinds)
       XCTAssertNil(m.playerEpisodesTabHeight); XCTAssertNil(m.playerEpisodeCardWidth)
+      // tvfix13: the TV's lists, states and chip focus change nothing here.
+      XCTAssertNil(m.wallRowThumbSize); XCTAssertFalse(m.focusPaintsChipsWhite)
+      XCTAssertNil(m.stateSymbolSize); XCTAssertNil(m.stateTextSize)
+      XCTAssertEqual(m.stateCircleSize, 64); XCTAssertEqual(m.stateTitleSize, 22); XCTAssertEqual(m.stateTextWidth, 440)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -52,12 +56,16 @@ final class ChromeMetricsTests: XCTestCase {
 
   func testTVUsesTenFootSizes() {
     let m = PlatformChrome.tv.metrics
+    XCTAssertEqual(m.wallRowThumbSize, CGSize(width: 288, height: 162)); XCTAssertTrue(m.focusPaintsChipsWhite)
+    XCTAssertEqual(m.stateTitleSize, 38); XCTAssertEqual(m.stateTextSize, 28)
+    // A two-line name on a genre card stays clear of its symbol: 16 + symbol < card - 20 - two lines.
+    XCTAssertLessThan(16 + m.tileSymbolSize, (m.tileHeight ?? 0) - 20 - 2 * m.tileTitleSize * 1.2)
     XCTAssertEqual(m.screenInset, 80); XCTAssertEqual(m.posterWidth, 248); XCTAssertEqual(m.continueCardWidth, 430)
     XCTAssertTrue(m.showsHomeHero); XCTAssertEqual(m.homeHeroHeight, 462); XCTAssertEqual(m.homeHeroTitleSize, 76)
     XCTAssertFalse(m.showsPlayerOverlays)
     XCTAssertEqual(m.posterGridMinimum, 248)
     XCTAssertTrue(m.searchStartShowsPopular)
-    XCTAssertEqual(m.searchInset, 40); XCTAssertTrue(m.searchKeepsSystemBackdrop)
+    XCTAssertEqual(m.searchInset, 16); XCTAssertTrue(m.searchKeepsSystemBackdrop)
     XCTAssertFalse(m.offersListLayout)
     XCTAssertEqual(m.chipHeight, 56)
     XCTAssertFalse(m.fadesTypeBarEdge)

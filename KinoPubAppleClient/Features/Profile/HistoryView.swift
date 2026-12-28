@@ -84,7 +84,7 @@ struct HistoryView: View {
 
   /// A TV: a wall of the frames of what was watched, the latest first.
   private var wall: some View {
-    WallPage(title: Text("History_Title"), firstArt: model.entries.first.flatMap(Self.frame)) {
+    WallPage(title: Text("History_Title")) {
       EmptyView()
     } content: {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.continueCardWidth ?? 430), spacing: metrics.cardSpacing,
@@ -194,7 +194,6 @@ private struct HistoryCard: View {
       .lineLimit(1)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    .showsArtInFocus(frame)
     .accessibilityElement(children: .combine)
   }
 

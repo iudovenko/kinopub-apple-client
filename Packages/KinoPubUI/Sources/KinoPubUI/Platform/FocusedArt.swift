@@ -2,9 +2,10 @@
 //  FocusedArt.swift
 //  KinoPubUI
 //
-//  The art behind a TV page: the focused title's (docs/specs/tvos-1.3.md §1). Cards report themselves through
-//  `\.focusedArt`; the page draws `FocusedArtBackdrop`. An object of its own, so moving the focus redraws the
-//  backdrop, not the page. Here rather than in the app so the poster card itself (`ContentItemView`) can report.
+//  The art behind a TV's Home: the focused big card's (the hero's banner, a «Продолжить» card; docs/specs/tvos-1.3.md
+//  §1). Those cards report themselves through `\.focusedArt`; the page draws `FocusedArtBackdrop`. An object of its
+//  own, so moving the focus redraws the backdrop, not the page. Posters do not report: the owner found a backdrop
+//  following every poster too much.
 //
 
 import SwiftUI

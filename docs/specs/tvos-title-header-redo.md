@@ -68,6 +68,11 @@ shows the focus, as a description on the Apple TV app's product page:
   lift is 0.2 s ease-out; with Reduce Motion only the colour changes. The column's shadow stays as it was.
 - **No «Ещё ›»**: three lines show most plots whole, the lift already says the text is selectable, and anything
   below the text would push the bottom-anchored column up. Select opens the whole text in the sheet, as before.
+- **Focusable only when cut short.** The owner: «и дескрипшен тоже зачем». A plot that fits its three lines has nothing
+  more to show, so it is plain text (white 0.72, id `title.plot`) and Up from the buttons goes past it to the tabs.
+  Only a plot longer than three lines is the button (`title.plot.more`) with the lift and the sheet. The header
+  measures it: the three-line text against the whole text laid out in the same width behind it (hidden); the whole
+  one taller means cut short.
 - Identifiers and focus routes unchanged (`title.plot.more`, Up from the buttons lands on it, Down goes back).
 - TV references `movie`, `series`, `series-schedule` recorded again: the resting plot is dimmer there (the focus is
   on the buttons). No other platform has this header.

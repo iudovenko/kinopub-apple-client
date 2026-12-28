@@ -25,6 +25,83 @@ struct CollectionsView: View {
   var body: some View {
     @Bindable var model = model
     Group {
+      if metrics.wallTitleSize != nil {
+        wall
+      } else {
+        page
+      }
+    }
+    .navigationTitle("Collections_Title")
+    .inlineNavigationTitle()
+    // Not on a TV: there the field would be a screen of its own over a wall of a few dozen cards.
+    .listSearchable(text: $model.query, prompt: Text("Collections_SearchPrompt"))
+    .toolbar {
+      if metrics.wallTitleSize == nil { ToolbarItem(placement: .primaryTrailing) { sortMenu } }
+    }
+    .task { model.start() }
+  }
+
+  /// A TV: «Подборки» in big letters with the order at the far end, then the 16:9 covers of Обзор's shelf with the
+  /// name and the views under them, lifting in focus without a platter.
+  private var wall: some View {
+    WallPage(title: Text("Collections_Title")) {
+      wallSortMenu
+    } content: {
+      switch model.phase {
+      case .failed:
+        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: "collections.error") { model.retry() }
+          .frame(maxWidth: .infinity, minHeight: 400)
+          .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.retry() }
+      case .loading, .loaded:
+        if model.phase == .loaded && model.visibleItems.isEmpty {
+          ContentUnavailableView("Collections_Empty", systemImage: "rectangle.stack")
+            .frame(minHeight: 400)
+            .accessibilityIdentifier("collections.empty")
+        } else {
+          // Cards of a fixed size at the start of their cells: the first column on the page's margin.
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.collectionCardWidth ?? 430), spacing: metrics.cardSpacing,
+                                       alignment: .topLeading)],
+                    spacing: metrics.cardSpacing) {
+            if model.phase == .loading {
+              ForEach(0..<8, id: \.self) { index in
+                CollectionCaptionCard(collection: MediaCollection(id: -index, title: "Placeholder title"))
+                  .skeleton(enabled: true)
+              }
+            } else {
+              ForEach(model.visibleItems) { collection in
+                NavigationLink(value: AppRoute.collection(collection)) {
+                  CollectionCaptionCard(collection: collection)
+                    .onAppear { model.loadMore(after: collection) }
+                }
+                .cardButtonStyle()
+              }
+            }
+          }
+          .padding(.horizontal, screenInset)
+          .padding(.top, metrics.cardFocusRoom)
+        }
+      }
+    }
+  }
+
+  private var wallSortMenu: some View {
+    @Bindable var model = model
+    return Menu {
+      Picker("Sort_Title", selection: $model.sort) {
+        ForEach(CollectionSort.allCases) { sort in
+          Text(sort.label).tag(sort)
+        }
+      }
+      Toggle("Sort_Descending", isOn: $model.descending)
+    } label: {
+      WallMenuLabel(title: model.sort.label)
+    }
+    .accessibilityIdentifier("collections.sort")
+  }
+
+  private var page: some View {
+    @Bindable var model = model
+    return Group {
       switch model.phase {
       case .failed:
         ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: "collections.error") { model.retry() }
@@ -45,13 +122,6 @@ struct CollectionsView: View {
       }
     }
     .background(Color.KinoPub.background)
-    .navigationTitle("Collections_Title")
-    .inlineNavigationTitle()
-    .searchable(text: $model.query, prompt: Text("Collections_SearchPrompt"))
-    .toolbar {
-      ToolbarItem(placement: .primaryTrailing) { sortMenu }
-    }
-    .task { model.start() }
   }
 
   private func grid(skeleton: Bool) -> some View {

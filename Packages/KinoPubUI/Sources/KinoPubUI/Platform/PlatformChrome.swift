@@ -68,9 +68,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let fullBleedFeed: Bool
   /// Home's blurred backdrop behind the feed.
   public let showsHomeHaze: Bool
-  /// The focused title's art lies blurred behind Home, Обзор, Библиотека and the walls (a TV), dimmed until its
-  /// brightest pixel is at most this relative luminance (and grey text stays readable on it, see `ArtWash`); nil: no
-  /// such backdrop.
+  /// The focused big card's art (the hero's banner, a «Продолжить» card) lies blurred behind Home (a TV), dimmed until
+  /// its brightest pixel is at most this relative luminance (and grey text stays readable on it, see `ArtWash`); nil:
+  /// no such backdrop. Every other page keeps a calm background.
   public let focusedBackdropMaxLuminance: Double?
   /// A big title on top of Home.
   public let showsHomeHero: Bool
@@ -142,7 +142,8 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let searchOffersRefinements: Bool
   public let offersListLayout: Bool
   /// Search tab: side margin of what is under the field (nil: the screen inset). A TV may put its keyboard in a
-  /// column on the left, so the pane is narrow and already inside the overscan margin: only the focus lift needs room.
+  /// column on the left, so the pane is narrow and already inside the overscan margin: only the focus lift needs room
+  /// (16 on a TV: a lifted poster grows about 10 pt a side and the pane clips at its edge; 40 put the column at 120).
   public let searchInset: CGFloat?
   /// Search tab: the system draws the backdrop behind the keyboard and the results (a TV), so the screen adds none;
   /// its own fill would be a black rectangle beside the keyboard.
@@ -154,6 +155,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let chipHeight: CGFloat?
   public let chipPadding: CGFloat?
   public let chipFocusRoom: CGFloat
+  /// White is the focus of a chip (a TV): the picked chip is translucent instead (`chipSelection`); elsewhere the
+  /// picked chip is white.
+  public let focusPaintsChipsWhite: Bool
   public let fadesTypeBarEdge: Bool
   /// The pinned kind bar sits on the screen's background (a TV has no glass bar behind it, so content would show
   /// through under the chips).
@@ -170,6 +174,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let tileSpacing: CGFloat?
   /// Genre tiles as coloured cards this wide in one row (a TV); nil: the grid of quiet tiles.
   public let tileWidth: CGFloat?
+  /// On such a card: the name at the bottom left and the faint symbol at the top right, small enough to stay clear of a
+  /// two-line name («Документальные сериалы»).
+  public let tileTitleSize: CGFloat
+  public let tileSymbolSize: CGFloat
   public let collectionCardWidth: CGFloat?
   public let collectionCardHeight: CGFloat?
   public let collectionCoverSize: CGSize?
@@ -198,6 +206,20 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// A wall of cards («Все ›» of a shelf, a genre, the history) names itself in letters this big over the grid, its
   /// controls at the far end (a TV); nil: the navigation bar names it.
   public let wallTitleSize: CGFloat?
+  /// A TV wall's list («Продолжить › Все», «Новые серии › Все»): a 16:9 frame this big at the start of each row (nil:
+  /// the touch screens' own rows), the row's title and text sizes, and the gap between rows.
+  public let wallRowThumbSize: CGSize?
+  public let wallRowTitleSize: CGFloat
+  public let wallRowTextSize: CGFloat
+  public let wallRowSpacing: CGFloat
+  /// A whole-page empty or error state (`MessageStateView`, which `ErrorStateView` becomes too): the symbol in its
+  /// circle, the title, the line under it and its widest line (nil: the touch screens' 22 / 64 / 22 / subheadline /
+  /// 440 and their two layouts).
+  public let stateSymbolSize: CGFloat?
+  public let stateCircleSize: CGFloat
+  public let stateTitleSize: CGFloat
+  public let stateTextSize: CGFloat?
+  public let stateTextWidth: CGFloat
   /// Обзор's «Случайный» sits in the kinds bar beside «Фильтры» instead of the toolbar.
   public let randomInFilterBar: Bool
   /// The title's facts card (running time, genre, voiceovers…): its 12 / 14 pt text, spacing and corners times this.
@@ -236,6 +258,8 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       focusedBackdropMaxLuminance = 0.04; wallTitleSize = 64
+      wallRowThumbSize = CGSize(width: 288, height: 162); wallRowTitleSize = 30; wallRowTextSize = 23; wallRowSpacing = 20
+      stateSymbolSize = 40; stateCircleSize = 112; stateTitleSize = 38; stateTextSize = 28; stateTextWidth = 900
       homeHeroHeight = 462; homeHeroTitleSize = 76; homeShowsLibraryShelves = true
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
       liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 26; posterTitleSize = 22; posterSubtitleSize = 19
@@ -247,11 +271,11 @@ public struct ChromeMetrics: Sendable, Equatable {
       titleNameSizes = [96, 76, 64]; titlePlotLines = 3
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
-      searchInset = 40; searchKeepsSystemBackdrop = true
-      chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
+      searchInset = 16; searchKeepsSystemBackdrop = true
+      chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; focusPaintsChipsWhite = true; fadesTypeBarEdge = false; opaqueTypeBar = true
       discoverSplitsKinds = true; searchGroupsKinds = true
       playerEpisodesTabHeight = 380; playerEpisodeCardWidth = 340
-      tileHeight = 170; tileSpacing = 40; tileWidth = 300
+      tileHeight = 170; tileSpacing = 40; tileWidth = 300; tileTitleSize = 28; tileSymbolSize = 56
       collectionCardWidth = 430; collectionCardHeight = 320; collectionCoverSize = CGSize(width: 430, height: 242)
       collectionCaptionBelow = true
       episodeCardWidth = 420; episodeEyebrowSize = 23; episodeTitleSize = 28; episodeMarkSize = 22
@@ -265,6 +289,8 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       focusedBackdropMaxLuminance = nil; wallTitleSize = nil
+      wallRowThumbSize = nil; wallRowTitleSize = 17; wallRowTextSize = 14; wallRowSpacing = 10
+      stateSymbolSize = nil; stateCircleSize = 64; stateTitleSize = 22; stateTextSize = nil; stateTextWidth = 440
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0; homeShowsLibraryShelves = false
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15; seeAllFollowsFocus = false
       liftsArtwork = false; posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
@@ -278,10 +304,10 @@ public struct ChromeMetrics: Sendable, Equatable {
       posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
       searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
       searchInset = nil; searchKeepsSystemBackdrop = false
-      chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
+      chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; focusPaintsChipsWhite = false; fadesTypeBarEdge = true; opaqueTypeBar = false
       discoverSplitsKinds = false; searchGroupsKinds = false
       playerEpisodesTabHeight = nil; playerEpisodeCardWidth = nil
-      tileHeight = nil; tileSpacing = nil; tileWidth = nil
+      tileHeight = nil; tileSpacing = nil; tileWidth = nil; tileTitleSize = 17; tileSymbolSize = 28
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil; collectionCaptionBelow = false
       episodeCardWidth = nil; episodeEyebrowSize = nil; episodeTitleSize = nil; episodeMarkSize = nil
       sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20

@@ -4,7 +4,7 @@
 //
 //  «Продолжить» › «Все»: every started title, one row each, newest first — to get back to a show, not to dig through
 //  every episode (the per-episode history is in Profile). Pushed from Home and shares its model.
-//  A TV shows Home's own cards as a wall over their colours (docs/specs/tvos-1.3.md §9), with the switch at the far end.
+//  A TV shows the same rows at its sizes under a wall's big name (docs/specs/tvos-1.3.md §12a), the switch at the far end.
 //
 
 import SwiftUI
@@ -65,29 +65,34 @@ struct ContinueAllView: View {
   }
 
   /// A TV: «Продолжить» in big letters with «7 фильмов и сериалов · по дате просмотра» under it and the switch at the
-  /// far end (Up from the first row reaches it), then Home's 16:9 cards, four across, lifting in focus.
+  /// far end (Up from the first row reaches it), then the list's rows at a TV's sizes: the frame lifts in focus, the
+  /// row lights up a little, «Смотреть» plays (docs/specs/tvos-1.3.md §12a).
   private var wall: some View {
-    // Four across: Home's card less the gap between two.
-    let minimum = (metrics.continueCardWidth ?? 430) - metrics.cardSpacing
-    return WallPage(title: Text("Continue_Title"), subtitle: Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)"),
-                    firstArt: rows.first.flatMap(Self.frame)) {
+    WallPage(title: Text("Continue_Title"), subtitle: Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")) {
       kindSwitch
     } content: {
-      if let model {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: metrics.cardSpacing, alignment: .top)],
-                  spacing: metrics.shelfSpacing) {
-          ForEach(rows) { item in
-            ContinueCard(item: item, model: model,
-                         fullCaption: ContinueItem.fullCaptionsFit(rows, width: minimum - 2 * metrics.continueCaptionInset,
-                                                                   fontSize: metrics.continueCaptionSize)) {
-              await navigationState.play($0, content: appContext.contentService)
-            }
-          }
+      LazyVStack(alignment: .leading, spacing: metrics.wallRowSpacing) {
+        ForEach(rows) { item in
+          WallListRow(thumbnail: Self.frame(item), progress: item.progress, title: item.displayTitle,
+                      lines: [WallListRowLine(text: Text(verbatim: item.caption(spoken: true)),
+                                              spoken: item.caption(spoken: true), ratings: item.displayRatings)],
+                      detail: ContinueAllRow.lastSeenText(item), isOpening: model?.openingId == item.id,
+                      menu: item.titleMenu(hide: { model?.hide(item) }),
+                      rowIdentifier: "continue.row", playIdentifier: "continue.row.play",
+                      onOpen: { openPage(item) }, onPlay: { play(item) })
         }
-        .padding(.horizontal, screenInset)
-        .padding(.top, metrics.cardFocusRoom)
       }
+      .padding(.horizontal, screenInset)
+      .padding(.top, metrics.cardFocusRoom)
     }
+  }
+
+  private func play(_ item: ContinueItem) {
+    Task { await model?.opening(item) { await navigationState.play($0, content: appContext.contentService) } }
+  }
+
+  private func openPage(_ item: ContinueItem) {
+    titleNavigation.openPage(TitleSubject(id: item.id, isSeries: item.entry.isSeries, title: item.displayTitle))
   }
 
   private static func frame(_ item: ContinueItem) -> URL? {
@@ -118,9 +123,8 @@ struct ContinueAllView: View {
                          onCaptionWidth: { width in
                            if captionWidth == 0 || width < captionWidth { captionWidth = width }
                          },
-                         onPlay: { Task { await model?.opening(item) { await navigationState.play($0, content: appContext.contentService) } } },
-                         onOpenPage: { titleNavigation.openPage(TitleSubject(id: item.id, isSeries: item.entry.isSeries,
-                                                                             title: item.displayTitle)) },
+                         onPlay: { play(item) },
+                         onOpenPage: { openPage(item) },
                          menu: item.titleMenu(hide: { model?.hide(item) }))
         }
       }
@@ -146,10 +150,9 @@ struct ContinueAllView: View {
           // A TV takes the kind chips' sizes and their focus, as the other walls' segments.
           Text(value.title)
             .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
-            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
             .padding(.horizontal, metrics.chipPadding ?? 14)
             .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: metrics.chipHeight ?? 32)
-            .background { if isSelected { Capsule().fill(Color.white) } }
+            .chipSelection(isSelected)
             .contentShape(Capsule())
         }
         .chipButtonStyle()
@@ -332,8 +335,10 @@ private struct ContinueAllRow: View {
       .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
   }
 
+  private var lastSeenText: String? { Self.lastSeenText(item) }
+
   /// «сегодня», «вчера», «10 дек.».
-  private var lastSeenText: String? {
+  static func lastSeenText(_ item: ContinueItem) -> String? {
     guard let seconds = item.entry.lastSeen, seconds > 0 else { return nil }
     let date = Date(timeIntervalSince1970: TimeInterval(seconds))
     let calendar = Calendar.current

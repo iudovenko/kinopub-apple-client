@@ -169,7 +169,8 @@ struct NewEpisodesShelf: View {
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
-                    count: visible.count,
+                    // What «Все» opens holds every show, those offered by «Продолжить» too.
+                    count: model.entries.count,
                     cardsWidth: CGFloat(visible.count) * (metrics.posterWidth + metrics.cardSpacing))
         ScrollView(.horizontal) {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
@@ -242,6 +243,7 @@ struct NewEpisodesListView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.screenInset) private var screenInset
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.chromeMetrics) private var metrics
   @State private var own = NewEpisodesModel()
   @State private var loading = false
   @State private var opening: Int?
@@ -256,21 +258,85 @@ struct NewEpisodesListView: View {
   }
 
   var body: some View {
+    Group {
+      if metrics.wallTitleSize != nil { wall } else { list }
+    }
+    .newEpisodesMarks()
+    .navigationTitle("NewEpisodes_Title")
+    .inlineLargeTitle()
+    .accessibilityIdentifier("newEpisodesList")
+    .task {
+      // Opened without Home's model, or before it finished: load (the shared history makes it cheap).
+      guard model.entries.isEmpty else { return }
+      loading = true
+      await model.load(content: appContext.contentService, actions: appContext.actionsService,
+                       token: ContinueReloadKey(refresh: -1, playerDismissals: navigationState.playerDismissals))
+      loading = false
+    }
+  }
+
+  /// A TV: «Новые серии» in big letters with the count, then the list's rows at a TV's sizes in «На этой неделе» and
+  /// «Раньше»: the frame lifts in focus, the row lights up a little, «Смотреть» plays the next episode.
+  private var wall: some View {
+    WallPage(title: Text("NewEpisodes_Title"),
+             subtitle: model.entries.isEmpty ? nil : Text("Bookmark_ItemsCount \(model.entries.count)")) {
+      EmptyView()
+    } content: {
+      if model.entries.isEmpty {
+        emptyOrLoading
+      } else {
+        LazyVStack(alignment: .leading, spacing: metrics.wallRowSpacing) {
+          ForEach(sections, id: \.entries.first?.id) { section in
+            Text(section.title)
+              .font(.system(size: metrics.shelfTitleSize, weight: .bold))
+              .foregroundStyle(Color.KinoPub.text)
+              .padding(.top, metrics.cardFocusRoom)
+            ForEach(section.entries) { entry in wallRow(entry) }
+          }
+        }
+        .padding(.horizontal, screenInset)
+      }
+    }
+  }
+
+  private func wallRow(_ entry: NewEpisodesEntry) -> some View {
+    let next = entry.summary.next
+    let full = EpisodeLabel.full(season: next.season, episode: next.episode)
+    let nextLine = String(localized: "NewEpisodes_NextLine \(full)")
+    return WallListRow(thumbnail: URL(string: entry.item.posters.wide ?? entry.item.posters.medium), title: entry.item.localizedTitle,
+                       lines: [WallListRowLine(text: Text(verbatim: countLine(entry)), spoken: countLine(entry),
+                                               isProminent: entry.summary.isFresh),
+                               WallListRowLine(text: Text(verbatim: nextLine), spoken: nextLine,
+                                               ratings: TitleRatings(entry.item))],
+                       isOpening: opening == entry.id,
+                       menu: entry.titleMenu(extras: [
+                         .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
+                       ]),
+                       rowIdentifier: "newEpisodesList.card", playIdentifier: "newEpisodesList.play",
+                       onOpen: { navigationState.mainRoutes.append(.details(entry.item)) },
+                       onPlay: { Task { await play(entry) } })
+  }
+
+  private var emptyOrLoading: some View {
+    Group {
+      if loading {
+        ProgressView().controlSize(.large).padding(.top, 120)
+      } else {
+        ContentUnavailableView("NewEpisodes_Empty_Title", systemImage: "sparkles.tv",
+                               description: Text("NewEpisodes_Empty_Hint"))
+          .padding(.top, 80)
+      }
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private var list: some View {
     let columns = sizeClass == .regular
       ? [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
       : [GridItem(.flexible(), alignment: .top)]
-    ScrollView {
+    return ScrollView {
       if model.entries.isEmpty {
-        Group {
-          if loading {
-            ProgressView().controlSize(.large).padding(.top, 120)
-          } else {
-            ContentUnavailableView("NewEpisodes_Empty_Title", systemImage: "sparkles.tv",
-                                   description: Text("NewEpisodes_Empty_Hint"))
-              .padding(.top, 80)
-          }
-        }
-        .frame(maxWidth: .infinity)
+        emptyOrLoading
       } else {
         LazyVStack(alignment: .leading, spacing: 12) {
           ForEach(sections, id: \.entries.first?.id) { section in
@@ -287,19 +353,7 @@ struct NewEpisodesListView: View {
         .padding(.bottom, 16)
       }
     }
-    .newEpisodesMarks()
     .background(Color.KinoPub.background)
-    .navigationTitle("NewEpisodes_Title")
-    .inlineLargeTitle()
-    .accessibilityIdentifier("newEpisodesList")
-    .task {
-      // Opened without Home's model, or before it finished: load (the shared history makes it cheap).
-      guard model.entries.isEmpty else { return }
-      loading = true
-      await model.load(content: appContext.contentService, actions: appContext.actionsService,
-                       token: ContinueReloadKey(refresh: -1, playerDismissals: navigationState.playerDismissals))
-      loading = false
-    }
   }
 
   /// Poster, title, «+3 серии · 12 дек.», «Далее: С4 · Э8» and ▶ that plays the next episode. The row opens the

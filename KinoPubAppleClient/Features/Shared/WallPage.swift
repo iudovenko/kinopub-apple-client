@@ -3,8 +3,9 @@
 //  KinoPubAppleClient
 //
 //  A pushed page that is a wall of cards («Все ›» of a shelf, a genre, the history; docs/specs/tvos-1.3.md §9). A TV
-//  names it in big letters on top, with the count under the name and the page's own controls at the far end, all over
-//  the focused card's colours; elsewhere the navigation bar names it and the page is plain.
+//  names it in big letters on top, with the count under the name and the page's own controls at the far end, on the
+//  app's calm background (the focused card's colours stay Home's, docs/specs/tvos-1.3.md §1); elsewhere the navigation
+//  bar names it and the page is plain.
 //
 
 import SwiftUI
@@ -14,8 +15,6 @@ struct WallPage<Controls: View, Content: View>: View {
   let title: Text
   /// «24 тайтла» under the name.
   var subtitle: Text?
-  /// The page's colours until a card has the focus.
-  var firstArt: URL?
   /// Only a TV shows them here; elsewhere they stay where the screen puts them. Up from the cards under the name
   /// lands on them.
   @ViewBuilder let controls: () -> Controls
@@ -26,7 +25,6 @@ struct WallPage<Controls: View, Content: View>: View {
 
   @Environment(\.chromeMetrics) private var metrics
   @Environment(\.screenInset) private var screenInset
-  @State private var art = FocusedArt()
 
   var body: some View {
     if let size = metrics.wallTitleSize {
@@ -38,8 +36,7 @@ struct WallPage<Controls: View, Content: View>: View {
         .padding(.vertical, metrics.screenVerticalInset)
       }
       .fullBleedContent()
-      .focusedArtBackdrop(art)
-      .onChange(of: firstArt, initial: true) { art.show(firstArt) }
+      .background { Color.KinoPub.background.ignoresSafeArea() }
       // The name is in the headline: no grey bar title over it.
       .hidesNavigationBar(true)
     } else {

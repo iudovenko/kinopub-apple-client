@@ -32,7 +32,22 @@ public struct ErrorStateView: View {
     self.action = action
   }
 
+  @Environment(\.chromeMetrics) private var metrics
+
   public var body: some View {
+    if metrics.stateSymbolSize != nil {
+      // A TV: one state for every page, at its sizes (the kind catalogs' «Не удалось загрузить» is this one too).
+      MessageStateView(systemImage: "wifi.exclamationmark", title: message,
+                       primary: .init(retryTitle, systemImage: "arrow.clockwise", identifier: "\(identifier).retry",
+                                      perform: action),
+                       secondary: secondaryTitle.flatMap { title in secondaryAction.map { .init(title, perform: $0) } },
+                       identifier: identifier)
+    } else {
+      touchBody
+    }
+  }
+
+  private var touchBody: some View {
     // The designer's whole-page failure: the icon in a circle, the reason, a white «↻ Повторить».
     VStack(spacing: 12) {
       Image(systemName: "wifi.exclamationmark")

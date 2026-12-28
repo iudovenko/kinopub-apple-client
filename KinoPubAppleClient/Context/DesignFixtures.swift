@@ -47,19 +47,40 @@ enum DesignFixtures {
       SnapshotCache<[MediaItem]>(name: "discover.popular.\(type.rawValue)", maxAge: week)
         .save(items.filter { $0.type == type.rawValue }, accountKey: account)
     }
-    let collections = ["Лучшие детективы", "Фантастика без спойлеров", "Сериалы на выходные", "Кино 90-х", "Тихие драмы"]
-      .enumerated().compactMap { index, title -> MediaCollection? in
-        // A real title's frame as the cover (the type has no public memberwise init: decode it like the API).
-        let cover = items[(index * 3) % items.count].posters.wide ?? items[index].posters.medium
-        let json: [String: Any] = ["id": 9000 + index, "title": title, "views": 12_000 - index * 1_500,
-                                   "posters": ["medium": cover]]
-        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
-        return try? JSONDecoder().decode(MediaCollection.self, from: data)
-      }
-    SnapshotCache<[MediaCollection]>(name: "discover.collections", maxAge: week).save(collections, accountKey: account)
+    SnapshotCache<[MediaCollection]>(name: "discover.collections", maxAge: week).save(makeCollections(items), accountKey: account)
     SnapshotCache<[GenreGroup]>(name: "discover.genres", maxAge: 14 * 24 * 3600).save(fixtureGenres, accountKey: account)
     SnapshotCache<[ContinueItem]>(name: "continue", maxAge: 3 * 24 * 3600).save(continueItems(items), accountKey: account)
     SnapshotCache<[NewEpisodesEntry]>(name: NewEpisodesModel.snapshotName, maxAge: 3 * 24 * 3600).save(newEpisodes(items), accountKey: account)
+  }
+
+  private static let collectionTitles = ["Лучшие детективы", "Фантастика без спойлеров", "Сериалы на выходные",
+                                         "Кино 90-х", "Тихие драмы"]
+
+  private static func makeCollections(_ items: [MediaItem]) -> [MediaCollection] {
+    collectionTitles.enumerated().compactMap { index, title -> MediaCollection? in
+      // A real title's frame as the cover (the type has no public memberwise init: decode it like the API).
+      let cover = items[(index * 3) % items.count].posters.wide ?? items[index].posters.medium
+      let json: [String: Any] = ["id": 9000 + index, "title": title, "views": 12_000 - index * 1_500,
+                                 "posters": ["medium": cover]]
+      guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+      return try? JSONDecoder().decode(MediaCollection.self, from: data)
+    }
+  }
+
+  /// «Подборки › Все» offline: the shelf's collections.
+  static func collections() -> [MediaCollection]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    return makeCollections(makeItems())
+  }
+
+  /// A seeded collection's titles (its page, the posters on its cover): six of the catalogue, from its cover's title.
+  static func collectionItems(id: Int) -> [MediaItem]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), (9000..<9000 + collectionTitles.count).contains(id) else {
+      return nil
+    }
+    let items = makeItems()
+    let start = ((id - 9000) * 3) % items.count
+    return (0..<6).map { items[(start + $0) % items.count] }
   }
 
   /// "Continue": two episodes, a movie, an episode up next, then three older ones (more than the iPad's five, so
@@ -327,6 +348,14 @@ enum DesignFixtures {
         && (item.localizedTitle.lowercased().contains(needle) || item.originalTitle.lowercased().contains(needle))
     }
     return ItemsPage(items: items, pagination: nil)
+  }
+
+  /// An actor's or director's titles offline: the seeded titles that list the person, through the same exact-name
+  /// filter as the server's answer (`PersonFilmography`), so a cast chip on a fixture title page opens a page of
+  /// posters instead of the error of the silent server.
+  static func filmography(_ query: PersonQuery) -> [MediaItem]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    return PersonFilmography.filter(makeItems(), for: query)
   }
 
   /// Marks on some of the seeded posters, one of each kind, so the overlay can be looked at.

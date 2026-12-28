@@ -115,17 +115,20 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
   var model: PagedItemsModel
   var errorIdentifier = "pagedItems.error"
   var wallTitle: Text?
+  /// Before the count under the wall's name: «Актёр · 12 тайтлов», «👁 10 тыс. · 24 тайтла».
+  var wallCaption: Text?
   /// After `controls` (see `WallPage.trailing`).
   var wallTrailing: AnyView?
   @ViewBuilder let controls: () -> Controls
   @ViewBuilder let header: () -> Header
 
   init(model: PagedItemsModel, errorIdentifier: String = "pagedItems.error", wallTitle: Text?,
-       wallTrailing: AnyView? = nil, @ViewBuilder controls: @escaping () -> Controls,
+       wallCaption: Text? = nil, wallTrailing: AnyView? = nil, @ViewBuilder controls: @escaping () -> Controls,
        @ViewBuilder header: @escaping () -> Header) {
     self.model = model
     self.errorIdentifier = errorIdentifier
     self.wallTitle = wallTitle
+    self.wallCaption = wallCaption
     self.wallTrailing = wallTrailing
     self.controls = controls
     self.header = header
@@ -145,15 +148,22 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
   private var page: some View {
     if isWall, let wallTitle {
       // Another order or list is another model: the page and its controls stay, only the posters change.
-      WallPage(title: wallTitle, subtitle: model.totalCount.map { Text("Bookmark_ItemsCount \($0)") },
-               firstArt: model.phase == .loaded ? URL(string: model.items.first?.posters.medium ?? "") : nil,
-               controls: { controls() }, trailing: wallTrailing, content: { list })
+      WallPage(title: wallTitle, subtitle: wallSubtitle, controls: { controls() }, trailing: wallTrailing, content: { list })
     } else {
       ScrollView {
         header()
         list
       }
       .background(Color.KinoPub.background)
+    }
+  }
+
+  private var wallSubtitle: Text? {
+    let count = model.totalCount.map { Text("Bookmark_ItemsCount \($0)") }
+    switch (wallCaption, count) {
+    case let (caption?, count?): return caption + Text(verbatim: " · ") + count
+    case let (caption?, nil): return caption
+    case let (nil, count): return count
     }
   }
 
@@ -200,7 +210,10 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
 }
 
 extension PagedItemsGridView where Controls == EmptyView {
-  init(model: PagedItemsModel, errorIdentifier: String = "pagedItems.error", @ViewBuilder header: @escaping () -> Header) {
-    self.init(model: model, errorIdentifier: errorIdentifier, wallTitle: nil, controls: { EmptyView() }, header: header)
+  /// `wallTitle`: a TV shows the page as a wall with that name (and `wallCaption` before the count) instead of `header`.
+  init(model: PagedItemsModel, errorIdentifier: String = "pagedItems.error", wallTitle: Text? = nil,
+       wallCaption: Text? = nil, @ViewBuilder header: @escaping () -> Header) {
+    self.init(model: model, errorIdentifier: errorIdentifier, wallTitle: wallTitle, wallCaption: wallCaption,
+              controls: { EmptyView() }, header: header)
   }
 }

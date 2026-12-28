@@ -23,6 +23,7 @@ public struct CatalogFilterSheet: View {
   private let countries: [Country]
   private let hasQuery: Bool
   @State private var sheet: Sheet?
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(filter: Binding<CatalogFilter>, genres: [GenreGroup], countries: [Country], hasQuery: Bool) {
     _filter = filter
@@ -33,55 +34,22 @@ public struct CatalogFilterSheet: View {
 
   public var body: some View {
     NavigationStack {
-      Form {
-        Section {
-          row("Filter_Genre", value: filter.genreValue(genres), isActive: !filter.genreIds.isEmpty,
-              identifier: "filter.genre") { sheet = .genres }
-          yearPicker
-          Button { sheet = .years } label: {
-            Label("Filter_CustomYears", systemImage: "calendar").foregroundStyle(Color.KinoPub.text)
-          }
-          row("Filter_Country", value: filter.countryValue(countries), isActive: !filter.countryIds.isEmpty,
-              identifier: "filter.country") { sheet = .countries }
-        }
-        Section {
-          ratingPicker("Filter_Kinopoisk", lower: \.kinopoiskFrom, upper: \.kinopoiskTo) { Text("Filter_KPMin \($0)") }
-            .accessibilityIdentifier("filter.kinopoisk")
-          ratingPicker("Filter_IMDb", lower: \.imdbFrom, upper: \.imdbTo) { Text("Filter_IMDbMin \($0)") }
-            .accessibilityIdentifier("filter.imdb")
-          Picker("Filter_Quality", selection: $filter.quality) {
-            Text("Filter_Any").tag(QualityFilter?.none)
-            ForEach(QualityFilter.allCases) { quality in
-              Text(quality.title).tag(QualityFilter?.some(quality))
-            }
-          }
-          .pickerStyle(.menu)
-          .titledMenuRow("Filter_Quality")
-          .accessibilityIdentifier("filter.quality")
-        }
-        if hasQuery {
-          Section {
-            Picker("Sort_Title", selection: $filter.sort) {
-              ForEach(CatalogSort.allCases) { sort in
-                Text(sort.title(hasQuery: true)).tag(sort)
-              }
-            }
-            .pickerStyle(.menu)
-            .titledMenuRow("Sort_Title")
-          }
-        }
-        Section {
-          Button("Filter_Reset", role: .destructive) { resetCriteria() }
-            .disabled(filter.criteriaCount == 0)
-            .accessibilityIdentifier("filter.reset")
+      Group {
+        if let titleSize = metrics.wallTitleSize {
+          tvPage(titleSize: titleSize)
+        } else {
+          form
         }
       }
       .navigationTitle(Text("Discover_Filters"))
       .inlineNavigationTitle()
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Filter_Done") { dismiss() }
-            .accessibilityIdentifier("filter.done")
+        // A TV shows no bar: Back closes its page (`tvPage`).
+        if metrics.wallTitleSize == nil {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Filter_Done") { dismiss() }
+              .accessibilityIdentifier("filter.done")
+          }
         }
       }
       .sheet(item: $sheet) { sheet in
@@ -107,6 +75,77 @@ public struct CatalogFilterSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+
+  private var form: some View {
+    Form {
+      Section {
+        row("Filter_Genre", value: filter.genreValue(genres), isActive: !filter.genreIds.isEmpty,
+            identifier: "filter.genre") { sheet = .genres }
+        yearPicker
+        Button { sheet = .years } label: {
+          Label("Filter_CustomYears", systemImage: "calendar").foregroundStyle(Color.KinoPub.text)
+        }
+        row("Filter_Country", value: filter.countryValue(countries), isActive: !filter.countryIds.isEmpty,
+            identifier: "filter.country") { sheet = .countries }
+      }
+      Section {
+        ratingPicker("Filter_Kinopoisk", lower: \.kinopoiskFrom, upper: \.kinopoiskTo) { Text("Filter_KPMin \($0)") }
+          .accessibilityIdentifier("filter.kinopoisk")
+        ratingPicker("Filter_IMDb", lower: \.imdbFrom, upper: \.imdbTo) { Text("Filter_IMDbMin \($0)") }
+          .accessibilityIdentifier("filter.imdb")
+        Picker("Filter_Quality", selection: $filter.quality) {
+          Text("Filter_Any").tag(QualityFilter?.none)
+          ForEach(QualityFilter.allCases) { quality in
+            Text(quality.title).tag(QualityFilter?.some(quality))
+          }
+        }
+        .pickerStyle(.menu)
+        .titledMenuRow("Filter_Quality")
+        .accessibilityIdentifier("filter.quality")
+      }
+      if hasQuery {
+        Section {
+          Picker("Sort_Title", selection: $filter.sort) {
+            ForEach(CatalogSort.allCases) { sort in
+              Text(sort.title(hasQuery: true)).tag(sort)
+            }
+          }
+          .pickerStyle(.menu)
+          .titledMenuRow("Sort_Title")
+        }
+      }
+      Section {
+        Button("Filter_Reset", role: .destructive) { resetCriteria() }
+          .disabled(filter.criteriaCount == 0)
+          .accessibilityIdentifier("filter.reset")
+      }
+    }
+  }
+
+  /// A TV: the whole screen (a TV's sheet is a narrow card where «Готово» ran into the title): «Фильтры» in big letters
+  /// on the left with how it works under it, the rows in a column beside them.
+  private func tvPage(titleSize: CGFloat) -> some View {
+    HStack(alignment: .top, spacing: 80) {
+      VStack(alignment: .leading, spacing: 24) {
+        Text("Discover_Filters")
+          .font(.system(size: titleSize, weight: .heavy))
+          .foregroundStyle(Color.KinoPub.text)
+          .accessibilityAddTraits(.isHeader)
+        Text("Filter_AppliesAtOnce")
+          .font(.system(size: metrics.chipTextSize ?? 17))
+          .foregroundStyle(Color.KinoPub.subtitle)
+      }
+      // As a TV's Settings: the page's name on the left, its rows on the right.
+      .frame(width: metrics.settingsAccountWidth, alignment: .leading)
+      // Only the rows take the focus: Back closes the page (a «Готово» beside them took the focus first, and the
+      // rows could not be reached by Down).
+      form
+    }
+    .padding(.horizontal, metrics.screenInset)
+    .padding(.top, metrics.screenVerticalInset)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(Color.KinoPub.background.ignoresSafeArea())
   }
 
   /// Everything this sheet sets goes back to «any»; the type (the segment) and the order stay.

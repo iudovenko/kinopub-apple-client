@@ -77,6 +77,7 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
   @FocusState private var focused: HeroTarget<Page.ID>?
   @State private var current: Page.ID?
   @State private var didTakeFocus = false
+  private var tookFocus: Bool { didTakeFocus || pageFocus?.heroTookFocus == true }
 
   private var shown: Page.ID? { current ?? pages.first?.id }
 
@@ -110,7 +111,9 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
         .padding(.bottom, 14)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: current)
     }
-    .defaultFocus($focused, pages.first.map { HeroTarget(page: $0.id) })
+    // Only until the first banner had the focus: coming back from a page opened lower on Home, the focus returns
+    // where it was (a «Все ›»), not up to the hero.
+    .defaultFocus($focused, tookFocus ? nil : pages.first.map { HeroTarget(page: $0.id) })
     .focusGroup()
     .onDisappear { pageFocus?.isOnHero = false }
     .onChange(of: focused) { _, target in
@@ -128,8 +131,9 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
       // The system starts in the tab bar; Home's first screen hands the focus to the first banner's main button once.
       // The tab bar may still be settling and refuse the first request: asks a few times, and stops once a banner
       // has the focus (where the user's own press would also have put it).
-      guard takesFocus, !didTakeFocus else { return }
+      guard takesFocus, !tookFocus else { return }
       didTakeFocus = true
+      pageFocus?.heroTookFocus = true
       for _ in 0..<8 where focused == nil {
         try? await Task.sleep(for: .milliseconds(250))
         focused = pages.first.map { HeroTarget(page: $0.id) }
