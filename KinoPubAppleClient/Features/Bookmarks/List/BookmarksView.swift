@@ -19,6 +19,8 @@ struct BookmarksView: View {
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @State private var catalogHolder: LazyModel<BookmarksCatalog>
+  /// A TV: the focused title's art behind the library (the first title's until a poster has the focus).
+  @State private var focusedArt = FocusedArt()
   private var catalog: BookmarksCatalog { catalogHolder.value }
   
   /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
@@ -58,10 +60,20 @@ struct BookmarksView: View {
           bookmarksList
         }
       }
-      .background(Color.KinoPub.background)
+      .fullBleedContent()
+      .focusedArtBackdrop(focusedArt)
+      .onChange(of: catalog.sortedItems.first(where: { $0.skeleton != true })?.posters.medium, initial: true) { _, first in
+        focusedArt.show(first.flatMap { URL(string: $0) })
+      }
       .refreshable(action: catalog.refresh)
       .task {
         await catalog.fetchItems()
+      }
+      // A folder asked for from Home's library shelves.
+      .onChange(of: navigationState.requestedBookmarkFolder, initial: true) { _, folder in
+        guard let folder else { return }
+        navigationState.didOpenBookmarkFolder()
+        if catalog.isLoaded, folder != catalog.selectedFolderId { Task { await catalog.select(folderId: folder) } }
       }
       .handleError(state: $errorHandler.state)
   }
@@ -77,16 +89,34 @@ struct BookmarksView: View {
   var bookmarksList: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId) { id in
-          Task { await catalog.select(folderId: id) }
+        if metrics.wallTitleSize != nil {
+          // A TV: the folders and the order in one row; the tab names the page, the chips count the titles.
+          HStack(spacing: 24) {
+            folderSegments
+            if showsGrid { orderMenu }
+          }
+          .padding(.trailing, screenInset)
+        } else {
+          folderSegments
         }
-        .skeleton(enabled: !catalog.isLoaded)
         folderContent
       }
       .padding(.vertical, 8)
     }
     .standardPosterContextActions(contentService: appContext.contentService,
                                   onBookmarksChanged: { Task { await catalog.refreshAfterBookmarkChange() } })
+  }
+
+  private var folderSegments: some View {
+    BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId) { id in
+      Task { await catalog.select(folderId: id) }
+    }
+    .skeleton(enabled: !catalog.isLoaded)
+  }
+
+  /// The folder's titles (not an error or the empty folder) are shown.
+  private var showsGrid: Bool {
+    !catalog.folderFailed && !(catalog.folderLoaded && catalog.folderItems.isEmpty)
   }
 
   @ViewBuilder
@@ -103,8 +133,10 @@ struct BookmarksView: View {
                        identifier: "bookmarks.emptyFolder")
         .frame(minHeight: 360)
     } else {
-      header
-        .padding(.horizontal, screenInset)
+      if metrics.wallTitleSize == nil {
+        header
+          .padding(.horizontal, screenInset)
+      }
       LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
         ForEach(catalog.sortedItems) { item in
           if item.skeleton ?? false {
@@ -113,7 +145,8 @@ struct BookmarksView: View {
             NavigationLink(value: AppRoute.details(item)) {
               ContentItemView(mediaItem: item, showsStatus: true)
             }
-            .buttonStyle(.plain)
+            .cardButtonStyle()
+            .opensTitle(item.id)
             .accessibilityIdentifier("bookmarks.poster")
           }
         }
@@ -124,23 +157,8 @@ struct BookmarksView: View {
 
   /// «По порядку ▾  9 тайтлов»: the API has no date added, so only a local order.
   private var header: some View {
-    @Bindable var catalog = catalog
-    return HStack(alignment: .firstTextBaseline, spacing: 10) {
-      Menu {
-        Picker("Bookmarks_Order", selection: $catalog.order) {
-          ForEach(BookmarksCatalog.Order.allCases) { order in
-            Text(Self.title(of: order)).tag(order)
-          }
-        }
-      } label: {
-        HStack(spacing: 4) {
-          Text(Self.title(of: catalog.order))
-          Image(systemName: "chevron.down").font(.caption.weight(.bold))
-        }
-        .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
-        .foregroundStyle(Color.KinoPub.text)
-      }
-      .accessibilityIdentifier("bookmarks.sort")
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      orderMenu
       if catalog.folderLoaded {
         Text("Bookmark_ItemsCount \(catalog.folderItems.count)")
           .font(.subheadline)
@@ -148,6 +166,26 @@ struct BookmarksView: View {
       }
       Spacer(minLength: 0)
     }
+  }
+
+  private var orderMenu: some View {
+    @Bindable var catalog = catalog
+    return Menu {
+      Picker("Bookmarks_Order", selection: $catalog.order) {
+        ForEach(BookmarksCatalog.Order.allCases) { order in
+          Text(Self.title(of: order)).tag(order)
+        }
+      }
+    } label: {
+      HStack(spacing: 4) {
+        Text(Self.title(of: catalog.order))
+        Image(systemName: "chevron.down").font(.caption.weight(.bold))
+      }
+      .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .title3.weight(.bold))
+      .foregroundStyle(Color.KinoPub.text)
+      .fixedSize()
+    }
+    .accessibilityIdentifier("bookmarks.sort")
   }
 
   private static func title(of order: BookmarksCatalog.Order) -> LocalizedStringKey {

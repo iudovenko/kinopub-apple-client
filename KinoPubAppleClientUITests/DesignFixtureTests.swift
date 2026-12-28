@@ -677,6 +677,34 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Серии первого сезона не показались")
   }
 
+  /// TVmaze's dates (docs/specs/tvos-1.3.md §17, fixture `-tvmazeSchedule YES`): the release line and «Даты: TVmaze»
+  /// under the facts, the date in the episode rows and the episodes still to come at the end of season 2. Without the
+  /// fixture the page says nothing about dates.
+  func testTitleShowsReleaseDates() throws {
+    let app = launchApp(seeded + ["-tvmazeSchedule", "YES", "-fixtureFixedDates", "YES", "-openURL", "kinopub://item/990001"])
+    let release = element("title.release", in: app)
+    XCTAssertTrue(release.waitForExistence(timeout: uiTimeout), "Нет строки выхода серий")
+    XCTAssertTrue(release.label.contains("С2 · Э7"), "Строка выхода не о С2 · Э7: \(release.label)")
+    XCTAssertTrue(app.staticTexts["Даты: TVmaze"].firstMatch.exists, "Нет атрибуции «Даты: TVmaze»")
+    let upcoming = app.descendants(matching: .any).matching(identifier: "episode.upcoming")
+    var swipes = 0
+    while !(upcoming.firstMatch.exists && upcoming.firstMatch.isHittable) && swipes < 6 { app.swipeUp(); swipes += 1 }
+    XCTAssertEqual(upcoming.count, 3, "Не три будущие серии в конце сезона 2")
+    XCTAssertTrue(upcoming.firstMatch.label.contains("Скоро появится"), "Первая будущая: \(upcoming.firstMatch.label)")
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = "title-upcoming-ipad"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  func testTitleWithoutScheduleHasNoReleaseLine() throws {
+    let app = launchApp(seeded + ["-openURL", "kinopub://item/990001"])
+    XCTAssertTrue(app.staticTexts["Пацаны"].firstMatch.waitForExistence(timeout: uiTimeout), "Страница сериала не открылась")
+    sleep(2)
+    XCTAssertFalse(element("title.release", in: app).exists, "Строка выхода без расписания")
+    XCTAssertFalse(app.staticTexts["Даты: TVmaze"].firstMatch.exists)
+  }
+
   /// On a sick server Home keeps the saved shelves («Продолжить», «Сейчас смотрят» from their snapshots) and never
   /// says «session expired» or «nothing found» (runs without an account, so it also covers a signed-out simulator).
   func testHomeKeepsShelvesOnASickServer() throws {

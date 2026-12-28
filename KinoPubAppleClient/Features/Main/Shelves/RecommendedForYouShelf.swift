@@ -73,6 +73,7 @@ struct RecommendedForYouShelf: View {
               .accessibilityIdentifier("main.reco.shelf")
           }
         }
+        .shelfArea()
         .transition(.opacity)
       }
     }
@@ -99,6 +100,8 @@ struct RecommendedForYouShelf: View {
             .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+            // The kind switch is part of its shelf: in focus, the shelf keeps its «Все ›».
+            .reportsShelfFocus()
         }
         .chipButtonStyle()
         .accessibilityAddTraits(kind == value ? .isSelected : [])
@@ -146,7 +149,8 @@ struct RecommendationsListView: View {
                   spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
           ForEach(items) { item in
             NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
-              .buttonStyle(.plain)
+              .cardButtonStyle()
+              .opensTitle(item.id)
               .accessibilityIdentifier("recoList.card")
           }
         }

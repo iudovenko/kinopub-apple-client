@@ -169,12 +169,14 @@ struct NewEpisodesShelf: View {
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
-                    count: visible.count)
+                    count: visible.count,
+                    cardsWidth: CGFloat(visible.count) * (metrics.posterWidth + metrics.cardSpacing))
         ScrollView(.horizontal) {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
-              NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
-                .buttonStyle(.plain)
+              NavigationLink(value: AppRoute.details(entry.item)) { card(entry).reportsShelfFocus() }
+                .cardButtonStyle()
+                .opensTitle(entry.item.id)
             }
           }
           .padding(.horizontal, screenInset)
@@ -190,6 +192,7 @@ struct NewEpisodesShelf: View {
     .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
       Task { await model.load(content: content, actions: actions, token: key, force: true) }
     }
+    .shelfArea()
   }
 
   private func card(_ entry: NewEpisodesEntry) -> some View {
@@ -198,16 +201,9 @@ struct NewEpisodesShelf: View {
       ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false,
                       caption: Text(NewEpisodesCaption.text(entry))
                         .fontWeight(.semibold)
-                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle))
-        .overlay(alignment: .topLeading) {
-          Text("+\(entry.summary.unwatched)")
-            .font(.caption.weight(.bold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.white, in: Capsule())
-            .foregroundStyle(.black)
-            .padding(6)
-        }
+                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle),
+                      // On the poster, so it rises with it in a TV's focus.
+                      cornerBadge: Text("+\(entry.summary.unwatched)"))
     }
     .frame(width: metrics.posterWidth)
     .accessibilityElement(children: .ignore)

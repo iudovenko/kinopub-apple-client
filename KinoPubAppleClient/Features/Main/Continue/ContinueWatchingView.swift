@@ -365,7 +365,8 @@ struct ContinueWatchingView: View {
         VStack(alignment: .leading, spacing: 10) {
           // «Все N» always, like «Новые серии»: the list has the last-seen dates and every started title.
           ShelfHeader(title: "Continue_Title", seeAll: .continueAll, seeAllIdentifier: "main.continue.all",
-                      titleIdentifier: "continueWatching.title", count: model.allTitles.count)
+                      titleIdentifier: "continueWatching.title", count: model.allTitles.count,
+                      cardsWidth: metrics.continueCardWidth.map { CGFloat(model.items.count) * ($0 + metrics.cardSpacing) })
           if let width = metrics.continueCardWidth {
             strip(fixedWidth: width)   // a TV: one row of cards of one size
           } else if sizeClass == .compact {
@@ -376,6 +377,7 @@ struct ContinueWatchingView: View {
         }
         .padding(.top, 8)
         .padding(.bottom, 6)
+        .shelfArea()
         .transition(.opacity)
       } else if model.isFirstLoadPending {
         skeleton
@@ -576,6 +578,8 @@ struct ContinueWatchingView: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)) }
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .reportsShelfFocus()
+        .showsArtInFocus(URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? ""))
     }
     .buttonStyle(.plain)
     .modifier(ContinueCardAccessibility(label: [title(item), subtitle(item, spoken: true), item.displayRatings.spokenText()]

@@ -58,6 +58,11 @@ struct MediaItemBackdropView: View {
     item.posters.wide?.isEmpty == false
   }
 
+  /// The wide image, else the portrait poster.
+  static func imageURL(_ item: MediaItem) -> URL? {
+    URL(string: item.posters.wide.flatMap { $0.isEmpty ? nil : $0 } ?? item.posters.big)
+  }
+
   var body: some View {
     Color.KinoPub.background
       .frame(height: height)

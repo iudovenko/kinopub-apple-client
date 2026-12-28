@@ -89,43 +89,64 @@ struct GenreItemsView: View {
   let genreIds: [Int]
   let content: VideoContentService
   @State private var sort: ItemsSort = .updated
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    // Another sort: a fresh model under the same page, so on a TV the focus stays on the sort menu.
-    GenreItemsGrid(genreIds: genreIds, sort: sort, content: content)
-      .navigationTitle(title)
-      .inlineNavigationTitle()
-      .toolbar {
-        ToolbarItem(placement: .primaryTrailing) {
-          Menu {
-            Picker("Sort_Title", selection: $sort) {
-              ForEach(ItemsSort.allCases) { sort in
-                Text(sort.label).tag(sort)
-              }
-            }
-          } label: {
-            Image(systemName: "arrow.up.arrow.down")
-          }
+    // Another sort: a fresh model under the same page, so on a TV the focus stays on the sort menu. A TV shows the
+    // genre as a wall with the sort at its far end (its navigation bar, with the toolbar, is hidden).
+    GenreItemsGrid(genreIds: genreIds, sort: sort, content: content,
+                   wallTitle: metrics.wallTitleSize == nil ? nil : Text(verbatim: title)) {
+      Menu {
+        sortPicker
+      } label: {
+        WallMenuLabel(title: sort.label)
+      }
+      .accessibilityIdentifier("genreItems.sort")
+    }
+    .navigationTitle(title)
+    .inlineNavigationTitle()
+    .toolbar {
+      ToolbarItem(placement: .primaryTrailing) {
+        Menu {
+          sortPicker
+        } label: {
+          Image(systemName: "arrow.up.arrow.down")
         }
       }
+    }
+  }
+
+  private var sortPicker: some View {
+    Picker("Sort_Title", selection: $sort) {
+      ForEach(ItemsSort.allCases) { sort in
+        Text(sort.label).tag(sort)
+      }
+    }
   }
 }
 
-private struct GenreItemsGrid: View {
+private struct GenreItemsGrid<Controls: View>: View {
   let genreIds: [Int]
   let sort: ItemsSort
   let content: VideoContentService
+  let wallTitle: Text?
+  @ViewBuilder let controls: () -> Controls
   @State private var paged: PagedItemsModel
 
-  init(genreIds: [Int], sort: ItemsSort, content: VideoContentService) {
+  init(genreIds: [Int], sort: ItemsSort, content: VideoContentService, wallTitle: Text?,
+       @ViewBuilder controls: @escaping () -> Controls) {
     self.genreIds = genreIds
     self.sort = sort
     self.content = content
+    self.wallTitle = wallTitle
+    self.controls = controls
     _paged = State(wrappedValue: Self.model(genreIds: genreIds, sort: sort, content: content))
   }
 
   var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "genreItems.error") { EmptyView() }
+    PagedItemsGridView(model: paged, errorIdentifier: "genreItems.error", wallTitle: wallTitle, controls: controls) {
+      EmptyView()
+    }
       .onChange(of: sort) { paged = Self.model(genreIds: genreIds, sort: sort, content: content) }
   }
 

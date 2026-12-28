@@ -11,6 +11,8 @@ import KinoPubBackend
 struct CollectionsView: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
+  @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.screenInset) private var screenInset
   @State private var modelHolder: LazyModel<CollectionsModel>
   private var model: CollectionsModel { modelHolder.value }
 
@@ -69,8 +71,11 @@ struct CollectionsView: View {
           }
         }
       }
-      .padding(16)
+      // A TV runs under the overscan margin (`fullBleedContent`) and keeps the screen's margin at the sides.
+      .padding(.vertical, 16)
+      .padding(.horizontal, metrics.fullBleedFeed ? screenInset : 16)
     }
+    .fullBleedContent()
     .refreshable { model.retry() }
     .scrollDismissesKeyboard(.interactively)
   }

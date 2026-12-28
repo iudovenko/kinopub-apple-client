@@ -29,6 +29,8 @@ enum DesignFixtures {
       return
     }
     UserDefaults.standard.set(true, forKey: seededKey)
+    // Every fixture run starts on «Фильмы» (a TV's Обзор and the lists behind «Все ›» remember the last kind).
+    UserDefaults.standard.removeObject(forKey: "shelfList.type")
     let account = RecoAccountEpoch.current()
     let items = makeItems()
     let week: TimeInterval = 7 * 24 * 3600
@@ -38,6 +40,13 @@ enum DesignFixtures {
     RecommendationsCache<RecommendationShelf>(storage: FileRecommendationsCacheStorage()).save([picks], accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.fresh", maxAge: week).save(Array(items[4..<12]), accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.popular", maxAge: week).save(Array(items[2..<10].reversed()), accountKey: account)
+    // A TV's Обзор has a feed per kind: the same lists, one type each.
+    for type in [MediaType.movie, .serial] {
+      SnapshotCache<[MediaItem]>(name: "discover.fresh.\(type.rawValue)", maxAge: week)
+        .save(items.filter { $0.type == type.rawValue }.reversed(), accountKey: account)
+      SnapshotCache<[MediaItem]>(name: "discover.popular.\(type.rawValue)", maxAge: week)
+        .save(items.filter { $0.type == type.rawValue }, accountKey: account)
+    }
     let collections = ["Лучшие детективы", "Фантастика без спойлеров", "Сериалы на выходные", "Кино 90-х", "Тихие драмы"]
       .enumerated().compactMap { index, title -> MediaCollection? in
         // A real title's frame as the cover (the type has no public memberwise init: decode it like the API).
@@ -78,6 +87,18 @@ enum DesignFixtures {
                                media: decoded)
       let key = row.season.map { EpisodeKey(season: $0, episode: row.episode ?? 1) }
       return ContinueItem(entry: entry, episode: key, isNext: row.next, progress: row.next ? nil : row.time / row.duration)
+    }
+  }
+
+  /// The watch history (Profile): the «Продолжить» entries, the latest first.
+  static func history() -> [HistoryEntry]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let entries = continueItems(makeItems()).map(\.entry)
+    // `-fixtureFixedDates YES` (snapshot tests): the same times on every run, a day apart.
+    guard UserDefaults.standard.bool(forKey: "fixtureFixedDates") else { return entries }
+    return entries.enumerated().map { order, entry in
+      HistoryEntry(time: entry.time, counter: entry.counter, lastSeen: 1_766_000_000 - order * 24 * 3600,
+                   item: entry.item, media: entry.media)
     }
   }
 
@@ -141,6 +162,23 @@ enum DesignFixtures {
           let decoded = try? JSONDecoder().decode([Season].self, from: data) else { return item }
     item.seasons = decoded
     return item
+  }
+
+  /// `-tvmazeSchedule YES`: the air dates of «Пацаны» (by id: the fixtures have no IMDb numbers) around
+  /// `ScheduleClock.now`. Its 12 episodes aired weekly, the 13th (С2 · Э7) aired yesterday and is not here yet, the
+  /// 14th airs in two days, the 15th a week later; the show goes on.
+  static func schedule(id: Int) -> EpisodeSchedule? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "tvmazeSchedule"),
+          id >= 990_000, (id - 990_000) % 12 == 1 else { return nil }
+    let calendar = ScheduleClock.calendar
+    let today = calendar.date(bySettingHour: 21, minute: 0, second: 0, of: ScheduleClock.now) ?? ScheduleClock.now
+    func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
+    let aired = (0..<12).map { index in
+      EpisodeSchedule.Airing(season: index / 6 + 1, number: index % 6 + 1,
+                             date: day(index < 6 ? -500 + index * 7 : -50 + (index - 6) * 7))
+    }
+    return EpisodeSchedule(airings: aired + [.init(season: 2, number: 7, date: day(-1)), .init(season: 2, number: 8, date: day(2)),
+                                             .init(season: 2, number: 9, date: day(9))], hasEnded: false)
   }
 
   /// Bookmark folders of the Bookmarks tab (the same as on a title page, and an empty one).
@@ -270,6 +308,14 @@ enum DesignFixtures {
     guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
     else { return nil }
     return ItemsPage(items: scaledItems().filter { type == nil || $0.type == type?.rawValue }, pagination: nil)
+  }
+
+  /// «Все ›» of a shelf offline (`-fixtureCatalog YES`): the seeded titles of the kind, every page in one.
+  static func shelfList(type: MediaType, filter: CatalogFilter) -> ItemsPage? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
+    else { return nil }
+    let items = filter.apply(to: scaledItems().filter { $0.type == type.rawValue })
+    return ItemsPage(items: items, pagination: Pagination(total: 1, current: 1, perpage: 20, totalItems: items.count))
   }
 
   /// Search over the seeded titles (by either title, case ignored), so the search screen is checked offline.

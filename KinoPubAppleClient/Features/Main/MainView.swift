@@ -23,6 +23,10 @@ struct MainView: View {
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
   @State private var continueModel = ContinueWatchingModel()
+  /// A TV: which shelf has the focus, so only its «Все ›» shows.
+  @State private var pageFocus = PageFocus()
+  /// A TV: the focused title's art (the hero's, then a card's) behind the feed.
+  @State private var focusedArt = FocusedArt()
   @State private var newEpisodesModel = NewEpisodesModel()
   /// Where the feed is scrolled, for the haze. Only `MainHaze` reads it, so scrolling redraws the haze, not Home.
   @State private var hazeScroll = MainHazeScroll()
@@ -110,7 +114,8 @@ struct MainView: View {
         }
       }
       // A TV: shelves run to the screen's edge (under the overscan margin) and keep their own 80 pt inset.
-      .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .horizontal : [])
+      .fullBleedContent()
+      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
       .overlay(alignment: .top) {
         if refreshFailed {
           refreshFailedCapsule
@@ -157,7 +162,7 @@ struct MainView: View {
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
       .hidesNavigationBar(sizeClass == .regular)
-      .background(Color.KinoPub.background)
+      .focusedArtBackdrop(focusedArt)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
                             home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)

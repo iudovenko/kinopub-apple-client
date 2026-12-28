@@ -42,6 +42,8 @@ struct MediaItemEpisodesShelf: View {
   @State private var highlighted: Episode.ID?
   /// Some card of the card row has focus.
   @State private var cardFocused = false
+  /// The card in focus in the card row; coming down into the row it is the episode to continue.
+  @FocusState private var focusedCard: Episode.ID?
   private static let headerAnchor = "mediaItem.episodes.headerAnchor"
 
   var body: some View {
@@ -78,10 +80,18 @@ struct MediaItemEpisodesShelf: View {
         LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
           ForEach(episodes) { episode in
             card(episode, reportsFocus: true)
+              .focused($focusedCard, equals: episode.id)
               .frame(width: width)
               .id(episode.id)
           }
+          // Dated episodes still to come (TVmaze), after the last one here.
+          ForEach(model.upcomingEpisodes(inSeason: season?.number)) { airing in
+            UpcomingEpisodeCard(airing: airing)
+              .frame(width: width)
+              .id(airing.id)
+          }
         }
+        .defaultFocus($focusedCard, model.upNext?.id, priority: .userInitiated)
         .padding(.horizontal, horizontalInset)
         .padding(.vertical, metrics.chipFocusRoom)
       }
@@ -101,6 +111,10 @@ struct MediaItemEpisodesShelf: View {
       ForEach(episodes) { episode in
         card(episode)
           .id(episode.id)
+      }
+      ForEach(model.upcomingEpisodes(inSeason: season?.number)) { airing in
+        UpcomingEpisodeRow(airing: airing)
+          .id(airing.id)
       }
     }
     .padding(.horizontal, horizontalInset)
@@ -261,10 +275,14 @@ struct MediaItemEpisodesShelf: View {
       FocusReporter(isOn: reportsFocus, focused: $cardFocused) {
       EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: metrics.episodeCardWidth == nil,
                       isHighlighted: highlighted == episode.id,
-                      isUpNext: state.inProgress && model.upNext?.id == episode.id)
+                      // A TV's card says «Далее» on an episode not started yet as well.
+                      isUpNext: (state.inProgress || metrics.episodeMarkSize != nil) && model.upNext?.id == episode.id,
+                      airDate: model.airDate(of: episode))
       }
     }
-    .buttonStyle(.plain)
+    .cardButtonStyle()
+    // The card's own, not joined with its «Продолжить» capsule's.
+    .accessibilityIdentifier("episode.card")
     .contextMenu {
       Button {
         onPlayFromStart(episode)

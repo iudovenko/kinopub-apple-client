@@ -24,6 +24,8 @@ final class TVPlayerSlots {
   private var shownPrompt: PlayerPrompt??
   /// The system «Up Next» card at the end of an episode (TVUpNextProposal).
   private let proposals = TVUpNextProposals()
+  /// Whether the info card under the video offers the next episode (TVPlayerSlots+Info).
+  var infoOffersNext: Bool?
 
   func install(on controller: AVPlayerViewController, manager: PlayerManager) {
     self.controller = controller
@@ -37,6 +39,7 @@ final class TVPlayerSlots {
       guard let self, let controller, let manager else { return }
       self.update(controller, manager: manager)
     }
+    installInfo(on: controller, manager: manager)
     update(controller, manager: manager)
   }
 
@@ -47,6 +50,7 @@ final class TVPlayerSlots {
       controller.transportBarCustomMenuItems = groups.map(menu)
     }
     proposals.update(manager: manager)
+    updateInfo(controller, manager: manager)
     var prompt = PlayerPrompts.current(PlayerPromptInput(resumedFrom: manager.resumedFrom,
                                                          hasNextOffer: manager.nextEpisodeOffer != nil,
                                                          playbackEnded: manager.playbackEnded,

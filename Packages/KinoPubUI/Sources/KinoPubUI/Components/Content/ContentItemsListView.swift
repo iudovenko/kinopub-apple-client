@@ -63,7 +63,7 @@ public struct ContentItemsListView<Header: View>: View {
                 onLoadMoreContent(item)
               }
           }
-          .buttonStyle(.plain)
+          .cardButtonStyle()
           .accessibilityIdentifier((item.skeleton ?? false) ? "catalog.skeleton" : "catalog.poster")
         }
       })

@@ -18,4 +18,19 @@ extension View {
     environment(\.platformChrome, chrome)
       .environment(\.screenInset, chrome.metrics.screenInset)
   }
+
+  /// A TV: the content runs under the overscan margin to the screen's edges and keeps only its own `screenInset`;
+  /// inside the margin it had both (80 + 80), and the tabs did not line up with Home. Nothing changes elsewhere.
+  func fullBleedContent(_ isEnabled: Bool = true) -> some View {
+    modifier(FullBleedContent(isEnabled: isEnabled))
+  }
+}
+
+private struct FullBleedContent: ViewModifier {
+  let isEnabled: Bool
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    content.ignoresSafeArea(.container, edges: isEnabled && metrics.fullBleedFeed ? .horizontal : [])
+  }
 }

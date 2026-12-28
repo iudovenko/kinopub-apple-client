@@ -2004,6 +2004,23 @@
         }
       }
     },
+    "Search_Kind_Other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое"
+          }
+        }
+      }
+    },
     "Discover_Filters": {
       "extractionState": "manual",
       "localizations": {
@@ -4450,6 +4467,23 @@
         }
       }
     },
+    "Hero_PageOf %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld из %2$lld"
+          }
+        }
+      }
+    },
     "Hero_Halloween": {
       "extractionState": "manual",
       "localizations": {
@@ -5103,6 +5137,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "Серия %lld"
+          }
+        }
+      }
+    },
+    "Schedule_NewEpisode %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New episode: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая серия: %@"
+          }
+        }
+      }
+    },
+    "Schedule_NewSeason %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New season: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый сезон: %@"
+          }
+        }
+      }
+    },
+    "Schedule_Awaited %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aired %@, coming soon"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вышла %@, скоро появится"
+          }
+        }
+      }
+    },
+    "Schedule_Unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No date for new episodes yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дата новых серий пока неизвестна"
+          }
+        }
+      }
+    },
+    "Schedule_Ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The series has ended"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сериал завершён"
+          }
+        }
+      }
+    },
+    "Schedule_Today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "today"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сегодня"
+          }
+        }
+      }
+    },
+    "Schedule_Tomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tomorrow"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "завтра"
+          }
+        }
+      }
+    },
+    "Schedule_NotOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not out yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё не вышла"
+          }
+        }
+      }
+    },
+    "Schedule_Soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming soon"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скоро появится"
+          }
+        }
+      }
+    },
+    "Schedule_Source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dates: TVmaze"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Даты: TVmaze"
           }
         }
       }
@@ -7564,6 +7768,40 @@
         }
       }
     },
+    "Profile_Row_EpisodeSchedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Episode air dates (TVmaze)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Даты выхода серий (TVmaze)"
+          }
+        }
+      }
+    },
+    "Profile_Row_EpisodeScheduleHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To find the dates, the app sends the show's IMDb number to TVmaze (and, like any request on the internet, your IP address). No account data is sent. Dates: TVmaze, CC BY-SA"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы узнать даты, приложение отправляет в TVmaze номер сериала в IMDb (и, как любой запрос в интернет, ваш IP). Данные аккаунта не передаются. Даты: TVmaze, CC BY-SA"
+          }
+        }
+      }
+    },
     "Profile_Row_NewEpisodes": {
       "extractionState": "manual",
       "localizations": {
@@ -8854,6 +9092,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жанры"
+          }
+        }
+      }
+    },
+    "Shelf_MoreKinds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More to explore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё разделы"
           }
         }
       }

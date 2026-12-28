@@ -14,6 +14,8 @@ public protocol VideoContentService {
   func fetchDetails(for id: String) async throws -> SingleItemData<MediaItem>
   func fetchBookmarks() async throws -> ArrayData<Bookmark>
   func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem>
+  /// One page of a folder's titles (the server pages them by 20): a preview without reading the whole folder.
+  func fetchBookmarkItems(id: String, page: Int) async throws -> ArrayData<MediaItem>
   /// Every bookmark folder, flagged with whether the item is in it.
   func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership]
   /// Toggles the item's membership in a folder; returns the new membership when the server reports it.
@@ -107,6 +109,10 @@ public struct VideoContentServiceMock: VideoContentService {
   }
   
   public func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
+    return ArrayData.mock(data: [])
+  }
+
+  public func fetchBookmarkItems(id: String, page: Int) async throws -> ArrayData<MediaItem> {
     return ArrayData.mock(data: [])
   }
 

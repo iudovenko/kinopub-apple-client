@@ -142,6 +142,9 @@ class PlayerManager: ObservableObject {
   var shufflePick: (key: String, next: Episode)?
   /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
   @Published var catalogEpisodes: [Episode]?
+  /// The show itself, from the same request, and its poster: the info card under a TV's video (PlayerManager+Info).
+  var catalogItem: MediaItem?
+  var infoPoster: Data?
   /// The show's title, from the same request (the «Episodes» panel header).
   @Published var catalogTitle: String? {
     // The show's name arrives after the item started: the system controls get it then.
@@ -562,7 +565,7 @@ class PlayerManager: ObservableObject {
     let item = AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
 #if os(iOS) || os(tvOS)
-    item.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+    item.externalMetadata = itemMetadata
 #endif
     return item
   }
@@ -570,7 +573,7 @@ class PlayerManager: ObservableObject {
   /// Title and «С2 · Э4 · Чужие берега» over the system scrubber (and on the Now Playing screen).
   func applyTitleMetadata() {
 #if os(iOS) || os(tvOS)
-    player.currentItem?.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+    player.currentItem?.externalMetadata = itemMetadata
 #endif
   }
 
