@@ -21,6 +21,8 @@ final class TVPlayerSlots {
   /// What is on screen: reassigning closes an open menu, so the bar is rebuilt only when this changes.
   private var shownGroups: [PlayerMenuGroup]?
   private var shownPrompt: PlayerPrompt??
+  /// Whether the info card under the video offers the next episode (TVPlayerSlots+Info).
+  var infoOffersNext: Bool?
 
   func install(on controller: AVPlayerViewController, manager: PlayerManager) {
     self.controller = controller
@@ -29,6 +31,7 @@ final class TVPlayerSlots {
     controller.speeds = PlaybackSpeedPreference.speeds.map {
       AVPlaybackSpeed(rate: $0, localizedName: PlayerManager.speedName($0))
     }
+    installInfo(on: controller, manager: manager)
     update(controller, manager: manager)
   }
 
@@ -38,6 +41,7 @@ final class TVPlayerSlots {
       shownGroups = groups
       controller.transportBarCustomMenuItems = groups.map(menu)
     }
+    updateInfo(controller, manager: manager)
     let prompt = PlayerPrompts.current(PlayerPromptInput(resumedFrom: manager.resumedFrom,
                                                          hasNextOffer: manager.nextEpisodeOffer != nil,
                                                          playbackEnded: manager.playbackEnded,
