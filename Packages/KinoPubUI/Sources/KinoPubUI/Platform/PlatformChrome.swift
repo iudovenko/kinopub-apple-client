@@ -70,8 +70,14 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let cardSpacing: CGFloat
   public let shelfTitleSize: CGFloat
   public let seeAllSize: CGFloat
+  /// «Все ›» shows only on the shelf whose cards have the focus (a TV): Down from a shelf then lands on the next
+  /// shelf's cards, not on its «Все ›». Elsewhere every shelf shows it.
+  public let seeAllFollowsFocus: Bool
   public let posterWidth: CGFloat
   public let posterCornerRadius: CGFloat
+  /// The focused card's artwork lifts by itself, its caption staying below (a TV): everything drawn over the poster
+  /// is then part of it, or it would be left behind.
+  public let liftsArtwork: Bool
   /// Between the poster and its caption.
   public let posterStackSpacing: CGFloat
   public let posterTitleSize: CGFloat
@@ -80,6 +86,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let posterBadgeSize: CGFloat
   public let posterBadgeCompactSize: CGFloat
   public let posterBadgeHeight: CGFloat
+  /// «4K» and ✓ in the poster's corners: their height and margin (nil: the small touch-screen marks).
+  public let posterMarkHeight: CGFloat?
+  public let posterMarkInset: CGFloat
   /// «Продолжить» cards in one row of this width; nil keeps the phone strip / iPad grid.
   public let continueCardWidth: CGFloat?
   /// Padding of the caption inside a «Продолжить» card.
@@ -175,9 +184,10 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       homeHeroHeight = 450; homeHeroTitleSize = 76
-      shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24
-      posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
+      shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
+      liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32
+      posterMarkHeight = 38; posterMarkInset = 12
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
@@ -196,9 +206,10 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0
-      shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15
-      posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
+      shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15; seeAllFollowsFocus = false
+      liftsArtwork = false; posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
       posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20
+      posterMarkHeight = nil; posterMarkInset = 6
       continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
       continueCaptionSize = 14
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true

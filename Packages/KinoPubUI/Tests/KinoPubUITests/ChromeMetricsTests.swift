@@ -34,6 +34,9 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.settingsAccountWidth); XCTAssertTrue(m.settingsRowsShareCard)
       XCTAssertNil(m.settingsInset); XCTAssertTrue(m.offersLogExport)
       XCTAssertEqual(m.posterBadgeSize, 11); XCTAssertEqual(m.posterBadgeHeight, 20)
+      // 1.3: the TV's focus and marks change nothing here.
+      XCTAssertFalse(m.seeAllFollowsFocus); XCTAssertFalse(m.liftsArtwork)
+      XCTAssertNil(m.posterMarkHeight); XCTAssertEqual(m.posterMarkInset, 6)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -62,6 +65,8 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertNotNil(m.settingsAccountWidth); XCTAssertFalse(m.settingsRowsShareCard)
     XCTAssertEqual(m.settingsInset, 0); XCTAssertFalse(m.offersLogExport)
     XCTAssertGreaterThanOrEqual(m.posterBadgeSize, 20)
+    XCTAssertTrue(m.seeAllFollowsFocus); XCTAssertTrue(m.liftsArtwork)
+    XCTAssertEqual(m.posterMarkHeight, 38); XCTAssertEqual(m.posterMarkInset, 12)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.
