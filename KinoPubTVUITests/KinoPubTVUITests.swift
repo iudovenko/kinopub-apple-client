@@ -223,7 +223,25 @@ final class KinoPubTVUITests: XCTestCase {
     XCUIRemote.shared.press(.menu)
   }
 
-  /// Up from the buttons to the plot; select opens the full text, Back closes it.
+  /// The header in two columns (docs/specs/tvos-1.3.md §2): the original title «The Boys» under the name on the left,
+  /// the plot on the right, above the buttons and right of them; Up from «Продолжить» goes to the plot.
+  func testTitleHeaderColumns() {
+    let app = openTitleFromHero()
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+    let original = app.staticTexts["title.originalTitle"].firstMatch
+    XCTAssertTrue(original.exists, "Нет оригинального названия")
+    XCTAssertEqual(original.label, "The Boys")
+    let plot = app.buttons["title.plot.more"].firstMatch
+    XCTAssertTrue(plot.exists, "Нет сюжета")
+    XCTAssertGreaterThan(plot.frame.minX, primary.frame.maxX, "Сюжет не в правой колонке: \(plot.frame)")
+    XCTAssertLessThan(plot.frame.minY, primary.frame.minY, "Сюжет ниже кнопок: \(plot.frame)")
+    XCUIRemote.shared.press(.up)
+    XCTAssertTrue(waitForFocus(plot), "«Вверх» с «Продолжить» не дошёл до сюжета")
+    attach(app, "title-header-plot")
+  }
+
+  /// Up from the buttons to the plot in the right column; select opens the full text, Back closes it.
   func testTitlePlotOpensFullText() {
     let app = openTitleFromHero()
     let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch

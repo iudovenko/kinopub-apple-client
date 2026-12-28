@@ -40,6 +40,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.posterMarkHeight); XCTAssertEqual(m.posterMarkInset, 6)
       XCTAssertNil(m.focusedBackdropMaxLuminance); XCTAssertNil(m.wallTitleSize)
       XCTAssertFalse(m.homeShowsLibraryShelves); XCTAssertFalse(m.discoverSplitsKinds)
+      XCTAssertNil(m.titleAboutWidth); XCTAssertNil(m.titleHeaderHeight)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -75,6 +76,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.posterMarkHeight, 38); XCTAssertEqual(m.posterMarkInset, 12)
     XCTAssertEqual(m.focusedBackdropMaxLuminance, 0.04); XCTAssertEqual(m.wallTitleSize, 64)
     XCTAssertTrue(m.homeShowsLibraryShelves); XCTAssertTrue(m.discoverSplitsKinds)
+    XCTAssertEqual(m.titleAboutWidth, 720); XCTAssertEqual(m.titleHeaderHeight, 940)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.
