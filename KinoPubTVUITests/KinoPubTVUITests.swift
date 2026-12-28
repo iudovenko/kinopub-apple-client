@@ -501,9 +501,56 @@ final class KinoPubTVUITests: XCTestCase {
   /// The Top Shelf (the extension reads the snapshot the app saved): «Продолжить» with the fixture titles above the
   /// KinoPub icon; selecting a card brings the same running app back on that title's page.
   func testTopShelfShowsContinueAndOpensTitle() {
+    let (app, home) = focusKinoPubIcon()
+    // «Пацаны · С2 · Э4»: the «Продолжить» card (a title shows in one row only).
+    let card = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Пацаны'")).firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 15), "На полке нет «Продолжить»")
+    attach(app, "topshelf")
+    XCUIRemote.shared.press(.up)
+    sleep(1)
+    XCUIRemote.shared.press(.select)
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 15), "Карточка полки не открыла тайтл")
+    XCTAssertTrue(title.label.contains("Пацаны"), "Открылся не тот тайтл: \(title.label)")
+  }
+
+  /// After «Продолжить» the Top Shelf has «Новые серии» and the first bookmark folder («Смотрю»), as posters; a
+  /// title shows once. The system puts the rows one after another: the remote walks right through them.
+  func testTopShelfShowsNewEpisodesAndBookmarkRows() {
+    let (app, home) = focusKinoPubIcon()
+    let any = home.descendants(matching: .any)
+    XCTAssertTrue(any.matching(NSPredicate(format: "label BEGINSWITH 'Пацаны'")).firstMatch.waitForExistence(timeout: 15),
+                  "На полке нет «Продолжить»")
+    XCUIRemote.shared.press(.up)
+    sleep(1)
+    // The system lays the rows side by side, each under its title: walk right past «Продолжить».
+    let newEpisodes = any.matching(NSPredicate(format: "label == 'Новые серии'")).firstMatch
+    let folder = any.matching(NSPredicate(format: "label == 'Смотрю'")).firstMatch
+    var labels = Set<String>()
+    var sawNew = false
+    var stepsInFolder = 0
+    // On to the folder's posters (its title shows a step before them).
+    for _ in 0..<20 where stepsInFolder < 3 {
+      XCUIRemote.shared.press(.right)
+      usleep(700_000)
+      labels.formUnion(any.matching(NSPredicate(format: "label BEGINSWITH 'Пацаны'")).allElementsBoundByIndex.map(\.label))
+      if newEpisodes.exists, !sawNew { sawNew = true; XCUIRemote.shared.press(.right); sleep(1); attach(app, "topshelf-new-episodes") }
+      if folder.exists { stepsInFolder += 1 }
+    }
+    sleep(1)
+    attach(app, "topshelf-bookmarks")
+    XCTAssertTrue(sawNew, "Нет ряда «Новые серии»")
+    XCTAssertTrue(folder.exists, "Нет ряда закладок «Смотрю»")
+    // One «Пацаны» card only (the poster rows have no episode label): it is in «Продолжить».
+    XCTAssertEqual(labels, ["Пацаны · С2 · Э4"], "«Пацаны» не только в «Продолжить»: \(labels)")
+    XCUIRemote.shared.press(.home)
+  }
+
+  /// The app launched on fixtures (Home saves the Top Shelf), then the TV home screen with the KinoPub icon in focus.
+  private func focusKinoPubIcon() -> (XCUIApplication, XCUIApplication) {
     let app = launch()
     XCTAssertTrue(app.buttons["Главная"].firstMatch.waitForExistence(timeout: 15), "Приложение не запустилось")
-    sleep(3)  // «Продолжить» is saved for the Top Shelf once Home shows it
+    sleep(3)  // «Продолжить», «Новые серии» and the folder are saved for the Top Shelf once Home shows them
     XCUIRemote.shared.press(.home)
     let home = XCUIApplication(bundleIdentifier: "com.apple.HeadBoard")
     let icon = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'KinoPub'")).firstMatch
@@ -514,15 +561,7 @@ final class KinoPubTVUITests: XCTestCase {
       sleep(1)
     }
     XCTAssertEqual(focus.label, "KinoPub", "Значок KinoPub не в фокусе")
-    let card = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Пацаны'")).firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 15), "На полке нет «Продолжить»")
-    attach(app, "topshelf")
-    XCUIRemote.shared.press(.up)
-    sleep(1)
-    XCUIRemote.shared.press(.select)
-    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
-    XCTAssertTrue(title.waitForExistence(timeout: 15), "Карточка полки не открыла тайтл")
-    XCTAssertTrue(title.label.contains("Пацаны"), "Открылся не тот тайтл: \(title.label)")
+    return (app, home)
   }
 
   /// The title page's episodes on a TV: one row of 16:9 cards (not the iPad's two-column list), the «Серии» header
