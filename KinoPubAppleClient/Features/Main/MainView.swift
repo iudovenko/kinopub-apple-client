@@ -163,7 +163,8 @@ struct MainView: View {
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
       .hidesNavigationBar(sizeClass == .regular)
-      .focusedArtBackdrop(focusedArt)
+      // `-noFocusedBackdrop YES`: the plain page, to measure what the art behind it costs (docs/specs/tvos-1.3-polish.md).
+      .focusedArtBackdrop(focusedArt, isEnabled: !UserDefaults.standard.bool(forKey: "noFocusedBackdrop"))
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
                             home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)
