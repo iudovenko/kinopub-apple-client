@@ -41,6 +41,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.focusedBackdropMaxLuminance); XCTAssertNil(m.wallTitleSize)
       XCTAssertFalse(m.homeShowsLibraryShelves); XCTAssertFalse(m.discoverSplitsKinds)
       XCTAssertNil(m.titleAboutWidth); XCTAssertNil(m.titleHeaderHeight)
+      XCTAssertNil(m.episodeEyebrowSize); XCTAssertNil(m.episodeTitleSize); XCTAssertNil(m.episodeMarkSize)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -65,7 +66,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertFalse(m.activationOpensLink)
     XCTAssertFalse(m.activationCopiesCode)
     XCTAssertTrue(m.activationCodeMonospaced)
-    XCTAssertEqual(m.episodeCardWidth, 360); XCTAssertEqual(m.sectionTitleSize, 38); XCTAssertEqual(m.peopleLabelWidth, 220); XCTAssertEqual(m.episodesPanelTitleSize, 38)
+    XCTAssertEqual(m.episodeCardWidth, 420); XCTAssertEqual(m.sectionTitleSize, 38); XCTAssertEqual(m.peopleLabelWidth, 220); XCTAssertEqual(m.episodesPanelTitleSize, 38)
     XCTAssertFalse(m.tabRootShowsTitle); XCTAssertTrue(m.randomInFilterBar); XCTAssertEqual(m.factsScale, 2)
     XCTAssertGreaterThanOrEqual(m.cardFocusRoom, 24); XCTAssertGreaterThan(m.typeBarFadeWidth, 32)
     XCTAssertNotNil(m.settingsAccountWidth); XCTAssertFalse(m.settingsRowsShareCard)
@@ -77,6 +78,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.focusedBackdropMaxLuminance, 0.04); XCTAssertEqual(m.wallTitleSize, 64)
     XCTAssertTrue(m.homeShowsLibraryShelves); XCTAssertTrue(m.discoverSplitsKinds)
     XCTAssertEqual(m.titleAboutWidth, 720); XCTAssertEqual(m.titleHeaderHeight, 940)
+    XCTAssertEqual(m.episodeEyebrowSize, 23); XCTAssertEqual(m.episodeTitleSize, 28); XCTAssertEqual(m.episodeMarkSize, 22)
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.

@@ -158,6 +158,11 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let collectionCaptionBelow: Bool
   /// The title page's episodes: one row of 16:9 cards this wide (nil: the rows list, two to a line on an iPad).
   public let episodeCardWidth: CGFloat?
+  /// A TV's episode card: «Серия 6» over the name, «▶ осталось 19 мин» on the picture and the «Продолжить» / «Далее»
+  /// capsule, in these sizes; nil keeps the touch-screen card (✓ and ↓ badges, the white outline).
+  public let episodeEyebrowSize: CGFloat?
+  public let episodeTitleSize: CGFloat?
+  public let episodeMarkSize: CGFloat?
   /// Section titles on the title page («Серии», «В ролях»; nil: `.title2` heavy).
   public let sectionTitleSize: CGFloat?
   /// The «Режиссёр» / «В ролях» column (nil: 96, scaled with the text).
@@ -223,7 +228,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       tileHeight = 170; tileSpacing = 40; tileWidth = 300
       collectionCardWidth = 430; collectionCardHeight = 320; collectionCoverSize = CGSize(width: 430, height: 242)
       collectionCaptionBelow = true
-      episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
+      episodeCardWidth = 420; episodeEyebrowSize = 23; episodeTitleSize = 28; episodeMarkSize = 22
+      sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
       tabRootShowsTitle = false; randomInFilterBar = true; factsScale = 2
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
       activationCodeMonospaced = true; activationSpacing = 50; activationInset = 80; activationQRSize = 380
@@ -249,7 +255,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       discoverSplitsKinds = false
       tileHeight = nil; tileSpacing = nil; tileWidth = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil; collectionCaptionBelow = false
-      episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20
+      episodeCardWidth = nil; episodeEyebrowSize = nil; episodeTitleSize = nil; episodeMarkSize = nil
+      sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20
       tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44
       activationCodeMonospaced = false; activationSpacing = 50; activationInset = 16; activationQRSize = nil

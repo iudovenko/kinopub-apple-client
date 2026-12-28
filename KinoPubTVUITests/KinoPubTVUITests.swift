@@ -666,10 +666,11 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "title-episodes")
     let frame = card.frame
     let cards = app.descendants(matching: .any).matching(identifier: "episode.card").allElementsBoundByIndex
-    let sameRow = cards.filter { abs($0.frame.minY - frame.minY) < 40 && $0.frame.minX > frame.maxX }
+    // The row opens on the episode to continue (С2 · Э4): its neighbours on either side.
+    let sameRow = cards.filter { abs($0.frame.minY - frame.minY) < 40 && ($0.frame.minX >= frame.maxX || $0.frame.maxX <= frame.minX) }
     XCTAssertGreaterThanOrEqual(sameRow.count, 2, "Серии не одним рядом")
-    if let next = sameRow.first {  // the button's frame: the 360 card plus the room the system keeps for its focus lift
-      XCTAssertEqual(next.frame.width, 400, accuracy: 40, "Серия не карточкой 16:9: \(next.frame)")
+    if let next = sameRow.first {  // the button's frame: the 420 card, perhaps with room for its focus lift
+      XCTAssertEqual(next.frame.width, 440, accuracy: 40, "Серия не карточкой 16:9: \(next.frame)")
     }
     let header = app.descendants(matching: .any).matching(identifier: "mediaItem.episodes.header").firstMatch
     XCTAssertTrue(header.exists, "Нет заголовка «Серии»")
@@ -677,16 +678,31 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertLessThanOrEqual(header.frame.maxY, frame.minY, "Заголовок «Серии» наезжает на карточку")
   }
 
+  /// The episode to continue (С2 · Э4, half-watched) carries a white «Продолжить» capsule on its picture, and the row
+  /// opens on it (docs/specs/tvos-1.3.md §10).
+  func testTitleUpNextEpisodeHasBadge() {
+    let app = openTitleFromHero()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    var card = focused(app)
+    for _ in 0..<8 where card.identifier != "episode.card" {
+      XCUIRemote.shared.press(.down)
+      sleep(1)
+      card = focused(app)
+    }
+    XCTAssertEqual(card.identifier, "episode.card", "Фокус не дошёл до серий")
+    XCTAssertTrue(card.label.contains("Серия 4"), "Ряд открылся не на серии к просмотру: \(card.label)")
+    XCTAssertTrue(card.label.contains("Продолжить"), "VoiceOver не читает «Продолжить» у серии: \(card.label)")
+    let badges = app.descendants(matching: .any).matching(identifier: "episode.badge")
+    XCTAssertEqual(badges.count, 1, "Капсула не на одной серии")
+    XCTAssertEqual(badges.firstMatch.label, "Продолжить")
+    attach(app, "title-episodes-badge")
+  }
+
   /// «Режиссёр и актёры» on a TV: name chips at chip size (56), labels on one line, under a page-section title.
   func testTitlePeopleChipsReadable() {
     let app = openTitleFromHero()
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
-    var current = focused(app)
-    for _ in 0..<10 where current.identifier != "title.person" {
-      XCUIRemote.shared.press(.down)
-      sleep(1)
-      current = focused(app)
-    }
+    let current = walkToPeople(app)
     XCTAssertEqual(current.identifier, "title.person", "Фокус не дошёл до актёров")
     attach(app, "title-people")
     XCTAssertGreaterThanOrEqual(current.frame.height, 50, "Чип актёра мелкий: \(current.frame)")
@@ -699,10 +715,7 @@ final class KinoPubTVUITests: XCTestCase {
   func testTitleFocusWalksPeopleToSimilarAndBack() {
     let app = openTitleFromHero()
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
-    var current = focused(app)
-    for _ in 0..<10 where current.identifier != "title.person" {
-      XCUIRemote.shared.press(.down); sleep(1); current = focused(app)
-    }
+    var current = walkToPeople(app)
     XCTAssertEqual(current.identifier, "title.person", "Фокус не дошёл до актёров")
     let similarTitle = app.staticTexts["Похожее"].firstMatch
     XCTAssertTrue(similarTitle.exists, "Нет полки «Похожее»")
@@ -1032,6 +1045,19 @@ final class KinoPubTVUITests: XCTestCase {
     sleep(1)
     XCUIRemote.shared.press(.down)
     XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 8), "Поиск не открылся")
+  }
+
+  /// Down the title page to the cast. The episodes open on the one to continue (С2 · Э4, at the right), so Down from
+  /// it may land on «Ещё 3» at the end of the cast: then Left to a name.
+  private func walkToPeople(_ app: XCUIApplication) -> XCUIElement {
+    var current = focused(app)
+    for _ in 0..<10 where current.identifier != "title.person" && !current.label.hasPrefix("Ещё") {
+      XCUIRemote.shared.press(.down); sleep(1); current = focused(app)
+    }
+    for _ in 0..<3 where current.identifier != "title.person" {
+      XCUIRemote.shared.press(.left); sleep(1); current = focused(app)
+    }
+    return current
   }
 
   private func openTitleFromHero() -> XCUIApplication {
