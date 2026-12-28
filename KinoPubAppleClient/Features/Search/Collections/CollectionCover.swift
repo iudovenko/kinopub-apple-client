@@ -3,31 +3,14 @@
 //  KinoPubAppleClient
 //
 //  A TV collection card's 16:9 cover. The API gives a collection one picture (often one film's frame, which reads as
-//  that film, not as a collection), so the cover can also be drawn from the collection's first titles. TEMPORARY:
-//  the variants sit behind the launch argument `-collectionCoverStyle fan|mosaic|strip` until the owner picks one;
-//  without it the cover is today's single picture.
+//  that film, not as a collection), so the cover fans out three of the collection's first posters over that picture,
+//  dimmed and blurred (the owner's pick, 29.12.2026). While the titles load, or when a collection has fewer than three,
+//  the cover is the picture itself, at the same size.
 //
 
 import SwiftUI
 import KinoPubUI
 import KinoPubBackend
-
-enum CollectionCoverStyle: String {
-  /// The collection's own picture (today's).
-  case single
-  /// Three posters fanned out over the picture, dimmed and blurred.
-  case fan
-  /// The frames of its first four titles, two by two.
-  case mosaic
-  /// The picture with a strip of its first four posters along the bottom.
-  case strip
-
-  static var current: CollectionCoverStyle {
-    UserDefaults.standard.string(forKey: "collectionCoverStyle").flatMap(Self.init(rawValue:)) ?? .single
-  }
-
-  var needsItems: Bool { self != .single }
-}
 
 /// The first titles of collections, loaded only for the cards on screen (a lazy row or grid builds only those), one
 /// `/v1/collections/view` request per collection, kept for the session.
@@ -46,7 +29,7 @@ final class CollectionPosters {
     if let fixture = DesignFixtures.collectionItems(id: id) { items[id] = fixture; return }
     #endif
     if let view = try? await content.fetchCollection(id: id, page: nil) {
-      items[id] = Array(view.items.prefix(4))
+      items[id] = Array(view.items.prefix(3))
     }
   }
 }
@@ -54,31 +37,34 @@ final class CollectionPosters {
 struct CollectionCover: View {
   let collection: MediaCollection
   let size: CGSize
-  let style: CollectionCoverStyle
   @Environment(\.appContext) private var appContext
   private var posters = CollectionPosters.shared
 
-  init(collection: MediaCollection, size: CGSize, style: CollectionCoverStyle = .current) {
+  init(collection: MediaCollection, size: CGSize) {
     self.collection = collection
     self.size = size
-    self.style = style
   }
 
-  private var titles: [MediaItem] { posters.items[collection.id] ?? [] }
+  /// The three posters of the fan, or nil while they load or when the collection has fewer.
+  private var fanned: [MediaItem]? {
+    guard let titles = posters.items[collection.id], titles.count >= 3 else { return nil }
+    return Array(titles.prefix(3))
+  }
 
   var body: some View {
-    Group {
-      switch style {
-      case .single: picture
-      case .fan: fan
-      case .mosaic: mosaic
-      case .strip: strip
+    let fanned = fanned
+    // The picture stays underneath: the fan fades in over it, so the card neither jumps nor flashes.
+    ZStack {
+      picture
+      if let fanned {
+        fan(fanned).transition(.opacity)
       }
     }
     .frame(width: size.width, height: size.height)
     .clipped()
+    .animation(.easeInOut(duration: 0.3), value: fanned != nil)
     .task(id: collection.id) {
-      guard style.needsItems, collection.id > 0 else { return }
+      guard collection.id > 0 else { return }
       await posters.load(collection.id, content: appContext.contentService)
     }
   }
@@ -89,10 +75,9 @@ struct CollectionCover: View {
   }
 
   /// The picture dimmed and blurred, three posters fanned over it: the middle one in front, the others tilted behind.
-  private var fan: some View {
+  private func fan(_ shown: [MediaItem]) -> some View {
     let height = size.height * 0.82
     let width = height * 2 / 3
-    let shown = Array(titles.prefix(3))
     return ZStack {
       picture.blur(radius: 18).overlay(Color.black.opacity(0.45))
       ForEach(Array(shown.enumerated()).reversed(), id: \.element.id) { index, item in
@@ -106,55 +91,7 @@ struct CollectionCover: View {
           .scaleEffect(index == 0 ? 1 : 0.9)
       }
     }
-  }
-
-  /// Four frames, two by two, with a hairline between them; the picture while they load.
-  private var mosaic: some View {
-    let shown = Array(titles.prefix(4))
-    return Group {
-      if shown.count < 4 {
-        picture
-      } else {
-        let gap: CGFloat = 3
-        let cell = CGSize(width: (size.width - gap) / 2, height: (size.height - gap) / 2)
-        VStack(spacing: gap) {
-          ForEach(0..<2, id: \.self) { row in
-            HStack(spacing: gap) {
-              ForEach(0..<2, id: \.self) { column in
-                Color.KinoPub.skeleton
-                  .overlay { image(shown[row * 2 + column].posters.wide ?? shown[row * 2 + column].posters.medium) }
-                  .frame(width: cell.width, height: cell.height)
-                  .clipped()
-              }
-            }
-          }
-        }
-        .background(Color.black)
-      }
-    }
-  }
-
-  /// The picture with its first posters in a strip along the bottom, over a shade.
-  private var strip: some View {
-    let height = size.height * 0.46
-    let width = height * 2 / 3
-    return picture
-      .overlay(alignment: .bottom) {
-        LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-          .frame(height: size.height * 0.6)
-      }
-      .overlay(alignment: .bottomLeading) {
-        HStack(spacing: 10) {
-          ForEach(titles.prefix(4)) { item in
-            poster(item)
-              .frame(width: width, height: height)
-              .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-              .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.2)) }
-              .shadow(color: .black.opacity(0.5), radius: 6, y: 3)
-          }
-        }
-        .padding(16)
-      }
+    .frame(width: size.width, height: size.height)
   }
 
   private func poster(_ item: MediaItem) -> some View {
