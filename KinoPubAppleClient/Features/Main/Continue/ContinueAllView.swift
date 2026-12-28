@@ -4,6 +4,7 @@
 //
 //  «Продолжить» › «Все»: every started title, one row each, newest first — to get back to a show, not to dig through
 //  every episode (the per-episode history is in Profile). Pushed from Home and shares its model.
+//  A TV shows Home's own cards as a wall over their colours (docs/specs/tvos-1.3.md §9), with the switch at the far end.
 //
 
 import SwiftUI
@@ -16,6 +17,7 @@ struct ContinueAllView: View {
   @Environment(\.appContext) private var appContext
   @Environment(\.titleNavigation) private var titleNavigation
   @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
   @State private var kind: Kind = .all
   @Environment(\.horizontalSizeClass) private var sizeClass
   /// The narrowest caption column of the rows, measured: the list picks one caption form for every row.
@@ -50,6 +52,49 @@ struct ContinueAllView: View {
   }
 
   var body: some View {
+    Group {
+      if metrics.wallTitleSize != nil {
+        wall
+      } else {
+        list
+      }
+    }
+    .navigationTitle("Continue_Title")
+    .inlineLargeTitle()
+    .accessibilityIdentifier("continue.all")
+  }
+
+  /// A TV: «Продолжить» in big letters with «7 фильмов и сериалов · по дате просмотра» under it and the switch at the
+  /// far end (Up from the first row reaches it), then Home's 16:9 cards, four across, lifting in focus.
+  private var wall: some View {
+    // Four across: Home's card less the gap between two.
+    let minimum = (metrics.continueCardWidth ?? 430) - metrics.cardSpacing
+    return WallPage(title: Text("Continue_Title"), subtitle: Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)"),
+                    firstArt: rows.first.flatMap(Self.frame)) {
+      kindSwitch
+    } content: {
+      if let model {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: metrics.cardSpacing, alignment: .top)],
+                  spacing: metrics.shelfSpacing) {
+          ForEach(rows) { item in
+            ContinueCard(item: item, model: model,
+                         fullCaption: ContinueItem.fullCaptionsFit(rows, width: minimum - 2 * metrics.continueCaptionInset,
+                                                                   fontSize: metrics.continueCaptionSize)) {
+              await navigationState.play($0, content: appContext.contentService)
+            }
+          }
+        }
+        .padding(.horizontal, screenInset)
+        .padding(.top, metrics.cardFocusRoom)
+      }
+    }
+  }
+
+  private static func frame(_ item: ContinueItem) -> URL? {
+    URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")
+  }
+
+  private var list: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 10) {
         // Phone: the count on a line of its own, the switch across the width under it (side by side the count was cut).
@@ -83,9 +128,6 @@ struct ContinueAllView: View {
       .padding(.vertical, 8)
     }
     .background(Color.KinoPub.background)
-    .navigationTitle("Continue_Title")
-    .inlineLargeTitle()
-    .accessibilityIdentifier("continue.all")
   }
 
   private var countText: some View {
@@ -101,15 +143,16 @@ struct ContinueAllView: View {
       ForEach(Kind.allCases, id: \.self) { value in
         let isSelected = value == kind
         Button { withAnimation(.snappy) { kind = value } } label: {
+          // A TV takes the kind chips' sizes and their focus, as the other walls' segments.
           Text(value.title)
-            .font(.subheadline.weight(.semibold))
+            .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
             .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: 32)
+            .padding(.horizontal, metrics.chipPadding ?? 14)
+            .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: metrics.chipHeight ?? 32)
             .background { if isSelected { Capsule().fill(Color.white) } }
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .chipButtonStyle()
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("continue.filter.\(value)")
       }

@@ -67,12 +67,14 @@ struct CollectionsView: View {
               CollectionCard(collection: collection)
                 .onAppear { model.loadMore(after: collection) }
             }
-            .buttonStyle(.plain)
+            .cardButtonStyle()
           }
         }
       }
       // A TV runs under the overscan margin (`fullBleedContent`) and keeps the screen's margin at the sides.
       .padding(.vertical, 16)
+      // Room for a TV's lifted card in the first row.
+      .padding(.top, metrics.cardFocusRoom)
       .padding(.horizontal, metrics.fullBleedFeed ? screenInset : 16)
     }
     .fullBleedContent()

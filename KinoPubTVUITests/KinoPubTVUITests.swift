@@ -1128,6 +1128,78 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(poster.frame.minX, 80, accuracy: 2, "Поле Библиотеки")
   }
 
+  /// A focused «Продолжить» card lifts its frame as a poster does (docs/specs/tvos-1.3.md §12a): no platter, so the
+  /// focused button is exactly as big as a card at rest (the system platter made it 34 pt wider on every side), and
+  /// the lifted card stays under the shelf's title.
+  func testContinueCardLiftsWithoutPlatter() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    XCUIRemote.shared.press(.down)
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    let focusedCard = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(focusedCard.waitForExistence(timeout: 5), "Карточка «Продолжить» не в фокусе: \(focused(app).identifier)")
+    sleep(2)  // the lift's animation settles
+    attach(app, "continue-focused")
+    let frame = focusedCard.frame
+    let resting = cards.matching(NSPredicate(format: "hasFocus == false")).firstMatch
+    XCTAssertTrue(resting.exists, "Нет второй карточки «Продолжить»")
+    XCTAssertEqual(frame.width, 430, accuracy: 1, "Карточка в фокусе в рамке шире самой карточки: \(frame)")
+    XCTAssertEqual(frame.size, resting.frame.size, "Карточка в фокусе \(frame) и в покое \(resting.frame) разного размера")
+    XCTAssertEqual(frame.minY, resting.frame.minY, accuracy: 1, "Карточка в фокусе сдвинулась: \(frame)")
+    // The system lift grows a card of this size by about 16 pt up: it must stop below the title.
+    let title = app.staticTexts["continueWatching.title"].firstMatch
+    XCTAssertTrue(title.exists, "Нет заголовка «Продолжить»")
+    XCTAssertGreaterThanOrEqual(frame.minY - 20, title.frame.maxY,
+                                "Поднятая карточка \(frame) заходит на заголовок \(title.frame)")
+  }
+
+  /// «Продолжить › Все» as a wall (docs/specs/tvos-1.3.md §9, §12a): the name in big letters with «N фильмов и
+  /// сериалов · по дате просмотра» under it, Home's 16:9 cards lifting without a platter, and Up from the first row
+  /// reaches the Все / Сериалы / Фильмы switch at the far end.
+  func testContinueAllIsWall() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
+    let remote = XCUIRemote.shared
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    remote.press(.down)
+    let all = app.buttons["main.continue.all"].firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 5), "Нет «Все ›» у «Продолжить»")
+    for _ in 0..<12 where !all.hasFocus {
+      remote.press(focused(app).frame.maxX < all.frame.midX ? .right : .up)
+      usleep(500_000)
+    }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» у «Продолжить» не в фокусе (фокус: \(focused(app).label))")
+    remote.press(.select)
+    let title = app.staticTexts["wall.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "Стена «Продолжить» не открылась")
+    XCTAssertEqual(title.label, "Продолжить")
+    let subtitle = app.staticTexts["wall.subtitle"].firstMatch
+    XCTAssertTrue(subtitle.exists, "Нет строки с числом под названием")
+    XCTAssertTrue(subtitle.label.hasSuffix("по дате просмотра"), "Подзаголовок: \(subtitle.label)")
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    let focusedCard = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(focusedCard.waitForExistence(timeout: 5), "Карточка стены не в фокусе: \(focused(app).identifier)")
+    XCTAssertTrue(subtitle.label.hasPrefix("\(cards.count) "), "Число \(subtitle.label) и карточек \(cards.count) не совпадают")
+    sleep(2)
+    attach(app, "continue-all")
+    let resting = cards.matching(NSPredicate(format: "hasFocus == false")).firstMatch
+    XCTAssertEqual(focusedCard.frame.size, resting.frame.size,
+                   "Карточка в фокусе \(focusedCard.frame) и в покое \(resting.frame) разного размера (платтер?)")
+    XCTAssertGreaterThanOrEqual(focusedCard.frame.minY - 20, subtitle.frame.maxY, "Поднятая карточка заходит на подзаголовок")
+    let switches = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'continue.filter.'"))
+    XCTAssertEqual(switches.count, 3, "Нет переключателя Все / Сериалы / Фильмы")
+    remote.press(.up)
+    let onSwitch = switches.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(onSwitch.waitForExistence(timeout: 5), "Вверх с первого ряда не попал на переключатель: \(focused(app).identifier)")
+    XCTAssertGreaterThan(onSwitch.frame.minX, title.frame.maxX, "Переключатель не справа от названия")
+    remote.press(.right)
+    let series = app.buttons["continue.filter.series"].firstMatch
+    XCTAssertTrue(waitForFocus(series), "«Сериалы» не в фокусе")
+    remote.press(.select)
+    sleep(1)
+    XCTAssertLessThan(cards.count, Int(subtitle.label.split(separator: " ").first ?? "") ?? 0, "«Сериалы» не отфильтровали фильмы")
+    attach(app, "continue-all-series")
+  }
+
   /// Библиотека: six posters across (80 pt margins); a focused poster lifts its artwork, the label starts with the
   /// title (the badges on the artwork are not read first) and the watched ✓ stays on the poster.
   func testLibraryPostersSixAcrossAndLift() {
