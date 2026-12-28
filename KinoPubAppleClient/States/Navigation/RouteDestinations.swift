@@ -54,10 +54,39 @@ extension View {
   /// split view's detail) a destination did not inherit them from above the stack: «Продолжить › Все» was empty.
   func appRouteDestinations(appContext: AppContextProtocol, errorHandler: ErrorHandler,
                             home: HomeDestinationModels? = nil) -> some View {
-    navigationDestination(for: AppRoute.self) { route in
-      appRouteDestination(route, appContext: appContext, errorHandler: errorHandler)
-        .homeModels(home)
-    }
+    modifier(AppRouteDestinations(appContext: appContext, errorHandler: errorHandler, home: home))
+  }
+}
+
+/// The destinations, and where a title page grows from (ZoomOpening.swift): the stack's own namespace and the card in
+/// focus, given to the screens of the stack and to the pages pushed on it.
+private struct AppRouteDestinations: ViewModifier {
+  let appContext: AppContextProtocol
+  let errorHandler: ErrorHandler
+  let home: HomeDestinationModels?
+  @Environment(\.chromeMetrics) private var metrics
+  @ReducesMotion private var reduceMotion: Bool
+  @Namespace private var namespace
+  @State private var origin = ZoomOrigin()
+
+  private var zoom: Namespace.ID? { metrics.zoomsTitleOpen && !reduceMotion ? namespace : nil }
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.zoomOrigin, origin)
+      .environment(\.zoomNamespace, zoom)
+      .navigationDestination(for: AppRoute.self) { route in
+        destination(route)
+          .homeModels(home)
+          .environment(\.zoomOrigin, origin)
+          .environment(\.zoomNamespace, zoom)
+      }
+  }
+
+  @ViewBuilder
+  private func destination(_ route: AppRoute) -> some View {
+    let page = appRouteDestination(route, appContext: appContext, errorHandler: errorHandler)
+    if case .details(let item) = route { page.opened(title: item.id, from: origin, in: zoom) } else { page }
   }
 }
 

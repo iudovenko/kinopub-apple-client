@@ -146,6 +146,7 @@ struct BookmarksView: View {
               ContentItemView(mediaItem: item, showsStatus: true)
             }
             .cardButtonStyle()
+            .opensTitle(item.id)
             .accessibilityIdentifier("bookmarks.poster")
           }
         }

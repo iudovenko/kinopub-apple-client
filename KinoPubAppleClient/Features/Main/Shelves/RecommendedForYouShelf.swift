@@ -150,6 +150,7 @@ struct RecommendationsListView: View {
           ForEach(items) { item in
             NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
               .cardButtonStyle()
+              .opensTitle(item.id)
               .accessibilityIdentifier("recoList.card")
           }
         }

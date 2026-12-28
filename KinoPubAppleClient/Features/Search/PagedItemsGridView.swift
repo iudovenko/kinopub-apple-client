@@ -193,6 +193,7 @@ struct PagedItemsGridView<Header: View, Controls: View>: View {
             .onAppear { model.loadMore(after: item) }
         }
         .cardButtonStyle()
+        .opensTitle(item.id)
       }
     }
   }

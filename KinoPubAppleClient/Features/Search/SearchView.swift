@@ -603,6 +603,7 @@ struct SearchView: View {
             ContentItemView(mediaItem: item, showsKind: model.mode == .search, showsOriginalTitle: true)
           }
           .cardButtonStyle()
+          .opensTitle(item.id)
           .inertPlaceholder(item.skeleton ?? false)
           .accessibilityIdentifier("search.result")
           .onAppear { model.loadMore(after: item) }

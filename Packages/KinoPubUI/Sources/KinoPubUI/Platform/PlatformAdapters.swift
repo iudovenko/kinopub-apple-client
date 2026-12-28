@@ -176,13 +176,22 @@ public extension View {
 #endif
   }
 
-  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all. Nothing
-  /// elsewhere.
+  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all. A page opened
+  /// from the card grows out of this part (`artworkZoomSource`, `zoomsOpen`). Nothing elsewhere.
   @ViewBuilder
   func artworkLift(cornerRadius: CGFloat) -> some View {
 #if os(tvOS)
-    contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-      .hoverEffect(.highlight)
+    modifier(TVArtworkLift(cornerRadius: cornerRadius))
+#else
+    self
+#endif
+  }
+
+  /// Opens out of the card marked with `artworkZoomSource` (a TV); elsewhere pages are pushed as usual.
+  @ViewBuilder
+  func zoomsOpen(from source: some Hashable, in namespace: Namespace.ID) -> some View {
+#if os(tvOS)
+    navigationTransition(.zoom(sourceID: source, in: namespace))
 #else
     self
 #endif
@@ -454,6 +463,26 @@ private struct TVSeeAllButtonStyle: ButtonStyle {
 }
 
 /// No platter: the card's `artworkLift` shows the focus; a press sinks the card a little (not with Reduce Motion).
+#if os(tvOS)
+private struct TVArtworkLift: ViewModifier {
+  let cornerRadius: CGFloat
+  @Environment(\.artworkZoomSource) private var zoom
+
+  func body(content: Content) -> some View {
+    source(content)
+      .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      .hoverEffect(.highlight)
+  }
+
+  /// Under the lift: a transition source cuts what it holds to its bounds, and a card that grows inside one does not
+  /// look grown.
+  @ViewBuilder
+  private func source(_ content: Content) -> some View {
+    if let zoom { content.matchedTransitionSource(id: zoom.id, in: zoom.namespace) } else { content }
+  }
+}
+#endif
+
 private struct TVCardButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     Card(configuration: configuration)
@@ -599,4 +628,19 @@ private struct ButtonFocusObserver: ViewModifier {
       if focused { action() }
     }
   }
+}
+
+/// A page opens out of this card's artwork (a TV, see `zoomsOpen`); `artworkLift` marks the place.
+public struct ArtworkZoomSource {
+  let id: UUID
+  let namespace: Namespace.ID
+
+  public init(id: UUID, namespace: Namespace.ID) {
+    self.id = id
+    self.namespace = namespace
+  }
+}
+
+public extension EnvironmentValues {
+  @Entry var artworkZoomSource: ArtworkZoomSource?
 }

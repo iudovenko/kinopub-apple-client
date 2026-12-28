@@ -111,6 +111,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// header this tall (a TV: the «Серии» row peeks under it); nil: no such header.
   public let titleAboutWidth: CGFloat?
   public let titleHeaderHeight: CGFloat?
+  /// A title page grows out of the poster that opened it and folds back into it on Back (not with Reduce Motion);
+  /// otherwise it is pushed as usual. Off on a TV too for now: on tvOS 27.2 the system zoom draws the same cross-fade as
+  /// a plain push (docs/specs/tvos-1.3.md §14, measured on the simulator), so it would only cost focus tracking.
+  public let zoomsTitleOpen: Bool
   /// The player draws its own buttons and cards over the video. A TV leaves it all to the system transport bar.
   public let showsPlayerOverlays: Bool
   /// Poster grids (search results, catalogs, bookmarks): smallest column and the gaps. nil keeps the phone / iPad
@@ -219,7 +223,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       posterMarkHeight = 38; posterMarkInset = 12
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
-      titleAboutWidth = 720; titleHeaderHeight = 940
+      titleAboutWidth = 720; titleHeaderHeight = 940; zoomsTitleOpen = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
       searchInset = 40; searchKeepsSystemBackdrop = true
@@ -247,7 +251,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       continueCardWidth = nil; continueCaptionInset = chrome == .phone ? 16 : 20; continueTitleSize = nil
       continueCaptionSize = 14
       titleInset = 20; titleMaxWidth = 1400; showsTitleHero = false; showsPlayerOverlays = true
-      titleAboutWidth = nil; titleHeaderHeight = nil
+      titleAboutWidth = nil; titleHeaderHeight = nil; zoomsTitleOpen = false
       posterGridMinimum = nil; posterGridSpacing = nil; posterGridRowSpacing = nil
       searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
       searchInset = nil; searchKeepsSystemBackdrop = false

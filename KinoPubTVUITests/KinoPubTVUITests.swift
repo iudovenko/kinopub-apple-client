@@ -208,6 +208,35 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "home-hero-hot")
   }
 
+  /// A poster opens its title and Back closes it: the focus is on the same poster again (docs/specs/tvos-1.3.md §14;
+  /// the zoom itself is off, see `ChromeMetrics.zoomsTitleOpen`).
+  func testPosterOpensTitleAndBackReturnsFocus() {
+    let app = launch()
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let remote = XCUIRemote.shared
+    remote.press(.down)
+    sleep(1)
+    remote.press(.down)
+    sleep(1)
+    remote.press(.right)
+    sleep(1)
+    let poster = focused(app)
+    XCTAssertTrue(poster.waitForExistence(timeout: 5), "Ни один элемент не в фокусе")
+    let label = poster.label
+    XCTAssertFalse(label.isEmpty, "У постера в фокусе нет подписи")
+    let name = label.components(separatedBy: ",").first ?? label
+    remote.press(.select)
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 10), "Постер не открыл тайтл")
+    XCTAssertTrue(title.label.contains(name), "Открылся не тот тайтл: \(title.label), постер «\(label)»")
+    sleep(2)
+    remote.press(.menu)
+    XCTAssertTrue(title.waitForNonExistence(timeout: 5), "«Назад» не закрыл тайтл")
+    sleep(1)
+    XCTAssertEqual(focused(app).label, label, "Фокус не вернулся на тот же постер")
+    attach(app, "poster-back")
+  }
+
   /// «О сериале» opens the TV title page: art header with the title, meta, ratings, and «Продолжить» in focus.
   func testHeroAboutOpensTitle() {
     let app = openTitleFromHero()

@@ -40,7 +40,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.posterMarkHeight); XCTAssertEqual(m.posterMarkInset, 6)
       XCTAssertNil(m.focusedBackdropMaxLuminance); XCTAssertNil(m.wallTitleSize)
       XCTAssertFalse(m.homeShowsLibraryShelves); XCTAssertFalse(m.discoverSplitsKinds)
-      XCTAssertNil(m.titleAboutWidth); XCTAssertNil(m.titleHeaderHeight)
+      XCTAssertNil(m.titleAboutWidth); XCTAssertNil(m.titleHeaderHeight); XCTAssertFalse(m.zoomsTitleOpen)
       XCTAssertNil(m.episodeEyebrowSize); XCTAssertNil(m.episodeTitleSize); XCTAssertNil(m.episodeMarkSize)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
@@ -78,6 +78,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.focusedBackdropMaxLuminance, 0.04); XCTAssertEqual(m.wallTitleSize, 64)
     XCTAssertTrue(m.homeShowsLibraryShelves); XCTAssertTrue(m.discoverSplitsKinds)
     XCTAssertEqual(m.titleAboutWidth, 720); XCTAssertEqual(m.titleHeaderHeight, 940)
+    XCTAssertFalse(m.zoomsTitleOpen, "tvOS 27.2 draws the zoom as a plain cross-fade (spec §14)")
     XCTAssertEqual(m.episodeEyebrowSize, 23); XCTAssertEqual(m.episodeTitleSize, 28); XCTAssertEqual(m.episodeMarkSize, 22)
   }
 

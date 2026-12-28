@@ -62,6 +62,7 @@ struct PosterShelf<Route: Hashable>: View {
             } else {
               NavigationLink(value: route(item)) { poster(item).reportsShelfFocus() }
                 .cardButtonStyle()
+                .opensTitle(item.id)
                 .onPlayButton(onPlay.map { play in { play(item) } })
             }
           }

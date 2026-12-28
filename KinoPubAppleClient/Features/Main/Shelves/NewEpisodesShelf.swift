@@ -176,6 +176,7 @@ struct NewEpisodesShelf: View {
             ForEach(visible) { entry in
               NavigationLink(value: AppRoute.details(entry.item)) { card(entry).reportsShelfFocus() }
                 .cardButtonStyle()
+                .opensTitle(entry.item.id)
             }
           }
           .padding(.horizontal, screenInset)
