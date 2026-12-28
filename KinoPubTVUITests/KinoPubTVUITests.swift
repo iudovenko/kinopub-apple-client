@@ -1219,6 +1219,12 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(focusedRow.frame.minX, 80, accuracy: 4, "Строка не на поле 80: \(focusedRow.frame)")
     let play = app.buttons.matching(identifier: "continue.row.play").firstMatch
     XCTAssertGreaterThan(play.frame.minX, focusedRow.frame.maxX, "«Смотреть» не справа от строки")
+    // One unit (docs/specs/tvos-1.3-polish.md): «Смотреть» right after the text, not at the screen's far end, and the
+    // date in the row's line, not a word of its own at the end.
+    XCTAssertLessThan(play.frame.minX - focusedRow.frame.maxX, 80, "«Смотреть» оторван от строки: \(play.frame) / \(focusedRow.frame)")
+    XCTAssertLessThan(play.frame.maxX, 1600, "«Смотреть» у края экрана: \(play.frame)")
+    XCTAssertTrue(focusedRow.label.contains("сегодня") || focusedRow.label.contains("вчера") || focusedRow.label.contains("дек"),
+                  "В строке нет даты просмотра: \(focusedRow.label)")
     remote.press(.right)
     XCTAssertTrue(waitForFocus(play), "«Смотреть» не берёт фокус (фокус: \(focused(app).identifier))")
     attach(app, "continue-all-play")

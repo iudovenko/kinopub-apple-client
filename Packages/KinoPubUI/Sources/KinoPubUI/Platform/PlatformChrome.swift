@@ -212,6 +212,15 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let wallRowTitleSize: CGFloat
   public let wallRowTextSize: CGFloat
   public let wallRowSpacing: CGFloat
+  /// The gap between the frame, the text and «Смотреть» in such a row, and the text column's width (nil: as wide as it
+  /// needs), so «Смотреть» stands in one column right after the text, not at the screen's far end.
+  public let wallRowGap: CGFloat
+  public let wallRowTextWidth: CGFloat?
+  /// The shade along the top of full-screen art (banners, a title's page) under the tab bar; 0: none.
+  public let artTopShadeHeight: CGFloat
+  /// «Подборки › Все» on a TV: this many cards across, each this wide (4 · 410 + 3 · 40 fills 1760; nil: a shelf's).
+  public let collectionGridColumns: Int
+  public let collectionGridCardWidth: CGFloat?
   /// A whole-page empty or error state (`MessageStateView`, which `ErrorStateView` becomes too): the symbol in its
   /// circle, the title, the line under it and its widest line (nil: the touch screens' 22 / 64 / 22 / subheadline /
   /// 440 and their two layouts).
@@ -258,7 +267,9 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       focusedBackdropMaxLuminance = 0.04; wallTitleSize = 64
-      wallRowThumbSize = CGSize(width: 288, height: 162); wallRowTitleSize = 30; wallRowTextSize = 23; wallRowSpacing = 20
+      wallRowThumbSize = CGSize(width: 288, height: 162); wallRowTitleSize = 30; wallRowTextSize = 23; wallRowSpacing = 36
+      wallRowGap = 32; wallRowTextWidth = 800; artTopShadeHeight = 240
+      collectionGridColumns = 4; collectionGridCardWidth = 410
       stateSymbolSize = 40; stateCircleSize = 112; stateTitleSize = 38; stateTextSize = 28; stateTextWidth = 900
       homeHeroHeight = 462; homeHeroTitleSize = 76; homeShowsLibraryShelves = true
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
@@ -290,6 +301,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       focusedBackdropMaxLuminance = nil; wallTitleSize = nil
       wallRowThumbSize = nil; wallRowTitleSize = 17; wallRowTextSize = 14; wallRowSpacing = 10
+      wallRowGap = 12; wallRowTextWidth = nil; artTopShadeHeight = 0
+      collectionGridColumns = 1; collectionGridCardWidth = nil
       stateSymbolSize = nil; stateCircleSize = 64; stateTitleSize = 22; stateTextSize = nil; stateTextWidth = 440
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0; homeShowsLibraryShelves = false
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15; seeAllFollowsFocus = false

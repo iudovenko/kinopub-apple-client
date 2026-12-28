@@ -286,11 +286,17 @@ struct NewEpisodesListView: View {
         emptyOrLoading
       } else {
         LazyVStack(alignment: .leading, spacing: metrics.wallRowSpacing) {
+          // One group needs no name: a lone «Раньше» over the whole list said nothing.
+          let named = sections.count > 1
           ForEach(sections, id: \.entries.first?.id) { section in
-            Text(section.title)
-              .font(.system(size: metrics.shelfTitleSize, weight: .bold))
-              .foregroundStyle(Color.KinoPub.text)
-              .padding(.top, metrics.cardFocusRoom)
+            if named {
+              Text(section.title)
+                .font(.system(size: metrics.shelfTitleSize, weight: .bold))
+                .foregroundStyle(Color.KinoPub.text)
+                .padding(.top, metrics.cardFocusRoom)
+            } else {
+              Color.clear.frame(height: metrics.cardFocusRoom)
+            }
             ForEach(section.entries) { entry in wallRow(entry) }
           }
         }

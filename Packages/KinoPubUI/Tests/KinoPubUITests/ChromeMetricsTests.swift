@@ -45,7 +45,7 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertFalse(m.searchGroupsKinds)
       XCTAssertNil(m.playerEpisodesTabHeight); XCTAssertNil(m.playerEpisodeCardWidth)
       // tvfix13: the TV's lists, states and chip focus change nothing here.
-      XCTAssertNil(m.wallRowThumbSize); XCTAssertFalse(m.focusPaintsChipsWhite)
+      XCTAssertNil(m.wallRowThumbSize); XCTAssertFalse(m.focusPaintsChipsWhite); XCTAssertNil(m.wallRowTextWidth); XCTAssertEqual(m.artTopShadeHeight, 0)
       XCTAssertNil(m.stateSymbolSize); XCTAssertNil(m.stateTextSize)
       XCTAssertEqual(m.stateCircleSize, 64); XCTAssertEqual(m.stateTitleSize, 22); XCTAssertEqual(m.stateTextWidth, 440)
     }
@@ -57,6 +57,11 @@ final class ChromeMetricsTests: XCTestCase {
   func testTVUsesTenFootSizes() {
     let m = PlatformChrome.tv.metrics
     XCTAssertEqual(m.wallRowThumbSize, CGSize(width: 288, height: 162)); XCTAssertTrue(m.focusPaintsChipsWhite)
+    // A list row of a wall fits the screen: margin, frame, text and «Смотреть» (about 200) inside 1920 - 2 · 80.
+    // «Подборки › Все»: four cards and three gaps from margin to margin.
+    XCTAssertEqual(CGFloat(m.collectionGridColumns) * (m.collectionGridCardWidth ?? 0) + CGFloat(m.collectionGridColumns - 1) * m.cardSpacing,
+                   1920 - 2 * m.screenInset)
+    XCTAssertLessThan(m.wallRowThumbSize!.width + 2 * m.wallRowGap + (m.wallRowTextWidth ?? 0) + 200, 1760)
     XCTAssertEqual(m.stateTitleSize, 38); XCTAssertEqual(m.stateTextSize, 28)
     // A two-line name on a genre card stays clear of its symbol: 16 + symbol < card - 20 - two lines.
     XCTAssertLessThan(16 + m.tileSymbolSize, (m.tileHeight ?? 0) - 20 - 2 * m.tileTitleSize * 1.2)
