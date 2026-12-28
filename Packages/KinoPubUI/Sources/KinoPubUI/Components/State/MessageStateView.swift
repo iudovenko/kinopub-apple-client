@@ -43,29 +43,39 @@ public struct MessageStateView: View {
     self.identifier = identifier
   }
 
+  @Environment(\.chromeMetrics) private var metrics
+
   public var body: some View {
-    VStack(spacing: 10) {
+    VStack(spacing: metrics.stateSymbolSize == nil ? 10 : 18) {
       Image(systemName: systemImage)
-        .font(.system(size: 22, weight: .semibold))
+        .font(.system(size: metrics.stateSymbolSize ?? 22, weight: .semibold))
         .foregroundStyle(Color.KinoPub.text)
-        .frame(width: 64, height: 64)
+        .frame(width: metrics.stateCircleSize, height: metrics.stateCircleSize)
         .background(Color.white.opacity(0.08), in: Circle())
         .padding(.bottom, 6)
         .accessibilityHidden(true)
       Text(title)
-        .font(.system(size: 22, weight: .bold))
+        .font(.system(size: metrics.stateTitleSize, weight: .bold))
+        .frame(maxWidth: metrics.stateSymbolSize == nil ? nil : metrics.stateTextWidth)
         .foregroundStyle(Color.KinoPub.text)
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(identifier)
       if let message {
         Text(message)
-          .font(.subheadline)
+          .font(metrics.stateTextSize.map { .system(size: $0) } ?? .subheadline)
           .foregroundStyle(Color.KinoPub.subtitle)
           .multilineTextAlignment(.center)
-          .frame(maxWidth: 440)
+          .frame(maxWidth: metrics.stateTextWidth)
       }
-      if primary != nil || secondary != nil {
+      if metrics.focusPaintsChipsWhite, primary != nil || secondary != nil {
+        // A TV: the app's chips, so an unfocused white button does not read as focused.
+        HStack(spacing: 24) {
+          if let primary { chip(primary, prominent: true) }
+          if let secondary { chip(secondary, prominent: false) }
+        }
+        .padding(.top, 14)
+      } else if primary != nil || secondary != nil {
         HStack(spacing: 10) {
           if let primary {
             Button(action: primary.perform) { label(primary).foregroundStyle(Color.black) }
@@ -89,14 +99,27 @@ public struct MessageStateView: View {
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // A TV: the whole width is one focus area, so the remote reaches its centred buttons from a control at either side.
+    .focusGroup()
+  }
+
+  private func chip(_ action: Action, prominent: Bool) -> some View {
+    Button(action: action.perform) {
+      label(action, font: .system(size: metrics.chipTextSize ?? 17, weight: .semibold))
+        .padding(.horizontal, metrics.chipPadding ?? 18)
+        .frame(height: metrics.chipHeight ?? 44)
+        .chipGlass(tinted: prominent)
+    }
+    .chipButtonStyle()
+    .accessibilityIdentifier(action.identifier ?? "\(identifier).\(prominent ? "primary" : "secondary")")
   }
 
   @ViewBuilder
-  private func label(_ action: Action) -> some View {
+  private func label(_ action: Action, font: Font = .headline) -> some View {
     if let systemImage = action.systemImage {
-      Label(action.title, systemImage: systemImage).font(.headline)
+      Label(action.title, systemImage: systemImage).font(font)
     } else {
-      Text(action.title).font(.headline)
+      Text(action.title).font(font)
     }
   }
 }
