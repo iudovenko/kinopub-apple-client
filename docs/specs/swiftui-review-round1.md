@@ -1,5 +1,7 @@
 # SwiftUI review, round 1: what changes and how we test it
 
+Status: **done (20–21.12.2026).** Kept as the record; perf scripts and code comments refer to it.
+
 Source: a review against `.claude/skills/swiftui-pro` (its «KinoPub exceptions» win). The player
 (`PlayerManager` → `@Observable`) and the Swift 6 move are out of this round.
 

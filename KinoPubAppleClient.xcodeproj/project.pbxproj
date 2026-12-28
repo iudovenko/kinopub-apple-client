@@ -553,10 +553,10 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.tvuitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.tvuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
@@ -575,10 +575,10 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.tvuitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.tvuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
@@ -596,11 +596,11 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.macuitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
@@ -617,11 +617,11 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.macuitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.macuitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SUPPORTED_PLATFORMS = macosx;
@@ -638,11 +638,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.snapshottests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.snapshottests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator appletvos appletvsimulator";
@@ -661,11 +661,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.snapshottests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.snapshottests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator appletvos appletvsimulator";
@@ -684,7 +684,7 @@
 				CODE_SIGN_ENTITLEMENTS = KinoPubTopShelf/KinoPubTopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KinoPubTopShelf/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = KinoWatch;
@@ -694,7 +694,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.TopShelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.TopShelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
 				SKIP_INSTALL = YES;
@@ -714,7 +714,7 @@
 				CODE_SIGN_ENTITLEMENTS = KinoPubTopShelf/KinoPubTopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = KinoPubTopShelf/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = KinoWatch;
@@ -724,7 +724,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub.TopShelf;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub.TopShelf;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = appletvos;
 				SKIP_INSTALL = YES;
@@ -869,7 +869,7 @@
 				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=appletv*]" = "*.storyboard";
@@ -895,7 +895,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub;
 				PRODUCT_NAME = KinoPub;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = auto;
@@ -921,7 +921,7 @@
 				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
-				DEVELOPMENT_TEAM = 75QS4RL36A;
+				DEVELOPMENT_TEAM = R5SC799T8X;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=appletv*]" = "*.storyboard";
@@ -947,7 +947,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.vladimiranisimov.kinopub;
+				PRODUCT_BUNDLE_IDENTIFIER = com.iudovenko.kinopub;
 				PRODUCT_NAME = KinoPub;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = auto;

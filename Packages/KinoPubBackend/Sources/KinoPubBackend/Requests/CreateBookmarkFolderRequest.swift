@@ -14,7 +14,7 @@ public struct CreateBookmarkFolderRequest: Endpoint {
   public var parameters: [String: Any]? { ["title": title] }
   public var headers: [String: String]? { nil }
   public var forceSendAsGetParams: Bool { false }
-  public var sendsForm: Bool { true }
+  public var sendsFormBody: Bool { true }
 }
 
 public struct CreateBookmarkFolderResponse: Decodable {

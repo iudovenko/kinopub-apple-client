@@ -1,9 +1,0 @@
-{
-  "id" : "86e60c60-05d8-4e26-b068-3b36431f4716",
-  "targets" : [
-    {
-      "id" : "c2294931-c45d-4ce0-a2bd-fe5474bc4481",
-      "name" : "KinoPubAppleClient"
-    }
-  ]
-}

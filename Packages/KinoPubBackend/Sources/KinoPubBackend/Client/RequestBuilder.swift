@@ -35,9 +35,9 @@ internal class RequestBuilder {
           request = convertParamsToURL(for: url, request: request, endpoint: endpoint)
           break
         }
-        if endpoint.sendsForm {
-          request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-          request.httpBody = Data(Self.form(parameters).utf8)
+        if endpoint.sendsFormBody {
+          request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+          request.httpBody = Self.formBody(parameters)
           break
         }
         let bodyData = try? JSONSerialization.data(withJSONObject: parameters)
@@ -48,11 +48,17 @@ internal class RequestBuilder {
     return request
   }
 
-  private static func form(_ parameters: [String: Any]) -> String {
-    // Stricter than a query: `&`, `=` and `+` in a folder's name must not split it.
-    let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
-    func encode(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value }
-    return parameters.sorted { $0.key < $1.key }.map { "\(encode($0.key))=\(encode("\($0.value)"))" }.joined(separator: "&")
+  /// `key=value&…`, sorted, values percent-encoded like a form (no `&`, `=`, `+` left raw).
+  static func formBody(_ parameters: [String: Any]) -> Data? {
+    var allowed = CharacterSet.urlQueryAllowed
+    allowed.remove(charactersIn: "&=+")
+    return parameters.sorted { $0.key < $1.key }
+      .map { key, value in
+        let encode = { (text: String) in text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text }
+        return "\(encode(key))=\(encode("\(value)"))"
+      }
+      .joined(separator: "&")
+      .data(using: .utf8)
   }
 
   private func convertParamsToURL(for url: URL, request: URLRequest, endpoint: Endpoint) -> URLRequest {

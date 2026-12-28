@@ -16,7 +16,8 @@ struct NewEpisodesEntry: Identifiable, Hashable, Codable {
   var id: Int { item.id }
 }
 
-/// Shows the user really watches that got episodes since (`NewEpisodesResolver.isOwn` / `hasNews`).
+/// Shows the user really watches that got episodes since (`NewEpisodesResolver.isOwn` / `hasNews`); without the
+/// server's list, the history and the newest bookmark folders.
 /// Kept light for a flaky backend: bounded candidates, three requests at a time, nothing retried.
 @MainActor
 @Observable
@@ -28,7 +29,9 @@ final class NewEpisodesModel {
   private(set) var finishedRefresh = 0
   private let hidden: ContinueHiddenStore
 
-  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes.own", maxAge: 3 * 24 * 3600)
+  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: NewEpisodesModel.snapshotName, maxAge: 3 * 24 * 3600)
+  /// A new name with the «own shows» rule: the old shelf held every show ever opened.
+  static let snapshotName = "newEpisodes.own"
 
   init(hidden: ContinueHiddenStore = NewEpisodesHidden.store()) {
     self.hidden = hidden
@@ -75,13 +78,14 @@ final class NewEpisodesModel {
       if history != nil { reachedServer = true }
       var rows = history ?? []
       if let history, let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: history) { rows += more }
-      // Rows are per episode, the newest first.
+      // Rows are per episode, the newest first: the first row of a show is its last view.
       for entry in rows where entry.isSeries && seenAt[entry.item.id] == nil { seenAt[entry.item.id] = entry.lastSeen }
       // The server already knows which started shows have unwatched episodes: one request, and shows outside the
       // history are found too.
       if let serials = try? await actions.fetchWatchingSerials() {
         reachedServer = true
-        // It lists every show ever opened, if only for a few seconds: the user's own ones, the latest watched first.
+        // It lists every show ever opened, if only for a few seconds: only the user's own ones, the latest watched
+        // first.
         let own = serials.filter {
           $0.new > 0 && NewEpisodesResolver.isOwn(watched: $0.watched, inHistory: seenAt[$0.id] != nil)
         }

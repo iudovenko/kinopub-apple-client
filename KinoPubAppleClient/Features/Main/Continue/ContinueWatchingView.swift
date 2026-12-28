@@ -196,7 +196,8 @@ final class ContinueWatchingModel {
 
     // Newest entry per title only.
     var seen = Set<Int>()
-    let newest = history.filter { seen.insert($0.item.id).inserted }
+    // Movies closed in their credits are watched (`WatchedThreshold`) and stay off the shelf.
+    let newest = history.filter { seen.insert($0.item.id).inserted }.filter { !ContinueMovies.isFinishedInHistory($0) }
     let (visible, revived) = ContinueHidden.filter(newest, marks: hidden.marks())
     hidden.unhide(revived)
     let unique = visible.prefix(12)
@@ -250,7 +251,7 @@ final class ContinueWatchingModel {
     guard let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: firstPage), !more.isEmpty,
           !Task.isCancelled else { return }
     var seen = Set(firstPage.map(\.item.id))
-    let newest = more.filter { seen.insert($0.item.id).inserted }
+    let newest = more.filter { seen.insert($0.item.id).inserted }.filter { !ContinueMovies.isFinishedInHistory($0) }
     let (visible, _) = ContinueHidden.filter(newest, marks: hidden.marks())
     guard !visible.isEmpty else { return }
     let extra = visible.map { ContinueItem(entry: $0, episode: Self.episode(for: $0), progress: Self.progress(for: $0)) }

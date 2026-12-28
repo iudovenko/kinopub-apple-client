@@ -14,6 +14,6 @@ final class BookmarkItemsRequestTests: XCTestCase {
   }
 
   func testNextPagesAreAskedFor() {
-    XCTAssertEqual(BookmarkItemsRequest(id: "7", page: 3).parameters?["page"] as? String, "3")
+    XCTAssertEqual(BookmarkItemsRequest(id: "7", page: 3).parameters?["page"] as? Int, 3)
   }
 }

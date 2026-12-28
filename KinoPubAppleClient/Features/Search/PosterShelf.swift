@@ -26,20 +26,17 @@ struct PosterShelf<Route: Hashable>: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
   @Environment(\.focusedArt) private var focusedArt
-  /// Posters without names under them (the title page's «Похожее», as in the mockup).
-  var postersOnly = false
   /// The remote's Play button on a poster (a TV); a press still opens the page.
   var onPlay: ((MediaItem) -> Void)?
   /// The original title under the Russian one (Discover), not the kind (Home).
   var originalTitles = false
 
   init(title: LocalizedStringKey?, subtitle: Text? = nil, items: [MediaItem], isPlaceholder: Bool = false,
-       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat? = nil, postersOnly: Bool = false,
+       seeAll: AppRoute? = nil, seeAllIdentifier: String? = nil, inset: CGFloat? = nil,
        originalTitles: Bool = false,
        onPlay: ((MediaItem) -> Void)? = nil, route: @escaping (MediaItem) -> Route) {
     self.inset = inset
     self.onPlay = onPlay
-    self.postersOnly = postersOnly
     self.originalTitles = originalTitles
     self.seeAll = seeAll
     self.seeAllIdentifier = seeAllIdentifier
@@ -91,7 +88,7 @@ struct PosterShelf<Route: Hashable>: View {
   }
 
   private func poster(_ item: MediaItem) -> some View {
-    ContentItemView(mediaItem: item, showsTitle: !postersOnly, showsOriginalTitle: originalTitles)
+    ContentItemView(mediaItem: item, showsOriginalTitle: originalTitles)
       .frame(width: metrics.posterWidth)
   }
 }

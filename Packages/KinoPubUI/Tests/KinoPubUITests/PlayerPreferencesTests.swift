@@ -129,6 +129,22 @@ final class PlayerPreferencesTests: XCTestCase {
     XCTAssertFalse(PlayerClosePolicy.isFinished(position: 10, duration: 0, countdownVisible: false))
   }
 
+  func testMovieCreditsCountAsFinished() {
+    XCTAssertTrue(PlayerClosePolicy.isFinished(position: 2700, duration: 3000, countdownVisible: false, isMovie: true))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2699, duration: 3000, countdownVisible: false, isMovie: true))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2700, duration: 3000, countdownVisible: false))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2900, duration: nil, countdownVisible: false, isMovie: true))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2900, duration: .nan, countdownVisible: false, isMovie: true))
+  }
+
+  func testMovieInTheCreditsStartsOver() {
+    XCTAssertNil(ResumePolicy.resumeTime(saved: 2760, duration: 3000, isMovie: true))
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 2760, duration: 3000), 2760)
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 2690, duration: 3000, isMovie: true), 2690)
+    XCTAssertNil(ResumeOfferPolicy.offer(saved: 2760, duration: 3000, position: 0, isMovie: true))
+    XCTAssertEqual(ResumeOfferPolicy.offer(saved: 2760, duration: 3000, position: 0), 2760)
+  }
+
   func testCloseSavesPosition() {
     XCTAssertFalse(PlayerClosePolicy.shouldSavePosition(30, startedOver: false))
     XCTAssertTrue(PlayerClosePolicy.shouldSavePosition(61, startedOver: false))

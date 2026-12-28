@@ -85,20 +85,25 @@ public struct NoopTopShelfSnapshotStore: TopShelfSnapshotStore {
   public func clear() {}
 }
 
-/// A JSON file in a directory (the App Group container). No directory (the group is not provisioned): nothing is
+/// A JSON file in a directory (the App Group container's caches). No directory (the group is not provisioned): nothing is
 /// kept, and the Top Shelf falls back to its static image.
 public struct FileTopShelfSnapshotStore: TopShelfSnapshotStore {
-  public static let appGroup = "group.com.vladimiranisimov.kinopub"
+  public static let appGroup = "group.com.iudovenko.kinopub"
   private let file: URL?
 
   public init(directory: URL?) {
     file = directory?.appendingPathComponent("TopShelf", isDirectory: true).appendingPathComponent("snapshot.json")
   }
 
-  /// In the container's caches: a real Apple TV refuses writes anywhere else in it (a simulator does not).
+  /// In the container's caches: a real Apple TV refuses writes anywhere else in it (a simulator does not). The
+  /// system may purge caches; the Top Shelf then shows its static image until the app saves again.
   public init(appGroup: String = Self.appGroup) {
-    let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-    self.init(directory: container?.appendingPathComponent("Library/Caches", isDirectory: true))
+    self.init(directory: Self.directory(inContainer:
+      FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)))
+  }
+
+  static func directory(inContainer container: URL?) -> URL? {
+    container?.appendingPathComponent("Library/Caches", isDirectory: true)
   }
 
   public func save(_ snapshot: TopShelfSnapshot) {

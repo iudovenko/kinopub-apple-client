@@ -23,4 +23,19 @@ final class DownloadBatchProgressTests: XCTestCase {
     batch.update(all: ["a": 0.4, "paused": 0.1], running: ["a"])
     XCTAssertEqual(batch.fraction, 0.4, accuracy: 0.001)
   }
+
+  func testCompleteOnlyWhenEverythingArrived() {
+    var batch = DownloadBatchProgress()
+    XCTAssertFalse(batch.isComplete)
+    batch.update(all: ["a": 0.995, "b": 0.99], running: ["a", "b"])
+    batch.update(all: [:], running: [])
+    XCTAssertTrue(batch.isComplete)
+  }
+
+  func testCancellingTheLastDownloadIsNotComplete() {
+    var batch = DownloadBatchProgress()
+    batch.update(all: ["a": 0.3], running: ["a"])
+    batch.update(all: [:], running: [])
+    XCTAssertFalse(batch.isComplete)
+  }
 }

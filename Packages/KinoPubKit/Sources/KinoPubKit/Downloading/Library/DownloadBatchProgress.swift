@@ -15,6 +15,9 @@ public struct DownloadBatchProgress {
   /// 0...1.
   public var fraction: Double { parts.isEmpty ? 0 : parts.values.reduce(0, +) / Double(parts.count) }
 
+  /// Everything of the batch arrived (a cancelled download leaves it instead and does not count).
+  public var isComplete: Bool { !parts.isEmpty && fraction >= 0.98 }
+
   /// `all`: progress of every unfinished download by id; `running`: those being transferred now.
   public mutating func update(all: [String: Double], running: Set<String>) {
     for (id, old) in parts where all[id] == nil {

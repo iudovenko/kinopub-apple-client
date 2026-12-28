@@ -3,6 +3,7 @@
 Source of truth: the canvas «KinoPub — iPhone» (https://claude.ai/artifact/8WdLm83WB8HTDtKKHa9nvH).
 Approved: every ★ variant, except the **player, where Б was chosen** (portrait allowed, episodes in a bottom sheet).
 On iPhone the **whole app is portrait-only except the player**.
+Status: **done, shipped in 1.1.** Kept as the record of decisions that code comments refer to; open polish is in [ROADMAP](../ROADMAP.md).
 
 Scope rule: every change below applies only when `horizontalSizeClass == .compact` on an iPhone
 (`UIDevice.current.userInterfaceIdiom == .phone`). **iPad and Mac behaviour is unchanged unless a line says otherwise.**

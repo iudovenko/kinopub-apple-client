@@ -558,6 +558,53 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Загрузки'")).firstMatch.exists, "На ТВ нет загрузок, а раздел есть")
   }
 
+  /// The profile in the style of the system Settings: Down from the tab lands on «История просмотров», the next row
+  /// is the quality, whose menu opens and closes on Menu without changing the choice; the rows go down to «Выйти»
+  /// (never pressed). Read-only: no setting is changed.
+  func testProfileRowsWalkDownAndQualityMenuOpens() {
+    let app = launch()
+    let remote = XCUIRemote.shared
+    // A Menu row reports the focus on its inner element (same frame), not on the button with the identifier.
+    func rowHasFocus(_ row: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+      let deadline = Date().addingTimeInterval(timeout)
+      repeat {
+        if row.exists, row.hasFocus || focused(app).frame == row.frame { return true }
+        usleep(200_000)
+      } while Date() < deadline
+      return false
+    }
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { remote.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    let profileTab = app.buttons["Профиль"].firstMatch
+    for _ in 0..<6 where !waitForFocus(profileTab, timeout: 1) { remote.press(.right) }
+    XCTAssertTrue(waitForFocus(profileTab), "«Профиль» не в фокусе")
+    XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.waitForExistence(timeout: 8), "Профиль не открылся")
+
+    remote.press(.down)
+    let history = app.descendants(matching: .any).matching(identifier: "profile.history").firstMatch
+    XCTAssertTrue(rowHasFocus(history), "«Вниз» с вкладки не попал на «История просмотров» (фокус: \(focused(app).identifier))")
+
+    remote.press(.down)
+    let quality = app.descendants(matching: .any).matching(identifier: "profile.streamQuality").firstMatch
+    XCTAssertTrue(rowHasFocus(quality), "Вторая строка не «Качество» (фокус: \(focused(app).identifier))")
+    let before = quality.label
+    remote.press(.select)
+    sleep(1)
+    attach(app, "profile-quality-menu")
+    let option = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1080p'")).firstMatch
+    XCTAssertTrue(option.waitForExistence(timeout: 5), "Меню качества не открылось")
+    remote.press(.menu)
+    XCTAssertTrue(rowHasFocus(quality), "После закрытия меню фокус не вернулся на «Качество»")
+    XCTAssertEqual(quality.label, before, "Закрытие меню изменило качество")
+
+    let logout = app.descendants(matching: .any).matching(identifier: "profile.logout").firstMatch
+    for _ in 0..<10 where !rowHasFocus(logout, timeout: 0.5) { remote.press(.down); usleep(400_000) }
+    XCTAssertTrue(rowHasFocus(logout), "Строки не доходят до «Выйти из аккаунта» (фокус: \(focused(app).identifier))")
+    attach(app, "profile-logout-row")
+  }
+
   /// «Жанр» in the filter sheet lists the genres (offline fixture); one picked shows as a chip over the catalog.
   func testFilterGenreRowListsGenres() {
     let app = launch(["-fixtureCatalog", "YES", "-searchType", "movie"])
@@ -593,6 +640,33 @@ final class KinoPubTVUITests: XCTestCase {
     let chip = app.buttons["discover.activeFilter"].firstMatch
     XCTAssertTrue(chip.waitForExistence(timeout: 5), "Нет чипа жанра")
     attach(app, "filter-genre-applied")
+  }
+
+  /// «Все ›» of «Сейчас смотрят» opens the list; picking «Свежие» swaps the list under the same header, so the focus
+  /// stays on the segment instead of jumping away (the page used to be rebuilt).
+  func testShelfListSortKeepsFocus() {
+    let app = launch(["-mainRecoKind", "all"])
+    let all = app.descendants(matching: .any).matching(identifier: "main.shelf.hot.all").firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 15), "Нет «Все ›» у «Сейчас смотрят»")
+    // «Все ›» sits above the right end of its row: down to the row under it, right along the cards, then up.
+    let remote = XCUIRemote.shared
+    for _ in 0..<10 where !(focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    for _ in 0..<20 where focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "shelfList.hot").firstMatch
+      .waitForExistence(timeout: 8), "«Все ›» не открыл список")
+    let fresh = app.buttons["shelfList.sort.fresh"].firstMatch
+    XCTAssertTrue(fresh.waitForExistence(timeout: 5), "Нет «Свежие»")
+    walkFocus(app, to: fresh)
+    XCTAssertTrue(waitForFocus(fresh), "«Свежие» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "shelfList.fresh").firstMatch
+      .waitForExistence(timeout: 8), "Список не переключился на «Свежие»")
+    sleep(2)
+    attach(app, "shelf-list-fresh")
+    XCTAssertTrue(fresh.hasFocus, "После смены сортировки фокус ушёл с «Свежие» (фокус: \(focusedLabel(app)))")
   }
 
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.

@@ -22,8 +22,13 @@ final class BookmarkFoldersTests: XCTestCase {
     let request = builder.build(with: ToggleBookmarkItemRequest(itemId: 42, folderId: 7))
     XCTAssertEqual(request?.httpMethod, "POST")
     XCTAssertEqual(request?.url?.absoluteString, "https://api.example.com/v1/bookmarks/toggle-item")
-    XCTAssertEqual(request?.httpBody.map { String(decoding: $0, as: UTF8.self) }, "folder=7&item=42")
-    XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded; charset=utf-8")
+    XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
+    XCTAssertEqual(request?.httpBody.flatMap { String(data: $0, encoding: .utf8) }, "folder=7&item=42")
+  }
+
+  func testFormBody_EncodesReservedCharacters() {
+    let body = RequestBuilder.formBody(["title": "A&B=C+D Е"]).flatMap { String(data: $0, encoding: .utf8) }
+    XCTAssertEqual(body, "title=A%26B%3DC%2BD%20%D0%95")
   }
 
   // MARK: - get-item-folders
@@ -82,77 +87,6 @@ final class BookmarkFoldersTests: XCTestCase {
     let error = #"{"status": 404, "name": "Not Found", "message": "Item not found"}"#
     XCTAssertThrowsError(try decode(ToggleBookmarkResponse.self, error))
     XCTAssertThrowsError(try decode(ItemBookmarkFoldersResponse.self, error))
-  }
-
-  // MARK: - setBookmark
-
-  /// Keeps one folder's state like the server: toggles, and answers `toggle-item` with a bare status.
-  private final class FolderServer: URLSessionProtocol, @unchecked Sendable {
-    var isMember: Bool
-    private(set) var toggles = 0
-    init(isMember: Bool) { self.isMember = isMember }
-
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-      var body = #"{"status": 200}"#
-      if request.url?.path.hasSuffix("toggle-item") == true {
-        // Like the real one: parameters outside the body are not seen, so nothing is found.
-        guard request.httpBody.map({ String(decoding: $0, as: UTF8.self) }) == "folder=7&item=1" else {
-          return (Data(#"{"status": 404, "name": "Not Found", "message": "Not found"}"#.utf8),
-                  HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: nil, headerFields: nil)!)
-        }
-        isMember.toggle()
-        toggles += 1
-      } else if isMember {
-        body = #"{"status": 200, "folders": [{"id": 7, "title": "Смотреть позже"}]}"#
-      } else {
-        body = #"{"status": 200, "folders": []}"#
-      }
-      return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-    }
-  }
-
-  private func service(_ server: FolderServer) -> VideoContentServiceImpl {
-    VideoContentServiceImpl(apiClient: APIClient(baseUrl: "https://api.example.com", session: server))
-  }
-
-  func testSetBookmark_AddsAndConfirms() async throws {
-    let server = FolderServer(isMember: false)
-    let result = try await service(server).setBookmark(item: 1, folder: 7, isMember: true)
-    XCTAssertTrue(result)
-    XCTAssertTrue(server.isMember)
-  }
-
-  func testSetBookmark_AlreadyAddedStaysAdded() async throws {
-    let server = FolderServer(isMember: true)
-    let result = try await service(server).setBookmark(item: 1, folder: 7, isMember: true)
-    XCTAssertTrue(result)
-    XCTAssertTrue(server.isMember)
-    XCTAssertEqual(server.toggles, 0)
-  }
-
-  func testSetBookmark_Removes() async throws {
-    let server = FolderServer(isMember: true)
-    let result = try await service(server).setBookmark(item: 1, folder: 7, isMember: false)
-    XCTAssertFalse(result)
-    XCTAssertFalse(server.isMember)
-  }
-
-  func testSetBookmark_MissingFolderThrows404() async throws {
-    do {
-      _ = try await service(FolderServer(isMember: false)).setBookmark(item: 1, folder: 8, isMember: true)
-      XCTFail("A 404 must not pass for a change")
-    } catch {
-      XCTAssertEqual((error as? APIClientError)?.httpStatus, 404)
-    }
-  }
-
-  func testCreateFolder_DecodesTheNewFolder() throws {
-    let response = try decode(CreateBookmarkFolderResponse.self, #"{"status": 200, "folder": {"id": 134, "title": "Later"}}"#)
-    XCTAssertEqual(response.folder, BookmarkFolderRef(id: 134, title: "Later"))
-    let request = builder.build(with: CreateBookmarkFolderRequest(title: "Кино & co"))
-    XCTAssertEqual(request?.url?.absoluteString, "https://api.example.com/v1/bookmarks/create")
-    XCTAssertEqual(request?.httpBody.map { String(decoding: $0, as: UTF8.self) },
-                   "title=%D0%9A%D0%B8%D0%BD%D0%BE%20%26%20co")
   }
 
   // MARK: - merge

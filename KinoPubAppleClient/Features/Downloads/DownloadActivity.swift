@@ -5,9 +5,10 @@
 //  Downloads outside the app (iPhone, iPad): a continued processing task keeps the app running while something is being
 //  downloaded, and the system shows its progress as a Live Activity (Lock Screen, Dynamic Island). The files themselves
 //  belong to a background session, so they keep coming when the system ends the task too; then without the activity.
+//  After the fork by Vladimir Anisimov.
 //
 
-#if os(iOS)
+#if os(iOS) && !targetEnvironment(macCatalyst)
 import BackgroundTasks
 import Combine
 import UIKit
@@ -118,6 +119,8 @@ final class DownloadActivity {
     }
     let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title(of: running),
                                                    subtitle: subtitle(of: running))
+    // Queued rather than refused when the system is busy; a request that never started is cancelled in `finish()`.
+    request.strategy = .queue
     do {
       try BGTaskScheduler.shared.submit(request)
       pendingIdentifier = identifier
@@ -161,12 +164,15 @@ final class DownloadActivity {
     }
     if let task {
       self.task = nil
-      let hasFailed = manager?.activeDownloads.values.contains { $0.state == .failed } ?? false
-      if manager?.activeDownloads.isEmpty == true {
+      let left = manager.map { Array($0.activeDownloads.values) } ?? []
+      // «Скачано» only when everything really arrived: cancelling the last download also empties the list.
+      let done = batch.isComplete && left.isEmpty
+      if done {
         task.progress.completedUnitCount = task.progress.totalUnitCount
-        task.updateTitle(task.title, subtitle: String(localized: "Library_Downloaded"))
+        task.updateTitle(task.title, subtitle: String(localized: "DownloadActivity_Done"))
       }
-      task.setTaskCompleted(success: !hasFailed)
+      // Paused, failed or held until Wi-Fi is not a success.
+      task.setTaskCompleted(success: done)
     }
     isRefused = false
     batch = DownloadBatchProgress()

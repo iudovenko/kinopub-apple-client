@@ -28,7 +28,7 @@ public struct BookmarkItemsRequest: Endpoint {
 
   public var parameters: [String: Any]? {
     guard let page, page > 1 else { return nil }
-    return ["page": "\(page)"]
+    return ["page": page]
   }
 
   public var headers: [String: String]? {

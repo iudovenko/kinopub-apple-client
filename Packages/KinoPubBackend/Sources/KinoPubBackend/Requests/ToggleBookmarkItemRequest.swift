@@ -6,7 +6,8 @@
 import Foundation
 
 /// Adds the item to / removes it from a bookmark folder: `POST /v1/bookmarks/toggle-item` with `item` and `folder`.
-/// Parameters go in the body: in the query string the server does not see them and answers 404. Kept as POST so the client never retries it (a retry would toggle back).
+/// Parameters go in a form body: the server ignores them in the query string and answered 404 (item not found).
+/// Kept as POST so the client never retries it (a retry would toggle back).
 public struct ToggleBookmarkItemRequest: Endpoint {
 
   public var itemId: Int
@@ -35,5 +36,5 @@ public struct ToggleBookmarkItemRequest: Endpoint {
 
   public var forceSendAsGetParams: Bool { false }
 
-  public var sendsForm: Bool { true }
+  public var sendsFormBody: Bool { true }
 }
