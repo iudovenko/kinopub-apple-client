@@ -2004,6 +2004,23 @@
         }
       }
     },
+    "Search_Kind_Other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое"
+          }
+        }
+      }
+    },
     "Discover_Filters": {
       "extractionState": "manual",
       "localizations": {

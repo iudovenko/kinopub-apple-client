@@ -593,14 +593,74 @@ struct SearchView: View {
     PosterGrid.columns(sizeClass, metrics: metrics)
   }
 
+  /// A TV's search by kind (docs/specs/tvos-1.3.md §11): the chips over the results, and under «Всё» a section per kind.
+  private var groupsKinds: Bool { role == .search && model.groupsKinds && model.mode == .search }
+
   private var resultsGrid: some View {
     ScrollView {
-      catalogTop
+      if groupsKinds {
+        if let groups = model.kindGroups { SearchKindChips(model: model, groups: groups) }
+      } else {
+        catalogTop
+      }
+      if groupsKinds, model.shownKind == nil, let groups = model.kindGroups {
+        kindSections(groups)
+      } else {
+        resultsGridCells
+      }
+    }
+    .allowsHitTesting(!isLoading)
+    .scrollDismissesKeyboard(.interactively)
+  }
+
+  /// Under «Всё»: each kind's name and its first titles in a row.
+  private func kindSections(_ groups: SearchKindGroups) -> some View {
+    // Three sections at most: no need to be lazy.
+    VStack(alignment: .leading, spacing: metrics.shelfSpacing) {
+      ForEach(groups.groups) { group in
+        VStack(alignment: .leading, spacing: 0) {
+          Text(SearchKindChips.name(group.kind))
+            .font(.system(size: metrics.shelfTitleSize, weight: .bold))
+            .foregroundStyle(Color.KinoPub.text)
+            .padding(.horizontal, screenInset)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("search.section.\(group.kind.rawValue)")
+          ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
+              ForEach(group.items) { item in
+                NavigationLink(value: AppRoute.details(item)) {
+                  ContentItemView(mediaItem: item, showsKind: group.kind == .other, showsOriginalTitle: true)
+                    .frame(width: metrics.posterWidth)
+                }
+                .cardButtonStyle()
+                .opensTitle(item.id)
+                .accessibilityIdentifier("search.result")
+              }
+            }
+            .padding(.horizontal, screenInset)
+            .padding(.vertical, metrics.cardFocusRoom)
+          }
+          .scrollIndicators(.never)
+          .shelfScrollClip()
+        }
+        .focusGroup()
+      }
+    }
+    .padding(.top, 4)
+    .padding(.bottom, 16)
+  }
+
+  /// Search results mix kinds: «сериал» under the poster, but not in a grid of one kind.
+  private var showsKindUnderPosters: Bool {
+    model.mode == .search && (!groupsKinds || model.shownKind == .other)
+  }
+
+  private var resultsGridCells: some View {
       LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
-        ForEach(model.visible) { item in
+        ForEach(model.shownItems) { item in
           NavigationLink(value: AppRoute.details(item)) {
             // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
-            ContentItemView(mediaItem: item, showsKind: model.mode == .search, showsOriginalTitle: true)
+            ContentItemView(mediaItem: item, showsKind: showsKindUnderPosters, showsOriginalTitle: true)
           }
           .cardButtonStyle()
           .opensTitle(item.id)
@@ -609,9 +669,9 @@ struct SearchView: View {
           .onAppear { model.loadMore(after: item) }
         }
         // The next page: eight more cells of the same grid, no spinner.
-        if model.hasMore && !isLoading {
+        if model.hasMore && !isLoading && !model.showsOther {
           ForEach(0..<8, id: \.self) { index in
-            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: model.mode == .search,
+            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: showsKindUnderPosters,
                             showsOriginalTitle: true)
               .accessibilityHidden(true)
           }
@@ -621,9 +681,6 @@ struct SearchView: View {
       .padding(.horizontal, screenInset)
       .padding(.top, 4)
       .padding(.bottom, 16)
-    }
-    .allowsHitTesting(!isLoading)
-    .scrollDismissesKeyboard(.interactively)
   }
 
   private var loadingFooter: some View {
@@ -793,6 +850,87 @@ private struct SearchFieldModifier<Suggestions: View>: ViewModifier {
         .searchSuggestions { suggestions() }
     } else {
       content
+    }
+  }
+}
+
+
+/// «Всё · Сериалы 3 · Фильмы 12 · Другое 2» over a TV's search results (docs/specs/tvos-1.3.md §11). The focused chip is
+/// white with black text and lifts; the picked one, out of focus, is a faint plate in bold.
+private struct SearchKindChips: View {
+  let model: SearchModel
+  let groups: SearchKindGroups
+  @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
+
+  static func name(_ kind: SearchKindGroups.Kind?) -> LocalizedStringKey {
+    switch kind {
+    case nil: "Discover_All"
+    case .movie: MediaType.movie.filterTitle
+    case .serial: MediaType.serial.filterTitle
+    case .other: "Search_Kind_Other"
+    }
+  }
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 16) {
+        chip(nil, count: nil)
+        ForEach(groups.groups) { chip($0.kind, count: $0.total) }
+      }
+      .padding(.horizontal, screenInset)
+      .padding(.vertical, metrics.chipFocusRoom)
+    }
+    .scrollIndicators(.never)
+    .shelfScrollClip()
+    .focusGroup()
+  }
+
+  private func chip(_ kind: SearchKindGroups.Kind?, count: Int?) -> some View {
+    let isSelected = model.shownKind == kind
+    return Button { model.show(kind: kind) } label: {
+      HStack(spacing: 10) {
+        Text(Self.name(kind))
+        if let count { Text(verbatim: "\(count)").opacity(0.6) }
+      }
+      .font(.system(size: metrics.chipTextSize ?? 14, weight: isSelected ? .bold : .medium))
+      .lineLimit(1)
+      .fixedSize()
+    }
+    .buttonStyle(KindChipStyle(isSelected: isSelected, height: metrics.chipHeight ?? 36,
+                               padding: metrics.chipPadding ?? 14))
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .accessibilityIdentifier("search.kind.\(kind?.rawValue ?? "all")")
+  }
+}
+
+/// Focused: white, black text, ×1.05 with a shadow. Picked: white 0.24. Otherwise clear.
+private struct KindChipStyle: ButtonStyle {
+  let isSelected: Bool
+  let height: CGFloat
+  let padding: CGFloat
+
+  func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    Chip(configuration: configuration, isSelected: isSelected, height: height, padding: padding)
+  }
+
+  private struct Chip: View {
+    let configuration: ButtonStyleConfiguration
+    let isSelected: Bool
+    let height: CGFloat
+    let padding: CGFloat
+    @Environment(\.isFocused) private var isFocused
+    @ReducesMotion private var reduceMotion: Bool
+
+    var body: some View {
+      configuration.label
+        .foregroundStyle(isFocused ? Color.black : Color.KinoPub.text)
+        .padding(.horizontal, padding)
+        .frame(height: height)
+        .background(Capsule().fill(Color.white.opacity(isFocused ? 1 : (isSelected ? 0.24 : 0.08))))
+        .scaleEffect(configuration.isPressed ? 1.02 : (isFocused ? 1.05 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 14, y: 8)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isFocused)
     }
   }
 }

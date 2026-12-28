@@ -459,6 +459,51 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(result, timeout: 8), "Фокус не вернулся на результат")
   }
 
+  /// Search by kind (docs/specs/tvos-1.3.md §11): «пац» finds one series and no movie, so the chips are «Всё ·
+  /// Сериалы 1» and «Всё» shows a «Сериалы» section.
+  func testSearchGroupsKinds() {
+    let app = launch(["-searchQuery", "пац"])
+    openSearch(app)
+    let serial = app.buttons["search.kind.serial"].firstMatch
+    XCTAssertTrue(serial.waitForExistence(timeout: 8), "Нет чипа «Сериалы»")
+    XCTAssertTrue(serial.label.contains("1"), "Чип «Сериалы» без числа 1: \(serial.label)")
+    XCTAssertTrue(app.buttons["search.kind.all"].firstMatch.exists, "Нет чипа «Всё»")
+    XCTAssertFalse(app.buttons["search.kind.movie"].firstMatch.exists, "Пустой тип «Фильмы» показан")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "search.section.serial").firstMatch.exists,
+                  "Нет секции «Сериалы» в «Всё»")
+  }
+
+  /// Both kinds («де»: two series, a movie), the series first as the best match; a kind chip lists that kind alone.
+  func testSearchKindChipShowsOneKind() {
+    let app = launch(["-searchQuery", "де"])
+    openSearch(app)
+    let all = app.buttons["search.kind.all"].firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 8), "Нет чипа «Всё»")
+    let serial = app.buttons["search.kind.serial"].firstMatch
+    let movie = app.buttons["search.kind.movie"].firstMatch
+    XCTAssertTrue(serial.exists && movie.exists, "Не оба типа")
+    XCTAssertLessThan(serial.frame.minX, movie.frame.minX, "Лучшее совпадение (сериал) не первым")
+    XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'search.section.'")).count, 2)
+    // Down from the keyboard lands on the chip under the key in focus; then left to «Всё».
+    for _ in 0..<4 where !focused(app).identifier.hasPrefix("search.kind") { XCUIRemote.shared.press(.down); sleep(1) }
+    XCTAssertTrue(focused(app).identifier.hasPrefix("search.kind"), "Вниз с клавиатуры не на чипы: \(focused(app).identifier)")
+    for _ in 0..<3 where !all.hasFocus { XCUIRemote.shared.press(.left); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "Фокус не на чипе «Всё»")
+    attach(app, "search-kinds-all")
+    XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(serial), "Фокус не на «Сериалы»")
+    XCUIRemote.shared.press(.select)
+    sleep(2)
+    XCTAssertTrue(serial.isSelected, "«Сериалы» не выбран")
+    XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'search.section.'")).count, 0,
+                   "Чип типа оставил секции")
+    XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "search.result").count, 2, "Не два сериала")
+    attach(app, "search-kinds-serial")
+    XCUIRemote.shared.press(.down)
+    sleep(1)
+    attach(app, "search-kinds-serial-selected")
+  }
+
   /// Обзор (docs/specs/tvos-1.3.md §6): «Фильмы | Сериалы» (no «Всё»), «Фильтры» and «Что посмотреть?» on the
   /// banners; Down from the tab lands on the kinds, not on a banner; «Фильтры» opens the filter sheet, Back closes it.
   func testDiscoverBaseline() {
