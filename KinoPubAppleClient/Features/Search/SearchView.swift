@@ -93,6 +93,8 @@ struct SearchView: View {
         // The search tab shows the kinds and filters once there are results to narrow.
         if role == .discover || (model.isSearching && metrics.searchOffersRefinements) { discoverBar }
       }
+      // The search tab's results share the screen with the system keyboard: its margins stay.
+      .fullBleedContent(role == .discover)
       .background(backdrop)
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).

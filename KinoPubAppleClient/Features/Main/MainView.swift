@@ -110,7 +110,7 @@ struct MainView: View {
         }
       }
       // A TV: shelves run to the screen's edge (under the overscan margin) and keep their own 80 pt inset.
-      .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .horizontal : [])
+      .fullBleedContent()
       .overlay(alignment: .top) {
         if refreshFailed {
           refreshFailedCapsule

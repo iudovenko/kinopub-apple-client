@@ -58,6 +58,7 @@ struct BookmarksView: View {
           bookmarksList
         }
       }
+      .fullBleedContent()
       .background(Color.KinoPub.background)
       .refreshable(action: catalog.refresh)
       .task {
