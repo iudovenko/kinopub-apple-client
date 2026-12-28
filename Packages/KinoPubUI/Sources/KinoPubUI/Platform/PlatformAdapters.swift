@@ -122,6 +122,31 @@ public extension View {
 #endif
   }
 
+  /// A card that opens something (a poster). A TV puts no platter around it: what is marked with `artworkLift` rises,
+  /// tilts and shines under the focus, as an icon of the Home Screen, and the caption stays below. Not the system
+  /// `.borderless`: it lifts the picture inside the card as well, which then stretches in its frame. Only for labels
+  /// that carry an `artworkLift`, or the focus would not show. Elsewhere `.plain`.
+  @ViewBuilder
+  func cardButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVCardButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all. Nothing
+  /// elsewhere.
+  @ViewBuilder
+  func artworkLift(cornerRadius: CGFloat) -> some View {
+#if os(tvOS)
+    contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      .hoverEffect(.highlight)
+#else
+    self
+#endif
+  }
+
   /// A button that is a whole settings row (logout, hidden titles). A TV draws a platter per row, as its system
   /// Settings do: white with black text in focus; touch screens keep the plain row.
   @ViewBuilder
@@ -359,6 +384,24 @@ public struct PlatformShareLink<Label: View>: View {
 }
 
 #if os(tvOS)
+/// No platter: the card's `artworkLift` shows the focus; a press sinks the card a little (not with Reduce Motion).
+private struct TVCardButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Card(configuration: configuration)
+  }
+
+  private struct Card: View {
+    let configuration: ButtonStyleConfiguration
+    @ReducesMotion private var reduceMotion: Bool
+
+    var body: some View {
+      configuration.label
+        .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+        .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+  }
+}
+
 /// The focused chip grows a little, gets a light fill behind its label and a shadow.
 private struct TVChipButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {

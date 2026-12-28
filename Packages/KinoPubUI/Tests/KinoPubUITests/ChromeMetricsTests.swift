@@ -66,6 +66,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.settingsInset, 0); XCTAssertFalse(m.offersLogExport)
     XCTAssertGreaterThanOrEqual(m.posterBadgeSize, 20)
     XCTAssertTrue(m.seeAllFollowsFocus); XCTAssertTrue(m.liftsArtwork)
+    XCTAssertGreaterThanOrEqual(m.posterStackSpacing, 24, "The lifted artwork (×1.1) covers the caption")
     XCTAssertEqual(m.posterMarkHeight, 38); XCTAssertEqual(m.posterMarkInset, 12)
   }
 

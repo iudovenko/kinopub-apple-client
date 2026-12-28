@@ -114,7 +114,7 @@ struct BookmarksView: View {
             NavigationLink(value: AppRoute.details(item)) {
               ContentItemView(mediaItem: item, showsStatus: true)
             }
-            .buttonStyle(.plain)
+            .cardButtonStyle()
             .accessibilityIdentifier("bookmarks.poster")
           }
         }

@@ -27,13 +27,19 @@ public struct ContentItemView: View {
   private let showsQuality: Bool
   /// A line of the shelf's own in place of the kind («Далее: С3 · Э8» on «Новые серии»), right under the title.
   private let caption: Text?
+  /// A white capsule in the poster's top-leading corner («+3» on «Новые серии»), in place of «4K». Part of the
+  /// poster, so it rises with it in a TV's focus.
+  private let cornerBadge: Text?
   @Environment(\.watchStatus) private var watchStatus
   @Environment(\.chromeMetrics) private var metrics
+  /// The card's button has a TV's focus: the caption under the lifted artwork lights up.
+  @Environment(\.isFocused) private var isFocused
 
   public init(mediaItem: MediaItem, showsKind: Bool = true, showsTitle: Bool = true, showsMenu: Bool = true,
               showsStatus: Bool = false, showsOriginalTitle: Bool = false, showsQuality: Bool = true,
-              caption: Text? = nil) {
+              caption: Text? = nil, cornerBadge: Text? = nil) {
     self.caption = caption
+    self.cornerBadge = cornerBadge
     self.showsStatus = showsStatus
     self.showsOriginalTitle = showsOriginalTitle
     self.showsQuality = showsQuality
@@ -91,11 +97,15 @@ public struct ContentItemView: View {
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
     .modifier(PosterOnlyLabel(title: showsTitle ? nil : mediaItem.localizedTitle))
+    // A lifted artwork carries its badges inside the element, and the combined label would start with «4K, КП 8,1»:
+    // the label is said in words instead, name first.
+    .modifier(SpokenLabel(label: metrics.liftsArtwork && showsTitle && !isSkeleton ? spokenLabel : nil))
     .accessibilityValue(Text.cardValue(status.flatMap(CardStatusOverlay.accessibilityValue), ratings: ratings))
     // The badge is drawn outside the combined element (inside it VoiceOver read «КП 8,1, IMDb 8,4» before the name,
-    // hidden or not); placed over the poster's bounds. The value above says the scores.
+    // hidden or not); placed over the poster's bounds. The value above says the scores. A TV draws it inside the
+    // poster (see `poster`): there it must rise with the artwork.
     .overlayPreferenceValue(PosterBoundsKey.self) { anchor in
-      if let anchor, let ratings, !ratings.isEmpty {
+      if !metrics.liftsArtwork, let anchor, let ratings, !ratings.isEmpty {
         GeometryReader { proxy in
           let rect = proxy[anchor]
           Color.clear
@@ -131,13 +141,34 @@ public struct ContentItemView: View {
       .overlay {
         if let status { CardStatusOverlay(status: status) }
       }
+      .overlay {
+        if metrics.liftsArtwork, let ratings, !ratings.isEmpty {
+          Color.clear.posterRatings(ratings, liftedForProgress: status?.progress != nil)
+        }
+      }
       .overlay(alignment: .topLeading) {
-        if showsQuality, !isSkeleton, mediaItem.quality >= QualityFilter.uhd.minimumValue { QualityBadge() }
+        if let cornerBadge {
+          cornerBadge
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.white, in: Capsule())
+            .foregroundStyle(.black)
+            .padding(6)
+        } else if showsQuality, !isSkeleton, mediaItem.quality >= QualityFilter.uhd.minimumValue { QualityBadge() }
       }
       .clipShape(RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous))
       .anchorPreference(key: PosterBoundsKey.self, value: .bounds) { $0 }
       .skeleton(enabled: isSkeleton,
                 size: CGSize(width: 165, height: 250))
+      .artworkLift(cornerRadius: metrics.posterCornerRadius)
+  }
+
+  /// «Одиссея, фильм»: the name, then the line under it.
+  private var spokenLabel: Text {
+    let name = Text(verbatim: mediaItem.localizedTitle)
+    guard hasSubtitle, let line = kindText else { return name }
+    return name + Text(verbatim: ", ") + line
   }
 
   var title: some View {
@@ -156,44 +187,47 @@ public struct ContentItemView: View {
   /// The kind under the title: «фильм», «сериал»; a series begun but not finished adds «· 5 из 10»
   /// (a movie's progress is the bar on the poster, a finished title the ✓).
   var kind: some View {
-    Group {
-      if let caption {
-        caption
-      } else if showsStatus {
-        // Nothing known on the device: the title has not been started.
-        let status = status ?? WatchStatus()
-        if status.watched {
-          Text("Card_Watched")
-        } else if let seen = status.episodesWatched, let total = status.episodesTotal, seen > 0, total > 0 {
-          Text("Card_EpisodesOf \(seen) \(total)")
-        } else if (status.progress ?? 0) > 0 {
-          Text("Card_Started")
-        } else {
-          Text("Card_NotStarted")
-        }
-      } else if let original = shownOriginalTitle {
-        Text(verbatim: original)
-      } else if !showsKind {
-        if hasSeriesProgress, let status, let seen = status.episodesWatched, let total = status.episodesTotal {
-          Text("Card_EpisodesOf \(seen) \(total)")
-        } else {
-          Text(verbatim: " ")
-        }
-      } else if let type = MediaType(rawValue: mediaItem.type) {
-        if let status, !status.watched, let seen = status.episodesWatched, let total = status.episodesTotal,
-           seen > 0, total > 0 {
-          Text("\(Text(type.singularTitle)) · \(Text("Card_EpisodesOf \(seen) \(total)"))")
-        } else {
-          Text(type.singularTitle)
-        }
+    (kindText ?? Text(verbatim: " "))
+      .lineLimit(1)
+      .font(.system(size: metrics.posterSubtitleSize))
+      .foregroundStyle(metrics.liftsArtwork && isFocused ? Color.KinoPub.text : Color.KinoPub.subtitle)
+      .skeleton(enabled: isSkeleton)
+  }
+
+  /// nil: an empty line (it keeps the card's height).
+  private var kindText: Text? {
+    if let caption {
+      return caption
+    } else if showsStatus {
+      // Nothing known on the device: the title has not been started.
+      let status = status ?? WatchStatus()
+      if status.watched {
+        return Text("Card_Watched")
+      } else if let seen = status.episodesWatched, let total = status.episodesTotal, seen > 0, total > 0 {
+        return Text("Card_EpisodesOf \(seen) \(total)")
+      } else if (status.progress ?? 0) > 0 {
+        return Text("Card_Started")
       } else {
-        Text(verbatim: " ")
+        return Text("Card_NotStarted")
       }
+    } else if let original = shownOriginalTitle {
+      return Text(verbatim: original)
+    } else if !showsKind {
+      if hasSeriesProgress, let status, let seen = status.episodesWatched, let total = status.episodesTotal {
+        return Text("Card_EpisodesOf \(seen) \(total)")
+      } else {
+        return nil
+      }
+    } else if let type = MediaType(rawValue: mediaItem.type) {
+      if let status, !status.watched, let seen = status.episodesWatched, let total = status.episodesTotal,
+         seen > 0, total > 0 {
+        return Text("\(Text(type.singularTitle)) · \(Text("Card_EpisodesOf \(seen) \(total)"))")
+      } else {
+        return Text(type.singularTitle)
+      }
+    } else {
+      return nil
     }
-    .lineLimit(1)
-    .font(.system(size: metrics.posterSubtitleSize))
-    .foregroundStyle(Color.KinoPub.subtitle)
-    .skeleton(enabled: isSkeleton)
   }
 }
 
@@ -208,6 +242,14 @@ private struct PosterOnlyLabel: ViewModifier {
   let title: String?
   func body(content: Content) -> some View {
     if let title { content.accessibilityLabel(Text(verbatim: title)) } else { content }
+  }
+}
+
+/// The card's label said in words (a TV's lifted card, see `body`).
+private struct SpokenLabel: ViewModifier {
+  let label: Text?
+  func body(content: Content) -> some View {
+    if let label { content.accessibilityLabel(label) } else { content }
   }
 }
 

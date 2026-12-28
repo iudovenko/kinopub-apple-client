@@ -558,6 +558,68 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Загрузки'")).firstMatch.exists, "На ТВ нет загрузок, а раздел есть")
   }
 
+  /// Home, Обзор and Библиотека start their content at the same 80 pt from the screen's edge (before 1.3 Обзор and
+  /// Библиотека stood at 160: the system's overscan margin plus their own). Posters have no platter on a TV, so a
+  /// poster's frame is its artwork.
+  func testTabsShareSideMargin() {
+    let app = launch()
+    let continueTitle = app.staticTexts["continueWatching.title"].firstMatch
+    XCTAssertTrue(continueTitle.waitForExistence(timeout: 15), "Нет полки «Продолжить»")
+    XCTAssertEqual(continueTitle.frame.minX, 80, accuracy: 2, "Поле Главной")
+    openDiscover(app)
+    sleep(2)
+    attach(app, "margin-discover")
+    XCTAssertEqual(leftmostPosterX(app), 80, accuracy: 2, "Поле Обзора")
+    let discover = app.buttons["Обзор"].firstMatch
+    for _ in 0..<6 where !discover.hasFocus { XCUIRemote.shared.press(.up); usleep(400_000) }
+    XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["Библиотека"].firstMatch), "«Библиотека» не в фокусе")
+    let poster = app.buttons["bookmarks.poster"].firstMatch
+    XCTAssertTrue(poster.waitForExistence(timeout: 10), "Нет закладок")
+    sleep(2)
+    attach(app, "margin-library")
+    XCTAssertEqual(poster.frame.minX, 80, accuracy: 2, "Поле Библиотеки")
+  }
+
+  /// Библиотека: six posters across (80 pt margins); a focused poster lifts its artwork, the label starts with the
+  /// title (the badges on the artwork are not read first) and the watched ✓ stays on the poster.
+  func testLibraryPostersSixAcrossAndLift() {
+    let app = launch()
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { XCUIRemote.shared.press(.up); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(home), "Вкладки не в фокусе")
+    XCUIRemote.shared.press(.right); XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["Библиотека"].firstMatch), "«Библиотека» не в фокусе")
+    let posters = app.buttons.matching(identifier: "bookmarks.poster")
+    XCTAssertTrue(posters.firstMatch.waitForExistence(timeout: 10), "Нет закладок")
+    sleep(2)
+    let frames = posters.allElementsBoundByIndex.map { $0.frame }
+    let top = frames.map { $0.minY }.min() ?? 0
+    let firstRow = Set(frames.filter { abs($0.minY - top) < 2 }.map { Int($0.minX.rounded()) })
+    XCTAssertEqual(firstRow.count, 6, "В первом ряду не 6 постеров: \(firstRow.sorted())")
+    for poster in posters.allElementsBoundByIndex.prefix(6) {
+      XCTAssertFalse(poster.label.hasPrefix("4K") || poster.label.hasPrefix("КП") || poster.label.hasPrefix("IMDb"),
+                     "Подпись начинается не с названия: \(poster.label)")
+    }
+    // Down into the grid: a poster takes the focus, its frame without a platter (as wide as the others).
+    let focusedPoster = posters.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    for _ in 0..<4 where !focusedPoster.exists { XCUIRemote.shared.press(.down); usleep(500_000) }
+    XCTAssertTrue(focusedPoster.waitForExistence(timeout: 5), "Постер не взял фокус")
+    XCTAssertEqual(focusedPoster.frame.width, frames[0].width, accuracy: 2, "Платтер вокруг постера в фокусе")
+    sleep(1)
+    attach(app, "library-poster-focus")
+  }
+
+  /// The left edge of the posters on screen (buttons taller than 300 pt under the tab bar).
+  private func leftmostPosterX(_ app: XCUIApplication) -> CGFloat {
+    let frames: [CGRect] = app.buttons.allElementsBoundByIndex.map { $0.frame }
+    let posters = frames.filter { (frame: CGRect) -> Bool in
+      frame.minY > 150 && frame.minY < 1080 && frame.minX >= 0 && frame.height > 300
+    }
+    return posters.map { $0.minX }.min() ?? -1
+  }
+
   /// The profile in the style of the system Settings: Down from the tab lands on «История просмотров», the next row
   /// is the quality, whose menu opens and closes on Menu without changing the choice; the rows go down to «Выйти»
   /// (never pressed). Read-only: no setting is changed.

@@ -146,7 +146,7 @@ struct RecommendationsListView: View {
                   spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
           ForEach(items) { item in
             NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
-              .buttonStyle(.plain)
+              .cardButtonStyle()
               .accessibilityIdentifier("recoList.card")
           }
         }

@@ -174,7 +174,7 @@ struct NewEpisodesShelf: View {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
               NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
-                .buttonStyle(.plain)
+                .cardButtonStyle()
             }
           }
           .padding(.horizontal, screenInset)
@@ -198,16 +198,9 @@ struct NewEpisodesShelf: View {
       ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false,
                       caption: Text(NewEpisodesCaption.text(entry))
                         .fontWeight(.semibold)
-                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle))
-        .overlay(alignment: .topLeading) {
-          Text("+\(entry.summary.unwatched)")
-            .font(.caption.weight(.bold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.white, in: Capsule())
-            .foregroundStyle(.black)
-            .padding(6)
-        }
+                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle),
+                      // On the poster, so it rises with it in a TV's focus.
+                      cornerBadge: Text("+\(entry.summary.unwatched)"))
     }
     .frame(width: metrics.posterWidth)
     .accessibilityElement(children: .ignore)

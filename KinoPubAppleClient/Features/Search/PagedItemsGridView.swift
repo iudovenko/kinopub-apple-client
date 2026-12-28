@@ -134,7 +134,7 @@ struct PagedItemsGridView<Header: View>: View {
                 ContentItemView(mediaItem: item, showsOriginalTitle: true)
                   .onAppear { model.loadMore(after: item) }
               }
-              .buttonStyle(.plain)
+              .cardButtonStyle()
             }
           }
           .padding(16)

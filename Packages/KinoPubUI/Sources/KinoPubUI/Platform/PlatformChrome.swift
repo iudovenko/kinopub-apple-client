@@ -78,7 +78,7 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// The focused card's artwork lifts by itself, its caption staying below (a TV): everything drawn over the poster
   /// is then part of it, or it would be left behind.
   public let liftsArtwork: Bool
-  /// Between the poster and its caption.
+  /// Between the poster and its caption; on a TV the focused artwork grows into this gap.
   public let posterStackSpacing: CGFloat
   public let posterTitleSize: CGFloat
   public let posterSubtitleSize: CGFloat
@@ -185,7 +185,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       homeHeroHeight = 450; homeHeroTitleSize = 76
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
-      liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 10; posterTitleSize = 22; posterSubtitleSize = 19
+      liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 26; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32
       posterMarkHeight = 38; posterMarkInset = 12
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20

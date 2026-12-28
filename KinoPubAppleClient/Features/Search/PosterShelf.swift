@@ -54,7 +54,7 @@ struct PosterShelf<Route: Hashable>: View {
               poster(item)
             } else {
               NavigationLink(value: route(item)) { poster(item) }
-                .buttonStyle(.plain)
+                .cardButtonStyle()
             }
           }
         }

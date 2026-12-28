@@ -495,7 +495,7 @@ struct SearchView: View {
             // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
             ContentItemView(mediaItem: item, showsKind: model.mode == .search, showsOriginalTitle: true)
           }
-          .buttonStyle(.plain)
+          .cardButtonStyle()
           .inertPlaceholder(item.skeleton ?? false)
           .accessibilityIdentifier("search.result")
           .onAppear { model.loadMore(after: item) }
