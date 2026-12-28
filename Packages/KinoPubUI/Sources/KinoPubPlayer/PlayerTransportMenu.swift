@@ -25,6 +25,19 @@ public struct PlayerAudioTrack: Identifiable, Equatable, Sendable {
   }
 }
 
+/// Subtitles a person can pick (forced-only tracks are left out: they are what «off» shows).
+public struct PlayerSubtitleTrack: Identifiable, Equatable, Sendable {
+  /// Index in the stream's selection group.
+  public let id: Int
+  /// The stream's name for them («Русские»).
+  public let title: String
+
+  public init(id: Int, title: String) {
+    self.id = id
+    self.title = title
+  }
+}
+
 /// The player's state the menus are built from. No running counters (seconds left), so equal states give equal
 /// menus and the transport bar is not rebuilt on every tick.
 public struct PlayerMenuInput: Equatable, Sendable {
@@ -42,11 +55,15 @@ public struct PlayerMenuInput: Equatable, Sendable {
   /// Names and the pick only (no AVFoundation objects), so a late restore rebuilds the bar only when they change.
   public var audioTracks: [PlayerAudioTrack]
   public var selectedAudio: Int?
+  public var subtitleTracks: [PlayerSubtitleTrack]
+  /// nil: off.
+  public var selectedSubtitle: Int?
 
   public init(qualities: [String] = [], selectedQuality: String? = nil, speeds: [Float] = [], speed: Float = 1,
               includesSpeed: Bool = false, sleepTimer: SleepTimerOption? = nil, isEpisode: Bool = false,
               hasEpisodes: Bool = false, hasNextEpisode: Bool = false, autoplayNext: Bool = true,
-              audioTracks: [PlayerAudioTrack] = [], selectedAudio: Int? = nil) {
+              audioTracks: [PlayerAudioTrack] = [], selectedAudio: Int? = nil,
+              subtitleTracks: [PlayerSubtitleTrack] = [], selectedSubtitle: Int? = nil) {
     self.qualities = qualities
     self.selectedQuality = selectedQuality
     self.speeds = speeds
@@ -59,6 +76,8 @@ public struct PlayerMenuInput: Equatable, Sendable {
     self.autoplayNext = autoplayNext
     self.audioTracks = audioTracks
     self.selectedAudio = selectedAudio
+    self.subtitleTracks = subtitleTracks
+    self.selectedSubtitle = selectedSubtitle
   }
 }
 
@@ -73,6 +92,8 @@ public enum PlayerMenuAction: Hashable, Sendable {
   case autoplay(Bool)
   /// Index of the track in the stream's group.
   case audio(Int)
+  /// Index of the subtitles in the stream's group; nil: off.
+  case subtitle(Int?)
 }
 
 public enum PlayerMenuTitle: Hashable, Sendable {
@@ -82,6 +103,7 @@ public enum PlayerMenuTitle: Hashable, Sendable {
   case sleepMinutes(Int), sleepEndEpisode, sleepEndMovie, sleepOff
   case allEpisodes, nextEpisode, autoplay
   case audio, audioTrack(String)
+  case subtitles, subtitlesOff, subtitleTrack(String)
 }
 
 public struct PlayerMenuItem: Equatable, Sendable, Identifiable {
@@ -101,7 +123,7 @@ public enum PlayerMenuSection: Hashable, Sendable {
 
 /// One menu of the transport bar; it holds items only.
 public struct PlayerMenuGroup: Equatable, Sendable {
-  public enum Kind: Hashable, Sendable { case audio, quality, speed, sleepTimer, episodes }
+  public enum Kind: Hashable, Sendable { case audio, subtitles, quality, speed, sleepTimer, episodes }
   public let kind: Kind
   public let title: PlayerMenuTitle
   /// Something in it is on (a running sleep timer).
@@ -115,6 +137,12 @@ public enum PlayerTransportMenu {
   public static func groups(for input: PlayerMenuInput) -> [PlayerMenuGroup] {
     var groups: [PlayerMenuGroup] = []
     if input.audioTracks.count > 1 { groups.append(audioGroup(input)) }
+    // Off first, then the tracks in the stream's order; one track is already a choice (on or off).
+    if !input.subtitleTracks.isEmpty {
+      let items = [item(.subtitlesOff, checked: input.selectedSubtitle == nil, .subtitle(nil))]
+        + input.subtitleTracks.map { item(.subtitleTrack($0.title), checked: input.selectedSubtitle == $0.id, .subtitle($0.id)) }
+      groups.append(PlayerMenuGroup(kind: .subtitles, title: .subtitles, isActive: false, items: items))
+    }
     if !input.qualities.isEmpty {
       let items = [item(.qualityAuto, checked: input.selectedQuality == nil, .quality(nil))]
         + input.qualities.map { item(.qualityLabel($0), checked: input.selectedQuality == $0, .quality($0)) }

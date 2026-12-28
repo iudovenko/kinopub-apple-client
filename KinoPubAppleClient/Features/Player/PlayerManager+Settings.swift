@@ -10,13 +10,6 @@ import AVFoundation
 import KinoPubUI
 import KinoPubPlayer
 
-/// Subtitles of the current stream, as the settings menu lists it.
-struct PlayerTrackOption: Identifiable, Equatable {
-  /// Index in its selection group.
-  let id: Int
-  let name: String
-}
-
 extension PlayerManager {
   /// Audio tracks of the current stream by studio and kind, under their languages (the system's own names say only
   /// the language).
@@ -35,12 +28,12 @@ extension PlayerManager {
   }
 
   /// Subtitles a person can pick (forced-only tracks are what «off» shows, so they are left out).
-  var subtitleOptions: [PlayerTrackOption] {
+  var subtitleOptions: [PlayerSubtitleTrack] {
     _ = selectionRevision
     guard let group = legibleGroup else { return [] }
     return group.options.enumerated()
       .filter { !$0.element.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
-      .map { PlayerTrackOption(id: $0.offset, name: $0.element.displayName) }
+      .map { PlayerSubtitleTrack(id: $0.offset, title: $0.element.displayName) }
   }
 
   /// Index of the shown subtitles; `nil` when they are off.
@@ -62,7 +55,9 @@ extension PlayerManager {
     selectionRevision += 1
   }
 
-  /// `nil` turns subtitles off (forced subtitles, if the stream has them, stay as AVKit would show them).
+  /// `nil` turns subtitles off (forced subtitles, if the stream has them, stay as AVKit would show them). Picked in
+  /// our menu (⚙ or the Apple TV bar): the system's selection notification remembers it for the title, as a pick in
+  /// AVKit's own button (`rememberMediaSelection`), so nothing is written here.
   func selectSubtitle(_ index: Int?) {
     guard let group = legibleGroup, let item = player.currentItem else { return }
     if let index, group.options.indices.contains(index) {

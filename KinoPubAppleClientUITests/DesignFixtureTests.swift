@@ -320,6 +320,61 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(after)
   }
 
+  /// «Субтитры» in the settings menu, after «Озвучка»: «Выкл» and the stream's tracks, a check at the shown one, which
+  /// is what the row says. TEST_RUNNER_FIXTURE_AUDIO_HLS (as above) has no subtitle renditions, so its only track is
+  /// the closed captions AVFoundation offers for an HLS master without `CLOSED-CAPTIONS=NONE` («Скрытые субтитры»,
+  /// as in AVKit's own button). The pick is undone at the end: it is remembered for the title on the device.
+  func testPlayerSubtitlesMenu() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_AUDIO_HLS"] else { throw XCTSkip("FIXTURE_AUDIO_HLS not set") }
+    let app = launchApp(seeded + ["-readOnlyAccount", "YES", "-fixtureVideoURL", video])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let subtitles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Субтитры")).firstMatch
+    XCTAssertTrue(openPlayerSettings(app, until: subtitles), "В меню нет «Субтитров»")
+    XCTAssertTrue(element("player.settings.subtitles", in: app).exists, "Нет player.settings.subtitles")
+    XCTAssertTrue(subtitles.label.hasSuffix("Выкл"), "«Субтитры» не говорят «Выкл»: \(subtitles.label)")
+    subtitles.tap()
+    let off = app.buttons["Выкл"].firstMatch
+    let captions = app.buttons["Скрытые субтитры"].firstMatch
+    XCTAssertTrue(off.waitForExistence(timeout: uiTimeout), "В «Субтитрах» нет «Выкл»")
+    XCTAssertTrue(captions.exists, "В «Субтитрах» нет дорожки")
+    XCTAssertTrue(off.isSelected, "Нет галочки у «Выкл»")
+    XCTAssertFalse(captions.isSelected)
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "subtitles-menu"
+    shot.lifetime = .keepAlways
+    add(shot)
+    captions.tap()
+    sleep(2)
+    XCTAssertTrue(openPlayerSettings(app, until: subtitles), "Меню не открылось снова")
+    XCTAssertTrue(subtitles.label.hasSuffix("Скрытые субтитры"), "«Субтитры» не показывают выбранные: \(subtitles.label)")
+    subtitles.tap()
+    XCTAssertTrue(captions.waitForExistence(timeout: uiTimeout))
+    XCTAssertTrue(captions.isSelected, "Нет галочки у выбранных субтитров")
+    off.tap()
+    sleep(2)
+    XCTAssertTrue(openPlayerSettings(app, until: subtitles), "Меню не открылось в третий раз")
+    XCTAssertTrue(subtitles.label.hasSuffix("Выкл"), "«Выкл» не вернулся: \(subtitles.label)")
+  }
+
+  /// Opens the player's settings menu until `row` is in it (the menu fills once the stream is ready; the controls fade).
+  private func openPlayerSettings(_ app: XCUIApplication, until row: XCUIElement) -> Bool {
+    let settings = element("player.settings", in: app)
+    for _ in 0..<6 {
+      if !settings.waitForExistence(timeout: 3) { element("player.container", in: app).tap() }
+      guard settings.waitForExistence(timeout: uiTimeout) else { continue }
+      settings.tap()
+      if row.waitForExistence(timeout: 3) { return true }
+      element("player.container", in: app).tap()
+      sleep(1)
+    }
+    return false
+  }
+
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
   /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
   func testEmptyFilteredCatalogShowsChipsAndResets() throws {

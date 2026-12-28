@@ -500,9 +500,10 @@ struct PlayerView: View {
           Text(playerManager.selectedQuality ?? String(localized: "Quality_Auto"))
         }
       }
-      // The dubs by studio (the system's own button says «Русский» five times). Subtitles stay in AVKit's button: our
-      // names would be the same as its own. A pick in either is remembered.
+      // The dubs by studio (the system's own button says «Русский» five times), then the subtitles (the same names as
+      // AVKit's button, but in our one menu). A pick here or in AVKit's button is remembered for the title.
       if playerManager.audioOptions.count > 1 { audioMenu }
+      if !playerManager.subtitleOptions.isEmpty { subtitlesMenu }
       Menu {
         Picker(selection: Binding(get: { playerManager.playbackSpeed },
                                   set: { playerManager.setPlaybackSpeed($0) })) {
@@ -563,6 +564,35 @@ struct PlayerView: View {
       Text(verbatim: items.first(where: \.isChecked).map(Self.audioTitle) ?? "")
     }
     .accessibilityIdentifier("player.settings.audio")
+  }
+
+  /// «Субтитры»: the same group as the Apple TV transport bar, «Выкл» first, a check at the ones shown.
+  var subtitlesMenu: some View {
+    let input = PlayerMenuInput(subtitleTracks: playerManager.subtitleOptions, selectedSubtitle: playerManager.selectedSubtitle)
+    let items = PlayerTransportMenu.groups(for: input).first { $0.kind == .subtitles }?.items ?? []
+    let selection = Binding<Int?>(get: { playerManager.selectedSubtitle }, set: { playerManager.selectSubtitle($0) })
+    return Menu {
+      Picker(selection: selection) {
+        ForEach(items) { item in
+          if case .subtitle(let index) = item.action {
+            Text(verbatim: Self.subtitleTitle(item)).tag(index)
+              .accessibilityIdentifier(index.map { "player.settings.subtitles.\($0)" } ?? "player.settings.subtitles.off")
+          }
+        }
+      } label: { EmptyView() }
+      .pickerStyle(.inline)
+    } label: {
+      Label("Player_Settings_Subtitles", systemImage: "captions.bubble")
+      Text(verbatim: items.first(where: \.isChecked).map(Self.subtitleTitle) ?? Self.subtitlesOffTitle)
+    }
+    .accessibilityIdentifier("player.settings.subtitles")
+  }
+
+  private static var subtitlesOffTitle: String { String(localized: "Player_Settings_Off") }
+
+  private static func subtitleTitle(_ item: PlayerMenuItem) -> String {
+    if case .subtitleTrack(let title) = item.title { return title }
+    return subtitlesOffTitle
   }
 
   /// Items under their headings, in order; "" for items without one.
