@@ -63,8 +63,20 @@ extension MediaItemModel {
     }.joined(separator: ", ")
   }
 
-  /// "Дубляж. Red Head Sound": the item's voiceovers without the leading language.
+  /// Every voiceover the server has, worded as in the player: the audio tracks of the movie, or of all the episodes.
+  /// Without tracks, what the item itself says.
   var voiceovers: [String] {
+    let tracks = hasSeasons ? orderedEpisodes.flatMap(\.audios).map(AudioTrackDescriptor.init)
+                            : (mediaItem.videos ?? []).flatMap(\.audios).map(AudioTrackDescriptor.init)
+    let voices = AudioTrackLabel.voices(tracks) { code in
+      let name = Locale.current.localizedString(forLanguageCode: code) ?? code
+      return name.prefix(1).uppercased() + name.dropFirst()
+    }
+    return voices.isEmpty ? describedVoiceovers : voices
+  }
+
+  /// "Дубляж. Red Head Sound": the item's own line without the leading language.
+  private var describedVoiceovers: [String] {
     let raw = (mediaItem.voice ?? "").components(separatedBy: ", ")
     var seen = Set<String>()
     return raw.map { part -> String in

@@ -43,7 +43,7 @@ struct EpisodesDownloadSheet: View {
     return []
   }
 
-  /// «Многоголосый · Дохалов (rus, 5.1)» when the stream track can be matched to an API track, else the stream name.
+  /// «Дохалов · Многоголосый (rus, 5.1)» when the stream track can be matched to an API track, else the stream name.
   private func audioLabel(for track: HLSTrackInfo, at position: Int, of total: Int) -> String {
     guard let match = AudioTrackLabel.match(renditionName: track.name, position: position, of: total, in: audioDescriptors) else {
       return track.name

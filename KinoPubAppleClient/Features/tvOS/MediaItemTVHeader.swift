@@ -201,17 +201,24 @@ struct MediaItemTVHeader: View {
   private var plotSheet: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 24) {
-        Text(item.localizedTitle)
-          .font(.system(size: 48, weight: .bold))
-        if !item.originalTitle.isEmpty, item.originalTitle != item.localizedTitle {
-          Text(verbatim: item.originalTitle)
-            .font(.system(size: 29, weight: .medium))
-            .foregroundStyle(Color.KinoPub.subtitle)
+        // The remote scrolls only between focusable things: the text is one, the facts (a long list of voiceovers)
+        // another.
+        VStack(alignment: .leading, spacing: 24) {
+          Text(item.localizedTitle)
+            .font(.system(size: 48, weight: .bold))
+          if !item.originalTitle.isEmpty, item.originalTitle != item.localizedTitle {
+            Text(verbatim: item.originalTitle)
+              .font(.system(size: 29, weight: .medium))
+              .foregroundStyle(Color.KinoPub.subtitle)
+          }
+          Text(verbatim: item.plot)
+            .font(.system(size: 29))
+            .lineSpacing(6)
         }
-        Text(verbatim: item.plot)
-          .font(.system(size: 29))
-          .lineSpacing(6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusable()
         MediaItemInfoCard(model: model)
+          .focusable()
         if model.schedule != nil {
           Text("Schedule_Source")
             .font(.system(size: 22))
@@ -220,8 +227,6 @@ struct MediaItemTVHeader: View {
       }
       .frame(maxWidth: 1200, alignment: .leading)
       .padding(60)
-      // The remote scrolls only between focusable things: the whole block takes the focus.
-      .focusable()
     }
     .accessibilityIdentifier("title.plot.sheet")
   }

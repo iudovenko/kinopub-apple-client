@@ -163,6 +163,7 @@ private struct TitleActionItems: View {
       switch action.kind {
       case .button(let run):
         Button(role: action.role, action: run) { Label(action.title, systemImage: action.systemImage) }
+          .destructiveTint(action.role)
           .accessibilityIdentifier(TitleActions.identifier(menu, action))
       case .share(let url):
 #if os(tvOS)

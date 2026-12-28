@@ -115,6 +115,7 @@ struct DownloadsView: View {
         } label: {
           Text("Downloads_DeleteSelected \(selection.count)")
         }
+        .destructiveTint()
         .disabled(selection.isEmpty)
       }
     } else {
@@ -417,6 +418,7 @@ struct DownloadsView: View {
     Button(role: .destructive, action: action) {
       Label("Downloads_Delete", systemImage: "trash")
     }
+    .destructiveTint()
   }
 
   private func confirmDelete(_ fileInfo: DownloadedFileInfo<DownloadMeta>) {

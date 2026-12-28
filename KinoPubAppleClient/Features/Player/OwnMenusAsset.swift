@@ -2,9 +2,9 @@
 //  OwnMenusAsset.swift
 //  KinoPubAppleClient
 //
-//  A stream whose tracks only our own menus list. The Apple TV player adds audio and subtitle buttons of its own to any
-//  asset with several tracks, has no switch for them and names the tracks by language alone; asked by it, this asset
-//  has none. The tracks themselves play and switch as usual.
+//  A stream whose tracks only our own menus list. The system players (Apple TV, iPhone, iPad, Mac) add audio and
+//  subtitle buttons of their own to any asset with several tracks, have no switch for them and name the tracks by
+//  language alone; asked by them, this asset has none. The tracks themselves play and switch as usual.
 //
 
 import AVFoundation

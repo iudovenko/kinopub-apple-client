@@ -380,6 +380,7 @@ struct ProfileView: View {
       Button(role: .destructive) { showClearLogs = true } label: {
         Label("Profile_Logs_Clear", systemImage: "trash")
       }
+      .destructiveTint()
       .disabled(Journal.size() == 0)
     }
     .logExportPresentation(logExport)

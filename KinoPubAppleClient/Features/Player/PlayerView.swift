@@ -498,7 +498,8 @@ struct PlayerView: View {
           Text(playerManager.selectedQuality ?? String(localized: "Quality_Auto"))
         }
       }
-      // Audio and subtitles are AVKit's own button (same tracks; a pick there is remembered too): not repeated here.
+      // The same lists as in the Apple TV's bar; AVKit's own button is off (`OwnMenusAsset`).
+      ForEach(trackMenus, id: \.kind) { trackMenu($0) }
       Menu {
         Picker(selection: Binding(get: { playerManager.playbackSpeed },
                                   set: { playerManager.setPlaybackSpeed($0) })) {
@@ -529,9 +530,63 @@ struct PlayerView: View {
     .menuStyle(.button)
     .buttonStyle(.plain)
     .menuIndicator(.hidden)
+    // The menu opens upwards and would turn its lists over; the order is the Apple TV's.
+    .menuOrder(.fixed)
     .foregroundStyle(.white)
     .accessibilityIdentifier("player.settings")
     .accessibilityLabel(Text("Player_Settings"))
+  }
+
+  private var trackMenus: [PlayerMenuGroup] {
+    PlayerTransportMenu.groups(for: PlayerMenuInput(audioTracks: playerManager.audioOptions,
+                                                    selectedAudio: playerManager.selectedAudio,
+                                                    subtitleTracks: playerManager.subtitleOptions,
+                                                    selectedSubtitle: playerManager.selectedSubtitle))
+      .filter { $0.kind == .audio || $0.kind == .subtitles }
+  }
+
+  /// «Озвучка» or «Субтитры»: every track of the stream, under its language when there are several.
+  private func trackMenu(_ group: PlayerMenuGroup) -> some View {
+    let isAudio = group.kind == .audio
+    var sections: [PlayerMenuSection?] = []
+    for item in group.items where !sections.contains(item.section) { sections.append(item.section) }
+    return Menu {
+      ForEach(sections, id: \.self) { section in
+        Section {
+          ForEach(group.items.filter { $0.section == section }) { item in
+            Toggle(isOn: Binding(get: { item.isChecked }, set: { _ in selectTrack(item.action) })) {
+              Text(verbatim: Self.trackTitle(item.title))
+            }
+          }
+        } header: {
+          switch section {
+          case .language(let name)?: Text(verbatim: name)
+          case .otherLanguages?: Text("Player_Subtitles_OtherLanguages")
+          case nil: EmptyView()
+          }
+        }
+      }
+    } label: {
+      Label(isAudio ? "Player_Settings_Audio" : "Player_Settings_Subtitles",
+            systemImage: isAudio ? "person.wave.2" : "captions.bubble")
+      if let current = group.items.first(where: \.isChecked) { Text(verbatim: Self.trackTitle(current.title)) }
+    }
+    .accessibilityIdentifier(isAudio ? "player.audio" : "player.subtitles")
+  }
+
+  private func selectTrack(_ action: PlayerMenuAction) {
+    switch action {
+    case .audio(let index): playerManager.selectAudio(index)
+    case .subtitle(let index): playerManager.selectSubtitle(index)
+    default: break
+    }
+  }
+
+  private static func trackTitle(_ title: PlayerMenuTitle) -> String {
+    switch title {
+    case .audioTrack(let name), .subtitleTrack(let name): name
+    default: String(localized: "Player_Settings_Off")
+    }
   }
 
   /// Sleep timer: fixed durations, "until the end of the episode / movie" and off.

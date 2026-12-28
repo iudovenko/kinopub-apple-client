@@ -726,6 +726,7 @@ struct RecentSearchesView: View {
               .chipButtonStyle()
               .contextMenu {
                 Button("Search_Remove", role: .destructive) { onRemove(recent) }
+                  .destructiveTint()
               }
             }
           }

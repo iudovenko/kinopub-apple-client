@@ -51,19 +51,27 @@ final class AudioTrackLabelTests: XCTestCase {
   }
 
   func testFullLabel() {
-    XCTAssertEqual(AudioTrackLabel.text(track(1)), "Многоголосый · Дохалов (rus, 5.1)")
+    XCTAssertEqual(AudioTrackLabel.text(track(1)), "Дохалов · Многоголосый (rus, 5.1)")
   }
 
   func testMissingPartsAreDropped() {
     XCTAssertEqual(AudioTrackLabel.text(track(1, author: nil, channels: 2)), "Многоголосый (rus, 2.0)")
     XCTAssertEqual(AudioTrackLabel.text(track(1, type: nil, author: "", lang: "", channels: 8)), "(7.1)")
-    XCTAssertEqual(AudioTrackLabel.text(track(1, channels: 4)), "Многоголосый · Дохалов (rus, 4ch)")
+    XCTAssertEqual(AudioTrackLabel.text(track(1, channels: 4)), "Дохалов · Многоголосый (rus, 4ch)")
   }
 
   func testVoiceNamesTheStudioFirst() {
     XCTAssertEqual(AudioTrackLabel.voice(track(1)), "Дохалов · Многоголосый")
     XCTAssertEqual(AudioTrackLabel.voice(track(1, type: "Оригинал", author: nil)), "Оригинал")
     XCTAssertNil(AudioTrackLabel.voice(track(1, type: nil, author: "")))
+  }
+
+  func testVoicesListsEveryTrackOnce() {
+    let tracks = [track(1, author: "LostFilm"), track(2, author: "LostFilm", channels: 2), track(3, author: "Кубик в Кубе"),
+                  track(4, type: "Дубляж", author: nil), track(5, type: "Оригинал", author: nil, lang: "eng"),
+                  track(6, type: nil, author: nil, lang: "ukr"), track(7, type: nil, author: nil, lang: "")]
+    XCTAssertEqual(AudioTrackLabel.voices(tracks) { $0.uppercased() },
+                   ["LostFilm · Многоголосый", "Кубик в Кубе · Многоголосый", "Дубляж", "Оригинал · ENG", "UKR"])
   }
 
   func testBareNameDropsNumberAndLanguage() {
@@ -91,6 +99,6 @@ final class AudioTrackLabelTests: XCTestCase {
 
   func testBothAudioModelsConvert() throws {
     let episode = try JSONDecoder().decode(EpisodeAudio.self, from: Data(#"{"id":1,"index":2,"codec":"aac","channels":2,"lang":"rus","type":{"id":2,"title":"Дубляж","short_title":"DUB"},"author":{"id":1,"title":"Видеосервис"}}"#.utf8))
-    XCTAssertEqual(AudioTrackLabel.text(AudioTrackDescriptor(episode)), "Дубляж · Видеосервис (rus, 2.0)")
+    XCTAssertEqual(AudioTrackLabel.text(AudioTrackDescriptor(episode)), "Видеосервис · Дубляж (rus, 2.0)")
   }
 }

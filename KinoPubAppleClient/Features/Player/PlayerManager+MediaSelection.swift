@@ -59,7 +59,7 @@ extension PlayerManager {
   /// Finds out what sets subtitles of one language apart, for the languages the menu lists first.
   @MainActor
   private func surveySubtitles(_ group: AVMediaSelectionGroup, of item: AVPlayerItem) async {
-    guard PlatformChrome.playerListsTracks, let url = (item.asset as? AVURLAsset)?.url else { return }
+    guard let url = (item.asset as? AVURLAsset)?.url else { return }
     var names: [String?] = []
     for option in group.options {
       let titles = AVMetadataItem.metadataItems(from: option.commonMetadata, withKey: AVMetadataKey.commonKeyTitle, keySpace: .common)

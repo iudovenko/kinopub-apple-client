@@ -267,6 +267,43 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(shot)
   }
 
+  /// «Озвучка» in the settings menu lists every audio track of the stream under its studio, as on the Apple TV.
+  /// Needs a stream with several tracks: TEST_RUNNER_FIXTURE_VIDEO, a master playlist on this computer.
+  func testPlayerSettingsListsEveryVoice() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"], video.contains(".m3u8") else {
+      throw XCTSkip("Нужен TEST_RUNNER_FIXTURE_VIDEO с несколькими озвучками")
+    }
+    let app = launchApp(seeded + ["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
+    let primary = element("mediaItem.primary", in: app)
+    XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Нет «Продолжить» на странице тайтла")
+    primary.tap()
+    let settings = element("player.settings", in: app)
+    XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "В плеере нет кнопки настроек")
+    sleep(3)  // the tracks are read after the stream starts
+    if !settings.isHittable { element("player.container", in: app).tap() }
+    settings.tap()
+    let audio = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Озвучка")).firstMatch
+    XCTAssertTrue(audio.waitForExistence(timeout: uiTimeout), "В меню нет «Озвучка»")
+    attach("voices-menu")
+    audio.tap()
+    for name in ["Red Head Sound · Дубляж", "LostFilm · Многоголосый", "Кубик в Кубе · Многоголосый",
+                 "NewStudio · Многоголосый", "Jaskier · Двухголосый", "Оригинал"] {
+      let voice = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+      XCTAssertTrue(voice.waitForExistence(timeout: 3), "В «Озвучке» нет «\(name)»")
+    }
+    attach("voices")
+    let first = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "LostFilm")).firstMatch
+    let last = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Оригинал")).firstMatch
+    XCTAssertLessThan(first.frame.minY, last.frame.minY, "Порядок озвучек не как у сервера")
+  }
+
+  private func attach(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
   /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
   func testEmptyFilteredCatalogShowsChipsAndResets() throws {

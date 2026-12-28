@@ -505,6 +505,7 @@ struct YearRangeSheet: View {
       .menuRowPicker()
       Section {
         Button("Filter_Reset", role: .destructive) { draft.setYear(nil) }
+          .destructiveTint()
           .disabled(!draft.yearActive)
       }
     }
