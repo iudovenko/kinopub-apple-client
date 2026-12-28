@@ -133,6 +133,17 @@ public extension View {
 #endif
   }
 
+  /// A settings row that only shows a value. A TV draws it as the other rows' platter and lets it take the focus (its
+  /// column scrolls by focus, as the system Settings' info rows do); touch screens keep the plain row, read as one.
+  @ViewBuilder
+  func settingsInfoRow() -> some View {
+#if os(tvOS)
+    Button {} label: { self }.buttonStyle(TVSettingsRowButtonStyle())
+#else
+    accessibilityElement(children: .combine)
+#endif
+  }
+
   /// A switch in a settings row. A TV shows it as a row with On / Off at the end (the texts come from the app:
   /// this package has no strings); elsewhere the system switch.
   @ViewBuilder

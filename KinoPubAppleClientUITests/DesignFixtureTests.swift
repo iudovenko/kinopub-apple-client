@@ -262,6 +262,64 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(shot)
   }
 
+  /// «Озвучка» in the settings menu names the dubs by studio under their languages (the system's button says
+  /// «Русский» twice); a pick gets the check and is what the menu shows. Needs TEST_RUNNER_FIXTURE_AUDIO_HLS: a local
+  /// master with the renditions «01. Дубляж (RUS)», «02. Многоголосый (RUS)», «03. Original (ENG)» (the fixture
+  /// episodes carry the API's studios for them). Read-only: the pick is kept on the device only.
+  func testPlayerAudioMenuNamesTheStudios() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_AUDIO_HLS"] else { throw XCTSkip("FIXTURE_AUDIO_HLS not set") }
+    let app = launchApp(seeded + ["-readOnlyAccount", "YES", "-fixtureVideoURL", video])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let settings = element("player.settings", in: app)
+    // A button of the open menu (the title page under the player has an «Озвучка» line too).
+    let audio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Озвучка")).firstMatch
+    // The menu lists the dubs once the stream is ready: open it until «Озвучка» is there.
+    var found = false
+    for _ in 0..<6 where !found {
+      if !settings.waitForExistence(timeout: 3) { element("player.container", in: app).tap() }
+      guard settings.waitForExistence(timeout: uiTimeout) else { continue }
+      settings.tap()
+      found = audio.waitForExistence(timeout: 3)
+      if !found { app.tap(); sleep(2) }
+    }
+    XCTAssertTrue(found, "В меню нет «Озвучки»")
+    audio.tap()
+    for name in ["Невафильм · Дубляж", "LostFilm · Многоголосый", "Оригинал"] {
+      XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: uiTimeout), "В «Озвучке» нет «\(name)»")
+    }
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "audio-menu"
+    shot.lifetime = .keepAlways
+    add(shot)
+    app.buttons["LostFilm · Многоголосый"].firstMatch.tap()
+    // The menu closes; opened again it says what plays.
+    sleep(2)
+    var reopened = false
+    for _ in 0..<4 where !reopened {
+      if !settings.waitForExistence(timeout: 3) { element("player.container", in: app).tap() }
+      guard settings.waitForExistence(timeout: uiTimeout) else { continue }
+      settings.tap()
+      reopened = audio.waitForExistence(timeout: 3)
+      // The controls had faded (the button is still in the tree): bring them back.
+      if !reopened { element("player.container", in: app).tap(); sleep(1) }
+    }
+    XCTAssertTrue(reopened, "Меню не открылось снова")
+    XCTAssertTrue(audio.label.contains("LostFilm"), "«Озвучка» не показывает выбранную студию: \(audio.label)")
+    audio.tap()
+    let checked = app.buttons["LostFilm · Многоголосый"].firstMatch
+    XCTAssertTrue(checked.waitForExistence(timeout: uiTimeout))
+    XCTAssertTrue(checked.isSelected, "Нет галочки у выбранной озвучки")
+    let after = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    after.name = "audio-menu-picked"
+    after.lifetime = .keepAlways
+    add(after)
+  }
+
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
   /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
   func testEmptyFilteredCatalogShowsChipsAndResets() throws {
@@ -816,6 +874,45 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(waitUntil(timeout: uiTimeout) { posters.firstMatch.label != before }, "Порядок не изменился")
     posters.firstMatch.tap()
     XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+  }
+
+  /// Profile → «Устройство» shows what the server sends to this device (fixture: HEVC on, 4K and HDR off, the device
+  /// can do HDR); a server that does not answer says so and the player still opens. Read-only: nothing is written.
+  func testProfileDeviceSection() throws {
+    let app = launchApp(seeded + ["-deviceFixture", "YES"])
+    openTab("Профиль", in: app)
+    let section = element("profile.device", in: app)
+    XCTAssertTrue(section.waitForExistence(timeout: uiTimeout), "Нет раздела «Устройство»")
+    let codecs = element("profile.device.codecs", in: app)
+    if !codecs.waitForExistence(timeout: uiTimeout) { app.swipeUp() }
+    XCTAssertTrue(codecs.waitForExistence(timeout: uiTimeout), "Нет строки «Кодеки»")
+    XCTAssertTrue(codecs.label.contains("H.264 · HEVC"), "Кодеки: \(codecs.label)")
+    XCTAssertTrue(element("profile.device.model", in: app).exists, "Нет строки «Модель»")
+    XCTAssertTrue(element("profile.device.uhd", in: app).label.contains("Выкл."), "4K не «Выкл»")
+    XCTAssertTrue(element("profile.device.hdr", in: app).exists, "Нет строки HDR")
+    XCTAssertFalse(element("profile.device.state", in: app).exists, "«Сервер не ответил» при ответе")
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "profile-device"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func testProfileDeviceSaysWhenTheServerIsSilent() throws {
+    let app = launchApp(seeded)
+    openTab("Профиль", in: app)
+    let state = element("profile.device.state", in: app)
+    if !state.waitForExistence(timeout: 20) { app.swipeUp() }
+    XCTAssertTrue(state.waitForExistence(timeout: uiTimeout), "Нет «Сервер не ответил»")
+    XCTAssertFalse(element("profile.device.codecs", in: app).exists)
+    // The player does not depend on it.
+    openTab("Главная", in: app)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout))
+    episode.tap()
+    XCTAssertTrue(element("player.container", in: app).waitForExistence(timeout: uiTimeout), "Плеер не открылся")
   }
 
   /// Home is titled «Главная» on a phone (an iPad has no bar over the feed, as in the mockup); no dice on it.

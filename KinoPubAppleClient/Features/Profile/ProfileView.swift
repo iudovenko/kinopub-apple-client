@@ -68,12 +68,17 @@ struct ProfileView: View {
         // As in the mockup: two columns of groups on an iPad, one on a phone.
         if sizeClass == .regular {
           HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 26) { watchingGroup; if PlatformChrome.supportsDownloads { downloadsGroup } }
+            VStack(alignment: .leading, spacing: 26) {
+              watchingGroup
+              deviceGroup
+              if PlatformChrome.supportsDownloads { downloadsGroup }
+            }
             VStack(alignment: .leading, spacing: 26) { homeGroup; appGroup }
           }
         } else {
           VStack(alignment: .leading, spacing: 26) {
             watchingGroup
+            deviceGroup
             if PlatformChrome.supportsDownloads { downloadsGroup }
             homeGroup
             appGroup
@@ -99,6 +104,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 40) {
           historyLink
           watchingGroup
+          deviceGroup
           homeGroup
           appGroup
         }
@@ -288,6 +294,21 @@ struct ProfileView: View {
 
   private var watchingGroup: some View {
     SettingsGroup("Profile_Section_Watching") { PlaybackSettingsRows() }
+  }
+
+  /// What the server sends to this device (read-only: it is changed in the account on the site).
+  private var deviceGroup: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SettingsGroup("Profile_Section_Device") { DeviceSettingsRows(state: DeviceSync.shared.state) }
+      Text("Profile_Device_Footer")
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, metrics.settingsRowsShareCard ? 6 : 28)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("profile.device")
+    .onAppear { DeviceSync.shared.refreshIfNeeded(service: appContext.deviceService) }
   }
 
   private var downloadsGroup: some View {

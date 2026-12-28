@@ -53,7 +53,12 @@ extension PlayerManager {
       self.appliedAudio = audible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
       self.appliedSubtitle = legible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
       self.selectionRevision += 1
-      if !voices.isEmpty { Journal.log("player", AudioVoice.journalLine(voices, apiCount: descriptors.count)) }
+      if !voices.isEmpty {
+        let line = AudioVoice.journalLine(voices, apiCount: descriptors.count)
+        Journal.log("player", line)
+        // An Apple TV has no log export: Console.app shows it.
+        Logger.app.info("[player] \(Redactor.redact(line), privacy: .public)")
+      }
       self.observeMediaSelection(of: item, titleId: titleId)
     }
   }
