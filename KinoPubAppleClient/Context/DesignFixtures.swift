@@ -29,6 +29,8 @@ enum DesignFixtures {
       return
     }
     UserDefaults.standard.set(true, forKey: seededKey)
+    // Every fixture run starts on «Фильмы» (a TV's Обзор and the lists behind «Все ›» remember the last kind).
+    UserDefaults.standard.removeObject(forKey: "shelfList.type")
     let account = RecoAccountEpoch.current()
     let items = makeItems()
     let week: TimeInterval = 7 * 24 * 3600
@@ -38,6 +40,13 @@ enum DesignFixtures {
     RecommendationsCache<RecommendationShelf>(storage: FileRecommendationsCacheStorage()).save([picks], accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.fresh", maxAge: week).save(Array(items[4..<12]), accountKey: account)
     SnapshotCache<[MediaItem]>(name: "discover.popular", maxAge: week).save(Array(items[2..<10].reversed()), accountKey: account)
+    // A TV's Обзор has a feed per kind: the same lists, one type each.
+    for type in [MediaType.movie, .serial] {
+      SnapshotCache<[MediaItem]>(name: "discover.fresh.\(type.rawValue)", maxAge: week)
+        .save(items.filter { $0.type == type.rawValue }.reversed(), accountKey: account)
+      SnapshotCache<[MediaItem]>(name: "discover.popular.\(type.rawValue)", maxAge: week)
+        .save(items.filter { $0.type == type.rawValue }, accountKey: account)
+    }
     let collections = ["Лучшие детективы", "Фантастика без спойлеров", "Сериалы на выходные", "Кино 90-х", "Тихие драмы"]
       .enumerated().compactMap { index, title -> MediaCollection? in
         // A real title's frame as the cover (the type has no public memberwise init: decode it like the API).

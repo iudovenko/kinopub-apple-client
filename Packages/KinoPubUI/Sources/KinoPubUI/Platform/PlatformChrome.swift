@@ -136,6 +136,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// The pinned kind bar sits on the screen's background (a TV has no glass bar behind it, so content would show
   /// through under the chips).
   public let opaqueTypeBar: Bool
+  /// Обзор as «Фильмы | Сериалы», each a feed of its own under full-screen banners of its new titles, the other
+  /// kinds as tiles at the end; the kinds scroll with the page (a TV). Elsewhere «Всё» and a catalog per kind.
+  public let discoverSplitsKinds: Bool
   /// Genre tiles (nil: 44 / 48 tall, 10 apart) and the collection cards on Обзор (nil: a third of the width, 100 tall,
   /// 112 × 72 cover).
   public let tileHeight: CGFloat?
@@ -205,6 +208,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
       searchInset = 40; searchKeepsSystemBackdrop = true
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
+      discoverSplitsKinds = true
       tileHeight = 88; tileSpacing = 40
       collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
       episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
@@ -229,6 +233,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
       searchInset = nil; searchKeepsSystemBackdrop = false
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
+      discoverSplitsKinds = false
       tileHeight = nil; tileSpacing = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
       episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20

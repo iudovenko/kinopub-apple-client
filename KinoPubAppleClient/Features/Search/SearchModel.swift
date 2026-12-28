@@ -248,11 +248,14 @@ final class SearchModel {
   /// A random well-rated title matching the current filter: from the visible results when there are any,
   /// otherwise from a random page of the filtered catalog sorted by rating.
   /// Throws when the catalog could not be loaded; `nil` means nothing matches the filter.
-  func randomPick() async throws -> MediaItem? {
+  /// `type`: the kind to pick from when the filter names none (a TV's «Фильмы» / «Сериалы» feed).
+  func randomPick(type: MediaType? = nil) async throws -> MediaItem? {
     isPicking = true
     defer { isPicking = false }
     var pool = mode == .feed ? [] : visible.filter { !($0.skeleton ?? false) }
     if pool.isEmpty {
+      var filter = filter
+      if filter.type == nil { filter.type = type }
       let query = filter.discoverQuery
       for page in Set([Int.random(in: 1...5), 1]).sorted(by: >) {
         let result = try await content.discoverItems(type: query.type, genreIds: query.genreIds,

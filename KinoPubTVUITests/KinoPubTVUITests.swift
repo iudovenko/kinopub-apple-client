@@ -405,15 +405,20 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(result, timeout: 8), "Фокус не вернулся на результат")
   }
 
-  /// Обзор: the feed, then «Фильтры» opens the filter sheet and Back closes it.
+  /// Обзор (docs/specs/tvos-1.3.md §6): «Фильмы | Сериалы» (no «Всё»), «Фильтры» and «Что посмотреть?» on the
+  /// banners; Down from the tab lands on the kinds, not on a banner; «Фильтры» opens the filter sheet, Back closes it.
   func testDiscoverBaseline() {
     let app = launch()
     openDiscover(app)
     attach(app, "discover-feed")
     let filters = app.buttons["discover.filters"].firstMatch
     XCTAssertTrue(filters.waitForExistence(timeout: 8), "Нет «Фильтры»")
+    XCTAssertFalse(app.buttons["discover.type.all"].exists, "«Всё» на ТВ не нужно")
+    let kind = focused(app)
+    XCTAssertTrue(kind.identifier.hasPrefix("discover.type."), "Вниз с вкладки попал не на тип (фокус: \(kind.identifier))")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discover.hero").firstMatch.exists, "Нет баннеров")
     // 10-foot sizes: chips and genre tiles readable from the sofa.
-    XCTAssertGreaterThanOrEqual(app.buttons["discover.type.all"].firstMatch.frame.height, 50, "Чипы мелкие")
+    XCTAssertGreaterThanOrEqual(app.buttons["discover.type.movie"].firstMatch.frame.height, 50, "Чипы мелкие")
     XCTAssertGreaterThanOrEqual(filters.frame.height, 50, "«Фильтры» мелкие")
     // «Что посмотреть?» (a random title) beside «Фильтры», whole; no grey «Обзор» title above the bar (the tab bar names it).
     let random = app.buttons["discover.random"].firstMatch
@@ -433,12 +438,42 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "discover-filters-sheet")
     XCUIRemote.shared.press(.menu)
     XCTAssertTrue(waitForFocus(filters, timeout: 8), "Фокус не вернулся на «Фильтры»")
+    // Down from the kinds: the banner, then «Новинки» of the kind.
+    XCUIRemote.shared.press(.down)
+    let banner = app.descendants(matching: .any).matching(identifier: "discover.hero.banner").firstMatch
+    XCTAssertTrue(waitForFocus(banner), "Баннер не в фокусе (фокус: \(focusedLabel(app)))")
+    attach(app, "discover-banner")
+    XCUIRemote.shared.press(.down)
+    let fresh = app.descendants(matching: .any).matching(identifier: "discover.shelf.fresh").firstMatch
+    XCTAssertTrue(fresh.waitForExistence(timeout: 5), "Нет «Новинок»")
+    sleep(1)
+    let card = focused(app).frame
+    XCTAssertTrue(fresh.frame.contains(CGPoint(x: card.midX, y: card.midY)), "Вниз с баннера не на «Новинки»: \(focusedLabel(app))")
     // Down the feed to the genre tiles: big enough to read from the sofa.
     let genre = app.descendants(matching: .any).matching(identifier: "discover.genre").firstMatch
     for _ in 0..<14 where !genre.exists || !genre.isHittable { XCUIRemote.shared.press(.down); usleep(500_000) }
     attach(app, "discover-genres")
     XCTAssertTrue(genre.exists, "Нет жанров")
     XCTAssertGreaterThanOrEqual(genre.frame.height, 70, "Жанры мелкие")
+  }
+
+  /// «Сериалы» shows the series' feed: another first banner. (A seeded launch starts on «Фильмы» again.)
+  func testDiscoverSeriesChangeBanner() {
+    let app = launch()
+    openDiscover(app)
+    let banner = app.descendants(matching: .any).matching(identifier: "discover.hero.banner").firstMatch
+    XCTAssertTrue(banner.waitForExistence(timeout: 8), "Нет баннера")
+    let movies = banner.label
+    let series = app.buttons["discover.type.serial"].firstMatch
+    walkFocus(app, to: series)
+    XCTAssertTrue(series.hasFocus, "«Сериалы» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", movies), object: banner)
+    XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 8), .completed, "Баннер не сменился: \(banner.label)")
+    XCTAssertTrue(series.isSelected, "«Сериалы» не выбран")
+    XCTAssertTrue(banner.label.contains("О сериале"), "На баннере не сериал: \(banner.label)")
+    sleep(1)
+    attach(app, "discover-series")
   }
 
   /// A kind chip opens its catalog as a poster grid; down reaches a result, up returns to the bar.
@@ -715,7 +750,8 @@ final class KinoPubTVUITests: XCTestCase {
 
   /// The left edge of the posters on screen (buttons taller than 300 pt under the tab bar).
   private func leftmostPosterX(_ app: XCUIApplication) -> CGFloat {
-    let frames: [CGRect] = app.buttons.allElementsBoundByIndex.map { $0.frame }
+    // Not Обзор's banners: they are as wide as the screen.
+    let frames: [CGRect] = app.buttons.allElementsBoundByIndex.filter { !$0.identifier.contains("hero") }.map { $0.frame }
     let posters = frames.filter { (frame: CGRect) -> Bool in
       frame.minY > 150 && frame.minY < 1080 && frame.minX >= 0 && frame.height > 300
     }
@@ -901,8 +937,10 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
     sleep(1)
     XCTAssertEqual(seeAll.count, 0, "«Все ›» до фокуса на карточке: \(seeAll.allElementsBoundByIndex.map(\.identifier))")
-    for _ in 0..<3 where !(focused(app).frame.height > 300) { XCUIRemote.shared.press(.down); usleep(600_000) }
-    XCTAssertGreaterThan(focused(app).frame.height, 300, "Карточка не в фокусе (фокус: \(focusedLabel(app)))")
+    // Past the banner (it hides every «Все ›» too) to the first card.
+    func onCard() -> Bool { let element = focused(app); return element.frame.height > 300 && element.identifier != "discover.hero.banner" }
+    for _ in 0..<4 where !onCard() { XCUIRemote.shared.press(.down); usleep(600_000) }
+    XCTAssertTrue(onCard(), "Карточка не в фокусе (фокус: \(focusedLabel(app)))")
     XCTAssertTrue(seeAll.firstMatch.waitForExistence(timeout: 3), "Нет «Все ›» у полки в фокусе")
     XCTAssertEqual(seeAll.count, 1, "«Все ›» не только у полки в фокусе")
     sleep(2)

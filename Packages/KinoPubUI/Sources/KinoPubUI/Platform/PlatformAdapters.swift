@@ -143,6 +143,16 @@ public extension View {
 #endif
   }
 
+  /// The remote's Back button inside this view; nil leaves it to the system. Nothing elsewhere.
+  @ViewBuilder
+  func onBack(_ action: (() -> Void)?) -> some View {
+#if os(tvOS)
+    if let action { onExitCommand(perform: action) } else { self }
+#else
+    self
+#endif
+  }
+
   /// Inside a button's label: runs `action` when that button gets the focus (a TV; touch screens have none).
   func onButtonFocus(perform action: @escaping () -> Void) -> some View {
     modifier(ButtonFocusObserver(action: action))
