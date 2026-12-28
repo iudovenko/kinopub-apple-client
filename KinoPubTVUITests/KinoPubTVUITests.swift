@@ -172,6 +172,13 @@ final class KinoPubTVUITests: XCTestCase {
     let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'На выходные'"), object: picked)
     XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 5), .completed, "Выбрана папка «\(picked.label)»")
     attach(app, "library-from-home")
+    // Библиотека remembers the folder: put the first one back for the tests that follow.
+    let folders = app.buttons.matching(identifier: "bookmarks.folder")
+    for _ in 0..<4 where focused(app).identifier != "bookmarks.folder" { XCUIRemote.shared.press(.up); usleep(500_000) }
+    for _ in 0..<folders.count { XCUIRemote.shared.press(.left); usleep(400_000) }
+    XCUIRemote.shared.press(.select)
+    let first = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: folders.firstMatch)
+    XCTAssertEqual(XCTWaiter().wait(for: [first], timeout: 5), .completed, "Первая папка не вернулась")
   }
 
   /// «Продолжить» in the hero goes through `NavigationState.play` (player, or the page); Back returns to the hero.
