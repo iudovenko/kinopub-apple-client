@@ -100,19 +100,27 @@ struct ProfileView: View {
         .frame(width: accountWidth)
         .frame(maxHeight: .infinity)
         .focusGroup()
-      ScrollView {
-        VStack(alignment: .leading, spacing: 40) {
-          historyLink
-          watchingGroup
-          deviceGroup
-          homeGroup
-          appGroup
+      VStack(alignment: .leading, spacing: 0) {
+        // Fixed over the rows, always in sight: scrolled away with them, Up from the first group passed it for the
+        // tab bar (which stays shown over this column), so the history could not be reached again.
+        historyLink
+          .padding(.horizontal, 24)
+          .padding(.top, 30)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 40) {
+            watchingGroup
+            deviceGroup
+            homeGroup
+            appGroup
+          }
+          // Room for the focused row, which grows past its edges.
+          .padding(.horizontal, 24)
+          .padding(.vertical, 30)
         }
-        // Room for the focused row, which grows past its edges.
-        .padding(.horizontal, 24)
-        .padding(.vertical, 30)
+        .scrollIndicators(.never)
+        // The rows end under the history row, not behind it.
+        .clipped()
       }
-      .scrollIndicators(.never)
       .focusGroup()
     }
     .padding(.horizontal, metrics.settingsInset ?? 0)

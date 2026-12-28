@@ -41,6 +41,8 @@ struct PlaybackSettingsRows: View {
         .font(.footnote)
         .foregroundStyle(Color.KinoPub.subtitle)
         .fixedSize(horizontal: false, vertical: true)
+        // Under the row's text, as the groups' footers (a TV's rows have their own platters, their text inset).
+        .padding(.leading, metrics.settingsRowsShareCard ? 0 : 28)
         .padding(.bottom, 10)
     }
     .onChange(of: showsSchedule) { _, on in
@@ -128,8 +130,10 @@ struct DownloadSettingsRows: View {
 struct HomeSettingsRows: View {
   @AppStorage(AppFeatureFlags.showTVTabKey) private var showTVTab = false
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
-  /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero.
+  /// How many «Продолжить» cards are hidden on this device; the reset row is disabled at zero (a TV keeps it
+  /// focusable, as its other info rows: a dead row the remote jumps over read as broken, and scrolling stopped short).
   @State private var hiddenCount = 0
+  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     Group {
@@ -163,7 +167,7 @@ struct HomeSettingsRows: View {
       .contentShape(Rectangle())
     }
     .settingsRowButtonStyle()
-    .disabled(hiddenCount == 0)
+    .disabled(hiddenCount == 0 && metrics.settingsRowsShareCard)
     .accessibilityIdentifier("profile.resetContinueHidden")
     }
     .onAppear { hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count }
