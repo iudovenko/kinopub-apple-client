@@ -47,7 +47,7 @@ final class ChromeMetricsTests: XCTestCase {
   func testTVUsesTenFootSizes() {
     let m = PlatformChrome.tv.metrics
     XCTAssertEqual(m.screenInset, 80); XCTAssertEqual(m.posterWidth, 248); XCTAssertEqual(m.continueCardWidth, 430)
-    XCTAssertTrue(m.showsHomeHero); XCTAssertEqual(m.homeHeroHeight, 450); XCTAssertEqual(m.homeHeroTitleSize, 76)
+    XCTAssertTrue(m.showsHomeHero); XCTAssertEqual(m.homeHeroHeight, 462); XCTAssertEqual(m.homeHeroTitleSize, 76)
     XCTAssertFalse(m.showsPlayerOverlays)
     XCTAssertEqual(m.posterGridMinimum, 248)
     XCTAssertTrue(m.searchStartShowsPopular)

@@ -191,7 +191,7 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       focusedBackdropMaxLuminance = 0.04; wallTitleSize = 64
-      homeHeroHeight = 450; homeHeroTitleSize = 76
+      homeHeroHeight = 462; homeHeroTitleSize = 76
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
       liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 26; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32

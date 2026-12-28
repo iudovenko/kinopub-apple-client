@@ -2,9 +2,10 @@
 //  MainHeroView.swift
 //  KinoPubAppleClient
 //
-//  Apple TV Home's hero (docs/specs/tvos.md §1.2, board 1): the latest «Продолжить» title over full-width art that
-//  fades to the left and down, with «Продолжить» in focus on launch and «О сериале» beside it. Nothing to continue:
-//  the first «Сейчас смотрят» title with «Смотреть».
+//  Apple TV Home's hero (docs/specs/tvos.md §1.2, tvos-1.3.md §3): up to 8 titles being watched, each a full-screen
+//  banner over its art that fades to the left and down, turned with the remote (`HeroPager`). The latest is first,
+//  with «Продолжить» in focus on launch and «О сериале» beside it; right of that the next banner. A long press opens
+//  the title's menu. Nothing to continue: «Сейчас смотрят» titles with «Смотреть».
 //  Reuses the Continue item's caption, ratings and progress line; opening goes through `NavigationState.play`.
 //
 
@@ -19,70 +20,49 @@ struct MainHeroView: View {
   @Environment(NavigationState.self) private var navigationState
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
-  /// Told when the focus is on the hero: no shelf offers «Все ›» then.
-  @Environment(\.pageFocus) private var pageFocus
-  /// The page's backdrop: the hero's art while the hero has the focus (and before anything else had it).
-  @Environment(\.focusedArt) private var focusedArt
-  @FocusState private var focus: HeroButton?
-  @State private var isOpening = false
-  @State private var didTakeFocus = false
+  /// The title being opened.
+  @State private var openingId: Int?
   /// «Сейчас смотрят» from the snapshot the shelf below keeps: the hero when nothing is being watched.
   @State private var hot = ShelfLoader<[MediaItem]>(snapshot: .init(name: "discover.\(MediaShortcut.hot.rawValue)",
                                                                      maxAge: 7 * 24 * 3600),
                                                      freshFor: 6 * 3600)
 
-  private enum HeroButton: Hashable { case primary, about }
   /// The feed's top padding plus the tab bar's safe area above the hero.
   private static let riseUnderTabs: CGFloat = 260
+  /// Under the last button: the page dots sit 14 pt above the hero's bottom edge.
+  private static let buttonsBottom: CGFloat = 44
 
-  /// What the hero shows: the latest «Продолжить» title, else the first «Сейчас смотрят» one.
-  private enum Subject {
-    case resume(ContinueItem)
-    case hot(MediaItem)
+  /// One page of the hero: a title being watched, or one of «Сейчас смотрят».
+  private struct Subject: Identifiable {
+    let page: HeroPages.Page<ContinueItem, MediaItem>
+
+    var id: Int {
+      switch page {
+      case .resume(let item): item.id
+      case .hot(let item): item.id
+      }
+    }
   }
 
-  private var subject: Subject? {
-    if let item = continueModel.items.first { return .resume(item) }
-    if let item = hot.value?.first { return .hot(item) }
-    return nil
+  private var pages: [Subject] {
+    HeroPages.make(resume: continueModel.items, hot: hot.value ?? [], hasWideArt: { $0.posters.wide?.isEmpty == false },
+                   resumePending: continueModel.isFirstLoadPending)
+      .map(Subject.init)
   }
 
   var body: some View {
+    let pages = pages
     VStack(spacing: 0) {
-      if let subject {
-        ZStack(alignment: .bottomLeading) {
-          art(subject)
-          text(subject)
-            .padding(.leading, screenInset)
-            .padding(.bottom, 32)
-        }
-        .frame(height: metrics.homeHeroHeight, alignment: .bottom)
-        .frame(maxWidth: .infinity)
-        .defaultFocus($focus, .primary)
-        .task {
-          // The system starts in the tab bar; Home's first screen hands the focus to the hero's first button once
-          // (board 1). The tab bar may still be settling and refuse the first request: asks a few times, and stops
-          // once the focus is in the hero (where the user's own press would also have put it).
-          guard !didTakeFocus else { return }
-          didTakeFocus = true
-          for _ in 0..<8 where focus == nil {
-            try? await Task.sleep(for: .milliseconds(250))
-            focus = .primary
-          }
-        }
+      if !pages.isEmpty {
+        HeroPager(pages: pages, height: metrics.homeHeroHeight, rise: Self.riseUnderTabs, takesFocus: true,
+                  artURL: artURL) { banner($0, focus: $1) }
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("main.hero")
       } else if isPending {
         skeleton
       }
     }
     .animation(.easeOut(duration: 0.25), value: isPending)
-    .onChange(of: focus) { _, button in
-      pageFocus?.isOnHero = button != nil
-      if button != nil, let subject { focusedArt?.show(artURL(subject)) }
-    }
-    .onChange(of: subject.flatMap(artURL), initial: true) { _, url in
-      if focus != nil || focusedArt?.url == nil { focusedArt?.show(url) }
-    }
-    .onDisappear { pageFocus?.isOnHero = false }
     .task(id: continueModel.items.isEmpty) {
       // Only when there is nothing to continue; the shelf below loads the same list, so normally from its snapshot.
       guard continueModel.items.isEmpty, hot.value == nil else { return }
@@ -99,7 +79,7 @@ struct MainHeroView: View {
 
   /// Nothing to show yet, and either list may still bring something: the hero's skeleton holds its place.
   private var isPending: Bool {
-    subject == nil && (continueModel.isFirstLoadPending || (hot.value == nil && !hot.failed))
+    pages.isEmpty && (continueModel.isFirstLoadPending || (hot.value == nil && !hot.failed))
   }
 
   /// The hero's shape while it loads: blank art under the same fades, bars for the eyebrow, title and caption, and
@@ -109,15 +89,7 @@ struct MainHeroView: View {
       Color.KinoPub.skeleton
         .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
         .frame(maxWidth: .infinity)
-        .overlay {
-          LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
-                                 .init(color: .clear, location: 0.7)],
-                         startPoint: .leading, endPoint: .trailing)
-        }
-        .overlay {
-          LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color.KinoPub.background, location: 1)],
-                         startPoint: .top, endPoint: .bottom)
-        }
+        .modifier(HeroArtFades())
       VStack(alignment: .leading, spacing: 12) {
         SkeletonBar(width: 200, height: 24)
         SkeletonBar(width: 560, height: metrics.homeHeroTitleSize * 0.8)
@@ -129,7 +101,7 @@ struct MainHeroView: View {
         .padding(.top, 12)
       }
       .padding(.leading, screenInset)
-      .padding(.bottom, 32)
+      .padding(.bottom, Self.buttonsBottom)
     }
     .frame(height: metrics.homeHeroHeight, alignment: .bottom)
     .frame(maxWidth: .infinity)
@@ -138,7 +110,7 @@ struct MainHeroView: View {
   }
 
   private func artURL(_ subject: Subject) -> URL? {
-    switch subject {
+    switch subject.page {
     case .resume(let item):
       URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? "")
     case .hot(let item):
@@ -146,26 +118,68 @@ struct MainHeroView: View {
     }
   }
 
-  private func art(_ subject: Subject) -> some View {
-    CachedImage(url: artURL(subject)) { phase in
-      if case .success(let image) = phase { image.resizable().scaledToFill() } else { Color.KinoPub.skeleton }
+  /// The text over the art, then the buttons: the main one, and «О сериале» reaching to the page's edge, so the
+  /// next banner's main button is right beside it for the remote.
+  private func banner(_ subject: Subject, focus: FocusState<HeroTarget<Int>?>.Binding) -> some View {
+    let page = pageRoute(subject)
+    return VStack(alignment: .leading, spacing: 24) {
+      text(subject)
+      HStack(spacing: 24) {
+        mainButton(subject, isLast: page == nil)
+          .focused(focus, equals: HeroTarget(page: subject.id))
+        if let page {
+          Button { navigationState.mainRoutes.append(page) } label: {
+            lastPill(BannerPill(title: Text(isSeries(subject) ? "Hero_AboutSeries" : "Hero_AboutMovie")))
+          }
+          .focused(focus, equals: HeroTarget(page: subject.id, isSecond: true))
+          .accessibilityIdentifier("main.hero.about")
+        }
+      }
+      .disabled(openingId != nil)
     }
-    // Taller than the hero: the art runs up under the tab bar to the screen's top edge (board 1).
-    .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
-    .frame(maxWidth: .infinity)
-    .clipped()
-    .overlay {
-      LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
-                             .init(color: .clear, location: 0.7)],
-                     startPoint: .leading, endPoint: .trailing)
+    .padding(.leading, screenInset)
+    .padding(.bottom, Self.buttonsBottom)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+  }
+
+  @ViewBuilder
+  private func mainButton(_ subject: Subject, isLast: Bool) -> some View {
+    let isBusy = openingId == subject.id
+    switch subject.page {
+    case .resume(let item):
+      let pill = BannerPill(title: Text(verbatim: primaryTitle(item)), systemImage: "play.fill", isBusy: isBusy)
+      Button { play(item) } label: { if isLast { lastPill(pill) } else { pill } }
+        .accessibilityLabel(Text(verbatim: primarySpoken(item)))
+        .accessibilityIdentifier("main.hero.continue")
+        .titleActions(item.titleMenu(hide: { continueModel.hide(item) }))
+    case .hot(let item):
+      let pill = BannerPill(title: Text("Hero_Watch"), systemImage: "play.fill", isBusy: isBusy)
+      Button { watch(item) } label: { if isLast { lastPill(pill) } else { pill } }
+        .accessibilityIdentifier("main.hero.watch")
+        .posterContextMenu(for: item)
     }
-    // Fades out at the bottom into whatever is behind it: the page's backdrop (`FocusedArt`), black without one.
-    .mask {
-      LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 1)],
-                     startPoint: .top, endPoint: .bottom)
+  }
+
+  /// The last button reaches the edge of the page.
+  private func lastPill(_ pill: BannerPill) -> some View {
+    pill
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+  }
+
+  /// Where the second button leads; nil when the main one already opens the page (a series from «Сейчас смотрят»).
+  private func pageRoute(_ subject: Subject) -> AppRoute? {
+    switch subject.page {
+    case .resume(let item): .detailsById(item.id)
+    case .hot(let item): Self.movieTypes.contains(item.type) ? .details(item) : nil
     }
-    .accessibilityHidden(true)
-    .accessibilityIdentifier("main.hero")
+  }
+
+  private func isSeries(_ subject: Subject) -> Bool {
+    switch subject.page {
+    case .resume(let item): item.episode != nil
+    case .hot(let item): !Self.movieTypes.contains(item.type)
+    }
   }
 
   private func text(_ subject: Subject) -> some View {
@@ -187,61 +201,22 @@ struct MainHeroView: View {
         TitleRatingsView(ratings(subject), style: .caption, size: 24)
       }
       .font(.system(size: 24, weight: .medium))
-      if case .resume(let item) = subject, let progress = item.progress, progress > 0 {
+      if case .resume(let item) = subject.page, let progress = item.progress, progress > 0 {
         ProgressLine(progress: progress, height: 6)
           .frame(width: 520, height: 6)
           .clipShape(Capsule())
       }
-      buttons(subject)
-        .focusSection()
-        .padding(.top, 12)
-        .disabled(isOpening)
     }
     .frame(maxWidth: 900, alignment: .leading)
   }
 
-  @ViewBuilder
-  private func buttons(_ subject: Subject) -> some View {
-    HStack(spacing: 24) {
-      switch subject {
-      case .resume(let item):
-        Button { play(item) } label: {
-          Label(primaryTitle(item), systemImage: "play.fill").foregroundStyle(.black)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(.white)
-        .focused($focus, equals: .primary)
-        .accessibilityLabel(Text(verbatim: primarySpoken(item)))
-        .accessibilityIdentifier("main.hero.continue")
-        Button {
-          navigationState.mainRoutes.append(.detailsById(item.id))
-        } label: {
-          // The tab's white tint would paint the label white on the focused (white) platter.
-          Text(item.episode == nil ? "Hero_AboutMovie" : "Hero_AboutSeries")
-            .foregroundStyle(focus == .about ? Color.black : Color.white)
-        }
-        .buttonStyle(.bordered)
-        .focused($focus, equals: .about)
-        .accessibilityIdentifier("main.hero.about")
-      case .hot(let item):
-        Button { watch(item) } label: {
-          Label("Hero_Watch", systemImage: "play.fill").foregroundStyle(.black)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(.white)
-        .focused($focus, equals: .primary)
-        .accessibilityIdentifier("main.hero.watch")
-      }
-    }
-  }
-
   private func eyebrow(_ subject: Subject) -> LocalizedStringKey {
-    if case .resume = subject { return "Hero_ContinueWatching" }
+    if case .resume = subject.page { return "Hero_ContinueWatching" }
     return "Shelf_Hot"
   }
 
   private func title(_ subject: Subject) -> String {
-    switch subject {
+    switch subject.page {
     case .resume(let item): item.displayTitle
     case .hot(let item): item.localizedTitle
     }
@@ -249,7 +224,7 @@ struct MainHeroView: View {
 
   /// «С2 · Э4 · осталось 24 мин» for a title being watched; «2019 · сериал» for one from «Сейчас смотрят».
   private func caption(_ subject: Subject) -> Text? {
-    switch subject {
+    switch subject.page {
     case .resume(let item):
       return Text(verbatim: item.caption())
     case .hot(let item):
@@ -264,7 +239,7 @@ struct MainHeroView: View {
   }
 
   private func ratings(_ subject: Subject) -> TitleRatings {
-    switch subject {
+    switch subject.page {
     case .resume(let item): item.displayRatings
     case .hot(let item): TitleRatings(kinopoisk: item.kinopoiskRating, imdb: item.imdbRating)
     }
@@ -282,24 +257,24 @@ struct MainHeroView: View {
   }
 
   private func play(_ item: ContinueItem) {
-    guard !isOpening else { return }
-    isOpening = true
+    guard openingId == nil else { return }
+    openingId = item.id
     Task {
       await navigationState.play(item, content: appContext.contentService)
-      isOpening = false
+      openingId = nil
     }
   }
 
   /// A movie starts at once; a series opens its page to pick the episode (and so does a movie whose details fail).
   private func watch(_ item: MediaItem) {
-    guard !isOpening else { return }
+    guard openingId == nil else { return }
     guard Self.movieTypes.contains(item.type) else {
       navigationState.mainRoutes.append(.details(item))
       return
     }
-    isOpening = true
+    openingId = item.id
     Task {
-      defer { isOpening = false }
+      defer { openingId = nil }
       if let loaded = await ContinueDetailsCache.shared.details(for: item.id, content: appContext.contentService) {
         navigationState.player = PlayerPresentation(item: loaded, watchMode: .media)
       } else {

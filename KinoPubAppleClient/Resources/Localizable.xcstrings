@@ -4450,6 +4450,23 @@
         }
       }
     },
+    "Hero_PageOf %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld из %2$lld"
+          }
+        }
+      }
+    },
     "Hero_Halloween": {
       "extractionState": "manual",
       "localizations": {

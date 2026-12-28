@@ -106,6 +106,37 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(play), "Фокус не вернулся в героя")
   }
 
+  /// The hero turns its pages with the remote (docs/specs/tvos-1.3.md §3): Right to «О сериале», Right again to the
+  /// next banner's main button («2 из N»); Down lands on a «Продолжить» card that is whole on the screen.
+  func testHeroPagesTurnWithRemote() {
+    let app = launch()
+    let play = app.buttons["main.hero.continue"].firstMatch
+    XCTAssertTrue(waitForFocus(play, timeout: 15), "Фокус не в герое")
+    let dots = app.descendants(matching: .any).matching(identifier: "main.hero.page").firstMatch
+    XCTAssertTrue(dots.waitForExistence(timeout: 5), "Нет точек страниц")
+    XCTAssertTrue((dots.value as? String)?.hasPrefix("1 из ") == true, "Страница: \(String(describing: dots.value))")
+    let remote = XCUIRemote.shared
+    remote.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.about"].firstMatch), "«О сериале» не в фокусе")
+    remote.press(.right)
+    let second = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH '2 из '"), object: dots)
+    XCTAssertEqual(XCTWaiter().wait(for: [second], timeout: 5), .completed,
+                   "Баннер не перелистнулся: \(String(describing: dots.value)), фокус: \(focused(app).identifier)")
+    sleep(1)
+    let main = focused(app)
+    XCTAssertEqual(main.identifier, "main.hero.continue", "Фокус не на главной кнопке второго баннера")
+    XCTAssertTrue(main.frame.minX >= 0 && main.frame.maxX <= 1920, "Кнопка второго баннера не на экране: \(main.frame)")
+    attach(app, "hero-page-2")
+    remote.press(.down)
+    sleep(1)
+    let card = focused(app)
+    XCTAssertTrue(card.waitForExistence(timeout: 5), "Ни один элемент не в фокусе")
+    XCTAssertFalse(card.identifier.hasPrefix("main.hero"), "Фокус остался в герое: \(card.identifier)")
+    XCTAssertGreaterThan(card.frame.minY, dots.frame.maxY, "Фокус не под героем: \(card.frame)")
+    XCTAssertLessThanOrEqual(card.frame.maxY, 1080, "Карточка «Продолжить» не целиком на экране: \(card.frame)")
+    attach(app, "hero-down-card")
+  }
+
   /// «Продолжить» in the hero goes through `NavigationState.play` (player, or the page); Back returns to the hero.
   func testHeroContinuePlays() {
     let app = launch()
