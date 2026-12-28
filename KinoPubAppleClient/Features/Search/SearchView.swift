@@ -513,7 +513,14 @@ struct SearchView: View {
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, type: kind, content: content, reloadToken: feedReloadToken)
         CollectionsShelfView(content: content, reloadToken: feedReloadToken)
         GenresShelfView(content: content, reloadToken: feedReloadToken)
-        MoreKindsShelfView { model.select(type: $0) }
+        MoreKindsShelfView { type in
+          model.select(type: type)
+          // The pressed tile goes with the feed: the focus would fall back to the tab bar, out of the catalog.
+          Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            barFocus = .filters
+          }
+        }
       }
       .id(kind)
     }
