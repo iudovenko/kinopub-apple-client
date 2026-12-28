@@ -588,7 +588,8 @@ struct SearchView: View {
         LazyVStack(spacing: 14) {
           ForEach(model.visible) { item in
             NavigationLink(value: AppRoute.details(item)) { SearchResultRow(item: item) }
-              .buttonStyle(.plain)
+              .cardButtonStyle()
+              .opensTitle(item.id)
               .accessibilityIdentifier("search.result")
               .posterContextMenu(for: item, isEnabled: !(item.skeleton ?? false))
               .onAppear { model.loadMore(after: item) }
@@ -644,6 +645,8 @@ struct SearchView: View {
           NavigationLink(value: AppRoute.details(item)) {
             SearchResultRow(item: item)
           }
+          .cardButtonStyle()
+          .opensTitle(item.id)
           .accessibilityIdentifier("search.result")
           .posterContextMenu(for: item, isEnabled: !(item.skeleton ?? false))
           .listRowBackground(Color.clear)

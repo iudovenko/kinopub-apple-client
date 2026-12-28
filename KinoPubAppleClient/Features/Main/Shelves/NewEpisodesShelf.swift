@@ -336,6 +336,7 @@ struct NewEpisodesListView: View {
               }
             }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .artworkLift(cornerRadius: 8)
           VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: entry.item.localizedTitle)
               .font(.system(size: 16, weight: .semibold))
@@ -363,7 +364,8 @@ struct NewEpisodesListView: View {
         }
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .cardButtonStyle()
+      .opensTitle(entry.id)
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("newEpisodesList.card")
       Button { Task { await play(entry) } } label: {

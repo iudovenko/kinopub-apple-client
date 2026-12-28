@@ -286,6 +286,7 @@ private struct ContinueAllRow: View {
       Button(action: onOpenPage) {
         HStack(spacing: 16) {
           thumbnail
+            .artworkLift(cornerRadius: 10)
           VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: item.displayTitle)
               .font(.system(size: 17, weight: .semibold))
@@ -309,7 +310,8 @@ private struct ContinueAllRow: View {
         }
         .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .cardButtonStyle()
+      .opensTitle(item.id)
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("continue.row")
       .titleActions(menu)

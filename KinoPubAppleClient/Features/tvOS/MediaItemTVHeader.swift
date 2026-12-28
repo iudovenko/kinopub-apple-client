@@ -4,7 +4,7 @@
 //
 //  Apple TV title page header (docs/specs/tvos.md §1.4, board 5, ★A): laid out as in the Apple TV app: the title's
 //  art across the screen, the name and the actions at the bottom left, the plot (the rest in a sheet) with the year,
-//  genres, ratings and quality at the bottom right. The primary button and the bookmarks menu are the
+//  genres, ratings and quality at the bottom right. The primary button and «Watch later» are the
 //  ones the iPhone / iPad card uses (MediaItemActions.swift), in TV sizes.
 //
 
@@ -22,7 +22,7 @@ struct MediaItemTVHeader: View {
   @FocusState private var focus: Focus?
   @State private var showsPlot = false
 
-  private enum Focus: Hashable { case primary, fromStart, watchLater, bookmarks, trailer, plot }
+  private enum Focus: Hashable { case primary, fromStart, watchLater, trailer, plot }
 
   @State private var isShown = false
 
@@ -167,8 +167,6 @@ struct MediaItemTVHeader: View {
       }
       MediaItemWatchLaterButton(model: model, side: Self.style.iconSide)
         .focused($focus, equals: .watchLater)
-      MediaItemBookmarkMenu(model: model, compact: true, style: Self.style)
-        .focused($focus, equals: .bookmarks)
       if item.trailer?.url?.isEmpty == false {
         PlayerLink(item: item, watchMode: .trailer) {
           Label("Trailer", systemImage: "play.rectangle")
