@@ -8722,6 +8722,23 @@
         }
       }
     },
+    "Shelf_MoreKinds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More to explore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё разделы"
+          }
+        }
+      }
+    },
     "Shelf_Hot": {
       "extractionState": "manual",
       "localizations": {

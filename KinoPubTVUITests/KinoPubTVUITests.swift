@@ -476,28 +476,30 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "discover-series")
   }
 
-  /// A kind chip opens its catalog as a poster grid; down reaches a result, up returns to the bar.
+  /// At the end of Обзор the other kinds' tiles: «Документальные фильмы» opens its catalog (named in big letters,
+  /// with its order and count; the fixture has no documentaries, so it is empty), Back returns to the feed.
   func testKindChipOpensCatalog() {
     let app = launch(["-fixtureCatalog", "YES"])
     openDiscover(app)
-    let movies = app.buttons["discover.type.movie"].firstMatch
-    XCTAssertTrue(movies.waitForExistence(timeout: 8), "Нет чипа «Фильмы»")
-    walkFocus(app, to: movies)
-    XCTAssertTrue(movies.hasFocus, "«Фильмы» не в фокусе (фокус: \(focusedLabel(app)))")
-    XCUIRemote.shared.press(.select)
-    let results = app.descendants(matching: .any).matching(identifier: "search.result")
-    XCTAssertTrue(results.firstMatch.waitForExistence(timeout: 8), "Каталог не открылся")
-    XCTAssertTrue(movies.isSelected, "«Фильмы» не выбран")
-    XCTAssertEqual(results.count, 5, "В фикстуре пять фильмов")
-    for _ in 0..<4 where !results.firstMatch.hasFocus && !focusedLabel(app).contains("·") {
-      XCUIRemote.shared.press(.down); usleep(500_000)
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    let tile = app.buttons["discover.kind.documovie"].firstMatch
+    for _ in 0..<20 where !(tile.exists && tile.hasFocus) {
+      XCUIRemote.shared.press(tile.exists && focused(app).frame.midY > tile.frame.minY ? .left : .down)
+      usleep(500_000)
     }
-    let onResult = focused(app).identifier == "search.result"
-    XCTAssertTrue(onResult, "Фокус не на результате (фокус: \(focusedLabel(app)))")
-    attach(app, "discover-catalog")
-    for _ in 0..<4 where focused(app).identifier == "search.result" { XCUIRemote.shared.press(.up); usleep(500_000) }
-    XCTAssertNotEqual(focused(app).identifier, "search.result", "Вверх не ушёл с сетки")
-    XCTAssertFalse(focusedLabel(app).isEmpty, "Фокус потерялся")
+    XCTAssertTrue(tile.hasFocus, "Плитка «Документальные фильмы» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCTAssertGreaterThanOrEqual(tile.frame.height, 150, "Плитка мелкая: \(tile.frame)")
+    attach(app, "discover-more-kinds")
+    XCUIRemote.shared.press(.select)
+    let title = app.staticTexts["discover.catalog.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "Каталог не открылся")
+    XCTAssertTrue(title.label.contains("Документальн"), "Заголовок каталога: \(title.label)")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discover.sort").firstMatch.exists, "Нет порядка")
+    sleep(1)
+    attach(app, "discover-kind-catalog")
+    XCUIRemote.shared.press(.menu)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "discover.hero").firstMatch.waitForExistence(timeout: 8),
+                  "«Назад» не вернул ленту")
   }
 
   /// The filter sheet applies at once: Качество 4K narrows the movies to three; Back closes, the chip shows.

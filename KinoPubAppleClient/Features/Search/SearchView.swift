@@ -379,7 +379,7 @@ struct SearchView: View {
         } label: {
           HStack(spacing: 6) {
             Text(model.filter.sort.title(hasQuery: false))
-              .font(.system(size: 20, weight: .bold))
+              .font(.system(size: metrics.chipTextSize ?? 20, weight: .bold))
             Image(systemName: "chevron.down")
               .font(.footnote.weight(.bold))
           }
@@ -499,7 +499,7 @@ struct SearchView: View {
   }
 
   /// A TV's «Фильмы» or «Сериалы» (docs/specs/tvos-1.3.md §6): the kinds and «Фильтры» on the banners of the kind's
-  /// new titles, then its shelves: Новинки, Популярное, Подборки, Жанры.
+  /// new titles, then its shelves: Новинки, Популярное, Подборки, Жанры and «Ещё разделы» (the other kinds).
   private var kindFeed: some View {
     let content = appContext.contentService
     return LazyVStack(alignment: .leading, spacing: metrics.shelfSpacing) {
@@ -513,6 +513,7 @@ struct SearchView: View {
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, type: kind, content: content, reloadToken: feedReloadToken)
         CollectionsShelfView(content: content, reloadToken: feedReloadToken)
         GenresShelfView(content: content, reloadToken: feedReloadToken)
+        MoreKindsShelfView { model.select(type: $0) }
       }
       .id(kind)
     }
