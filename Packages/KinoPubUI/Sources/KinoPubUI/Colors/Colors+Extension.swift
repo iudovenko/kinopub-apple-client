@@ -21,7 +21,6 @@ extension Color {
     /// How far a title or an episode is watched: the lines on cards and pages.
     public static let watchProgress = Color.white
     public static let accentRed = Color(red: 0xD9 / 255, green: 0x53 / 255, blue: 0x4F / 255)
-    public static let accentBlue = Color(red: 0x04 / 255, green: 0x73 / 255, blue: 0xD8 / 255)
     public static let text = Color.primary
     public static let subtitle = Color.secondary
 

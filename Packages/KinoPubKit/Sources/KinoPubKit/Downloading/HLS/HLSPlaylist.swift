@@ -136,11 +136,6 @@ public struct HLSMediaPlaylist: Equatable {
 
 public enum HLSPlaylist {
 
-  /// `true` for a master playlist (it lists variants instead of segments).
-  public static func isMaster(_ text: String) -> Bool {
-    text.contains("#EXT-X-STREAM-INF")
-  }
-
   public static func parseMaster(_ text: String, baseURL: URL) throws -> HLSMasterPlaylist {
     let lines = try normalizedLines(text)
     var version: Int?

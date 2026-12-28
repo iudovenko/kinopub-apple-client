@@ -27,10 +27,6 @@ public extension View {
     modifier(SkeletonModifier(enabled: enabled))
   }
 
-  func multilineSkeleton(enabled: Bool, size: CGSize? = nil) -> some View {
-    modifier(SkeletonModifier(enabled: enabled))
-  }
-
   /// A section's loading skeleton: no taps, no focus on a TV, and one accessibility element instead of the blank
   /// shapes: «<title>, Загрузка…» under `identifier` (VoiceOver hears what is coming, UI tests find it).
   func loadingPlaceholder(title: LocalizedStringKey, identifier: String) -> some View {

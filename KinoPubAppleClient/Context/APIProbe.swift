@@ -64,12 +64,6 @@ enum APIProbe {
           return nil
         }
       }
-      func timed(_ title: String, _ path: String, _ query: [String: Any] = [:]) async -> JSON? {
-        let t0 = Date()
-        let r = try? await client.performRequest(with: Get(path: path, query: query), decodingType: JSON.self)
-        out += String(format: "TIMING %@ %@ -> %.2fs %@\n", title, path, Date().timeIntervalSince(t0), r == nil ? "FAILED" : "ok")
-        return r
-      }
       // The app refreshes the access token at launch; asking before it is done uses the old, rejected token.
       try? await Task.sleep(for: .seconds(25))
       for shortcut in ["fresh", "hot", "popular"] {

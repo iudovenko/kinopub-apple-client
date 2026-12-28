@@ -65,9 +65,6 @@ extension ChromeMetrics {
 
   /// Lists of titles are walls of big cards over their own colours, not rows (everywhere but on a Mac).
   var showsWalls: Bool { libraryTitleSize != nil || showsArtHeaders }
-
-  /// Between the lines of a wall of posters.
-  var wallRowSpacing: CGFloat { posterGridRowSpacing ?? 22 }
 }
 
 extension EnvironmentValues {

@@ -18,7 +18,4 @@ public enum EmptyResultPolicy {
     guard itemsEmpty, (page ?? 1) == 1 else { return false }
     return (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
-
-  /// A shelf answer that is empty while a good one is known is a failure, not an update.
-  public static func shelfShouldKeepOld(newIsEmpty: Bool) -> Bool { newIsEmpty }
 }

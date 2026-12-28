@@ -49,12 +49,6 @@ public struct UserData: Codable {
 }
 
 public extension UserData {
-  var registrationDateFormatted: String {
-    Date(timeIntervalSince1970: self.registrationDate).formatted()
-  }
-}
-
-public extension UserData {
   static func mock() -> UserData {
     UserData(username: "Test User",
              registrationDate: 0,

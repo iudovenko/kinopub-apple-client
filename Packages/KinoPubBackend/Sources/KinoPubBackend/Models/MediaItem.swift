@@ -114,20 +114,6 @@ public extension MediaItem {
   
 }
 
-// MARK: - Downloadable url
-
-public extension MediaItem {
-
-  var downloadableURL: URL {
-    URL(string: videos?.last?.files.first?.url.http ?? "") ?? URL(string: "about:blank")!
-  }
-  
-  var watchableURL: URL {
-    URL(string: videos?.first?.files.first?.url.hls4 ?? "") ?? URL(string: "about:blank")!
-  }
-  
-}
-
 public extension MediaItem {
   static func skeletonMock() -> [MediaItem] {
     (0..<15).map { id in

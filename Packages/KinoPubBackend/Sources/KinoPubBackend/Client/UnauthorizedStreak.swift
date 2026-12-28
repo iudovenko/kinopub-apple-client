@@ -43,6 +43,4 @@ public actor UnauthorizedStreak {
     count = 0
     fired = false
   }
-
-  public var hasFired: Bool { fired }
 }
