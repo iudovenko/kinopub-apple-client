@@ -46,8 +46,7 @@ enum TopShelfPublisher {
 
   /// «Новые серии» as Home's shelf has them; none while the shelf is switched off in Profile.
   static func publishNewEpisodes(_ entries: [NewEpisodesEntry]) {
-    let shown = UserDefaults.standard.object(forKey: AppFeatureFlags.showNewEpisodesKey) as? Bool ?? true
-    update { $0.newEpisodes = shown ? entries.prefix(TopShelfSnapshot.maxItems).map(\.topShelfItem) : [] }
+    update { $0.newEpisodes = entries.prefix(TopShelfSnapshot.maxItems).map(\.topShelfItem) }
   }
 
   /// The first bookmark folder with titles (server order), in the background and not more often than
@@ -80,6 +79,8 @@ enum TopShelfPublisher {
   private static func update(_ change: (inout Parts) -> Void) {
     var next = parts ?? saved()
     change(&next)
+    // The shelf switched off in Profile (or from its card's menu) does not reload: its row goes on the next save.
+    if !(UserDefaults.standard.object(forKey: AppFeatureFlags.showNewEpisodesKey) as? Bool ?? true) { next.newEpisodes = [] }
     guard next != parts else { return }
     parts = next
     store.save(TopShelfSnapshot(continueItems: next.continueItems, newEpisodes: next.newEpisodes, bookmarks: next.bookmarks))
