@@ -2,7 +2,8 @@
 //  TitleStage.swift
 //  KinoPubAppleClient
 //
-//  Behind a TV's title page (docs/specs/tvos-1.3.md §2): the title's art across the whole screen. It stays put while
+//  Behind a TV's title page (docs/specs/tvos-1.3.md §2, docs/specs/tvos-title-header-redo.md): the title's art across
+//  the whole screen, shaded under the header's column at the bottom left. It stays put while
 //  the page scrolls and gives way to its own colours, so the episodes are read over a calm background. On opening it
 //  settles from a little closer; with Reduce Motion it is simply there. Used where `ChromeMetrics.showsTitleHero` is on.
 //
@@ -59,7 +60,29 @@ struct TitleStage: View {
         }
       }
       .clipped()
-      .modifier(HeroArtFades())
+      .modifier(TitleArtShade())
+  }
+}
+
+/// Under the title page's one column at the bottom left (docs/specs/tvos-title-header-redo.md): darker than the
+/// banners' `HeroArtFades` on the left and rising from the bottom, so the text reads over any art; the art still
+/// dissolves at the bottom into the page behind it.
+private struct TitleArtShade: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .overlay {
+        LinearGradient(stops: [.init(color: .black.opacity(0.9), location: 0), .init(color: .black.opacity(0.72), location: 0.3),
+                               .init(color: .black.opacity(0.3), location: 0.58), .init(color: .clear, location: 0.82)],
+                       startPoint: .leading, endPoint: .trailing)
+      }
+      .overlay {
+        LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.45), location: 0.75)],
+                       startPoint: .top, endPoint: .bottom)
+      }
+      .mask {
+        LinearGradient(stops: [.init(color: .black, location: 0.35), .init(color: .clear, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+      }
   }
 }
 

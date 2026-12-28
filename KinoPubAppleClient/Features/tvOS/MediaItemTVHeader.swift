@@ -2,13 +2,12 @@
 //  MediaItemTVHeader.swift
 //  KinoPubAppleClient
 //
-//  Apple TV title page header (docs/specs/tvos-1.3.md §2): over the page's `TitleStage` art, in two columns as in the
-//  Apple TV app, the name about the middle of the screen. Left: title 96 pt, the original title 29 pt, year · seasons /
-//  runtime · genres. Right, `titleAboutWidth` wide: four lines of the plot (the rest in a sheet), KP / IMDb and the
-//  quality chips; a movie (no release line under its facts) has KP / IMDb and the chips under the facts instead, so
-//  its plot stands alone beside the name. Under both: the actions and the green progress; Up from the actions leads to
-//  the plot. The primary button and the bookmarks menu are the ones the
-//  iPhone / iPad card uses (MediaItemActions.swift), in TV sizes.
+//  Apple TV title page header (docs/specs/tvos-title-header-redo.md): over the page's `TitleStage` art, one column
+//  `titleColumnWidth` wide at the bottom left, as the Apple TV app's product page: title 96 pt, the original title
+//  29 pt, year · seasons / runtime · genres · country, KP / IMDb and the quality chips, TVmaze's release line, three
+//  lines of the plot (the rest in a sheet), the actions and the green progress. The same for a movie and a series; Up
+//  from the actions leads to the plot. The primary button and the bookmarks menu are the ones the iPhone / iPad card
+//  uses (MediaItemActions.swift), in TV sizes.
 //
 
 #if os(tvOS)
@@ -31,35 +30,34 @@ struct MediaItemTVHeader: View {
   private var item: MediaItem { model.knownItem ?? model.mediaItem }
   private static let style = MediaItemActionStyle(labelFont: .system(size: 29, weight: .semibold), iconSide: 36,
                                                   controlSize: .regular, fillsWidth: false, sizesToFit: true,
-                                                  unavailableIsButton: true)
+                                                  unavailableIsCaption: true)
 
   @State private var isShown = false
 
   var body: some View {
     // The art is the page's `TitleStage`, fixed behind it.
-    VStack(alignment: .leading, spacing: 14) {
-      // The plot's column starts level with the name and ends no lower than the facts (a short plot sits beside the
-      // name, not in mid-air); the names keep to the bottom, by the buttons.
-      HStack(alignment: .top, spacing: 80) {
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 0) {
         names
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
           .modifier(TitleEntrance(isShown: isShown, order: 0))
-        aboutColumn
-          .frame(width: metrics.titleAboutWidth, alignment: .leading)
-          .frame(maxHeight: .infinity, alignment: .top)
-          .modifier(TitleEntrance(isShown: isShown, order: 3))
+        plot
+          .padding(.top, 26)
+          .modifier(TitleEntrance(isShown: isShown, order: 1))
       }
-      .fixedSize(horizontal: false, vertical: true)
-      // Across the whole width over the buttons: Up from any of them lands on the plot at the right.
+      .frame(width: metrics.titleColumnWidth, alignment: .leading)
+      // Over the art: a lift off it, whatever lies under the shade.
+      .shadow(color: .black.opacity(0.5), radius: 14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      // Across the whole width over the buttons: Up from any of them lands on the plot.
       .focusSection()
       VStack(alignment: .leading, spacing: 14) {
         buttons
-          .padding(.top, 18)
-          .modifier(TitleEntrance(isShown: isShown, order: 1))
+          .modifier(TitleEntrance(isShown: isShown, order: 2))
         progress
           .padding(.top, 8)
-          .modifier(TitleEntrance(isShown: isShown, order: 2))
+          .modifier(TitleEntrance(isShown: isShown, order: 3))
       }
+      .padding(.top, 34)
       .frame(maxWidth: .infinity, alignment: .leading)
       // The whole width: the season tabs under it reach further right than the buttons do.
       .focusSection()
@@ -67,7 +65,7 @@ struct MediaItemTVHeader: View {
     .padding(.horizontal, metrics.titleInset)
     .padding(.bottom, 40)
     // Well short of the screen: «Серии» (or «Похожее») and the top of its first row show under it, so the page reads
-    // as one that scrolls.
+    // as one that scrolls. The column grows upwards from the buttons.
     .frame(height: metrics.titleHeaderHeight, alignment: .bottom)
     .frame(maxWidth: .infinity)
     // Leaves as the episodes come up over the art; never quite clear: a TV gives no focus to what cannot be seen, and
@@ -89,21 +87,24 @@ struct MediaItemTVHeader: View {
     .sheet(isPresented: $showsPlot) { plotSheet }
   }
 
-  /// Left, as in the Apple TV app: the name, the original one and the facts line; the actions go under both columns.
+  /// The name, the original one, the facts line, KP / IMDb with the quality chips and TVmaze's release line.
   private var names: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text(item.localizedTitle)
-        .font(.system(size: 96, weight: .heavy))
-        .foregroundStyle(.white)
-        .lineLimit(2)
-        .minimumScaleFactor(0.6)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("mediaItem.title")
+    VStack(alignment: .leading, spacing: 0) {
+      // One line at 96 or 76 pt; a longer name in two smaller lines, so the column never reaches up to the tabs.
+      let sizes = metrics.titleNameSizes
+      ViewThatFits(in: .horizontal) {
+        ForEach(sizes.indices, id: \.self) { index in
+          let isLast = index == sizes.count - 1
+          titleText(size: sizes[index], lines: isLast ? 2 : 1)
+            .minimumScaleFactor(isLast ? 0.8 : 1)
+        }
+      }
       if !item.originalTitle.isEmpty, item.originalTitle != item.localizedTitle {
         Text(verbatim: item.originalTitle)
           .font(.system(size: 29, weight: .semibold))
           .foregroundStyle(Color.KinoPub.subtitle)
           .lineLimit(1)
+          .padding(.top, 2)
           .accessibilityIdentifier("title.originalTitle")
       }
       Text(verbatim: metaText)
@@ -111,41 +112,48 @@ struct MediaItemTVHeader: View {
         .foregroundStyle(.white.opacity(0.85))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+        .padding(.top, 16)
         .accessibilityIdentifier("mediaItem.meta")
+      ratingsRow
+        .padding(.top, 12)
       // «Новая серия: среда, 30 декабря · С4 · Э11» and «Даты: TVmaze», once TVmaze has answered.
       TitleReleaseLine(model: model, textSize: 24)
-        .padding(.top, 6)
-      if !isSeries {
-        ratingsRow
-          .padding(.top, 6)
-      }
+        .padding(.top, 12)
     }
+    // Its own height: the facts line would otherwise shrink to make room for the name's candidates.
+    .fixedSize(horizontal: false, vertical: true)
     .animation(.smooth(duration: 0.4), value: model.schedule)
   }
 
-  /// Right: four lines of the plot (the whole of it in a sheet), then KP / IMDb and the quality chips.
-  private var aboutColumn: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      if !item.plot.isEmpty {
-        Button { showsPlot = true } label: {
-          Text(verbatim: item.plot)
-            .font(.system(size: 27))
-            .lineSpacing(3)
-            .lineLimit(4)
-            .multilineTextAlignment(.leading)
-            .foregroundStyle(.white.opacity(0.9))
-        }
-        .buttonStyle(PlotButtonStyle())
-        .focused($focus, equals: .plot)
-        .accessibilityIdentifier("title.plot.more")
-      }
-      if isSeries { ratingsRow }
-    }
-    // Over the brightest part of the art: the same lift off it as the name on the left.
-    .shadow(color: .black.opacity(0.55), radius: 14)
+  private func titleText(size: CGFloat, lines: Int) -> some View {
+    Text(item.localizedTitle)
+      .font(.system(size: size, weight: .heavy))
+      .foregroundStyle(.white)
+      .lineLimit(lines)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityIdentifier("mediaItem.title")
   }
 
-  /// KP / IMDb and the quality chips: under the plot for a series, under the facts for a movie.
+  /// Three lines of the plot right above the buttons; the whole of it in a sheet.
+  @ViewBuilder
+  private var plot: some View {
+    if !item.plot.isEmpty {
+      Button { showsPlot = true } label: {
+        Text(verbatim: item.plot)
+          .font(.system(size: 27))
+          .lineSpacing(3)
+          .lineLimit(metrics.titlePlotLines)
+          .multilineTextAlignment(.leading)
+          .foregroundStyle(.white.opacity(0.9))
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .buttonStyle(PlotButtonStyle())
+      .focused($focus, equals: .plot)
+      .accessibilityIdentifier("title.plot.more")
+    }
+  }
+
+  /// KP / IMDb and the quality chips, under the facts.
   private var ratingsRow: some View {
     HStack(spacing: 18) {
       TitleRatingsView(TitleRatings(kinopoisk: item.kinopoiskRating, imdb: item.imdbRating), style: .caption, size: 25)
@@ -160,11 +168,6 @@ struct MediaItemTVHeader: View {
       }
     }
     .accessibilityIdentifier("title.techChips")
-  }
-
-  /// Seasons, or a kind that has them (the opening screen's item may not carry them yet).
-  private var isSeries: Bool {
-    item.seasons?.isEmpty == false || ["serial", "docuserial", "tvshow"].contains(item.type)
   }
 
   private var buttons: some View {

@@ -252,25 +252,30 @@ final class KinoPubTVUITests: XCTestCase {
     XCUIRemote.shared.press(.menu)
   }
 
-  /// The header in two columns (docs/specs/tvos-1.3.md §2): the original title «The Boys» under the name on the left,
-  /// the plot on the right, above the buttons and right of them; Up from «Продолжить» goes to the plot.
-  func testTitleHeaderColumns() {
+  /// The header in one column at the bottom left (docs/specs/tvos-title-header-redo.md): the original title «The Boys»
+  /// under the name, the plot under the facts in the name's column and right above the buttons; Up from «Продолжить»
+  /// goes to the plot.
+  func testTitleHeaderOneColumn() {
     let app = openTitleFromHero()
     let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
     XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
     let original = app.staticTexts["title.originalTitle"].firstMatch
     XCTAssertTrue(original.exists, "Нет оригинального названия")
     XCTAssertEqual(original.label, "The Boys")
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    let meta = app.descendants(matching: .any).matching(identifier: "mediaItem.meta").firstMatch
     let plot = app.buttons["title.plot.more"].firstMatch
-    XCTAssertTrue(plot.exists, "Нет сюжета")
-    XCTAssertGreaterThan(plot.frame.minX, primary.frame.maxX, "Сюжет не в правой колонке: \(plot.frame)")
-    XCTAssertLessThan(plot.frame.minY, primary.frame.minY, "Сюжет ниже кнопок: \(plot.frame)")
+    XCTAssertTrue(plot.exists && title.exists && meta.exists, "Нет сюжета, названия или фактов")
+    XCTAssertEqual(plot.frame.minX, title.frame.minX, accuracy: 12, "Сюжет не в колонке названия: \(plot.frame) / \(title.frame)")
+    XCTAssertGreaterThan(plot.frame.minY, meta.frame.maxY, "Сюжет не под фактами: \(plot.frame) / \(meta.frame)")
+    XCTAssertLessThan(plot.frame.maxY, primary.frame.minY, "Сюжет не над кнопками: \(plot.frame) / \(primary.frame)")
+    XCTAssertLessThan(plot.frame.width, 1100, "Сюжет шире колонки: \(plot.frame)")
     XCUIRemote.shared.press(.up)
     XCTAssertTrue(waitForFocus(plot), "«Вверх» с «Продолжить» не дошёл до сюжета")
     attach(app, "title-header-plot")
   }
 
-  /// Up from the buttons to the plot in the right column; select opens the full text, Back closes it.
+  /// Up from the buttons to the plot above them; select opens the full text, Back closes it.
   func testTitlePlotOpensFullText() {
     let app = openTitleFromHero()
     let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
@@ -868,7 +873,9 @@ final class KinoPubTVUITests: XCTestCase {
     XCUIRemote.shared.press(.select)
     let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: 15), "Карточка полки не открыла тайтл")
-    XCTAssertTrue(title.label.contains("Пацаны"), "Открылся не тот тайтл: \(title.label)")
+    // The name may come a moment after the page (the link's item is loaded first).
+    let named = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Пацаны'"), object: title)
+    XCTAssertEqual(XCTWaiter().wait(for: [named], timeout: 8), .completed, "Открылся не тот тайтл: \(title.label)")
   }
 
   /// After «Продолжить» the Top Shelf has «Новые серии» and the first bookmark folder («Смотрю»), as posters; a
@@ -969,25 +976,39 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "title-episodes-badge")
   }
 
-  /// A movie with nothing to play («Одиссея»): «Видео пока нет» is as tall as the bookmarks button beside it, and the
-  /// short plot starts level with the name instead of floating over the art.
+  /// A movie with nothing to play («Одиссея»): «Видео пока нет» is plain text on the bookmarks' centre line, not a
+  /// button (a dimmed one read as broken), and the focus never lands on it; the plot is in the name's column, as a
+  /// series' (docs/specs/tvos-title-header-redo.md).
   func testMovieWithoutVideoHeader() {
     let app = launch(["-openURL", "kinopub://item/990002"])
     let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
     XCTAssertTrue(title.waitForExistence(timeout: 15), "Страница фильма не открылась")
-    // The primary slot's identifier is the row's own: «Видео пока нет» answers to it.
-    let pill = app.buttons.matching(identifier: "mediaItem.primary").matching(NSPredicate(format: "label == 'Видео пока нет'")).firstMatch
+    let caption = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "(identifier == 'mediaItem.primary' OR identifier == 'title.noVideo') AND label == 'Видео пока нет'"))
+      .firstMatch
     let bookmarks = app.descendants(matching: .any).matching(identifier: "mediaItem.bookmarks").firstMatch
-    XCTAssertTrue(pill.waitForExistence(timeout: 8) && bookmarks.exists, "Нет «Видео пока нет» или закладок")
-    // The focus starts on the bookmarks and lifts them: up to the plot, so both rest at their own size.
-    sleep(2)
-    XCUIRemote.shared.press(.up)
-    sleep(2)
-    XCTAssertEqual(pill.frame.height, bookmarks.frame.height, accuracy: 2, "«Видео пока нет» \(pill.frame) не той высоты, что закладки \(bookmarks.frame)")
-    XCTAssertEqual(pill.frame.midY, bookmarks.frame.midY, accuracy: 2, "«Видео пока нет» не на одной линии с закладками")
+    XCTAssertTrue(caption.waitForExistence(timeout: 8) && bookmarks.exists, "Нет «Видео пока нет» или закладок")
+    XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == 'Видео пока нет'")).firstMatch.exists,
+                   "«Видео пока нет» всё ещё кнопка")
+    // The focus starts on the bookmarks (the menu's focused element is its own, unnamed one, in the same frame);
+    // Left finds nothing to land on.
+    func bookmarksFocused() -> Bool { focused(app).frame.midX.distance(to: bookmarks.frame.midX).magnitude < 4 }
+    for _ in 0..<8 where !bookmarksFocused() { sleep(1) }
+    XCTAssertTrue(bookmarksFocused(), "Закладки не в фокусе: \(focused(app).frame) / \(bookmarks.frame)")
+    XCUIRemote.shared.press(.left)
+    sleep(1)
+    XCTAssertTrue(bookmarksFocused(), "Фокус ушёл с закладок влево: \(focused(app).frame)")
+    XCTAssertFalse(caption.hasFocus, "«Видео пока нет» взяло фокус")
     let plot = app.descendants(matching: .any).matching(identifier: "title.plot.more").firstMatch
     XCTAssertTrue(plot.exists, "Нет описания")
-    XCTAssertEqual(plot.frame.minY, title.frame.minY, accuracy: 30, "Описание не на уровне названия: \(plot.frame) / \(title.frame)")
+    XCTAssertEqual(plot.frame.minX, title.frame.minX, accuracy: 12, "Описание не в колонке названия: \(plot.frame) / \(title.frame)")
+    XCTAssertLessThan(plot.frame.maxY, bookmarks.frame.minY, "Описание не над кнопками: \(plot.frame)")
+    // Up to the plot, so the bookmarks rest at their own size.
+    XCUIRemote.shared.press(.up)
+    sleep(2)
+    XCTAssertEqual(caption.frame.midY, bookmarks.frame.midY, accuracy: 4, "«Видео пока нет» \(caption.frame) не на одной линии с закладками \(bookmarks.frame)")
+    XCTAssertLessThan(caption.frame.maxX, bookmarks.frame.minX, "«Видео пока нет» не слева от закладок")
+    XCTAssertTrue(plot.hasFocus, "«Вверх» с закладок не дошёл до сюжета")
     attach(app, "movie-header")
   }
 
