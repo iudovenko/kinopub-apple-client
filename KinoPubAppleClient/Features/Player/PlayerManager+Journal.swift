@@ -10,6 +10,7 @@
 
 import AVFoundation
 import KinoPubLogging
+import OSLog
 #if os(iOS) || os(tvOS)
 import UIKit
 #endif
@@ -40,7 +41,9 @@ extension PlayerManager {
     journalObservations.append(player.observe(\.currentItem?.status, options: [.new]) { player, _ in
       guard let item = player.currentItem else { return }
       switch item.status {
-      case .readyToPlay: Journal.log("player", "item ready \(Self.describe((item.asset as? AVURLAsset)?.url))")
+      case .readyToPlay:
+        Journal.log("player", "item ready \(Self.describe((item.asset as? AVURLAsset)?.url))")
+        if let asset = item.asset as? AVURLAsset { Task { await Self.logVariants(of: asset) } }
       case .failed: Journal.log("player", "item failed \(Self.describe(item.error))")
       default: break
       }
@@ -81,7 +84,7 @@ extension PlayerManager {
         }
       }
       #endif
-      Journal.log("player", "tick rate \(player.rate) at \(Self.clock(player.currentTime().seconds))\(Self.buffered(player)) app \(state)")
+      Journal.log("player", "tick rate \(player.rate) at \(Self.clock(player.currentTime().seconds))\(Self.buffered(player))\(Self.picture(player)) app \(state)")
     }
   }
 
@@ -108,6 +111,38 @@ extension PlayerManager {
     let ahead = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }
       .map { $0.end.seconds - now } ?? 0
     return " buffered +\(Int(ahead))s"
+  }
+
+  /// What the master offers (docs/specs/playback-1.3.md, B: is 2160p / HEVC / HDR in it at all, not only picked):
+  /// «variants 6: avc1 1920x1080 SDR 5.2M; hvc1 3840x2160 PQ 18.0M; …».
+  nonisolated static func logVariants(of asset: AVURLAsset) async {
+    guard let variants = try? await asset.load(.variants), !variants.isEmpty else { return }
+    let lines = variants.map { variant -> String in
+      let video = variant.videoAttributes
+      let codecs = video?.codecTypes.map { fourCC($0) }.joined(separator: "+") ?? "audio"
+      let size = video.map { "\(Int($0.presentationSize.width))x\(Int($0.presentationSize.height))" } ?? "-"
+      let range = video.map { $0.videoRange.rawValue } ?? "-"
+      let rate = variant.peakBitRate.map { String(format: "%.1fM", $0 / 1_000_000) } ?? "-"
+      return "\(codecs) \(size) \(range) \(rate)"
+    }
+    let line = "variants \(variants.count): " + lines.joined(separator: "; ")
+    Journal.log("player", line)
+    // An Apple TV has no log export: Console.app shows it (notice level).
+    Logger.app.notice("[player] \(Redactor.redact(line), privacy: .public)")
+  }
+
+  /// « 1920x1080 @5.1M»: the picture playing now and the bitrate the stream says it has.
+  nonisolated static func picture(_ player: AVPlayer) -> String {
+    guard let item = player.currentItem else { return "" }
+    let size = item.presentationSize
+    let indicated = item.accessLog()?.events.last?.indicatedBitrate ?? 0
+    guard size.width > 0 else { return "" }
+    return " \(Int(size.width))x\(Int(size.height))" + (indicated > 0 ? String(format: " @%.1fM", indicated / 1_000_000) : "")
+  }
+
+  nonisolated private static func fourCC(_ code: CMVideoCodecType) -> String {
+    let bytes = [24, 16, 8, 0].map { UInt8((code >> UInt32($0)) & 0xFF) }
+    return String(bytes: bytes, encoding: .ascii) ?? "\(code)"
   }
 
   /// Host and kind of the stream (no path or query: they carry tokens), or the error's domain, code and text.

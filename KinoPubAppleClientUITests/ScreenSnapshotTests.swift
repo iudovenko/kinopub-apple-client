@@ -108,7 +108,8 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
   }
 
   func testProfile() {
-    let app = launchApp(seeded)
+    // The fixture device: «Устройство» shows values, not a silent server.
+    let app = launchApp(seeded + ["-deviceFixture", "YES"])
     waitFor("Продолжить", in: app, "Главная не открылась")
     openTab("Профиль", in: app)
     waitFor("kinofan", in: app, "Профиль не открылся")

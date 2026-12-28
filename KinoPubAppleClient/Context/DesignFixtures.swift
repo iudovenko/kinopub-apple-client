@@ -116,13 +116,22 @@ enum DesignFixtures {
       return ["codec": "h264", "w": w, "h": h, "quality": quality, "quality_id": qid,
               "url": ["http": url, "hls": url, "hls4": url, "hls2": url]]
     }
+    // The API's dubs, as `-fixtureVideoURL` with a master of three audio renditions («01. Дубляж (RUS)»,
+    // «02. Многоголосый (RUS)», «03. Original (ENG)») has them: the player's «Озвучка» names them by studio.
+    let audios: [[String: Any]] = [
+      ["id": 1, "index": 1, "codec": "aac", "channels": 2, "lang": "rus",
+       "type": ["id": 2, "title": "Дубляж", "short_title": "DUB"], "author": ["id": 101, "title": "Невафильм"]],
+      ["id": 2, "index": 2, "codec": "aac", "channels": 6, "lang": "rus",
+       "type": ["id": 4, "title": "Многоголосый", "short_title": "MVO"], "author": ["id": 102, "title": "LostFilm"]],
+      ["id": 3, "index": 3, "codec": "aac", "channels": 2, "lang": ""]
+    ]
     let seasons: [[String: Any]] = (1...2).map { season in
       let episodes: [[String: Any]] = names.enumerated().map { offset, name in
         let number = offset + 1
         let watched = season == 1 || number < 4
         let inProgress = season == 2 && number == 4
         return ["id": id * 100 + season * 10 + number, "title": name, "thumbnail": wide, "duration": 2_880 + number * 60,
-                "tracks": 1, "number": number, "ac3": 0, "audios": [], "watched": watched ? 1 : 0,
+                "tracks": 1, "number": number, "ac3": 0, "audios": audios, "watched": watched ? 1 : 0,
                 "watching": ["status": watched ? 1 : (inProgress ? 0 : -1), "time": inProgress ? 1_700 : 0],
                 "subtitles": [], "files": fixtureFiles]
       }

@@ -17,6 +17,9 @@ struct SettingsView: View {
       tab("Profile_Section_Watching", "play.rectangle") { PlaybackSettingsRows() }
       tab("Profile_Section_Downloads", "arrow.down.circle") { DownloadSettingsRows() }
       tab("Profile_Section_Home", "house") { HomeSettingsRows() }
+      // What the server sends to this Mac (read-only, as in Profile).
+      tab("Profile_Section_Device", "cpu") { DeviceSettingsRows(state: DeviceSync.shared.state) }
+        .onAppear { DeviceSync.shared.refreshIfNeeded(service: AppContext.shared.deviceService) }
       tab("Settings_PlayerWindow", "macwindow") {
         SettingsToggle("AlwaysOnTop", isOn: $windowSettings.alwaysOnTop)
       }

@@ -8,8 +8,9 @@
 import Foundation
 import AVFoundation
 import KinoPubUI
+import KinoPubPlayer
 
-/// An audio track or subtitles of the current stream, as the settings menu lists it.
+/// Subtitles of the current stream, as the settings menu lists it.
 struct PlayerTrackOption: Identifiable, Equatable {
   /// Index in its selection group.
   let id: Int
@@ -17,12 +18,12 @@ struct PlayerTrackOption: Identifiable, Equatable {
 }
 
 extension PlayerManager {
-  /// Audio tracks of the current stream.
-  var audioOptions: [PlayerTrackOption] {
+  /// Audio tracks of the current stream by studio and kind, under their languages (the system's own names say only
+  /// the language).
+  var audioOptions: [PlayerAudioTrack] {
     _ = selectionRevision
-    guard let group = audibleGroup else { return [] }
-    let names = audioNames.count == group.options.count ? audioNames : group.options.map(\.displayName)
-    return names.enumerated().map { PlayerTrackOption(id: $0.offset, name: $0.element) }
+    guard let group = audibleGroup, audioVoices.count == group.options.count else { return [] }
+    return AudioVoice.tracks(audioVoices)
   }
 
   /// Index of the audio track playing now.
@@ -51,9 +52,13 @@ extension PlayerManager {
     return group.options.firstIndex(of: option)
   }
 
+  /// Picked in our menu: plays it and remembers it for the title at once (the system's notification then finds it
+  /// applied and writes nothing more).
   func selectAudio(_ index: Int) {
-    guard let group = audibleGroup, group.options.indices.contains(index) else { return }
-    player.currentItem?.select(group.options[index], in: group)
+    guard let group = audibleGroup, group.options.indices.contains(index), let item = player.currentItem else { return }
+    let option = group.options[index]
+    item.select(option, in: group)
+    if watchMode == .media { rememberAudio(option, in: group, titleId: Self.watchMetadata(of: playItem).id) }
     selectionRevision += 1
   }
 

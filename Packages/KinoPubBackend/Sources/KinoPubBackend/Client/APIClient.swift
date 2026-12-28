@@ -57,18 +57,22 @@ public class APIClient {
     plugins.forEach { $0.willSend(preparedRequest) }
 
     let isGet = requestData.method.uppercased() == "GET"
+    let advisory = requestData.isAdvisory
     let (data, response): (Data, URLResponse)
     if RequestPriority.current == .background, isGet {
       // Warming work stays quiet while the server is struggling, and takes turns when it is not.
       guard await health.allowsBackground(now: now()) else { throw APIClientError.serverBusy }
-      (data, response) = try await gate.run { try await self.send(preparedRequest, isIdempotent: true, priority: .background) }
+      (data, response) = try await gate.run {
+        try await self.send(preparedRequest, isIdempotent: !advisory, priority: .background, recordsHealth: !advisory)
+      }
     } else {
-      (data, response) = try await send(preparedRequest, isIdempotent: isGet, priority: .userInitiated)
+      (data, response) = try await send(preparedRequest, isIdempotent: isGet && !advisory, priority: .userInitiated,
+                                        recordsHealth: !advisory)
     }
 
     // Notify plugins
     plugins.forEach { $0.didReceive(response, data: data) }
-    if !requestData.path.hasPrefix("/oauth2/") {
+    if !requestData.path.hasPrefix("/oauth2/"), !advisory {
       await unauthorizedStreak.record(status: (response as? HTTPURLResponse)?.statusCode)
     }
 
@@ -98,7 +102,9 @@ public class APIClient {
   /// Sends the request, retrying idempotent calls on transient failures (timeouts, connection loss, 502/503/504)
   /// with a short exponential backoff plus jitter, inside the time budget. The backend is known to return 5xx HTML
   /// pages and to be slow at times.
-  private func send(_ request: URLRequest, isIdempotent: Bool, priority: RequestPriority) async throws -> (Data, URLResponse) {
+  /// `isIdempotent: false` sends once (writes, advisory calls); `recordsHealth: false` leaves `ServerHealth` alone.
+  private func send(_ request: URLRequest, isIdempotent: Bool, priority: RequestPriority,
+                    recordsHealth: Bool = true) async throws -> (Data, URLResponse) {
     let budget = priority == .background ? Budget.background : Budget.user
     let deadline = now().addingTimeInterval(budget.total)
     var attempt = 0
@@ -112,7 +118,7 @@ public class APIClient {
         let result = try await session.data(for: attemptRequest)
         let status = (result.1 as? HTTPURLResponse)?.statusCode
         let transient = Self.isTransient(statusCode: status)
-        await health.record(duration: now().timeIntervalSince(started), failed: transient, now: now())
+        if recordsHealth { await health.record(duration: now().timeIntervalSince(started), failed: transient, now: now()) }
         if isIdempotent, attempt < budget.retries, transient {
           attempt += 1
           let delay = backoff()
@@ -130,7 +136,7 @@ public class APIClient {
         return result
       } catch {
         let transient = Self.isTransient(error: error)
-        if !Task.isCancelled { await health.record(duration: now().timeIntervalSince(started), failed: transient, now: now()) }
+        if recordsHealth, !Task.isCancelled { await health.record(duration: now().timeIntervalSince(started), failed: transient, now: now()) }
         guard isIdempotent, attempt < budget.retries, transient, !Task.isCancelled else { throw error }
         attempt += 1
         let delay = backoff()

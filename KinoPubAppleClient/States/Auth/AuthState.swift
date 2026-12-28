@@ -24,8 +24,17 @@ enum UserState {
 @Observable
 final class AuthState {
   var userState: UserState = .unauthorized {
-    didSet { if userState != oldValue { userStateSubject.send(userState) } }
+    didSet {
+      guard userState != oldValue else { return }
+      userStateSubject.send(userState)
+      // The device's settings in the account, in the background (nothing waits for them).
+      onUserStateChange(userState, justSignedIn)
+      justSignedIn = false
+    }
   }
+  /// Told every change: `.authorized` with whether it is a new sign-in.
+  @ObservationIgnored private let onUserStateChange: (UserState, Bool) -> Void
+  @ObservationIgnored private var justSignedIn = false
   /// Combine view of `userState` (current value first) for the catalogs that still subscribe with Combine.
   @ObservationIgnored private let userStateSubject = CurrentValueSubject<UserState, Never>(.unauthorized)
   var userStatePublisher: AnyPublisher<UserState, Never> { userStateSubject.eraseToAnyPublisher() }
@@ -46,9 +55,11 @@ final class AuthState {
   /// - Parameters:
   ///   - authService: The authorization service used for authentication.
   ///   - accessTokenService: The access token service used for managing access tokens.
-  init(authService: AuthorizationService, accessTokenService: AccessTokenService) {
+  init(authService: AuthorizationService, accessTokenService: AccessTokenService,
+       onUserStateChange: @escaping (UserState, Bool) -> Void = { _, _ in }) {
     self.authService = authService
     self.accessTokenService = accessTokenService
+    self.onUserStateChange = onUserStateChange
   }
   
   /// Checks the authentication state of the user.
@@ -169,7 +180,9 @@ final class AuthState {
   func signedIn() {
     sessionExpired = false
     lastRefreshedAt = nil
+    justSignedIn = true
     userState = .authorized
+    justSignedIn = false
     shouldShowAuthentication = false
     signInCount += 1
     Task { await SessionStart.rejections.reset() }

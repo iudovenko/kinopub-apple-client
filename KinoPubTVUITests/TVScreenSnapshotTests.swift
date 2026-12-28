@@ -89,7 +89,7 @@ final class TVScreenSnapshotTests: XCTestCase {
   }
 
   func testProfile() {
-    let app = launch()
+    let app = launch(["-deviceFixture", "YES"])
     openTab("Профиль", in: app)
     XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.waitForExistence(timeout: 8), "Профиль не открылся")
     assertScreen(app, named: "profile")

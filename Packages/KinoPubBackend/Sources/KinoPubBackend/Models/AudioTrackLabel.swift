@@ -5,28 +5,51 @@
 
 import Foundation
 
-/// What the API says about one audio track, independent of the episode / video model it came from.
-public struct AudioTrackDescriptor: Hashable, Sendable {
+/// What the API says about one audio track, independent of the episode / video model it came from. Stored with a
+/// download (`renditionName`: the stream's own name of the track then), so it is `Codable`.
+public struct AudioTrackDescriptor: Codable, Hashable, Sendable {
   public let index: Int
   public let typeTitle: String?
   public let authorTitle: String?
   public let lang: String
   public let channels: Int
+  /// The studio («LostFilm») and the kind of translation («Многоголосый», «MVO») by id: titles get reworded, ids stay.
+  public var authorId: Int?
+  public var typeId: Int?
+  public var typeShortTitle: String?
+  /// The master playlist's NAME of the track, when it was matched once (a download keeps only those it fetched).
+  public var renditionName: String?
 
-  public init(index: Int, typeTitle: String?, authorTitle: String?, lang: String, channels: Int) {
+  public init(index: Int, typeTitle: String?, authorTitle: String?, lang: String, channels: Int,
+              authorId: Int? = nil, typeId: Int? = nil, typeShortTitle: String? = nil, renditionName: String? = nil) {
     self.index = index
     self.typeTitle = typeTitle
     self.authorTitle = authorTitle
     self.lang = lang
     self.channels = channels
+    self.authorId = authorId
+    self.typeId = typeId
+    self.typeShortTitle = typeShortTitle
+    self.renditionName = renditionName
   }
 
   public init(_ audio: EpisodeAudio) {
-    self.init(index: audio.index, typeTitle: audio.type?.title, authorTitle: audio.author?.title, lang: audio.lang, channels: audio.channels)
+    self.init(index: audio.index, typeTitle: audio.type?.title, authorTitle: audio.author?.title, lang: audio.lang,
+              channels: audio.channels, authorId: audio.author?.id, typeId: audio.type?.id,
+              typeShortTitle: audio.type?.shortTitle)
   }
 
   public init(_ audio: VideoAudio) {
-    self.init(index: audio.index, typeTitle: audio.type?.title, authorTitle: audio.author?.title, lang: audio.lang, channels: audio.channels)
+    self.init(index: audio.index, typeTitle: audio.type?.title, authorTitle: audio.author?.title, lang: audio.lang,
+              channels: audio.channels, authorId: audio.author?.id, typeId: audio.type?.id,
+              typeShortTitle: audio.type?.shortTitle)
+  }
+
+  /// The same track, remembered under the stream's name.
+  public func named(_ renditionName: String) -> AudioTrackDescriptor {
+    var copy = self
+    copy.renditionName = renditionName
+    return copy
   }
 }
 
@@ -75,14 +98,38 @@ public enum AudioTrackLabel {
     }
   }
 
-  /// Finds the track a stream rendition ("01. Многоголосый, закадровый (RUS)") belongs to: by its leading number when
-  /// that equals a track index, otherwise by position when both lists are equally long; nil when neither applies.
+  /// Finds the track a stream rendition ("01. Многоголосый, закадровый (RUS)") belongs to:
+  /// 0. a descriptor stored under that very name (a download's);
+  /// 1. the leading number of the name, when it equals a track's `index`;
+  /// 2. the position, when the stream has as many tracks as the API: tracks in `index` order (the API does not
+  ///    promise its own order, the master lists them by index);
+  /// 3. otherwise nil.
   public static func match(renditionName: String, position: Int, of total: Int, in tracks: [AudioTrackDescriptor]) -> AudioTrackDescriptor? {
+    if let stored = tracks.first(where: { $0.renditionName == renditionName }) { return stored }
     let digits = renditionName.trimmingCharacters(in: .whitespaces).prefix { $0.isNumber }
-    if !digits.isEmpty, let number = Int(digits), renditionName.dropFirst(digits.count).hasPrefix("."),
+    if !digits.isEmpty, let number = Int(digits), renditionName.trimmingCharacters(in: .whitespaces).dropFirst(digits.count).hasPrefix("."),
        let byIndex = tracks.first(where: { $0.index == number }) {
       return byIndex
     }
-    return total == tracks.count && tracks.indices.contains(position) ? tracks[position] : nil
+    let ordered = tracks.sorted { $0.index < $1.index }
+    return total == ordered.count && ordered.indices.contains(position) ? ordered[position] : nil
+  }
+
+  /// What a download keeps of the API's tracks: those of `names` (the tracks it fetches) that match, matched against
+  /// the whole master (`master`: its NAMEs in order) and stored under their names, since the downloaded copy's own
+  /// playlist lists fewer tracks and positions no longer agree.
+  public static func stored(names: [String], master: [String], tracks: [AudioTrackDescriptor]) -> [AudioTrackDescriptor] {
+    names.compactMap { name in
+      guard let position = master.firstIndex(of: name) else { return nil }
+      return match(renditionName: name, position: position, of: master.count, in: tracks)?.named(name)
+    }
+  }
+
+  /// Which rule `match` used, for the journal: "name", "number", "position" or nil.
+  public static func matchLevel(renditionName: String, position: Int, of total: Int, in tracks: [AudioTrackDescriptor]) -> String? {
+    if tracks.contains(where: { $0.renditionName == renditionName }) { return "name" }
+    guard let found = match(renditionName: renditionName, position: position, of: total, in: tracks) else { return nil }
+    let digits = renditionName.trimmingCharacters(in: .whitespaces).prefix { $0.isNumber }
+    return Int(digits) == found.index && !digits.isEmpty ? "number" : "position"
   }
 }

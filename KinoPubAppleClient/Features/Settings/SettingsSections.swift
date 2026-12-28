@@ -150,6 +150,75 @@ struct HomeSettingsRows: View {
   }
 }
 
+/// «Устройство»: what the server sends to this device (Profile; read-only, changed in the account on the site).
+struct DeviceSettingsRows: View {
+  let state: DeviceSync.State
+
+  var body: some View {
+    switch state {
+    case .loaded(let device):
+      DeviceInfoRow("Profile_Device_Model", value: Text(verbatim: device.model))
+        .accessibilityIdentifier("profile.device.model")
+      SettingsDivider()
+      DeviceInfoRow("Profile_Device_Codecs", value: Text(verbatim: device.server.hevc ? "H.264 · HEVC" : "H.264"),
+                    capable: device.capabilities.hevc && !device.server.hevc)
+        .accessibilityIdentifier("profile.device.codecs")
+      SettingsDivider()
+      DeviceInfoRow("Profile_Device_4K", value: onOff(device.server.uhd), capable: device.capabilities.uhd && !device.server.uhd)
+        .accessibilityIdentifier("profile.device.uhd")
+      SettingsDivider()
+      DeviceInfoRow("Profile_Device_HDR", value: onOff(device.server.hdr), capable: device.capabilities.hdr && !device.server.hdr)
+        .accessibilityIdentifier("profile.device.hdr")
+    case .unavailable:
+      DeviceInfoRow("Profile_Device_Unavailable", value: nil)
+        .accessibilityIdentifier("profile.device.state")
+    case .idle, .loading:
+      HStack {
+        Text("Profile_Device_Model").foregroundStyle(Color.KinoPub.text)
+        Spacer(minLength: 8)
+        ProgressView().controlSize(.small)
+      }
+      .frame(minHeight: 52)
+      .settingsInfoRow()
+    }
+  }
+
+  /// The words of the switches beside it («Вкл.» / «Выкл.»).
+  private func onOff(_ on: Bool) -> Text { on ? Text("Settings_On") : Text("Settings_Off") }
+}
+
+/// A title and its value; «Устройство умеет» under the value when the device could have more.
+struct DeviceInfoRow: View {
+  let title: LocalizedStringKey
+  let value: Text?
+  var capable = false
+
+  init(_ title: LocalizedStringKey, value: Text?, capable: Bool = false) {
+    self.title = title
+    self.value = value
+    self.capable = capable
+  }
+
+  var body: some View {
+    HStack(spacing: 16) {
+      Text(title).foregroundStyle(value == nil ? Color.KinoPub.subtitle : Color.KinoPub.text)
+      Spacer(minLength: 8)
+      VStack(alignment: .trailing, spacing: 2) {
+        value?.foregroundStyle(Color.KinoPub.subtitle)
+        if capable {
+          Text("Profile_Device_Capable")
+            .font(.footnote)
+            .foregroundStyle(Color.KinoPub.subtitle)
+        }
+      }
+      .multilineTextAlignment(.trailing)
+    }
+    .frame(minHeight: 52)
+    .contentShape(Rectangle())
+    .settingsInfoRow()
+  }
+}
+
 /// A titled group of rows on a dark card (the mockup's «ПРОСМОТР», «ЗАГРУЗКИ», …).
 struct SettingsGroup<Content: View>: View {
   let title: LocalizedStringKey

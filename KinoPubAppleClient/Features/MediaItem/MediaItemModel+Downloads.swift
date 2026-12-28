@@ -60,13 +60,14 @@ extension MediaItemModel {
   }
 
   /// Starts the HLS downloads of the chosen episodes (or the movie) with one quality / track choice for all.
-  func startDownloads(_ items: [DownloadableMediaItem], selection: HLSDownloadSelection) {
+  /// `masterAudioNames`: every audio track of the master, in its order (to tell which of the API's tracks were picked).
+  func startDownloads(_ items: [DownloadableMediaItem], selection: HLSDownloadSelection, masterAudioNames: [String] = []) {
     for item in items {
       guard let url = Self.masterURL(of: item) else {
         errorHandler.setError(APIClientError.urlError)
         continue
       }
-      let meta = DownloadMeta.make(from: item)
+      let meta = DownloadMeta.make(from: item, audioNames: selection.audioNames, masterAudioNames: masterAudioNames)
       downloadManager.startDownload(id: meta.downloadID, masterURL: url, selection: selection, metadata: meta)
     }
     refreshDownloaded()

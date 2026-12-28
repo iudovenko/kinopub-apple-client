@@ -34,6 +34,9 @@ struct TVAVPlayerView: UIViewControllerRepresentable {
     let controller = AVPlayerViewController()
     controller.player = player
     controller.showsPlaybackControls = true
+    // A title switches the TV to its frame rate and range (HDR, Dolby Vision) when the person allows it in Settings
+    // (Match Content). Not a live channel: zapping would blank the screen at every switch.
+    controller.appliesPreferredDisplayCriteriaAutomatically = manager != nil
     if let manager {
       context.coordinator.install(on: controller, manager: manager)
     }

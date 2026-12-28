@@ -9,6 +9,22 @@
 
 import Foundation
 
+/// A dub or the original of the current stream.
+public struct PlayerAudioTrack: Identifiable, Equatable, Sendable {
+  /// Index in the stream's selection group.
+  public let id: Int
+  /// «LostFilm · Многоголосый».
+  public let title: String
+  /// «Русский»: the heading it stands under.
+  public let language: String
+
+  public init(id: Int, title: String, language: String) {
+    self.id = id
+    self.title = title
+    self.language = language
+  }
+}
+
 /// The player's state the menus are built from. No running counters (seconds left), so equal states give equal
 /// menus and the transport bar is not rebuilt on every tick.
 public struct PlayerMenuInput: Equatable, Sendable {
@@ -23,10 +39,14 @@ public struct PlayerMenuInput: Equatable, Sendable {
   public var hasEpisodes: Bool
   public var hasNextEpisode: Bool
   public var autoplayNext: Bool
+  /// Names and the pick only (no AVFoundation objects), so a late restore rebuilds the bar only when they change.
+  public var audioTracks: [PlayerAudioTrack]
+  public var selectedAudio: Int?
 
   public init(qualities: [String] = [], selectedQuality: String? = nil, speeds: [Float] = [], speed: Float = 1,
               includesSpeed: Bool = false, sleepTimer: SleepTimerOption? = nil, isEpisode: Bool = false,
-              hasEpisodes: Bool = false, hasNextEpisode: Bool = false, autoplayNext: Bool = true) {
+              hasEpisodes: Bool = false, hasNextEpisode: Bool = false, autoplayNext: Bool = true,
+              audioTracks: [PlayerAudioTrack] = [], selectedAudio: Int? = nil) {
     self.qualities = qualities
     self.selectedQuality = selectedQuality
     self.speeds = speeds
@@ -37,6 +57,8 @@ public struct PlayerMenuInput: Equatable, Sendable {
     self.hasEpisodes = hasEpisodes
     self.hasNextEpisode = hasNextEpisode
     self.autoplayNext = autoplayNext
+    self.audioTracks = audioTracks
+    self.selectedAudio = selectedAudio
   }
 }
 
@@ -49,6 +71,8 @@ public enum PlayerMenuAction: Hashable, Sendable {
   case showEpisodes
   case nextEpisode
   case autoplay(Bool)
+  /// Index of the track in the stream's group.
+  case audio(Int)
 }
 
 public enum PlayerMenuTitle: Hashable, Sendable {
@@ -57,6 +81,7 @@ public enum PlayerMenuTitle: Hashable, Sendable {
   case speedValue(Float)
   case sleepMinutes(Int), sleepEndEpisode, sleepEndMovie, sleepOff
   case allEpisodes, nextEpisode, autoplay
+  case audio, audioTrack(String)
 }
 
 public struct PlayerMenuItem: Equatable, Sendable, Identifiable {
@@ -65,11 +90,18 @@ public struct PlayerMenuItem: Equatable, Sendable, Identifiable {
   public let isChecked: Bool
   public let isDestructive: Bool
   public let action: PlayerMenuAction
+  /// The heading it stands under; items of one heading follow each other.
+  public var section: PlayerMenuSection? = nil
+}
+
+public enum PlayerMenuSection: Hashable, Sendable {
+  /// «Русский».
+  case language(String)
 }
 
 /// One menu of the transport bar; it holds items only.
 public struct PlayerMenuGroup: Equatable, Sendable {
-  public enum Kind: Hashable, Sendable { case quality, speed, sleepTimer, episodes }
+  public enum Kind: Hashable, Sendable { case audio, quality, speed, sleepTimer, episodes }
   public let kind: Kind
   public let title: PlayerMenuTitle
   /// Something in it is on (a running sleep timer).
@@ -82,6 +114,7 @@ public enum PlayerTransportMenu {
 
   public static func groups(for input: PlayerMenuInput) -> [PlayerMenuGroup] {
     var groups: [PlayerMenuGroup] = []
+    if input.audioTracks.count > 1 { groups.append(audioGroup(input)) }
     if !input.qualities.isEmpty {
       let items = [item(.qualityAuto, checked: input.selectedQuality == nil, .quality(nil))]
         + input.qualities.map { item(.qualityLabel($0), checked: input.selectedQuality == $0, .quality($0)) }
@@ -105,6 +138,20 @@ public enum PlayerTransportMenu {
       groups.append(PlayerMenuGroup(kind: .episodes, title: .episodes, isActive: false, items: items))
     }
     return groups
+  }
+
+  /// The tracks under their languages, in the stream's order; one language needs no heading.
+  private static func audioGroup(_ input: PlayerMenuInput) -> PlayerMenuGroup {
+    var languages: [String] = []
+    for track in input.audioTracks where !languages.contains(track.language) { languages.append(track.language) }
+    let items = languages.flatMap { language in
+      input.audioTracks.filter { $0.language == language }.map { track in
+        var item = item(.audioTrack(track.title), checked: input.selectedAudio == track.id, .audio(track.id))
+        item.section = languages.count > 1 ? .language(language) : nil
+        return item
+      }
+    }
+    return PlayerMenuGroup(kind: .audio, title: .audio, isActive: false, items: items)
   }
 
   private static func item(_ title: PlayerMenuTitle, checked: Bool, _ action: PlayerMenuAction) -> PlayerMenuItem {

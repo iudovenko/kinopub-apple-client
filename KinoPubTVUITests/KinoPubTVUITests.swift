@@ -246,6 +246,60 @@ final class KinoPubTVUITests: XCTestCase {
                   "Плеер закрылся вместе со списком")
   }
 
+  /// «Озвучка» on the transport bar names the dubs by studio (the system's own audio menu stays beside it). Needs
+  /// TEST_RUNNER_FIXTURE_AUDIO_HLS: a master with three audio renditions (see DesignFixtures). Nothing is picked.
+  func testPlayerTransportAudioMenu() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_AUDIO_HLS"] else { throw XCTSkip("FIXTURE_AUDIO_HLS not set") }
+    let app = openTitleFromHero(["-fixtureVideoURL", video])
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+      .waitForExistence(timeout: 10), "Плеер не открылся")
+    let audio = app.cells["Озвучка"].firstMatch
+    XCTAssertTrue(audio.waitForExistence(timeout: 20), "Нет меню «Озвучка» на панели")
+    let barShown = { audio.exists && audio.frame.height > 0 }
+    let barFocused = { app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists }
+    for _ in 0..<14 where !(barShown() && audio.hasFocus) {
+      if !barShown() || !barFocused() {
+        XCUIRemote.shared.press(.select); usleep(500_000); XCUIRemote.shared.press(.up)
+      } else {
+        let current = app.cells.matching(NSPredicate(format: "hasFocus == true")).firstMatch.frame
+        XCUIRemote.shared.press(current.minX < audio.frame.minX ? .right : .left)
+      }
+      usleep(500_000)
+    }
+    XCTAssertTrue(barShown() && audio.hasFocus, "«Озвучка» на панели не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    for name in ["Невафильм · Дубляж", "LostFilm · Многоголосый", "Оригинал"] {
+      XCTAssertTrue(app.cells[name].firstMatch.waitForExistence(timeout: 5), "В «Озвучке» нет «\(name)»")
+    }
+    sleep(1)
+    attach(app, "player-audio-menu")
+    XCUIRemote.shared.press(.menu)
+  }
+
+  /// Profile → «Устройство»: what the server sends to this device, read-only rows (fixture device: HEVC on, 4K and
+  /// HDR off). Walks down to the rows and shows one in focus.
+  func testProfileDeviceRows() {
+    let app = launch(["-deviceFixture", "YES"])
+    let remote = XCUIRemote.shared
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { remote.press(.up); usleep(400_000) }
+    let profileTab = app.buttons["Профиль"].firstMatch
+    for _ in 0..<6 where !waitForFocus(profileTab, timeout: 1) { remote.press(.right) }
+    XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.waitForExistence(timeout: 8), "Профиль не открылся")
+    let codecs = app.descendants(matching: .any).matching(identifier: "profile.device.codecs").firstMatch
+    XCTAssertTrue(codecs.waitForExistence(timeout: 8), "Нет строк «Устройство»")
+    XCTAssertTrue(codecs.label.contains("H.264 · HEVC"), codecs.label)
+    let uhd = app.descendants(matching: .any).matching(identifier: "profile.device.uhd").firstMatch
+    for _ in 0..<10 where !(uhd.hasFocus || focused(app).frame == uhd.frame) { remote.press(.down); usleep(400_000) }
+    XCTAssertTrue(uhd.hasFocus || focused(app).frame == uhd.frame, "Строка 4K не берёт фокус (фокус: \(focused(app).identifier))")
+    sleep(1)
+    attach(app, "profile-device")
+  }
+
   private func focusedLabel(_ app: XCUIApplication) -> String {
     let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
     guard focused.exists else { return "" }
@@ -706,8 +760,8 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 8), "Поиск не открылся")
   }
 
-  private func openTitleFromHero() -> XCUIApplication {
-    let app = launch()
+  private func openTitleFromHero(_ extra: [String] = []) -> XCUIApplication {
+    let app = launch(extra)
     let about = app.buttons["main.hero.about"].firstMatch
     XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
     XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")

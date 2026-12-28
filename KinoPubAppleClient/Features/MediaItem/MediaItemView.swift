@@ -109,7 +109,7 @@ struct MediaItemView: View {
                             items: itemModel.downloadables,
                             isDownloaded: { itemModel.downloadedIDs.contains($0.id) },
                             inspect: { try await itemModel.inspectDownload($0) },
-                            onConfirm: { itemModel.startDownloads($0, selection: $1) },
+                            onConfirm: { itemModel.startDownloads($0, selection: $1, masterAudioNames: $2) },
                             preselected: request.preselected)
     }
     .handleError(state: $errorHandler.state)

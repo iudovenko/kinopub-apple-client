@@ -15,6 +15,30 @@ final class PlayerTransportMenuTests: XCTestCase {
     XCTAssertEqual(picked.items.filter(\.isChecked).map(\.action), [.quality("720p")])
   }
 
+  func testAudioNeedsTwoTracksAndComesFirst() {
+    XCTAssertNil(group(.audio, PlayerMenuInput(audioTracks: [PlayerAudioTrack(id: 0, title: "Дубляж", language: "Русский")])))
+    let input = PlayerMenuInput(qualities: ["1080p"], audioTracks: [PlayerAudioTrack(id: 0, title: "Невафильм · Дубляж", language: "Русский"),
+                                                                    PlayerAudioTrack(id: 1, title: "LostFilm · Многоголосый", language: "Русский")],
+                                selectedAudio: 1)
+    XCTAssertEqual(PlayerTransportMenu.groups(for: input).first?.kind, .audio)
+    let audio = group(.audio, input)!
+    XCTAssertEqual(audio.title, .audio)
+    XCTAssertEqual(audio.items.map(\.title), [.audioTrack("Невафильм · Дубляж"), .audioTrack("LostFilm · Многоголосый")])
+    XCTAssertEqual(audio.items.filter(\.isChecked).map(\.action), [.audio(1)])
+    XCTAssertEqual(audio.items.map(\.section), [nil, nil], "One language: no headings")
+  }
+
+  func testAudioLanguagesAreSectionsInTheStreamOrder() {
+    let tracks = [PlayerAudioTrack(id: 0, title: "Оригинал", language: "Английский"),
+                  PlayerAudioTrack(id: 1, title: "Невафильм · Дубляж", language: "Русский"),
+                  PlayerAudioTrack(id: 2, title: "Director's cut", language: "Английский"),
+                  PlayerAudioTrack(id: 3, title: "LostFilm · Многоголосый", language: "Русский")]
+    let audio = group(.audio, PlayerMenuInput(audioTracks: tracks, selectedAudio: 3))!
+    XCTAssertEqual(audio.items.map(\.action), [.audio(0), .audio(2), .audio(1), .audio(3)])
+    XCTAssertEqual(audio.items.map(\.section), [.language("Английский"), .language("Английский"), .language("Русский"), .language("Русский")])
+    XCTAssertEqual(audio.items.filter(\.isChecked).map(\.action), [.audio(3)])
+  }
+
   func testSpeedOnlyWhenAskedFor() {
     XCTAssertNil(group(.speed, PlayerMenuInput(speeds: [1, 1.5])))
     let speed = group(.speed, PlayerMenuInput(speeds: [1, 1.5], speed: 1.5, includesSpeed: true))!
