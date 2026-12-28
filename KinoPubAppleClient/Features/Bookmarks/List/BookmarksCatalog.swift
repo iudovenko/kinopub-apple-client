@@ -139,6 +139,7 @@ class BookmarksCatalog {
   func refreshAfterBookmarkChange() async {
     if let folders = try? await contentService.fetchBookmarks().items { items = folders }
     await fetchFolderItems()
+    TopShelfPublisher.refreshBookmarks(content: contentService, force: true)
   }
 
   @Sendable @MainActor

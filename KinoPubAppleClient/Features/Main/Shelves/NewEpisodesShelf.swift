@@ -23,7 +23,7 @@ struct NewEpisodesEntry: Identifiable, Hashable, Codable {
 @Observable
 final class NewEpisodesModel {
 
-  private(set) var entries: [NewEpisodesEntry] = []
+  private(set) var entries: [NewEpisodesEntry] = [] { didSet { TopShelfPublisher.publishNewEpisodes(entries) } }
   private var loadedToken: ContinueReloadKey?
   /// The latest pull-to-refresh token whose load has finished (or was cancelled).
   private(set) var finishedRefresh = 0

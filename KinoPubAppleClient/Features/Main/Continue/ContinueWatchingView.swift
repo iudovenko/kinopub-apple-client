@@ -167,6 +167,8 @@ final class ContinueWatchingModel {
       try? await Task.sleep(for: .seconds(1.5))
       if Task.isCancelled { return }
     }
+    // The Top Shelf's bookmark row rides along (a TV only, throttled; pull to refresh asks again).
+    TopShelfPublisher.refreshBookmarks(content: content, force: token.refresh != loadedToken.refresh)
     let force = force || token != loadedToken
     loadedToken = token
     guard force || (!loaded && !gaveUp) else { return }

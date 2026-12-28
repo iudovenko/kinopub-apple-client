@@ -640,6 +640,9 @@ class PlayerManager: ObservableObject {
           self.endOpenInterval()
           self.playbackFailed = false
           self.applyPendingSeek()
+          #if DEBUG
+          self.applyFixtureStartBeforeEnd()
+          #endif
           self.restoreMediaSelection(for: item)
         case .failed:
           Logger.app.error("Player item failed: \(String(describing: item.error), privacy: .public)")
