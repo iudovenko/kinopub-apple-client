@@ -158,7 +158,7 @@ struct ProfileView: View {
   }
 
   private var version: some View {
-    Text(verbatim: "KinoPub \(Bundle.main.appVersionLong)")
+    Text(verbatim: "KinoWatch \(Bundle.main.appVersionLong)")
       .font(.footnote)
       .foregroundStyle(Color.KinoPub.subtitle)
   }

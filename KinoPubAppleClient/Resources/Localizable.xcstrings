@@ -3238,13 +3238,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "KinoPub — %1$@ · %2$@ free"
+            "value": "KinoWatch — %1$@ · %2$@ free"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "KinoPub — %1$@ · свободно %2$@"
+            "value": "KinoWatch — %1$@ · свободно %2$@"
           }
         }
       }
@@ -5314,13 +5314,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This movie isn't on KinoPub yet — mark it «Watch later»."
+            "value": "This movie isn't on KinoWatch yet — mark it «Watch later»."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фильма ещё нет на KinoPub — отметьте «Буду смотреть»."
+            "value": "Фильма ещё нет на KinoWatch — отметьте «Буду смотреть»."
           }
         }
       }
@@ -5331,13 +5331,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No episodes on KinoPub yet — mark it «Watch later»."
+            "value": "No episodes on KinoWatch yet — mark it «Watch later»."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Серий ещё нет на KinoPub — отметьте «Буду смотреть»."
+            "value": "Серий ещё нет на KinoWatch — отметьте «Буду смотреть»."
           }
         }
       }

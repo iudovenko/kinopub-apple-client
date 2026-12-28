@@ -347,7 +347,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(row.label.contains("Б"), "Нет размера журнала: «\(row.label)»")
     row.tap()
     let sheet = app.otherElements["ActivityListView"].firstMatch
-    let fileName = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "KinoPub-logs-")).firstMatch
+    let fileName = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "KinoWatch-logs-")).firstMatch
     XCTAssertTrue(waitUntil(timeout: 10) { sheet.exists || fileName.exists }, "Окно «Поделиться» не открылось")
     attachScreenshot("export-logs-share", of: app)
     let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Закрыть", "Close"])).firstMatch
@@ -1177,7 +1177,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout))
     openTab("Загрузки", in: app)
     let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Пилот' AND label CONTAINS ' из '")).firstMatch
-    let storage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'KinoPub —'")).firstMatch
+    let storage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'KinoWatch —'")).firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет активной загрузки")
     XCTAssertTrue(storage.waitForExistence(timeout: uiTimeout), "Нет строки хранилища")
     let (rowBefore, storageBefore) = (row.label, storage.label)

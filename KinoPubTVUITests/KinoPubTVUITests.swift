@@ -452,14 +452,14 @@ final class KinoPubTVUITests: XCTestCase {
     sleep(3)  // «Продолжить» is saved for the Top Shelf once Home shows it
     XCUIRemote.shared.press(.home)
     let home = XCUIApplication(bundleIdentifier: "com.apple.HeadBoard")
-    let icon = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'KinoPub'")).firstMatch
-    XCTAssertTrue(icon.waitForExistence(timeout: 10), "Нет значка KinoPub на главном экране")
+    let icon = home.descendants(matching: .any).matching(NSPredicate(format: "label == 'KinoWatch'")).firstMatch
+    XCTAssertTrue(icon.waitForExistence(timeout: 10), "Нет значка KinoWatch на главном экране")
     let focus = home.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    for _ in 0..<8 where focus.label != "KinoPub" {
+    for _ in 0..<8 where focus.label != "KinoWatch" {
       XCUIRemote.shared.press(focus.frame.midX < icon.frame.midX ? .right : .left)
       sleep(1)
     }
-    XCTAssertEqual(focus.label, "KinoPub", "Значок KinoPub не в фокусе")
+    XCTAssertEqual(focus.label, "KinoWatch", "Значок KinoWatch не в фокусе")
     let card = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Пацаны'")).firstMatch
     XCTAssertTrue(card.waitForExistence(timeout: 15), "На полке нет «Продолжить»")
     attach(app, "topshelf")
