@@ -333,32 +333,16 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let episode = element("episode.card", in: app)
     XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
     episode.tap()
-    let subtitles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Субтитры")).firstMatch
-    XCTAssertTrue(openPlayerSettings(app, until: subtitles), "В меню нет «Субтитров»")
-    XCTAssertTrue(element("player.settings.subtitles", in: app).exists, "Нет player.settings.subtitles")
-    XCTAssertTrue(subtitles.label.hasSuffix("Выкл"), "«Субтитры» не говорят «Выкл»: \(subtitles.label)")
-    subtitles.tap()
-    let off = app.buttons["Выкл"].firstMatch
-    let captions = app.buttons["Скрытые субтитры"].firstMatch
-    XCTAssertTrue(off.waitForExistence(timeout: uiTimeout), "В «Субтитрах» нет «Выкл»")
-    XCTAssertTrue(captions.exists, "В «Субтитрах» нет дорожки")
-    XCTAssertTrue(off.isSelected, "Нет галочки у «Выкл»")
-    XCTAssertFalse(captions.isSelected)
+    // The fixture has no subtitle renditions; AVFoundation still adds «Скрытые субтитры» (closed captions), which
+    // our menu leaves out, so with nothing else to pick there is no «Субтитры» row while «Озвучка» is there.
+    let audio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Озвучка")).firstMatch
+    XCTAssertTrue(openPlayerSettings(app, until: audio), "В меню нет «Озвучки»")
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-    shot.name = "subtitles-menu"
+    shot.name = "settings-without-captions"
     shot.lifetime = .keepAlways
     add(shot)
-    captions.tap()
-    sleep(2)
-    XCTAssertTrue(openPlayerSettings(app, until: subtitles), "Меню не открылось снова")
-    XCTAssertTrue(subtitles.label.hasSuffix("Скрытые субтитры"), "«Субтитры» не показывают выбранные: \(subtitles.label)")
-    subtitles.tap()
-    XCTAssertTrue(captions.waitForExistence(timeout: uiTimeout))
-    XCTAssertTrue(captions.isSelected, "Нет галочки у выбранных субтитров")
-    off.tap()
-    sleep(2)
-    XCTAssertTrue(openPlayerSettings(app, until: subtitles), "Меню не открылось в третий раз")
-    XCTAssertTrue(subtitles.label.hasSuffix("Выкл"), "«Выкл» не вернулся: \(subtitles.label)")
+    XCTAssertFalse(element("player.settings.subtitles", in: app).exists, "«Субтитры» только со скрытыми субтитрами")
+    XCTAssertFalse(app.buttons["Скрытые субтитры"].exists, "«Скрытые субтитры» в нашем меню")
   }
 
   /// Opens the player's settings menu until `row` is in it (the menu fills once the stream is ready; the controls fade).

@@ -27,12 +27,14 @@ extension PlayerManager {
     return group.options.firstIndex(of: option)
   }
 
-  /// Subtitles a person can pick (forced-only tracks are what «off» shows, so they are left out).
+  /// Subtitles a person can pick. Forced-only tracks are what «off» shows, and «Скрытые субтитры» (closed captions)
+  /// is a placeholder AVFoundation adds to any master without `CLOSED-CAPTIONS=NONE`: kino.pub's streams carry no
+  /// captions, so picking it showed nothing. Both are left out.
   var subtitleOptions: [PlayerSubtitleTrack] {
     _ = selectionRevision
     guard let group = legibleGroup else { return [] }
     return group.options.enumerated()
-      .filter { !$0.element.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
+      .filter { Self.isPickableSubtitle($0.element) }
       .map { PlayerSubtitleTrack(id: $0.offset, title: $0.element.displayName) }
   }
 
@@ -41,8 +43,13 @@ extension PlayerManager {
     _ = selectionRevision
     guard let group = legibleGroup, let item = player.currentItem,
           let option = item.currentMediaSelection.selectedMediaOption(in: group),
-          !option.hasMediaCharacteristic(.containsOnlyForcedSubtitles) else { return nil }
+          Self.isPickableSubtitle(option) else { return nil }
     return group.options.firstIndex(of: option)
+  }
+
+  /// Not forced-only and not the closed-captions placeholder.
+  static func isPickableSubtitle(_ option: AVMediaSelectionOption) -> Bool {
+    !option.hasMediaCharacteristic(.containsOnlyForcedSubtitles) && option.mediaType != .closedCaption
   }
 
   /// Picked in our menu: plays it and remembers it for the title at once (the system's notification then finds it
