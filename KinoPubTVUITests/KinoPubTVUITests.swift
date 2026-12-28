@@ -476,6 +476,21 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "discover-series")
   }
 
+  /// «Подборки» on Обзор (docs/specs/tvos-1.3.md §8): 16:9 covers 430 pt wide with the name and the views under them.
+  func testCollectionsAreWideCards() {
+    let app = launch()
+    openDiscover(app)
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    func onCollection() -> Bool { focused(app).label.contains("тыс") }
+    for _ in 0..<10 where !onCollection() { XCUIRemote.shared.press(.down); usleep(500_000) }
+    XCTAssertTrue(onCollection(), "Подборка не в фокусе (фокус: \(focusedLabel(app)))")
+    let card = focused(app)
+    XCTAssertEqual(card.frame.width, 430, accuracy: 50, "Ширина подборки: \(card.frame)")
+    XCTAssertTrue(card.label.contains("тыс"), "Нет просмотров в подписи: \(card.label)")
+    sleep(1)
+    attach(app, "discover-collections")
+  }
+
   /// At the end of Обзор the other kinds' tiles: «Документальные фильмы» opens its catalog (named in big letters,
   /// with its order and count; the fixture has no documentaries, so it is empty), Back returns to the feed.
   func testKindChipOpensCatalog() {

@@ -38,21 +38,32 @@ struct CollectionsShelfView: View {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Collections", seeAll: .collections, seeAllIdentifier: "discover.collections.all")
           ScrollView(.horizontal) {
-            LazyHStack(spacing: metrics.cardSpacing) {
+            LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
               ForEach(collections) { collection in
-                NavigationLink(value: AppRoute.collection(collection)) {
-                  CollectionRowCard(collection: collection)
-                    .containerRelativeFrame(.horizontal) { length, _ in
-                      // Three across an iPad (as in the mockup), one and a bit on a phone.
-                      metrics.collectionCardWidth ?? (sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3)
-                    }
-                    .reportsShelfFocus()
-                    .showsArtInFocus(URL(string: collection.posterURL ?? ""))
+                if metrics.collectionCaptionBelow {
+                  // A TV: the 16:9 cover lifts in focus, the name and the views stay under it.
+                  NavigationLink(value: AppRoute.collection(collection)) {
+                    CollectionCaptionCard(collection: collection)
+                      .reportsShelfFocus()
+                      .showsArtInFocus(URL(string: collection.posterURL ?? ""))
+                  }
+                  .cardButtonStyle()
+                } else {
+                  NavigationLink(value: AppRoute.collection(collection)) {
+                    CollectionRowCard(collection: collection)
+                      .containerRelativeFrame(.horizontal) { length, _ in
+                        // Three across an iPad (as in the mockup), one and a bit on a phone.
+                        metrics.collectionCardWidth ?? (sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3)
+                      }
+                      .reportsShelfFocus()
+                      .showsArtInFocus(URL(string: collection.posterURL ?? ""))
+                  }
+                  .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
               }
             }
             .padding(.horizontal, screenInset)
+            .padding(.top, metrics.cardFocusRoom)
           }
           .scrollIndicators(.never)
           .shelfScrollClip()

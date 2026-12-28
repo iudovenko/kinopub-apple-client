@@ -148,6 +148,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let collectionCardWidth: CGFloat?
   public let collectionCardHeight: CGFloat?
   public let collectionCoverSize: CGSize?
+  /// A collection card is its 16:9 cover (lifting in focus) with the name and the views under it, as every card of a
+  /// TV; elsewhere the cover beside the text on a quiet card. On a TV `collectionCoverSize` is that cover and
+  /// `collectionCardHeight` the whole card.
+  public let collectionCaptionBelow: Bool
   /// The title page's episodes: one row of 16:9 cards this wide (nil: the rows list, two to a line on an iPad).
   public let episodeCardWidth: CGFloat?
   /// Section titles on the title page («Серии», «В ролях»; nil: `.title2` heavy).
@@ -212,7 +216,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
       discoverSplitsKinds = true
       tileHeight = 170; tileSpacing = 40; tileWidth = 300
-      collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
+      collectionCardWidth = 430; collectionCardHeight = 320; collectionCoverSize = CGSize(width: 430, height: 242)
+      collectionCaptionBelow = true
       episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
       tabRootShowsTitle = false; randomInFilterBar = true; factsScale = 2
       activationTitleSize = 48; activationTextSize = 29; activationCodeSize = 110; activationCodeHeight = 130
@@ -237,7 +242,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
       discoverSplitsKinds = false
       tileHeight = nil; tileSpacing = nil; tileWidth = nil
-      collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
+      collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil; collectionCaptionBelow = false
       episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20
       tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1
       activationTitleSize = 24; activationTextSize = 16; activationCodeSize = 40; activationCodeHeight = 44

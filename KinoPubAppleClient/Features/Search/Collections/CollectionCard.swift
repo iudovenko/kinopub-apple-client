@@ -105,6 +105,51 @@ struct CollectionRowCard: View {
   }
 }
 
+/// A collection on a TV's Обзор (`ChromeMetrics.collectionCaptionBelow`): the 16:9 cover, which lifts in focus, with
+/// the name and «👁 12 тыс.» under it, as every card there.
+struct CollectionCaptionCard: View {
+
+  let collection: MediaCollection
+  @Environment(\.chromeMetrics) private var metrics
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous)
+    // The gap of a poster's caption: the cover grows into it in focus.
+    VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
+      Color.KinoPub.skeleton
+        .overlay {
+          CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
+            switch phase {
+            case .success(let image): image.resizable().scaledToFill()
+            case .failure: Image(systemName: "rectangle.stack").font(.largeTitle).foregroundStyle(.secondary)
+            default: Color.clear
+            }
+          }
+        }
+        .frame(width: metrics.collectionCoverSize?.width, height: metrics.collectionCoverSize?.height)
+        .clipShape(shape)
+        .contentShape(shape)
+        .artworkLift(cornerRadius: metrics.posterCornerRadius)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(collection.title)
+          .font(.system(size: 26, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(1)
+        if let views = ViewCountText.text(collection.views) {
+          Label { Text(verbatim: views) } icon: { Image(systemName: "eye") }
+            .labelStyle(.titleAndIcon)
+            .font(.system(size: 20, weight: .medium))
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+        }
+      }
+    }
+    .frame(width: metrics.collectionCardWidth, height: metrics.collectionCardHeight, alignment: .topLeading)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("collection.card")
+  }
+}
+
 extension Int {
   /// 1200 -> "1.2K"
   var compactCount: String {
