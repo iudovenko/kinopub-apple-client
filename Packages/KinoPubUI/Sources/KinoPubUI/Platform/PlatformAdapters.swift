@@ -148,6 +148,11 @@ public extension View {
     modifier(ButtonFocusObserver(action: action))
   }
 
+  /// Inside a button's label: runs `action` with `true` when that button gets the focus and `false` when it loses it.
+  func onButtonFocusChange(perform action: @escaping (Bool) -> Void) -> some View {
+    modifier(ButtonFocusChangeObserver(action: action))
+  }
+
   /// A card that opens something (a poster). A TV puts no platter around it: what is marked with `artworkLift` rises,
   /// tilts and shines under the focus, as an icon of the Home Screen, and the caption stays below. Not the system
   /// `.borderless`: it lifts the picture inside the card as well, which then stretches in its frame. Only for labels
@@ -565,6 +570,15 @@ private struct SearchFieldPlacement: ViewModifier {
   }
 }
 #endif
+
+private struct ButtonFocusChangeObserver: ViewModifier {
+  let action: (Bool) -> Void
+  @Environment(\.isFocused) private var isFocused
+
+  func body(content: Content) -> some View {
+    content.onChange(of: isFocused) { _, focused in action(focused) }
+  }
+}
 
 private struct ButtonFocusObserver: ViewModifier {
   let action: () -> Void

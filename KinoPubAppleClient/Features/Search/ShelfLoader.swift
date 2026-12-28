@@ -252,6 +252,8 @@ struct ShelfHeader: View {
     .padding(.leading, 12)
     .frame(minHeight: 36)
     .contentShape(Rectangle().inset(by: -6))
+    // In focus it still belongs to its shelf, which keeps showing it.
+    .reportsShelfFocus()
   }
 
   private var titles: some View {

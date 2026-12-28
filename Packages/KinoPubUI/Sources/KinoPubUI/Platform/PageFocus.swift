@@ -26,10 +26,42 @@ public enum ShelfSeeAllPolicy {
 @Observable
 public final class PageFocus {
   public var isOnHero = false
-  /// The shelf whose card had the focus last.
+  /// The shelf whose card (or «Все ›») has the focus.
   public var shelf: UUID?
+  /// The reporters (cards, «Все ›») that have the focus now: the system tells the old one it lost the focus and the
+  /// new one it got it in either order.
+  @ObservationIgnored private var holders: Set<UUID> = []
+  @ObservationIgnored private let settle: Duration
 
-  public init() {}
+  /// `settle`: how long the page waits, once no card holds the focus, for something on it to take it again.
+  public init(settle: Duration = .milliseconds(150)) {
+    self.settle = settle
+  }
+
+  /// The reporter `holder`, a card or «Все ›» of `shelf`, took the focus.
+  public func enter(_ shelf: UUID?, holder: UUID) {
+    holders.insert(holder)
+    if self.shelf != shelf { self.shelf = shelf }
+  }
+
+  /// A control of the page above the shelves (Обзор's chips) took the focus: no shelf has it.
+  public func leaveShelves() {
+    holders.removeAll()
+    if shelf != nil { shelf = nil }
+  }
+
+  /// The reporter `holder` lost the focus. When no card has taken it meanwhile, the focus went off the page (up to
+  /// the tab bar): no shelf has it then.
+  public func leave(holder: UUID) {
+    holders.remove(holder)
+    guard holders.isEmpty else { return }
+    let settle = settle
+    Task { [weak self] in
+      try? await Task.sleep(for: settle)
+      guard let self, self.holders.isEmpty, self.shelf != nil else { return }
+      self.shelf = nil
+    }
+  }
 
   public func allowsSeeAll(of id: UUID?) -> Bool {
     ShelfSeeAllPolicy.allowsSeeAll(isOnHero: isOnHero, focused: shelf, shelf: id)
@@ -47,7 +79,7 @@ public extension View {
   /// One shelf: its header and its cards. `isEnabled: false` leaves the cards in the caller's area.
   func shelfArea(_ isEnabled: Bool = true) -> some View { modifier(ShelfArea(isEnabled: isEnabled)) }
 
-  /// Inside a card button's label: tells the page which shelf has the focus.
+  /// Inside a card button's label (and «Все ›»): tells the page which shelf has the focus, and when it left the page.
   func reportsShelfFocus() -> some View { modifier(ShelfFocusReporter()) }
 
   /// Inside the label of a page control above the shelves (Обзор's chips): in focus, no shelf has it any more.
@@ -67,9 +99,12 @@ private struct ShelfArea: ViewModifier {
 private struct ShelfFocusReporter: ViewModifier {
   @Environment(\.pageFocus) private var pageFocus
   @Environment(\.shelfID) private var shelfID
+  @State private var id = UUID()
 
   func body(content: Content) -> some View {
-    content.onButtonFocus { if pageFocus?.shelf != shelfID { pageFocus?.shelf = shelfID } }
+    content.onButtonFocusChange { focused in
+      if focused { pageFocus?.enter(shelfID, holder: id) } else { pageFocus?.leave(holder: id) }
+    }
   }
 }
 
@@ -77,6 +112,6 @@ private struct ShelfLeaver: ViewModifier {
   @Environment(\.pageFocus) private var pageFocus
 
   func body(content: Content) -> some View {
-    content.onButtonFocus { if pageFocus?.shelf != nil { pageFocus?.shelf = nil } }
+    content.onButtonFocus { pageFocus?.leaveShelves() }
   }
 }

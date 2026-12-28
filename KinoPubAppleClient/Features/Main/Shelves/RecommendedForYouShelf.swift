@@ -100,6 +100,8 @@ struct RecommendedForYouShelf: View {
             .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+            // The kind switch is part of its shelf: in focus, the shelf keeps its «Все ›».
+            .reportsShelfFocus()
         }
         .chipButtonStyle()
         .accessibilityAddTraits(kind == value ? .isSelected : [])

@@ -37,4 +37,42 @@ final class ShelfSeeAllPolicyTests: XCTestCase {
     focus.isOnHero = true
     XCTAssertFalse(focus.allowsSeeAll(of: own))
   }
+
+  /// The focus left the page (up to the tab bar): once nothing else took it, no shelf has it.
+  @MainActor
+  func testLeavingThePageClearsTheShelf() async throws {
+    let focus = PageFocus(settle: .milliseconds(20))
+    let card = UUID()
+    focus.enter(own, holder: card)
+    focus.leave(holder: card)
+    XCTAssertEqual(focus.shelf, own, "Cleared before the focus could land elsewhere")
+    try await Task.sleep(for: .milliseconds(120))
+    XCTAssertNil(focus.shelf)
+  }
+
+  /// Moving along a shelf or to another one keeps the new shelf, whichever card hears of the move first.
+  @MainActor
+  func testMovingOnKeepsTheNewShelf() async throws {
+    let focus = PageFocus(settle: .milliseconds(20))
+    let first = UUID(), second = UUID(), third = UUID()
+    focus.enter(own, holder: first)
+    focus.leave(holder: first)
+    focus.enter(own, holder: second)
+    try await Task.sleep(for: .milliseconds(120))
+    XCTAssertEqual(focus.shelf, own)
+    // The new card first, then the old one losing it.
+    focus.enter(other, holder: third)
+    focus.leave(holder: second)
+    try await Task.sleep(for: .milliseconds(120))
+    XCTAssertEqual(focus.shelf, other)
+  }
+
+  /// The page's chips take the focus: no shelf has it at once.
+  @MainActor
+  func testChipsClearTheShelfAtOnce() {
+    let focus = PageFocus()
+    focus.enter(own, holder: UUID())
+    focus.leaveShelves()
+    XCTAssertNil(focus.shelf)
+  }
 }

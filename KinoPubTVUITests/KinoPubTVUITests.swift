@@ -89,6 +89,15 @@ final class KinoPubTVUITests: XCTestCase {
     }
     XCTAssertTrue(waitForFocus(hotAll), "«Все ›» «Сейчас смотрят» не в фокусе (фокус: \(focused(app).label))")
     attach(app, "see-all-focused")
+    // Back sends the focus up to the tab bar: off the page, no shelf keeps its «Все ›».
+    remote.press(.down)
+    usleep(500_000)
+    remote.press(.menu)
+    XCTAssertTrue(waitForFocus(app.buttons["Главная"].firstMatch), "Фокус не ушёл на вкладки")
+    sleep(1)
+    let shown = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.all'"))
+    XCTAssertEqual(shown.count, 0, "«Все ›» осталось при фокусе на вкладках: \(shown.allElementsBoundByIndex.map(\.identifier))")
+    attach(app, "see-all-tabs")
   }
 
   /// Home opens on the hero with «Продолжить» in focus; Down goes to the «Продолжить» row and Up comes back.
