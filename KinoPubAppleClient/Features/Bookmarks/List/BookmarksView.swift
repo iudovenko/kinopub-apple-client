@@ -69,6 +69,12 @@ struct BookmarksView: View {
       .task {
         await catalog.fetchItems()
       }
+      // A folder asked for from Home's library shelves.
+      .onChange(of: navigationState.requestedBookmarkFolder, initial: true) { _, folder in
+        guard let folder else { return }
+        navigationState.didOpenBookmarkFolder()
+        if catalog.isLoaded, folder != catalog.selectedFolderId { Task { await catalog.select(folderId: folder) } }
+      }
       .handleError(state: $errorHandler.state)
   }
   

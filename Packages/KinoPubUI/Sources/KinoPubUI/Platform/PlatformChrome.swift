@@ -68,6 +68,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// «Продолжить» row is on screen at launch: one title must not take the whole TV.
   public let homeHeroHeight: CGFloat
   public let homeHeroTitleSize: CGFloat
+  /// Home lists the first bookmark folders as shelves under its own (a TV: something of one's own without opening
+  /// «Библиотека»).
+  public let homeShowsLibraryShelves: Bool
   /// Between Home's shelves.
   public let shelfSpacing: CGFloat
   /// Between cards in a shelf.
@@ -191,7 +194,7 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       focusedBackdropMaxLuminance = 0.04; wallTitleSize = 64
-      homeHeroHeight = 462; homeHeroTitleSize = 76
+      homeHeroHeight = 462; homeHeroTitleSize = 76; homeShowsLibraryShelves = true
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
       liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 26; posterTitleSize = 22; posterSubtitleSize = 19
       posterBadgeSize = 20; posterBadgeCompactSize = 18; posterBadgeHeight = 32
@@ -214,7 +217,7 @@ public struct ChromeMetrics: Sendable, Equatable {
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       focusedBackdropMaxLuminance = nil; wallTitleSize = nil
-      showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0
+      showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0; homeShowsLibraryShelves = false
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15; seeAllFollowsFocus = false
       liftsArtwork = false; posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
       posterBadgeSize = 11; posterBadgeCompactSize = 10; posterBadgeHeight = 20

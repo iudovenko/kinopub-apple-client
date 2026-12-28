@@ -137,6 +137,34 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "hero-down-card")
   }
 
+  /// Under Home's own shelves the bookmark folders (docs/specs/tvos-1.3.md §5): the last one («На выходные», two
+  /// titles) has posters, Up from them reaches its «Все ›», which opens «Библиотека» on that folder.
+  func testHomeShowsLibraryShelves() {
+    let app = launch()
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let shelves = app.descendants(matching: .any).matching(identifier: "main.library.shelf")
+    func inLastShelf() -> Bool {
+      guard shelves.count > 0 else { return false }
+      let shelf = shelves.element(boundBy: shelves.count - 1)
+      return shelf.exists && shelf.frame.contains(CGPoint(x: focused(app).frame.midX, y: focused(app).frame.midY))
+    }
+    for _ in 0..<14 where !inLastShelf() { XCUIRemote.shared.press(.down); usleep(600_000) }
+    XCTAssertTrue(inLastShelf(), "Фокус не дошёл до полки папки (фокус: \(focused(app).label))")
+    XCTAssertGreaterThanOrEqual(shelves.count, 3, "Папок на Главной: \(shelves.count)")
+    let last = shelves.element(boundBy: shelves.count - 1)
+    XCTAssertGreaterThanOrEqual(last.buttons.count, 2, "В полке папки нет постеров")
+    attach(app, "home-library-shelf")
+    XCUIRemote.shared.press(.up)
+    let all = last.buttons["main.library.shelf.all"].firstMatch
+    XCTAssertTrue(waitForFocus(all), "«Все ›» папки не в фокусе (фокус: \(focused(app).label))")
+    XCUIRemote.shared.press(.select)
+    let picked = app.buttons.matching(identifier: "bookmarks.folder").matching(NSPredicate(format: "selected == true")).firstMatch
+    XCTAssertTrue(picked.waitForExistence(timeout: 8), "Библиотека не открылась")
+    let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'На выходные'"), object: picked)
+    XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 5), .completed, "Выбрана папка «\(picked.label)»")
+    attach(app, "library-from-home")
+  }
+
   /// «Продолжить» in the hero goes through `NavigationState.play` (player, or the page); Back returns to the hero.
   func testHeroContinuePlays() {
     let app = launch()

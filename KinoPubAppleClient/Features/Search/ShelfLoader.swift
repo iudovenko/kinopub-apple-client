@@ -162,13 +162,31 @@ private struct ShownOrHidden: ViewModifier {
   }
 }
 
+/// The «Все ›» button: its style, VoiceOver, identifier, and hidden while its shelf has no focus (a TV).
+private struct SeeAllButton: ViewModifier {
+  let identifier: String?
+  let isShown: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .seeAllButtonStyle()
+      .accessibilityLabel(Text("Shelf_All"))
+      .accessibilityHint(Text("Shelf_All_Hint"))
+      .accessibilityIdentifier(identifier ?? "shelf.all")
+      // Hidden, not removed: the row keeps its height and the title its place.
+      .modifier(ShownOrHidden(isShown: isShown))
+  }
+}
+
 /// Section header of every shelf: a bold 20 pt title, an optional "why" line, and «All ›» as a quiet white text
 /// link that opens the full list. The title stays its own element (tests and VoiceOver find it by `titleIdentifier`).
 struct ShelfHeader: View {
   let title: LocalizedStringKey
   var subtitle: Text?
-  /// Where «All ›» leads: the full list of this shelf. Without it there is no button.
+  /// Where «All ›» leads: the full list of this shelf. Without it (and without `seeAllAction`) there is no button.
   var seeAll: AppRoute?
+  /// «All ›» that does something else than pushing a screen (a bookmark folder on Home opens «Библиотека»).
+  var seeAllAction: (() -> Void)?
   var seeAllIdentifier: String?
   var titleIdentifier: String?
   /// «Все 5 ›» when the full list's size is known.
@@ -193,7 +211,7 @@ struct ShelfHeader: View {
 
   var body: some View {
     Group {
-      if metrics.seeAllFollowsFocus, let cardsWidth, seeAll != nil, cardsWidth < width - 2 * (inset ?? screenInset) - Self.seeAllRoom {
+      if metrics.seeAllFollowsFocus, let cardsWidth, seeAll != nil || seeAllAction != nil, cardsWidth < width - 2 * (inset ?? screenInset) - Self.seeAllRoom {
         row.focusGroup()
       } else {
         row
@@ -211,29 +229,29 @@ struct ShelfHeader: View {
       Spacer(minLength: 0)
       if let accessory { accessory }
       if let seeAll {
-        NavigationLink(value: seeAll) {
-          HStack(spacing: 4) {
-            if let count { Text("Shelf_AllCount \(count)") } else { Text("Shelf_All") }
-            Image(systemName: "chevron.right").imageScale(.small)
-          }
-          .font(.system(size: metrics.seeAllSize, weight: .semibold))
-          // A TV's focused capsule is white and draws the label as on a light screen: there the text is semantic.
-          .foregroundStyle(metrics.seeAllFollowsFocus ? Color.primary.opacity(0.7) : Color.white.opacity(0.7))
-          .padding(.leading, 12)
-          .frame(minHeight: 36)
-          .contentShape(Rectangle().inset(by: -6))
-        }
-        .seeAllButtonStyle()
-        .accessibilityLabel(Text("Shelf_All"))
-        .accessibilityHint(Text("Shelf_All_Hint"))
-        .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")
-        // Hidden, not removed: the row keeps its height and the title its place.
-        .modifier(ShownOrHidden(isShown: offersSeeAll))
+        NavigationLink(value: seeAll) { seeAllLabel }
+          .modifier(SeeAllButton(identifier: seeAllIdentifier, isShown: offersSeeAll))
+      } else if let seeAllAction {
+        Button(action: seeAllAction) { seeAllLabel }
+          .modifier(SeeAllButton(identifier: seeAllIdentifier, isShown: offersSeeAll))
       }
     }
     .frame(minHeight: 36)
     .padding(.horizontal, inset ?? screenInset)
     .padding(.trailing, trailingExtra)
+  }
+
+  private var seeAllLabel: some View {
+    HStack(spacing: 4) {
+      if let count { Text("Shelf_AllCount \(count)") } else { Text("Shelf_All") }
+      Image(systemName: "chevron.right").imageScale(.small)
+    }
+    .font(.system(size: metrics.seeAllSize, weight: .semibold))
+    // A TV's focused capsule is white and draws the label as on a light screen: there the text is semantic.
+    .foregroundStyle(metrics.seeAllFollowsFocus ? Color.primary.opacity(0.7) : Color.white.opacity(0.7))
+    .padding(.leading, 12)
+    .frame(minHeight: 36)
+    .contentShape(Rectangle().inset(by: -6))
   }
 
   private var titles: some View {

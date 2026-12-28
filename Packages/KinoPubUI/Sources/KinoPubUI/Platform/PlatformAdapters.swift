@@ -133,6 +133,16 @@ public extension View {
 #endif
   }
 
+  /// The remote's Play/Pause button on this view (a TV); nil leaves it alone. Nothing elsewhere.
+  @ViewBuilder
+  func onPlayButton(_ action: (() -> Void)?) -> some View {
+#if os(tvOS)
+    if let action { onPlayPauseCommand(perform: action) } else { self }
+#else
+    self
+#endif
+  }
+
   /// Inside a button's label: runs `action` when that button gets the focus (a TV; touch screens have none).
   func onButtonFocus(perform action: @escaping () -> Void) -> some View {
     modifier(ButtonFocusObserver(action: action))
