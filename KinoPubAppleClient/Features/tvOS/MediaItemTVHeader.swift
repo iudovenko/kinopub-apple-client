@@ -104,7 +104,11 @@ struct MediaItemTVHeader: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityIdentifier("mediaItem.meta")
+      // «Новая серия: среда, 30 декабря · С4 · Э11» and «Даты: TVmaze», once TVmaze has answered.
+      TitleReleaseLine(model: model, textSize: 24)
+        .padding(.top, 6)
     }
+    .animation(.smooth(duration: 0.4), value: model.schedule)
   }
 
   /// Right: four lines of the plot (the whole of it in a sheet), then KP / IMDb and the quality chips.

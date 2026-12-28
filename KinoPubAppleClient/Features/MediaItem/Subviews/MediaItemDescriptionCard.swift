@@ -58,6 +58,8 @@ struct MediaItemDescriptionCard: View {
         }
       }
       metaLine
+      // «Новая серия: среда, 30 декабря · С4 · Э11» and «Даты: TVmaze», once TVmaze has answered.
+      TitleReleaseLine(model: model)
       actionsRow
         .padding(.top, 4)
       progressCaption

@@ -727,6 +727,46 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "title-episodes-badge")
   }
 
+  /// TVmaze's dates (docs/specs/tvos-1.3.md §17, fixture `-tvmazeSchedule YES`): the release line and «Даты: TVmaze»
+  /// in the header, «Серия 4 · …» with the date on the cards, the episodes still to come at the end of the row.
+  func testTitleShowsReleaseDates() {
+    let app = launch(["-tvmazeSchedule", "YES", "-fixtureFixedDates", "YES", "-openURL", "kinopub://item/990001"])
+    let release = app.descendants(matching: .any).matching(identifier: "title.release").firstMatch
+    XCTAssertTrue(release.waitForExistence(timeout: 15), "Нет строки выхода серий")
+    XCTAssertTrue(release.label.contains("С2 · Э7"), "Строка выхода не о С2 · Э7: \(release.label)")
+    XCTAssertTrue(release.label.contains("скоро появится"), "Вышедшая серия не «скоро появится»: \(release.label)")
+    XCTAssertTrue(app.staticTexts["Даты: TVmaze"].firstMatch.exists, "Нет атрибуции «Даты: TVmaze»")
+    attach(app, "title-release")
+    var card = focused(app)
+    for _ in 0..<8 where card.identifier != "episode.card" {
+      XCUIRemote.shared.press(.down)
+      sleep(1)
+      card = focused(app)
+    }
+    XCTAssertEqual(card.identifier, "episode.card", "Фокус не дошёл до серий")
+    XCTAssertTrue(card.label.contains("Серия 4"), "Ряд открылся не на серии к просмотру: \(card.label)")
+    // С2 · Э4 → Э5, Э6, then the first one to come (С2 · Э7, aired yesterday).
+    for _ in 0..<6 where focused(app).identifier != "episode.upcoming" { XCUIRemote.shared.press(.right); sleep(1) }
+    let upcoming = focused(app)
+    XCTAssertEqual(upcoming.identifier, "episode.upcoming", "Фокус не дошёл до будущих серий")
+    XCTAssertTrue(upcoming.label.contains("Серия 7") && upcoming.label.contains("Скоро появится"),
+                  "Первая будущая не «Серия 7 · Скоро появится»: \(upcoming.label)")
+    attach(app, "title-upcoming")
+    XCUIRemote.shared.press(.right)
+    sleep(1)
+    XCTAssertTrue(focused(app).label.contains("Ещё не вышла"), "Вторая будущая не «Ещё не вышла»: \(focused(app).label)")
+  }
+
+  /// Without the fixture's schedule the header says nothing about dates.
+  func testTitleWithoutScheduleHasNoReleaseLine() {
+    let app = launch(["-openURL", "kinopub://item/990001"])
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 15))
+    sleep(2)
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "title.release").firstMatch.exists)
+    XCTAssertFalse(app.staticTexts["Даты: TVmaze"].firstMatch.exists)
+    XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "episode.upcoming").count, 0)
+  }
+
   /// «Режиссёр и актёры» on a TV: name chips at chip size (56), labels on one line, under a page-section title.
   func testTitlePeopleChipsReadable() {
     let app = openTitleFromHero()

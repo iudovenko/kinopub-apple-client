@@ -84,6 +84,12 @@ struct MediaItemEpisodesShelf: View {
               .frame(width: width)
               .id(episode.id)
           }
+          // Dated episodes still to come (TVmaze), after the last one here.
+          ForEach(model.upcomingEpisodes(inSeason: season?.number)) { airing in
+            UpcomingEpisodeCard(airing: airing)
+              .frame(width: width)
+              .id(airing.id)
+          }
         }
         .defaultFocus($focusedCard, model.upNext?.id, priority: .userInitiated)
         .padding(.horizontal, horizontalInset)
@@ -105,6 +111,10 @@ struct MediaItemEpisodesShelf: View {
       ForEach(episodes) { episode in
         card(episode)
           .id(episode.id)
+      }
+      ForEach(model.upcomingEpisodes(inSeason: season?.number)) { airing in
+        UpcomingEpisodeRow(airing: airing)
+          .id(airing.id)
       }
     }
     .padding(.horizontal, horizontalInset)
@@ -266,7 +276,8 @@ struct MediaItemEpisodesShelf: View {
       EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: metrics.episodeCardWidth == nil,
                       isHighlighted: highlighted == episode.id,
                       // A TV's card says «Далее» on an episode not started yet as well.
-                      isUpNext: (state.inProgress || metrics.episodeMarkSize != nil) && model.upNext?.id == episode.id)
+                      isUpNext: (state.inProgress || metrics.episodeMarkSize != nil) && model.upNext?.id == episode.id,
+                      airDate: model.airDate(of: episode))
       }
     }
     .cardButtonStyle()

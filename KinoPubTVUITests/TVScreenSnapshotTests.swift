@@ -141,6 +141,17 @@ final class TVScreenSnapshotTests: XCTestCase {
     assertScreen(app, named: "series")
   }
 
+  /// The series with TVmaze's dates (fixture): the release line and «Даты: TVmaze» in the header.
+  func testSeriesSchedule() {
+    let app = launch(["-openURL", "kinopub://item/990001", "-tvmazeSchedule", "YES"])
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(primary.waitForExistence(timeout: 15), "Страница сериала не открылась")
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "Кнопка не в фокусе")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "title.release").firstMatch
+      .waitForExistence(timeout: 8), "Нет строки выхода серий")
+    assertScreen(app, named: "series-schedule")
+  }
+
   func testMovie() {
     let app = launch(["-openURL", "kinopub://item/990002"])
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch

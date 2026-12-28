@@ -29,6 +29,8 @@ struct EpisodeCardView: View {
   /// The title page: the episode to continue, outlined for good (white, like any selection); on a TV's card a white
   /// capsule «Продолжить» (started) or «Далее» instead.
   var isUpNext = false
+  /// When it aired (TVmaze, docs/specs/tvos-1.3.md §17): «26 авг.» in the caption; nil says nothing.
+  var airDate: Date? = nil
 
   @Environment(\.chromeMetrics) private var metrics
 
@@ -59,9 +61,13 @@ struct EpisodeCardView: View {
     return [number, durationText, leftText].compactMap { $0 }.joined(separator: " · ")
   }
 
-  /// "52 min · 24 min left" under the row title.
+  /// «26 авг.» when the air date is known.
+  private var airDateText: String? { airDate.map(ReleaseText.short) }
+
+  /// "52 min · 26 Aug · 24 min left" under the row title.
   private var rowCaption: String {
-    [isPlaying ? String(localized: "Player_NowPlaying") : durationText, leftText].compactMap { $0 }.joined(separator: " · ")
+    [isPlaying ? String(localized: "Player_NowPlaying") : durationText, airDateText, leftText]
+      .compactMap { $0 }.joined(separator: " · ")
   }
 
   var body: some View {
@@ -157,8 +163,11 @@ struct EpisodeCardView: View {
 
   // MARK: - A TV's card
 
-  /// «Серия 6» over the name (nothing when the name already is «Серия 6»).
-  private var cardEyebrow: String? { episode.title.isEmpty ? nil : numberText }
+  /// «Серия 6 · 26 авг.» over the name (without the number when the name already is «Серия 6»).
+  private var cardEyebrow: String? {
+    let parts = [episode.title.isEmpty ? nil : numberText, airDateText].compactMap { $0 }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
 
   /// The capsule on the episode to press next; nil on the others.
   private var badgeKey: LocalizedStringKey? {
