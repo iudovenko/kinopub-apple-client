@@ -99,6 +99,11 @@ final class DesignFixtureTests: KinoPubUITestCase {
     app.swipeUp(); app.swipeUp()
     if UIDevice.current.userInterfaceIdiom == .phone {
       XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout), "Нет плашки «Продолжить» внизу")
+      // The whole bar plays, not only its ▶ at the right.
+      let play = element("mediaItem.resumeBar.play", in: app)
+      XCTAssertGreaterThan(play.frame.width, app.windows.firstMatch.frame.width * 0.8, "Нажимается не вся плашка")
+      play.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+      XCTAssertTrue(element("player.container", in: app).waitForExistence(timeout: uiTimeout), "Нажатие на текст плашки не открыло плеер")
     } else {
       XCTAssertFalse(bar.exists, "На iPad плашки быть не должно")
     }

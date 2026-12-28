@@ -193,18 +193,32 @@ struct MediaItemView: View {
     .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .all : (isPhonePortrait ? .top : []))
     .task(id: itemModel.itemLoaded) { await focusEpisodesIfNeeded(proxy) }
     }
-    .safeAreaInset(edge: .bottom) {
-      if !isRegular, primaryHidden, scrolledDown, itemModel.itemLoaded, let target = itemModel.playbackTarget {
-        MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
-          .motionTransition(.move(edge: .bottom).combined(with: .opacity))
-      }
-    }
-    .animation(.snappy, value: primaryHidden && scrolledDown)
+    .safeAreaInset(edge: .bottom) { resumeBarSlot }
 #if os(iOS)
     // Phone: once the backdrop is gone, a backed bar with the title, so «Назад» never floats over the text.
     .modifier(PhoneTitleBar(enabled: isPhonePortrait, title: itemModel.mediaItem.localizedTitle, showsTitle: pastBackdrop))
     .animation(.easeInOut(duration: 0.2), value: pastBackdrop)
 #endif
+  }
+
+  /// The resume bar's room is there from the start, and only the bar comes and goes in it: an inset that grew while
+  /// the page was still moving shifted its end, and a fast scroll to the bottom twitched.
+  @ViewBuilder
+  private var resumeBarSlot: some View {
+    if !isRegular, itemModel.itemLoaded, let target = itemModel.playbackTarget {
+      let isShown = primaryHidden && scrolledDown
+      ZStack(alignment: .bottom) {
+        Color.clear
+          .frame(height: MediaItemResumeBar.height)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+        if isShown {
+          MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
+            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+        }
+      }
+      .animation(.snappy, value: isShown)
+    }
   }
 
   private var isPhonePortrait: Bool { !isRegular && !isPhoneLandscape }

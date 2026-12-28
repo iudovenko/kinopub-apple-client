@@ -584,44 +584,48 @@ private struct DownloadProgressRow: View {
 }
 
 /// Phone, design C: once the primary button has scrolled away, a glass bar at the bottom keeps
-/// "Continue · S2 · E4" one tap away.
+/// "Continue · S2 · E4" one tap away. The whole bar is the button, not just its play circle.
 struct MediaItemResumeBar: View {
+  /// The bar with the gap under it.
+  static let height: CGFloat = barHeight + bottomGap
+
   let mediaItem: MediaItem
   let target: PlaybackTarget
 
   var body: some View {
-    HStack(spacing: 12) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(MediaItemDescriptionCard.primaryTitle(for: target))
-          .font(.system(size: 15, weight: .bold))
-          .foregroundStyle(Color.KinoPub.text)
-          .lineLimit(1)
-        Text(verbatim: MediaItemDescriptionCard.caption(for: target) ?? mediaItem.localizedTitle)
-          .font(.system(size: 13))
-          .foregroundStyle(Color.KinoPub.subtitle)
-          .lineLimit(1)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .accessibilityElement(children: .combine)
-      PlayerLink(item: target.item, start: target.kind == .resume ? .resume : .beginning) {
+    PlayerLink(item: target.item, start: target.kind == .resume ? .resume : .beginning) {
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(MediaItemDescriptionCard.primaryTitle(for: target))
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Color.KinoPub.text)
+            .lineLimit(1)
+          Text(verbatim: caption)
+            .font(.system(size: 13))
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         Image(systemName: "play.fill")
           .font(.system(size: 18, weight: .bold))
           .foregroundStyle(Color.black)
           .frame(width: 48, height: 48)
           .background(Color.white, in: Circle())
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text(MediaItemDescriptionCard.primaryTitle(for: target, spoken: true)))
-      .accessibilityIdentifier("mediaItem.resumeBar.play")
+      .padding(.leading, 20)
+      .padding(.trailing, 8)
+      .frame(height: Self.barHeight)
+      .contentShape(Capsule())
     }
-    .padding(.leading, 20)
-    .padding(.trailing, 8)
-    .frame(height: 64)
-    .glassEffect(.regular, in: Capsule())
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(MediaItemDescriptionCard.primaryTitle(for: target, spoken: true)))
+    .accessibilityValue(Text(verbatim: caption))
+    .accessibilityIdentifier("mediaItem.resumeBar.play")
+    .glassEffect(.regular.interactive(), in: Capsule())
     // A phone on its side: a bar, not a banner across the whole width.
     .frame(maxWidth: 560)
     .padding(.horizontal, 16)
-    .padding(.bottom, 4)
+    .padding(.bottom, Self.bottomGap)
     // The page fades to black under the bar, so its text never shows through the glass.
     .background(alignment: .bottom) {
       LinearGradient(colors: [.black.opacity(0), .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
@@ -633,6 +637,11 @@ struct MediaItemResumeBar: View {
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("mediaItem.resumeBar")
   }
+
+  private static let barHeight: CGFloat = 64
+  private static let bottomGap: CGFloat = 4
+
+  private var caption: String { MediaItemDescriptionCard.caption(for: target) ?? mediaItem.localizedTitle }
 }
 
 
