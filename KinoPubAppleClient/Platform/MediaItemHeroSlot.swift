@@ -12,10 +12,12 @@ import KinoPubBackend
 struct MediaItemHeroSlot: View {
   let model: MediaItemModel
   let onPlayFromStart: (any PlayableItem) -> Void
+  /// Some control of the header has got the focus.
+  let onFocus: () -> Void
 
   var body: some View {
 #if os(tvOS)
-    MediaItemTVHeader(model: model, onPlayFromStart: onPlayFromStart)
+    MediaItemTVHeader(model: model, onPlayFromStart: onPlayFromStart, onFocus: onFocus)
 #else
     EmptyView()
 #endif

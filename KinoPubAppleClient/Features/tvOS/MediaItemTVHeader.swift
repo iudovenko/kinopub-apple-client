@@ -16,33 +16,33 @@ import KinoPubBackend
 struct MediaItemTVHeader: View {
   let model: MediaItemModel
   let onPlayFromStart: (any PlayableItem) -> Void
+  /// Some control of the header has got the focus.
+  let onFocus: () -> Void
   @Environment(\.chromeMetrics) private var metrics
   @FocusState private var focus: Focus?
   @State private var showsPlot = false
 
   private enum Focus: Hashable { case primary, fromStart, bookmarks, trailer, plot }
 
-  private var item: MediaItem { model.mediaItem }
+  /// What the opening screen knew until the details come: the name and the art show at once.
+  private var item: MediaItem { model.knownItem ?? model.mediaItem }
   private static let style = MediaItemActionStyle(labelFont: .system(size: 29, weight: .semibold), iconSide: 36,
                                                   controlSize: .regular, fillsWidth: false, sizesToFit: true)
 
   var body: some View {
-    ZStack(alignment: .bottomLeading) {
-      MediaItemBackdropView(mediaItem: item, height: 1080)
-        .overlay {
-          LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
-                                 .init(color: .clear, location: 0.7)],
-                         startPoint: .leading, endPoint: .trailing)
-        }
-        .accessibilityHidden(true)
-      column
-        .padding(.leading, metrics.titleInset)
-        .padding(.bottom, 56)
-    }
+    // The art is the page's `TitleStage`, fixed behind it.
+    column
+      .padding(.leading, metrics.titleInset)
+      .padding(.bottom, 56)
     // A little short of the screen: the «Серии» row peeks at the bottom, so the page reads as one that scrolls.
-    .frame(height: 940, alignment: .bottom)
-    .frame(maxWidth: .infinity)
-    .clipped()
+    .frame(height: 940, alignment: .bottomLeading)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    // Leaves as the episodes come up over the art; never quite clear: a TV gives no focus to what cannot be seen, and
+    // there would be no way back up.
+    .visualEffect { content, proxy in
+      content.opacity(1 - min(max(-proxy.frame(in: .scrollView).minY / 500, 0), 0.97))
+    }
+    .onChange(of: focus) { old, new in if old == nil, new != nil { onFocus() } }
     .defaultFocus($focus, .primary)
     .task(id: model.itemLoaded) {
       // The primary button changes identity once the item loads; asks for the focus a few times (as Home's hero).

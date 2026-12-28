@@ -41,6 +41,9 @@ struct MediaItemView: View {
   /// iPad: room for the header (the facts card goes beside the details only when there is enough).
   @Environment(\.chromeMetrics) private var metrics
   @State private var headerWidth: CGFloat = 1000
+  /// A TV: how far the page is off its header, for the art behind it.
+  @State private var stageScroll = TitleStageScroll()
+  @ReducesMotion private var reduceMotion: Bool
 
   init(focusEpisodes: Bool = false, model: @autoclosure @escaping () -> MediaItemModel) {
     self.focusEpisodes = focusEpisodes
@@ -91,6 +94,10 @@ struct MediaItemView: View {
           }
       }
     }
+    .background {
+      // A TV: the title's art behind the whole page, fixed while it scrolls (docs/specs/tvos-1.3.md §2).
+      if metrics.showsTitleHero { TitleStage(item: itemModel.knownItem, scroll: stageScroll) }
+    }
     .background(Color.KinoPub.background)
     #if os(iOS)
     // Keep the tab bar / sidebar toggle on iPad (regular width); hide it only where it would eat the phone screen.
@@ -121,7 +128,11 @@ struct MediaItemView: View {
       VStack(alignment: .leading, spacing: 0) {
         if metrics.showsTitleHero {
           // A TV: art across the whole screen with the title over it (docs/specs/tvos.md §1.4).
-          MediaItemHeroSlot(model: itemModel, onPlayFromStart: { playFromStart($0) })
+          MediaItemHeroSlot(model: itemModel, onPlayFromStart: { playFromStart($0) }, onFocus: {
+            // Back up from the episodes: the whole header, not just the button.
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { proxy.scrollTo(Self.headerAnchor, anchor: .top) }
+          })
+          .id(Self.headerAnchor)
         } else if isRegular {
           regularHeader
         } else {
@@ -166,6 +177,11 @@ struct MediaItemView: View {
         }
       }
     }
+    .onScrollGeometryChange(for: Double.self) { geometry in
+      metrics.showsTitleHero ? min(max((geometry.contentOffset.y + geometry.contentInsets.top) / 600, 0), 1) : 0
+    } action: { _, progress in
+      stageScroll.progress = progress
+    }
     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 120 } action: { _, down in
       scrolledDown = down
     }
@@ -194,6 +210,7 @@ struct MediaItemView: View {
   private var isPhonePortrait: Bool { !isRegular && !isPhoneLandscape }
 
   private static let episodesAnchor = "mediaItem.episodes"
+  private static let headerAnchor = "mediaItem.header"
 
   /// «Choose another episode»: once the episodes are on the page, bring their header up under the navigation bar
   /// (the season shown is the up-next one; on a phone its shelf already starts at that card).

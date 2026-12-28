@@ -12,6 +12,7 @@ import KinoPubBackend
 enum RouteDestinations {
 
   static func mediaItem(id: Int,
+                        preview: MediaItem? = nil,
                         appContext: AppContextProtocol,
                         errorHandler: ErrorHandler,
                         focusEpisodes: Bool = false) -> MediaItemView {
@@ -19,7 +20,8 @@ enum RouteDestinations {
                                         itemsService: appContext.contentService,
                                         downloadManager: appContext.downloadManager,
                                         errorHandler: errorHandler,
-                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase))
+                                        downloadedFilesDatabase: appContext.downloadedFilesDatabase,
+                                        preview: preview ?? ContinueDetailsCache.shared.item(for: id)))
   }
 
   static func player(_ item: any PlayableItem, watchMode: WatchMode, shuffle: Bool = false,
@@ -81,7 +83,7 @@ private extension View {
 private func appRouteDestination(_ route: AppRoute, appContext: AppContextProtocol, errorHandler: ErrorHandler) -> some View {
       switch route {
       case .details(let item):
-        RouteDestinations.mediaItem(id: item.id, appContext: appContext, errorHandler: errorHandler)
+        RouteDestinations.mediaItem(id: item.id, preview: item, appContext: appContext, errorHandler: errorHandler)
       case .detailsById(let id):
         RouteDestinations.mediaItem(id: id, appContext: appContext, errorHandler: errorHandler)
       case .episodes(let id):
