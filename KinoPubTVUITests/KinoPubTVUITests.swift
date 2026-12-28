@@ -800,6 +800,31 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "wall-sort-focus")
   }
 
+  /// Обзор: no shelf shows «Все ›» while the focus is on the chips (also after coming back up from a shelf); a card in
+  /// focus gives the page its colours and its shelf's «Все ›».
+  func testDiscoverSeeAllOnlyFromCards() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openDiscover(app)
+    let seeAll = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.all' AND NOT (identifier BEGINSWITH 'discover.type')"))
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    sleep(1)
+    XCTAssertEqual(seeAll.count, 0, "«Все ›» до фокуса на карточке: \(seeAll.allElementsBoundByIndex.map(\.identifier))")
+    for _ in 0..<3 where !(focused(app).frame.height > 300) { XCUIRemote.shared.press(.down); usleep(600_000) }
+    XCTAssertGreaterThan(focused(app).frame.height, 300, "Карточка не в фокусе (фокус: \(focusedLabel(app)))")
+    XCTAssertTrue(seeAll.firstMatch.waitForExistence(timeout: 3), "Нет «Все ›» у полки в фокусе")
+    XCTAssertEqual(seeAll.count, 1, "«Все ›» не только у полки в фокусе")
+    sleep(2)
+    attach(app, "discover-card-focus")
+    let filters = app.buttons["discover.filters"].firstMatch
+    // Up to the chips row (under the tab bar), not on to the tabs.
+    func onChips() -> Bool { let frame = focused(app).frame; return frame.minY > 150 && frame.maxY < 300 }
+    for _ in 0..<4 where !onChips() { XCUIRemote.shared.press(.up); usleep(600_000) }
+    XCTAssertTrue(onChips(), "Фокус не на чипах (фокус: \(focusedLabel(app)))")
+    sleep(1)
+    XCTAssertEqual(seeAll.count, 0, "«Все ›» остался после возврата к чипам (фокус: \(focusedLabel(app)))")
+    XCTAssertTrue(filters.exists)
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {

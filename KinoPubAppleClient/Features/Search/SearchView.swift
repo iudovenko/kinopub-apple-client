@@ -87,7 +87,6 @@ struct SearchView: View {
         }
       }
       .environment(\.screenInset, screenInset)
-      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
       // Attached above the feed / catalog switch: a criterion picked on «Всё» turns the feed into the movie catalog
       // under the sheet, and a sheet attached lower would close with it.
       .sheet(isPresented: $showFilters) {
@@ -98,6 +97,8 @@ struct SearchView: View {
         // The search tab shows the kinds and filters once there are results to narrow.
         if role == .discover || (model.isSearching && metrics.searchOffersRefinements) { discoverBar }
       }
+      // Over the bar too: its chips tell the page that no shelf has the focus any more.
+      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
       // The search tab's results share the screen with the system keyboard: its margins stay.
       .fullBleedContent(role == .discover)
       // The search tab keeps the system's backdrop behind its keyboard.
