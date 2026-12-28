@@ -95,6 +95,8 @@ public struct ContentItemView: View {
       }
     }
     .contentShape(Rectangle())
+    // A TV page with the focused title's art behind it (`FocusedArt`); nothing elsewhere.
+    .showsArtInFocus(isSkeleton ? nil : URL(string: mediaItem.posters.medium))
     .accessibilityElement(children: .combine)
     .modifier(PosterOnlyLabel(title: showsTitle ? nil : mediaItem.localizedTitle))
     // A lifted artwork carries its badges inside the element, and the combined label would start with «4K, КП 8,1»:

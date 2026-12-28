@@ -42,6 +42,8 @@ struct SearchView: View {
   @State private var showFilters = false
   /// A TV: which shelf of the feed has the focus, so only its «Все ›» shows.
   @State private var pageFocus = PageFocus()
+  /// A TV's Обзор: the focused title's art behind the page.
+  @State private var focusedArt = FocusedArt()
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
   @State private var feedReloadToken = 0
 
@@ -98,7 +100,8 @@ struct SearchView: View {
       }
       // The search tab's results share the screen with the system keyboard: its margins stay.
       .fullBleedContent(role == .discover)
-      .background(backdrop)
+      // The search tab keeps the system's backdrop behind its keyboard.
+      .focusedArtBackdrop(focusedArt, fallback: backdrop, isEnabled: role == .discover)
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
       .inlineLargeTitle()

@@ -21,6 +21,8 @@ struct MainHeroView: View {
   @Environment(\.chromeMetrics) private var metrics
   /// Told when the focus is on the hero: no shelf offers «Все ›» then.
   @Environment(\.pageFocus) private var pageFocus
+  /// The page's backdrop: the hero's art while the hero has the focus (and before anything else had it).
+  @Environment(\.focusedArt) private var focusedArt
   @FocusState private var focus: HeroButton?
   @State private var isOpening = false
   @State private var didTakeFocus = false
@@ -73,7 +75,13 @@ struct MainHeroView: View {
       }
     }
     .animation(.easeOut(duration: 0.25), value: isPending)
-    .onChange(of: focus) { _, button in pageFocus?.isOnHero = button != nil }
+    .onChange(of: focus) { _, button in
+      pageFocus?.isOnHero = button != nil
+      if button != nil, let subject { focusedArt?.show(artURL(subject)) }
+    }
+    .onChange(of: subject.flatMap(artURL), initial: true) { _, url in
+      if focus != nil || focusedArt?.url == nil { focusedArt?.show(url) }
+    }
     .onDisappear { pageFocus?.isOnHero = false }
     .task(id: continueModel.items.isEmpty) {
       // Only when there is nothing to continue; the shelf below loads the same list, so normally from its snapshot.
@@ -151,8 +159,9 @@ struct MainHeroView: View {
                              .init(color: .clear, location: 0.7)],
                      startPoint: .leading, endPoint: .trailing)
     }
-    .overlay {
-      LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: Color.KinoPub.background, location: 1)],
+    // Fades out at the bottom into whatever is behind it: the page's backdrop (`FocusedArt`), black without one.
+    .mask {
+      LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 1)],
                      startPoint: .top, endPoint: .bottom)
     }
     .accessibilityHidden(true)

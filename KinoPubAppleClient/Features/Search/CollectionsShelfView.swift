@@ -47,6 +47,7 @@ struct CollectionsShelfView: View {
                       metrics.collectionCardWidth ?? (sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3)
                     }
                     .reportsShelfFocus()
+                    .showsArtInFocus(URL(string: collection.posterURL ?? ""))
                 }
                 .buttonStyle(.plain)
               }

@@ -19,6 +19,8 @@ struct BookmarksView: View {
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @State private var catalogHolder: LazyModel<BookmarksCatalog>
+  /// A TV: the focused title's art behind the library (the first title's until a poster has the focus).
+  @State private var focusedArt = FocusedArt()
   private var catalog: BookmarksCatalog { catalogHolder.value }
   
   /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
@@ -59,7 +61,10 @@ struct BookmarksView: View {
         }
       }
       .fullBleedContent()
-      .background(Color.KinoPub.background)
+      .focusedArtBackdrop(focusedArt)
+      .onChange(of: catalog.sortedItems.first(where: { $0.skeleton != true })?.posters.medium, initial: true) { _, first in
+        focusedArt.show(first.flatMap { URL(string: $0) })
+      }
       .refreshable(action: catalog.refresh)
       .task {
         await catalog.fetchItems()

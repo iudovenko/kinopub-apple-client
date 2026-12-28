@@ -577,6 +577,7 @@ struct ContinueWatchingView: View {
         .overlay { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)) }
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .reportsShelfFocus()
+        .showsArtInFocus(URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? ""))
     }
     .buttonStyle(.plain)
     .modifier(ContinueCardAccessibility(label: [title(item), subtitle(item, spoken: true), item.displayRatings.spokenText()]
