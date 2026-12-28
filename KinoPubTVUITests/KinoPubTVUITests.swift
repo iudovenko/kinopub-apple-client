@@ -1097,6 +1097,24 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(focused(app).identifier, "title.person", "«Вверх» с «Похожего» не вернул на актёров")
   }
 
+  /// A cast chip opens the person's titles, offline too (`DesignFixtures.filmography`): at least one poster, not the
+  /// silent server's error.
+  func testCastChipOpensPersonTitles() {
+    let app = openTitleFromHero()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    let chip = walkToPeople(app)
+    XCTAssertEqual(chip.identifier, "title.person", "Фокус не дошёл до актёров")
+    let name = chip.label
+    XCUIRemote.shared.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "person.grid").firstMatch.waitForExistence(timeout: 8),
+                  "Страница «\(name)» не открылась")
+    let poster = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Пацаны' OR label BEGINSWITH 'Сердце зверя'")).firstMatch
+    XCTAssertTrue(poster.waitForExistence(timeout: 8), "На странице «\(name)» нет постеров")
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "pagedItems.error").firstMatch.exists,
+                   "На странице «\(name)» ошибка")
+    attach(app, "person-titles")
+  }
+
   /// «Библиотека» and «Профиль» open from the tab bar; screenshots for the board sweep (no grey nav title).
   func testLibraryAndProfileTabs() {
     let app = launch()
