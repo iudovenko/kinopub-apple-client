@@ -34,9 +34,10 @@
 ### Changed
 - **Apple TV search** shows the system backdrop beside the keyboard instead of a black rectangle, and four posters a
   row (PR #1).
-- **Apple TV title page.** The title's art fills the screen behind the page; two columns about the middle of the
-  screen: the name (with the original title) and the facts on the left, the plot with KP / IMDb and the quality on the
-  right (a movie has KP / IMDb under its facts); «Серии» or «Похожее» shows under them without scrolling. Episode
+- **Apple TV title page.** The title's art fills the screen behind the page; one column at the bottom left, the same
+  for a movie and a series: the name (with the original title), the facts, KP / IMDb with the quality, three lines of
+  the plot, the buttons and the progress; «Видео пока нет» is a plain caption, not a dimmed button; «Серии» or
+  «Похожее» shows under them without scrolling. Episode
   cards are 420 pt with ▶ or a green ✓, the progress and «осталось 19 мин» on the picture and a «Продолжить» / «Далее»
   capsule.
 - **Apple TV pages** lie on the blurred art of the title in focus. Posters lift their artwork in focus like Home
