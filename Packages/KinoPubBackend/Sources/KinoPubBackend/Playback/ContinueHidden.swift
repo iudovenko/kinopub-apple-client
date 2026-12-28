@@ -18,7 +18,7 @@ public struct ContinueHiddenMark: Codable, Equatable, Sendable {
   }
 }
 
-/// Where the hidden marks live. Local only: hiding never touches the server's history.
+/// Where the hidden marks live. Hiding never touches the server's history.
 public protocol ContinueHiddenStore: AnyObject {
   func marks() -> [Int: ContinueHiddenMark]
   func hide(_ id: Int, _ mark: ContinueHiddenMark)
@@ -38,8 +38,9 @@ public enum ContinueHidden {
   /// True when the user really watched more since hiding. Merely reopening the title bumps `last_seen` but not the
   /// position, so a newer `last_seen` alone does not count.
   public static func isRevived(_ entry: HistoryEntry, mark: ContinueHiddenMark) -> Bool {
-    if entry.media?.snumber != mark.season || entry.media?.number != mark.episode { return true }
+    // An older row (a saved list, another device's mark) says nothing about what came after the hiding.
     if let new = entry.lastSeen, let old = mark.lastSeen, new < old { return false }
+    if entry.media?.snumber != mark.season || entry.media?.number != mark.episode { return true }
     return abs((entry.time ?? 0) - (mark.time ?? 0)) >= threshold
   }
 

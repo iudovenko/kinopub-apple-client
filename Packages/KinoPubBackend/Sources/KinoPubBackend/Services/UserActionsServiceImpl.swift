@@ -45,6 +45,12 @@ public final class UserActionsServiceImpl: UserActionsService {
     try await apiClient.performRequest(with: WatchingMoviesRequest(), decodingType: WatchingMoviesResponse.self).items
   }
 
+  public func notifyDevice(title: String, hardware: String, software: String) async throws {
+    guard !isWriteBlocked() else { return }
+    let request = NotifyDeviceRequest(title: title, hardware: hardware, software: software)
+    _ = try await apiClient.performRequest(with: request, decodingType: EmptyResponseData.self)
+  }
+
   public func toggleWatching(id: Int, video: Int?, season: Int?) async throws {
     guard !isWriteBlocked() else { return }
     let request = ToggleWatchingRequest(id: id, video: video, season: season)

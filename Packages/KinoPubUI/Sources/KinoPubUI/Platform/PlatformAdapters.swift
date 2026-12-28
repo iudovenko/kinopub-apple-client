@@ -58,15 +58,6 @@ public extension View {
 #endif
   }
 
-  /// A large title that turns inline on scroll (iOS); nothing on a Mac.
-  func largeNavigationTitle() -> some View {
-#if os(iOS)
-    navigationBarTitleDisplayMode(.large)
-#else
-    self
-#endif
-  }
-
   /// Hides the navigation bar on iOS. A Mac keeps its window toolbar: back and search live there.
   func hidesNavigationBar(_ hidden: Bool) -> some View {
 #if os(iOS) || os(tvOS)
@@ -174,11 +165,14 @@ public extension View {
 
   /// A card that opens something. A TV puts no platter around it: what is marked with `artworkLift` rises, tilts and
   /// shines under the finger, as an icon of the Home Screen. Not the system `.borderless`: it lifts the picture inside
-  /// the card as well, which then stretches in its frame.
+  /// the card as well, which then stretches in its frame. On touch screens the card shrinks under the finger and says
+  /// that its page opens out of it.
   @ViewBuilder
   func cardButtonStyle() -> some View {
 #if os(tvOS)
     buttonStyle(TVCardButtonStyle())
+#elseif os(iOS)
+    buttonStyle(TouchCardButtonStyle())
 #else
     buttonStyle(.plain)
 #endif
@@ -355,11 +349,11 @@ public extension View {
 #endif
   }
 
-  /// Opens out of the card marked with `matchedTransitionSource` (a TV, an iPhone and an iPad); a Mac pushes pages as
-  /// usual.
+  /// Opens out of the card whose artwork is marked with `artworkLift` (an iPhone and an iPad); a TV and a Mac push pages
+  /// as usual.
   @ViewBuilder
-  func zoomsOpen(from source: some Hashable, in namespace: Namespace.ID) -> some View {
-#if !os(macOS)
+  func zoomsOpen(from source: UUID, in namespace: Namespace.ID) -> some View {
+#if os(iOS)
     navigationTransition(.zoom(sourceID: source, in: namespace))
 #else
     self
@@ -589,19 +583,11 @@ private struct TVCardButtonStyle: ButtonStyle {
 
 private struct TVArtworkLift: ViewModifier {
   let cornerRadius: CGFloat
-  @Environment(\.artworkZoomSource) private var zoom
 
   func body(content: Content) -> some View {
-    source(content)
+    content
       .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .hoverEffect(.highlight)
-  }
-
-  /// Under the lift: a transition source cuts what it holds to its bounds, and a card that grows inside one does not
-  /// look grown.
-  @ViewBuilder
-  private func source(_ content: Content) -> some View {
-    if let zoom { content.matchedTransitionSource(id: zoom.id, in: zoom.namespace) } else { content }
   }
 }
 
@@ -757,7 +743,7 @@ private struct ButtonFocusObserver: ViewModifier {
 public struct ArtworkZoomSource {
   let id: UUID
   let namespace: Namespace.ID
-  /// The card is pressed; its page is about to open. (A TV knows the card by its focus.)
+  /// The card is pressed; its page is about to open.
   let willOpen: @MainActor () -> Void
 
   public init(id: UUID, namespace: Namespace.ID, willOpen: @escaping @MainActor () -> Void = {}) {

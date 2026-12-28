@@ -77,7 +77,9 @@ struct MainView: View {
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.mainRoutes) {
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: metrics.shelfSpacing) {  // the mockup's tighter rhythm between shelves
+        // Not lazy: a banner or a shelf made anew on the way back up starts from its first page and its skeleton, and the
+        // feed jumps. There are only a few shelves, and their rows are lazy.
+        VStack(alignment: .leading, spacing: metrics.shelfSpacing) {  // the mockup's tighter rhythm between shelves
           if metrics.showsHomeHero { MainHeroView(continueModel: continueModel, artURL: $heroArtURL) }
           if !network.isOnline {
             offlineBanner

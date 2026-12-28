@@ -208,7 +208,7 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// iPhone and iPad, as in the Apple TV app: a page starts with its art from the very top of the screen, under the
   /// status bar, dissolving into its own colours; the page's big title lies on the art.
   public let showsArtHeaders: Bool
-  /// A title opens out of its card and folds back into it.
+  /// A title opens out of its card and folds back into it (an iPhone and an iPad).
   public let opensWithZoom: Bool
   /// Posters are drawn from the big file: the medium one is softer than a phone's screen at this size.
   public let usesBigPosters: Bool
@@ -270,7 +270,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       activationOpensLink = false; activationCopiesCode = false
       cardFocusRoom = 30; typeBarFadeWidth = 120; settingsMaxWidth = 1760; settingsInset = 0; offersLogExport = false
       libraryTitleSize = 64; settingsAccountWidth = 620; settingsRowsShareCard = false
-      isFocusDriven = true; showsArtHeaders = false; opensWithZoom = true; usesBigPosters = false; pageTitleSize = 64
+      isFocusDriven = true; showsArtHeaders = false; opensWithZoom = false; usesBigPosters = false; pageTitleSize = 64
       heroIsCentered = false; heroTextSize = 24; heroTextWidth = 900; heroSpacing = 24; heroBottomInset = 48
       heroPillTextSize = 29; heroPillHeight = 66; heroPillPadding = 36; heroDotSize = 10
       cardTitleSize = 26; cardTextSize = 20; cardMarkSize = 21; tileSymbolSize = 76

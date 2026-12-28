@@ -146,7 +146,7 @@ struct HomeSettingsRows: View {
     SettingsDivider()
     // The whole row is the button (a TV draws its focus platter around the row, like the toggles above).
     Button {
-      UserDefaultsContinueHiddenStore().reset()
+      HiddenTitles.continueWatching.reset()
       NewEpisodesHidden.store().reset()
       hiddenCount = 0
       NotificationCenter.default.post(name: .continueHiddenChanged, object: nil)
@@ -171,7 +171,7 @@ struct HomeSettingsRows: View {
     .disabled(hiddenCount == 0)
     .accessibilityIdentifier("profile.resetContinueHidden")
     }
-    .onAppear { hiddenCount = UserDefaultsContinueHiddenStore().marks().count + NewEpisodesHidden.store().marks().count }
+    .onAppear { hiddenCount = HiddenTitles.continueWatching.marks().count + NewEpisodesHidden.store().marks().count }
   }
 }
 

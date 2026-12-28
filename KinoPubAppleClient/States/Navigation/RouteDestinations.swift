@@ -88,8 +88,7 @@ private struct AppRouteDestinations: ViewModifier {
     switch route {
     case .details(let item): page.opened(.title(item.id), from: origin, in: zoom)
     case .detailsById(let id): page.opened(.title(id), from: origin, in: zoom)
-    // A TV pushes these as usual.
-    case .collection(let collection) where !metrics.isFocusDriven: page.opened(.collection(collection.id), from: origin, in: zoom)
+    case .collection(let collection): page.opened(.collection(collection.id), from: origin, in: zoom)
     default: page
     }
   }

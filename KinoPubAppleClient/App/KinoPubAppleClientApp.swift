@@ -74,6 +74,10 @@ struct KinoPubAppleClientApp: App {
           errorHandler.refreshSession = { Task { await authState.revalidate() } }
           await SessionStart.rejections.setHandler { Task { @MainActor in await authState.revalidate(afterStreak: true) } }
         }
+        .task(id: authState.userState) {
+          guard authState.userState == .authorized else { return }
+          await DeviceDescription.report(using: AppContext.shared.actionsService)
+        }
 #if os(macOS)
         .frame(minWidth: WindowSize.macosMinimum.width, minHeight: WindowSize.macosMinimum.height)
         // A `kinopub://` link goes to the main window, never opens a second one.

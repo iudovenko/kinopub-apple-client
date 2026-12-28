@@ -18,11 +18,14 @@ public protocol UserActionsService {
   func fetchWatchingMovies() async throws -> [WatchingMovie]
   /// Toggles "Буду смотреть". Returns the new state, or nil when the server did not say or writes are blocked.
   @discardableResult func toggleWatchlist(id: Int) async throws -> Bool?
+  /// Names this device in the account's list of devices.
+  func notifyDevice(title: String, hardware: String, software: String) async throws
 }
 
 public extension UserActionsService {
   func fetchWatchingSerials() async throws -> [WatchingSerial] { [] }
   func fetchWatchingMovies() async throws -> [WatchingMovie] { [] }
   @discardableResult func toggleWatchlist(id: Int) async throws -> Bool? { nil }
+  func notifyDevice(title: String, hardware: String, software: String) async throws {}
 }
 

@@ -200,7 +200,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     more.tap()
     let choose = app.buttons["Выбрать другую серию"]
     XCTAssertTrue(choose.waitForExistence(timeout: uiTimeout), "В меню нет «Выбрать другую серию»")
-    XCTAssertTrue(app.buttons["Скрыть"].exists, "В меню нет «Скрыть»")
+    XCTAssertTrue(app.buttons["Убрать из «Продолжить»"].exists, "В меню нет «Убрать из «Продолжить»»")
     choose.tap()
     let episode = element("episode.card", in: app)
     XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Серии не открылись")
@@ -302,6 +302,24 @@ final class DesignFixtureTests: KinoPubUITestCase {
     shot.name = name
     shot.lifetime = .keepAlways
     add(shot)
+  }
+
+  /// A page stretches out of the poster it was opened from: only a page opened that way folds back on a drag down.
+  func testPosterStretchesIntoItsPage() throws {
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    let poster = element("main.newEpisodes.card", in: app)
+    var swipes = 0
+    while !poster.isHittable && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
+    XCTAssertTrue(poster.isHittable, "Нет постера «Новых серий»")
+    poster.tap()
+    let primary = element("mediaItem.primary", in: app)
+    XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
+    sleep(1)
+    let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+    top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+    XCTAssertTrue(primary.waitForNonExistence(timeout: uiTimeout), "Страница открыта не из постера: не сворачивается вниз")
+    XCTAssertTrue(poster.waitForExistence(timeout: uiTimeout), "Главная не вернулась")
   }
 
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the

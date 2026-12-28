@@ -34,15 +34,14 @@ struct StartCover: ViewModifier {
   }
 }
 
-/// The logo (over soft colours on a TV), under it what the wait is for.
+/// The logo on the plain dark background, under it what the wait is for.
 private struct SplashView: View {
   private let isTV = PlatformChrome.platformDefault.metrics.isFocusDriven
   @State private var isLit = false
-  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     ZStack {
-      if metrics.showsArtHeaders { PageBackground() } else { SplashColors() }
+      PageBackground()
       VStack(spacing: isTV ? 44 : 32) {
         AppLogo(size: isTV ? 190 : 128)
         HStack(spacing: isTV ? 22 : 12) {
@@ -85,28 +84,5 @@ struct PageBackground: View {
       .ignoresSafeArea()
       .allowsHitTesting(false)
       .accessibilityHidden(true)
-  }
-}
-
-/// Blue, violet and teal flowing into each other, slowly.
-private struct SplashColors: View {
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var hasDrifted = false
-
-  var body: some View {
-    MeshGradient(width: 3, height: 3,
-                 points: [[0, 0], [hasDrifted ? 0.65 : 0.4, 0], [1, 0],
-                          [0, hasDrifted ? 0.6 : 0.4], [hasDrifted ? 0.4 : 0.6, hasDrifted ? 0.4 : 0.6], [1, 0.5],
-                          [0, 1], [0.5, 1], [1, 1]],
-                 colors: [Color(red: 0.07, green: 0.10, blue: 0.24), Color(red: 0.10, green: 0.20, blue: 0.38),
-                          Color(red: 0.05, green: 0.22, blue: 0.30),
-                          Color(red: 0.20, green: 0.11, blue: 0.34), Color(red: 0.16, green: 0.22, blue: 0.44),
-                          Color(red: 0.06, green: 0.26, blue: 0.34),
-                          Color(red: 0.09, green: 0.05, blue: 0.17), Color(red: 0.17, green: 0.09, blue: 0.28),
-                          Color(red: 0.05, green: 0.09, blue: 0.20)])
-      .onAppear {
-        guard !reduceMotion else { return }
-        withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) { hasDrifted = true }
-      }
   }
 }

@@ -116,7 +116,7 @@ final class ContinueWatchingModel {
   /// view, so a lazy stack that drops the view does not bring the skeleton back.
   var isFirstLoadPending: Bool { items.isEmpty && !loaded && !gaveUp }
 
-  init(hidden: ContinueHiddenStore = UserDefaultsContinueHiddenStore()) {
+  init(hidden: ContinueHiddenStore = HiddenTitles.continueWatching) {
     self.hidden = hidden
     if let saved = snapshot.load(accountKey: RecoAccountEpoch.current()) {
       let entries = saved.value.map(\.entry)
@@ -149,7 +149,7 @@ final class ContinueWatchingModel {
     await open(item)
   }
 
-  /// Hides a card on this device only (the server history is untouched). It returns by itself once the user
+  /// Hides a card on the user's devices (the server history is untouched). It returns by itself once the user
   /// really watches more of the title.
   func hide(_ item: ContinueItem) {
     hidden.hide(item.id, ContinueHidden.mark(for: item.entry, now: .now))

@@ -37,6 +37,21 @@ final class WriteGuardTests: XCTestCase {
     XCTAssertEqual(session.requests.count, 1)
   }
 
+  func testDeviceIsNamedWithAFormAndNotWhenBlocked() async throws {
+    let session = RecordingSession()
+    let client = APIClient(baseUrl: "https://example.com", session: session)
+    try await UserActionsServiceImpl(apiClient: client, isWriteBlocked: { true })
+      .notifyDevice(title: "Apple TV", hardware: "AppleTV14,1", software: "tvOS 27.3")
+    XCTAssertTrue(session.requests.isEmpty)
+
+    try await UserActionsServiceImpl(apiClient: client).notifyDevice(title: "Apple TV", hardware: "AppleTV14,1", software: "tvOS 27.3")
+    let request = try XCTUnwrap(session.requests.first)
+    XCTAssertEqual(request.url?.path, "/v1/device/notify")
+    XCTAssertEqual(request.httpMethod, "POST")
+    let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+    for part in ["title=Apple", "hardware=AppleTV14", "software=tvOS"] { XCTAssertTrue(body.contains(part), body) }
+  }
+
   func testBlockedWatchlistToggleNeverTouchesTheNetwork() async throws {
     let session = RecordingSession()
     let actions = UserActionsServiceImpl(apiClient: APIClient(baseUrl: "https://example.com", session: session), isWriteBlocked: { true })

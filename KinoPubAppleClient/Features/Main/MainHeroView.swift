@@ -132,8 +132,12 @@ struct MainHeroView: View {
     let page = pageRoute(subject)
     return ZStack {
       if !metrics.isFocusDriven {
-        NavigationLink(value: page ?? titleRoute(subject)) { Color.clear.contentShape(Rectangle()) }
-          .accessibilityHidden(true)
+        NavigationLink(value: page ?? titleRoute(subject)) {
+          Color.clear.contentShape(Rectangle()).artworkLift(cornerRadius: 0)
+        }
+        .cardButtonStyle()
+        .opensTitle(titleId(subject))
+        .accessibilityHidden(true)
       }
       VStack(alignment: metrics.heroIsCentered ? .center : .leading, spacing: metrics.heroSpacing) {
         text(subject)
@@ -198,6 +202,13 @@ struct MainHeroView: View {
     switch subject {
     case .resume(let item): .detailsById(item.id)
     case .hot(let item): .details(item)
+    }
+  }
+
+  private func titleId(_ subject: Subject) -> Int {
+    switch subject {
+    case .resume(let item): item.id
+    case .hot(let item): item.id
     }
   }
 

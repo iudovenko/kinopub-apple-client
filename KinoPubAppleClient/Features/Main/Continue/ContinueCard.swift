@@ -86,6 +86,7 @@ struct ContinueCard: View {
         .onButtonFocus { focusedArt?.show(artURL) }
     }
     .cardButtonStyle()
+    .opensTitle(item.id)
     .modifier(ContinueCardAccessibility(label: [title(item), subtitle(item, spoken: true), ratings.spokenText()]
                                           .compactMap { $0 }.joined(separator: ", "),
                                         progress: item.progress,

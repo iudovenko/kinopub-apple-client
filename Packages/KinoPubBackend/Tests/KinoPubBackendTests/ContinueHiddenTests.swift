@@ -56,6 +56,12 @@ final class ContinueHiddenTests: XCTestCase {
     XCTAssertTrue(ContinueHidden.filter([entry(time: 900, lastSeen: 1000)], marks: hiddenMarks(old)).visible.isEmpty)
   }
 
+  func testOlderRowOfAnotherEpisodeStaysHidden() {
+    let hidden = entry(time: 100, lastSeen: 2000, season: 1, episode: 6)
+    let saved = entry(time: 900, lastSeen: 1000, season: 1, episode: 3)
+    XCTAssertTrue(ContinueHidden.filter([saved], marks: hiddenMarks(hidden)).visible.isEmpty)
+  }
+
   func testUnknownIdsPassThroughInOrder() {
     let hidden = entry(id: 2, time: 10, lastSeen: 1)
     let list = [entry(id: 1, time: 1, lastSeen: 1), hidden, entry(id: 3, time: 1, lastSeen: 1)]

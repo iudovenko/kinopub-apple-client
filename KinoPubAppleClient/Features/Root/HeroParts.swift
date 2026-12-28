@@ -121,13 +121,12 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
       Group {
         if metrics.isFocusDriven {
           // Not lazy: the remote only reaches a banner that exists, and there are few.
-          HStack(spacing: 0) { banners }
+          HStack(spacing: 0) { banners }.scrollTargetLayout()
         } else {
           // Every frame is a dozen megabytes: only the ones near the screen.
-          LazyHStack(spacing: 0) { banners }
+          LazyHStack(spacing: 0) { banners }.scrollTargetLayout()
         }
       }
-      .scrollTargetLayout()
     }
     .scrollTargetBehavior(.paging)
     // The art pulled down grows over the top edge.

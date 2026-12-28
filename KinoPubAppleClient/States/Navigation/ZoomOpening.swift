@@ -2,7 +2,7 @@
 //  ZoomOpening.swift
 //  KinoPubAppleClient
 //
-//  A title opens out of its poster and folds back there. The card in focus (a TV) or under the finger says where from; a
+//  A title opens out of its poster and folds back there (an iPhone and an iPad). The pressed card says where from; a
 //  title opened by a button (a banner's «О сериале») has no poster and appears as usual.
 //
 
@@ -15,19 +15,13 @@ enum ZoomTarget: Hashable {
   case collection(Int)
 }
 
-/// The card in focus or just pressed. Not observed: it is only read when a page opens.
+/// The card just pressed. Not observed: it is only read when a page opens.
 @MainActor
 final class ZoomOrigin {
   private var source: UUID?
   private var target: ZoomTarget?
   /// A press opens its page at once: later the same title is opened by something else.
-  private var expires: Date?
-
-  func focused(_ source: UUID, target: ZoomTarget) {
-    self.source = source
-    self.target = target
-    expires = nil
-  }
+  private var expires = Date.distantPast
 
   func pressed(_ source: UUID, target: ZoomTarget) {
     self.source = source
@@ -36,7 +30,7 @@ final class ZoomOrigin {
   }
 
   func source(for target: ZoomTarget) -> UUID? {
-    guard self.target == target, expires.map({ $0 > .now }) ?? true else { return nil }
+    guard self.target == target, expires > .now else { return nil }
     return source
   }
 }
@@ -65,13 +59,10 @@ private struct ZoomSource: ViewModifier {
   @Environment(\.zoomOrigin) private var origin
   @Environment(\.zoomNamespace) private var namespace
   @State private var id = UUID()
-  @FocusState private var isFocused: Bool
 
   func body(content: Content) -> some View {
     if let origin, let namespace {
       content
-        .focused($isFocused)
-        .onChange(of: isFocused) { _, now in if now { origin.focused(id, target: target) } }
         .environment(\.artworkZoomSource, ArtworkZoomSource(id: id, namespace: namespace,
                                                             willOpen: { origin.pressed(id, target: target) }))
     } else {
