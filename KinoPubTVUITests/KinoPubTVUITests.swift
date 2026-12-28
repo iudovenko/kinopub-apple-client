@@ -1128,6 +1128,31 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(poster.frame.minX, 80, accuracy: 2, "Поле Библиотеки")
   }
 
+  /// A focused «Продолжить» card lifts its frame as a poster does (docs/specs/tvos-1.3.md §12a): no platter, so the
+  /// focused button is exactly as big as a card at rest (the system platter made it 34 pt wider on every side), and
+  /// the lifted card stays under the shelf's title.
+  func testContinueCardLiftsWithoutPlatter() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    XCUIRemote.shared.press(.down)
+    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
+    let focusedCard = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(focusedCard.waitForExistence(timeout: 5), "Карточка «Продолжить» не в фокусе: \(focused(app).identifier)")
+    sleep(2)  // the lift's animation settles
+    attach(app, "continue-focused")
+    let frame = focusedCard.frame
+    let resting = cards.matching(NSPredicate(format: "hasFocus == false")).firstMatch
+    XCTAssertTrue(resting.exists, "Нет второй карточки «Продолжить»")
+    XCTAssertEqual(frame.width, 430, accuracy: 1, "Карточка в фокусе в рамке шире самой карточки: \(frame)")
+    XCTAssertEqual(frame.size, resting.frame.size, "Карточка в фокусе \(frame) и в покое \(resting.frame) разного размера")
+    XCTAssertEqual(frame.minY, resting.frame.minY, accuracy: 1, "Карточка в фокусе сдвинулась: \(frame)")
+    // The system lift grows a card of this size by about 16 pt up: it must stop below the title.
+    let title = app.staticTexts["continueWatching.title"].firstMatch
+    XCTAssertTrue(title.exists, "Нет заголовка «Продолжить»")
+    XCTAssertGreaterThanOrEqual(frame.minY - 20, title.frame.maxY,
+                                "Поднятая карточка \(frame) заходит на заголовок \(title.frame)")
+  }
+
   /// Библиотека: six posters across (80 pt margins); a focused poster lifts its artwork, the label starts with the
   /// title (the badges on the artwork are not read first) and the watched ✓ stays on the poster.
   func testLibraryPostersSixAcrossAndLift() {

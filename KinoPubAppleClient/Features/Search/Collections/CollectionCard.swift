@@ -48,6 +48,8 @@ struct CollectionCard: View {
       .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
       .contentShape(Rectangle())
+      // A TV lifts the whole card in focus (no platter around it); nothing elsewhere.
+      .artworkLift(cornerRadius: 14)
       .skeleton(enabled: isSkeleton)
   }
 

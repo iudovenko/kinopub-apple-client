@@ -445,6 +445,8 @@ struct ContinueWatchingView: View {
             }
             .scrollTargetLayout()
             .padding(.horizontal, screenInset)
+            // Room for a TV's lifted card under the shelf's title.
+            .padding(.top, metrics.cardFocusRoom)
           }
           .scrollIndicators(.never)
           .scrollTargetBehavior(.viewAligned)
@@ -476,6 +478,7 @@ struct ContinueWatchingView: View {
       ForEach(0..<count, id: \.self) { _ in skeletonCard(compact: false).frame(width: cardWidth) }
     }
     .padding(.horizontal, screenInset)
+    .padding(.top, metrics.cardFocusRoom)
     .frame(maxWidth: .infinity, alignment: .leading)
     .clipped()
   }
@@ -578,10 +581,12 @@ struct ContinueWatchingView: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(.white.opacity(0.08)) }
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        // A TV lifts the frame itself, as a poster, instead of putting it on a light platter.
+        .artworkLift(cornerRadius: cornerRadius)
         .reportsShelfFocus()
         .showsArtInFocus(URL(string: item.entry.media?.thumbnail ?? item.entry.item.posters?.wide ?? item.entry.item.posters?.medium ?? ""))
     }
-    .buttonStyle(.plain)
+    .cardButtonStyle()
     .modifier(ContinueCardAccessibility(label: [title(item), subtitle(item, spoken: true), item.displayRatings.spokenText()]
                                           .compactMap { $0 }.joined(separator: ", "),
                                         progress: item.progress,
