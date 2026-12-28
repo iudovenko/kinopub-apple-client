@@ -22,8 +22,6 @@
   «Сериал завершён» on the title page, the air date in each episode's caption and the dated episodes still to come.
 - **Apple TV Top Shelf** shows «Новые серии» (Play starts the next episode) and the first bookmark folder after
   «Продолжить»; switching «Новые серии» off in Profile takes the row off the Top Shelf too.
-- **Apple TV «Up Next».** In the last 25 seconds of an episode the system card shows the next one with its frame and
-  countdown; «Отмена» or Menu lets the credits play on. Without the card the bar keeps «Следующая серия».
 - **Apple TV player.** Down on the remote brings the info card with the plot, the facts, the poster and «Следующая
   серия» / «С начала», and a «Серии» tab beside it with the show's episodes, opening on the one playing.
 - **Apple TV Главная.** The hero turns through up to 8 titles being watched (dots say which page), and the first four

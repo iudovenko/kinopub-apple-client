@@ -55,13 +55,6 @@ extension PlayerManager {
     playNextEpisode()
   }
 
-  /// «Смотреть сейчас» on the Apple TV's system «Up Next» card: as the countdown card's button, or the end card's
-  /// once the episode has ended. After the switch neither holds, so a late second call never skips an episode.
-  func acceptNextProposal() {
-    guard nextEpisodeOffer != nil || playbackEnded else { return }
-    playNextEpisode()
-  }
-
   func playNextEpisode() {
     guard watchMode == .media, !stopped, let next = upNext else { return }
     markFinished(playItem, duration: currentDuration)

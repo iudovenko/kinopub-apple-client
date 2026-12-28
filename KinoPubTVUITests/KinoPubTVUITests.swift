@@ -357,102 +357,42 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertFalse(offer.exists, "«Продолжить с …» не ушла")
   }
 
-  /// The last seconds of an episode bring the system «Up Next» card: the next episode («С2 · Э5 · Шторм»), its
-  /// frame, «Смотреть сейчас» in focus; selecting it plays С2·Э5 in the same player. Needs TEST_RUNNER_FIXTURE_VIDEO
-  /// (a local video; `-fixtureStartBeforeEnd` starts it 40 s before its end). Read-only (fixtures).
-  func testUpNextCardPlaysTheNextEpisode() throws {
+  /// The last seconds of an episode with a next one bring AVKit's own «Следующая серия» button (a contextual action
+  /// over the video, no card of ours: the end credits stay in view); selecting it plays С2·Э5 in the same player, once.
+  /// Needs TEST_RUNNER_FIXTURE_VIDEO (a local video; `-fixtureStartBeforeEnd` starts it 40 s before its end).
+  /// Read-only (fixtures).
+  func testNextEpisodeButtonInTheLastSeconds() throws {
     let app = try openEpisodeNearItsEnd()
-    let card = app.descendants(matching: .any).matching(identifier: "player.upNext").firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 40), "Нет карточки «Следующая серия»")
-    let title = app.descendants(matching: .any).matching(identifier: "player.upNext.title").firstMatch
-    XCTAssertTrue(title.label.contains("С2 · Э5"), "Не та серия: \(title.label)")
-    let watch = app.buttons["player.upNext.watch"].firstMatch
-    XCTAssertTrue(waitForFocus(watch, timeout: 5), "«Смотреть сейчас» не в фокусе")
-    sleep(1)
-    attach(app, "player-up-next")
-    XCUIRemote.shared.press(.select)
-    XCTAssertTrue(card.waitForNonExistence(timeout: 8), "Карточка не ушла")
+    // AVKit's contextual action is out of the UI tests' reach: a DEBUG marker tells the offer is up.
+    let offer = app.descendants(matching: .any).matching(identifier: "player.nextOffer.state").firstMatch
+    XCTAssertTrue(offer.waitForExistence(timeout: 40), "Нет «Следующая серия» в последние секунды")
+    XCTAssertLessThanOrEqual(Int(offer.label) ?? .max, 25, "Кнопка пришла раньше последних секунд: \(offer.label) с")
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "player.upNext").firstMatch.exists,
+                   "Своя карточка «Up Next» поверх видео")
+    sleep(2)
+    attach(app, "player-next-episode-button")
+    // The contextual action takes the focus while the transport bar is hidden: select plays the next episode.
     let episode = app.descendants(matching: .any).matching(identifier: "player.episode.state").firstMatch
+    for _ in 0..<3 where episode.label == "2-4" && offer.exists {
+      XCUIRemote.shared.press(.select)
+      sleep(3)
+      if episode.label == "2-4" { sleep(3) }
+    }
     let next = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == '2-5'"), object: episode)
     XCTAssertEqual(XCTWaiter().wait(for: [next], timeout: 10), .completed, "Не включилась С2·Э5: \(episode.label)")
     sleep(3)
     XCTAssertEqual(episode.label, "2-5", "Серия перескочила дальше")
   }
 
-  /// Autoplay on, nothing pressed: when the countdown runs out С2·Э5 plays once (not С2·Э6, not С2·Э4 from 0:00) and
-  /// the card is gone.
-  func testUpNextCardAutoplaysAtTheEnd() throws {
+  /// Autoplay on, nothing pressed: at the end С2·Э5 plays once (not С2·Э6, not С2·Э4 from 0:00).
+  func testNextEpisodeAutoplaysAtTheEnd() throws {
     let app = try openEpisodeNearItsEnd()
-    let card = app.descendants(matching: .any).matching(identifier: "player.upNext").firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 40), "Нет карточки «Следующая серия»")
     let episode = app.descendants(matching: .any).matching(identifier: "player.episode.state").firstMatch
     let next = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == '2-5'"), object: episode)
-    XCTAssertEqual(XCTWaiter().wait(for: [next], timeout: 45), .completed, "Не включилась С2·Э5: \(episode.label)")
-    XCTAssertTrue(card.waitForNonExistence(timeout: 5), "Карточка осталась на следующей серии")
+    XCTAssertEqual(XCTWaiter().wait(for: [next], timeout: 60), .completed, "Не включилась С2·Э5: \(episode.label)")
     sleep(5)
     XCTAssertEqual(episode.label, "2-5", "Серия перескочила дальше")
     XCTAssertEqual(episode.value as? String, "playing", "С2·Э5 не играет")
-    XCTAssertFalse(card.exists, "Карточка вернулась")
-  }
-
-  /// Menu on the card is «Отмена»: the player stays, the episode plays to its end, the card does not come back.
-  func testUpNextCardMenuIsCancel() throws {
-    let app = try openEpisodeNearItsEnd()
-    let card = app.descendants(matching: .any).matching(identifier: "player.upNext").firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 40), "Нет карточки «Следующая серия»")
-    XCTAssertTrue(waitForFocus(app.buttons["player.upNext.watch"].firstMatch, timeout: 5), "«Смотреть сейчас» не в фокусе")
-    XCUIRemote.shared.press(.menu)
-    XCTAssertTrue(card.waitForNonExistence(timeout: 8), "Карточка не ушла по Menu")
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "player.container").firstMatch.exists, "Menu закрыл плеер")
-    let episode = app.descendants(matching: .any).matching(identifier: "player.episode.state").firstMatch
-    let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'ended'"), object: episode)
-    XCTAssertEqual(XCTWaiter().wait(for: [ended], timeout: 40), .completed, "Серия не доиграла до конца")
-    sleep(3)
-    XCTAssertFalse(card.exists, "Карточка вернулась в конце серии")
-    XCTAssertEqual(episode.label, "2-4", "Серия сменилась после Menu")
-    XCTAssertEqual(episode.value as? String, "ended", "Серия началась заново")
-  }
-
-  /// «Отмена» on the card: it goes, the same episode plays on to its end (the credits), nothing switches.
-  func testUpNextCardCancelKeepsTheCredits() throws {
-    let app = try openEpisodeNearItsEnd()
-    let card = app.descendants(matching: .any).matching(identifier: "player.upNext").firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 40), "Нет карточки «Следующая серия»")
-    let cancel = app.buttons["player.upNext.cancel"].firstMatch
-    XCTAssertTrue(waitForFocus(app.buttons["player.upNext.watch"].firstMatch, timeout: 5), "«Смотреть сейчас» не в фокусе")
-    XCUIRemote.shared.press(.right)
-    XCTAssertTrue(waitForFocus(cancel, timeout: 5), "«Отмена» не в фокусе")
-    attach(app, "player-up-next-cancel")
-    XCUIRemote.shared.press(.select)
-    XCTAssertTrue(card.waitForNonExistence(timeout: 8), "Карточка не ушла")
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "player.container").firstMatch.exists, "Плеер закрылся")
-    // The credits play to the end: the card does not come back, nothing switches, nothing starts over.
-    let episode = app.descendants(matching: .any).matching(identifier: "player.episode.state").firstMatch
-    let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'ended'"), object: episode)
-    XCTAssertEqual(XCTWaiter().wait(for: [ended], timeout: 40), .completed, "Серия не доиграла до конца")
-    sleep(3)
-    XCTAssertFalse(card.exists, "Карточка вернулась в конце серии")
-    XCTAssertEqual(episode.label, "2-4", "Серия сменилась после «Отмена»")
-    XCTAssertEqual(episode.value as? String, "ended", "Серия началась заново")
-  }
-
-  /// «Автозапуск следующей серии» off: the card has no countdown and leaves by itself just before the end; the
-  /// episode ends on its last frame (the end card's actions follow), nothing switches and nothing starts over.
-  func testUpNextCardWithoutAutoplayLeavesBeforeTheEnd() throws {
-    let app = try openEpisodeNearItsEnd(["-autoplayNextEpisode", "<false/>"])
-    let card = app.descendants(matching: .any).matching(identifier: "player.upNext").firstMatch
-    XCTAssertTrue(card.waitForExistence(timeout: 40), "Нет карточки «Следующая серия»")
-    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "player.upNext.countdown").firstMatch.exists,
-                   "Отсчёт при выключенном автозапуске")
-    sleep(2)
-    attach(app, "player-up-next-no-autoplay")
-    let episode = app.descendants(matching: .any).matching(identifier: "player.episode.state").firstMatch
-    let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'ended'"), object: episode)
-    XCTAssertEqual(XCTWaiter().wait(for: [ended], timeout: 40), .completed, "Серия не закончилась")
-    XCTAssertFalse(card.exists, "Карточка осталась после конца серии")
-    sleep(4)
-    XCTAssertEqual(episode.label, "2-4", "Серия сменилась без автозапуска")
-    XCTAssertEqual(episode.value as? String, "ended", "Серия началась заново")
   }
 
   /// The title page's «Продолжить» (С2·Э4 of the hero's show) with the fixture video, started 40 s before its end.

@@ -91,6 +91,7 @@ struct PlayerView: View {
     .animation(.spring(duration: 0.35), value: playerManager.resumeOffer)
     .overlay(alignment: .topLeading) { ResumeOfferMarker(offer: playerManager.resumeOffer) }
     .overlay(alignment: .topTrailing) { PlayingEpisodeMarker(position: playerManager.currentEpisodePosition, ended: playerManager.playbackEnded) }
+    .overlay(alignment: .bottomLeading) { NextEpisodeOfferMarker(offer: playerManager.playbackEnded ? nil : playerManager.nextEpisodeOffer) }
     .onChange(of: voiceOverEnabled, initial: true) {
       playerManager.resumeOfferWindow = voiceOverEnabled ? ResumeOfferPolicy.voiceOverWindow : ResumeOfferPolicy.window
     }

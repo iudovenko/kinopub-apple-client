@@ -4,8 +4,7 @@
 //
 //  The title player's own items in the Apple TV transport bar (docs/specs/tvos.md §1.5): the shared
 //  PlayerTransportMenu / PlayerPrompts drawn as UIMenu / UIAction, one level deep as AVKit wants. No logic of its
-//  own: what to offer comes from KinoPubPlayer, what to do from PlayerManager. The end-of-episode «Up Next» card is
-//  TVUpNextProposals'; its contextual action stays the fallback.
+//  own: what to offer comes from KinoPubPlayer, what to do from PlayerManager.
 //
 
 #if os(tvOS)
@@ -22,8 +21,6 @@ final class TVPlayerSlots {
   /// What is on screen: reassigning closes an open menu, so the bar is rebuilt only when this changes.
   private var shownGroups: [PlayerMenuGroup]?
   private var shownPrompt: PlayerPrompt??
-  /// The system «Up Next» card at the end of an episode (TVUpNextProposal).
-  private let proposals = TVUpNextProposals()
   /// Whether the info card under the video offers the next episode (TVPlayerSlots+Info).
   var infoOffersNext: Bool?
 
@@ -33,11 +30,6 @@ final class TVPlayerSlots {
     // The system speed control (it follows the player's default rate, which the manager stores).
     controller.speeds = PlaybackSpeedPreference.speeds.map {
       AVPlaybackSpeed(rate: $0, localizedName: PlayerManager.speedName($0))
-    }
-    proposals.install(on: controller, manager: manager)
-    proposals.onChange = { [weak self, weak controller, weak manager] in
-      guard let self, let controller, let manager else { return }
-      self.update(controller, manager: manager)
     }
     installInfo(on: controller, manager: manager)
     update(controller, manager: manager)
@@ -49,15 +41,12 @@ final class TVPlayerSlots {
       shownGroups = groups
       controller.transportBarCustomMenuItems = groups.map(menu)
     }
-    proposals.update(manager: manager)
     updateInfo(controller, manager: manager)
-    var prompt = PlayerPrompts.current(PlayerPromptInput(resumedFrom: manager.resumedFrom,
+    let prompt = PlayerPrompts.current(PlayerPromptInput(resumedFrom: manager.resumedFrom,
                                                          hasNextOffer: manager.nextEpisodeOffer != nil,
                                                          playbackEnded: manager.playbackEnded,
                                                          hasNextEpisode: manager.hasNextEpisode,
                                                          resumeOffer: manager.resumeOffer))
-    // The system card offers the next episode itself: no second offer under it.
-    if prompt == .nextEpisode, proposals.hidesNextEpisodeAction(manager: manager) { prompt = nil }
     if shownPrompt == nil || shownPrompt! != prompt {
       shownPrompt = .some(prompt)
       controller.contextualActions = prompt.map(actions) ?? []
