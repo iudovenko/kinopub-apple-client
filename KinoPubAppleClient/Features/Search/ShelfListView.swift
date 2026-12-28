@@ -149,36 +149,16 @@ private struct FilterLabelStyle: LabelStyle {
   }
 }
 
-/// «Популярные | Свежие | Горячие»: each segment as wide as its label, the shown one a white pill.
+/// «Популярные | Свежие | Горячие»: the app's `PillSegment`.
 private struct ShortcutSegment: View {
   @Binding var selected: MediaShortcut
-  /// A TV takes the kind chips' sizes and their focus.
-  @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
-    HStack(spacing: 2) {
-      ForEach([MediaShortcut.popular, .fresh, .hot], id: \.self) { value in
-        let isSelected = value == selected
-        Button { withAnimation(.snappy) { selected = value } } label: {
-          Text(Self.title(value))
-            .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
-            .lineLimit(1)
-            .fixedSize()
-            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-            .padding(.horizontal, metrics.chipPadding ?? 12)
-            .frame(height: metrics.chipHeight ?? 30)
-            .background { if isSelected { Capsule().fill(Color.white) } }
-            .contentShape(Capsule())
-        }
-        .chipButtonStyle()
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("shelfList.sort.\(value.rawValue)")
-      }
-    }
-    .padding(3)
-    .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
-    .sensoryFeedback(.selection, trigger: selected)
-    .fixedSize()
+    PillSegment(selected: $selected,
+                options: [MediaShortcut.popular, .fresh, .hot].map {
+                  .init(value: $0, title: Self.title($0), identifier: $0.rawValue)
+                },
+                identifierPrefix: "shelfList.sort.")
   }
 
   static func title(_ shortcut: MediaShortcut) -> LocalizedStringKey {

@@ -1366,6 +1366,39 @@ final class KinoPubTVUITests: XCTestCase {
   }
 
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
+  /// «Все ›» of «Вам может понравиться» opens a wall like the other «Все ›» lists (docs/specs/reco-list-ipad.md): the
+  /// name with the count under it, and Up from the first row of posters reaches the All / Movies / Series segment.
+  func testRecommendationsListIsWallAndUpReachesKind() {
+    let app = launch(["-mainRecoKind", "all"])
+    let all = app.descendants(matching: .any).matching(identifier: "main.reco.all").firstMatch
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    // «Все ›» shows only while its shelf has the focus: down to the shelf's row, right along it, then up.
+    let remote = XCUIRemote.shared
+    for _ in 0..<14 where !(all.exists && focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(all.exists, "Нет «Все ›» у «Вам может понравиться»")
+    // Up from the cards may land on the kind capsules of the title row: «Все ›» is to their right.
+    for _ in 0..<20 where all.exists && focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    remote.press(.up); usleep(500_000)
+    for _ in 0..<8 where all.exists && !all.hasFocus { remote.press(.right); usleep(400_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
+    remote.press(.select)
+    let title = app.staticTexts["wall.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "Стена не открылась")
+    XCTAssertEqual(title.label, "Вам может понравиться")
+    XCTAssertTrue(app.staticTexts["wall.subtitle"].firstMatch.waitForExistence(timeout: 5), "Нет числа тайтлов")
+    XCTAssertTrue(app.buttons["recoList.kind.movies"].firstMatch.exists, "Нет «Фильмы»")
+    for _ in 0..<3 where !(focused(app).frame.minY > title.frame.maxY) { remote.press(.down); usleep(500_000) }
+    let poster = focused(app)
+    XCTAssertGreaterThan(poster.frame.minY, title.frame.maxY, "Постер не взял фокус (фокус: \(focusedLabel(app)))")
+    XCTAssertGreaterThan(poster.frame.height, 300, "В фокусе не постер: \(focusedLabel(app))")
+    attach(app, "reco-wall-poster-focus")
+    remote.press(.up)
+    sleep(1)
+    let kind = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recoList.kind.' AND hasFocus == true")).firstMatch
+    XCTAssertTrue(kind.waitForExistence(timeout: 5), "Вверх с первого ряда не попал на переключатель (фокус: \(focusedLabel(app)))")
+    attach(app, "reco-wall-kind-focus")
+  }
+
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {
       let now = focused(app).frame, goal = target.frame

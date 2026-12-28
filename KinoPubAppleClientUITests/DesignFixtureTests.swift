@@ -545,6 +545,54 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("recoList.kind", in: app).exists, "Нет переключателя Все / Фильмы / Сериалы")
   }
 
+  /// «All ›» of the personal picks on a landscape iPad looks like the other «Все ›» lists: a compact All / Movies /
+  /// Series segment (not a segmented bar across the screen), pinned with the bar's title above the grid, so the
+  /// posters scroll under the bar's edge effect instead of under a title floating alone (docs/specs/reco-list-ipad.md).
+  func testRecommendationsListOnIPadIsCompact() throws {
+    guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Только iPad") }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    /// The screen's shot: the app's own is drawn sideways in landscape.
+    func attachScreen(_ name: String) {
+      let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      attachment.name = name
+      attachment.lifetime = .keepAlways
+      add(attachment)
+    }
+    let app = launchApp(seeded + ["-mainRecoKind", "all", "-fixtureImages", "YES", "-fixtureFixedDates", "YES"])
+    let all = element("main.reco.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout) || scrollUntil(all, in: app), "Нет «Все ›» у «Вам может понравиться»")
+    all.tap()
+    let card = element("recoList.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "В списке нет карточек")
+    let window = app.windows.firstMatch.frame
+    let kind = element("recoList.kind", in: app)
+    XCTAssertTrue(kind.exists, "Нет переключателя Все / Фильмы / Сериалы")
+    XCTAssertLessThan(kind.frame.width, window.width * 0.4, "Переключатель растянут на всю ширину: \(kind.frame)")
+    for id in ["recoList.kind.all", "recoList.kind.movies", "recoList.kind.series"] {
+      XCTAssertTrue(element(id, in: app).exists, "Нет «\(id)»")
+    }
+    attachScreen("reco-list-ipad-top")
+    let title = app.navigationBars.staticTexts["Вам может понравиться"].firstMatch
+    XCTAssertTrue(title.exists, "Нет заголовка в панели навигации")
+    let restingTitle = title.frame
+    let restingKind = kind.frame
+    let restingCard = card.frame
+    XCTAssertLessThanOrEqual(restingTitle.maxY, restingKind.minY, "Переключатель под заголовком: \(restingTitle) / \(restingKind)")
+    XCTAssertLessThanOrEqual(restingKind.maxY, restingCard.minY, "Постеры под переключателем: \(restingKind) / \(restingCard)")
+    // A slow drag that stops without momentum.
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+    start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow,
+                thenHoldForDuration: 0.5)
+    Thread.sleep(forTimeInterval: 1)
+    attachScreen("reco-list-ipad-scrolled")
+    // The first row really went under the bar (the fixture's two rows scroll by about a hundred points).
+    XCTAssertLessThan(card.frame.minY, restingKind.maxY, "Список не ушёл под панель: \(card.frame)")
+    // The title and the segment stay together at the top (one bar): the posters go under them.
+    XCTAssertEqual(title.frame.minY, restingTitle.minY, accuracy: 2, "Заголовок уехал при прокрутке: \(title.frame)")
+    XCTAssertEqual(kind.frame.minY, restingKind.minY, accuracy: 2, "Переключатель не закреплён под заголовком: \(kind.frame)")
+    XCTAssertLessThan(title.frame.maxY, window.height * 0.2, "Заголовок посреди экрана: \(title.frame)")
+  }
+
   /// The round actions sit in one row inside the window, and the half-watched episode says
   /// how much is left. Nothing is tapped on the title page.
   func testTitleActionsFitAndEpisodeSaysTimeLeft() throws {

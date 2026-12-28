@@ -119,6 +119,10 @@ struct RecommendedForYouShelf: View {
 }
 
 /// «All ›» of the personal picks: every recommended title in a grid, with the same All / Movies / Series switch.
+/// The shared `WallPage`: a TV names it in big letters with the switch at the far end; elsewhere the navigation bar
+/// names it and the switch (the other «Все ›» lists' compact segment) is pinned under the bar, as Library's
+/// segments: the scroll edge effect then runs under the bar's title too (on an iPad the title sits a row below the
+/// tab bar, and without a bar under it it floated alone over the posters). docs/specs/reco-list-ipad.md.
 struct RecommendationsListView: View {
   @Environment(\.screenInset) private var screenInset
   private var store = RecommendationsStore.shared
@@ -126,41 +130,70 @@ struct RecommendationsListView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
 
+  private var isWall: Bool { metrics.wallTitleSize != nil }
+
   var body: some View {
-    ScrollView {
-      Picker("Reco_Main_Title", selection: $kind) {
-        Text("Reco_Kind_All").tag(ContentKind.all)
-        Text("Reco_Kind_Movies").tag(ContentKind.movies)
-        Text("Reco_Kind_Series").tag(ContentKind.series)
-      }
-      .pickerStyle(.segmented)
-      .padding(.horizontal, screenInset)
-      .padding(.top, 8)
-      .accessibilityIdentifier("recoList.kind")
-      let items = store.items(kind: kind)
-      if items.isEmpty {
-        Text("Reco_Nothing")
-          .font(.subheadline)
-          .foregroundStyle(Color.KinoPub.subtitle)
-          .padding(.vertical, 40)
-      } else {
-        LazyVGrid(columns: sizeClass == .compact ? PosterGrid.columns(sizeClass, metrics: metrics)
-                                                 : [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)],
-                  spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
-          ForEach(items) { item in
-            NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
-              .cardButtonStyle()
-              .opensTitle(item.id)
-              .accessibilityIdentifier("recoList.card")
-          }
-        }
-        .padding(16)
+    let items = store.items(kind: kind)
+    WallPage(title: Text("Reco_Main_Title"),
+             subtitle: items.isEmpty ? nil : Text("Bookmark_ItemsCount \(items.count)"),
+             firstArt: URL(string: items.first?.posters.medium ?? ""),
+             controls: { kindSegment }) {
+      list(items)
+    }
+    // On the page, not over the bar: there it took the place of the segment's own identifier.
+    .accessibilityIdentifier("recoList")
+    .safeAreaBar(edge: .top, spacing: 0) {
+      if !isWall {
+        kindSegment
+          .padding(.horizontal, screenInset)
+          .padding(.vertical, 6)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
-    .background(Color.KinoPub.background)
     .navigationTitle("Reco_Main_Title")
+    // Small: a big title under the pinned segment's edge effect came out blurred on a phone.
     .inlineNavigationTitle()
-    .accessibilityIdentifier("recoList")
+  }
+
+  private var kindSegment: some View {
+    PillSegment(selected: $kind, options: [
+      .init(value: .all, title: "Reco_Kind_All", identifier: "all"),
+      .init(value: .movies, title: "Reco_Kind_Movies", identifier: "movies"),
+      .init(value: .series, title: "Reco_Kind_Series", identifier: "series"),
+    ], identifierPrefix: "recoList.kind.")
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("recoList.kind")
+  }
+
+  /// The grid of `PagedItemsGridView`: the same columns and spacing as the other «Все ›» lists.
+  @ViewBuilder
+  private func list(_ items: [MediaItem]) -> some View {
+    if items.isEmpty {
+      Text("Reco_Nothing")
+        .font(.subheadline)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+    } else if isWall {
+      // The screen's margins at the sides (the wall runs under the overscan margin) and room for the focus lift.
+      grid(items, spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics))
+        .padding(.horizontal, screenInset)
+        .padding(.top, metrics.cardFocusRoom)
+    } else {
+      grid(items, spacing: 22)
+        .padding(16)
+    }
+  }
+
+  private func grid(_ items: [MediaItem], spacing: CGFloat) -> some View {
+    LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: spacing) {
+      ForEach(items) { item in
+        NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
+          .cardButtonStyle()
+          .opensTitle(item.id)
+          .accessibilityIdentifier("recoList.card")
+      }
+    }
   }
 }
 
