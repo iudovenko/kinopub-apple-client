@@ -112,13 +112,17 @@ struct CollectionRowCard: View {
 struct CollectionCaptionCard: View {
 
   let collection: MediaCollection
+  /// A grid's narrower card (`ChromeMetrics.collectionGridCardWidth`): the cover keeps 16:9, the caption its size.
+  var width: CGFloat?
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous)
+    let cover = metrics.collectionCoverSize ?? CGSize(width: 430, height: 242)
+    let size = width.map { CGSize(width: $0, height: ($0 * cover.height / cover.width).rounded()) } ?? cover
     // The gap of a poster's caption: the cover grows into it in focus.
     VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
-      CollectionCover(collection: collection, size: metrics.collectionCoverSize ?? CGSize(width: 430, height: 242))
+      CollectionCover(collection: collection, size: size)
         .clipShape(shape)
         .contentShape(shape)
         .artworkLift(cornerRadius: metrics.posterCornerRadius)
@@ -136,7 +140,8 @@ struct CollectionCaptionCard: View {
         }
       }
     }
-    .frame(width: metrics.collectionCardWidth, height: metrics.collectionCardHeight, alignment: .topLeading)
+    .frame(width: width ?? metrics.collectionCardWidth,
+           height: metrics.collectionCardHeight.map { $0 - cover.height + size.height }, alignment: .topLeading)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("collection.card")
   }

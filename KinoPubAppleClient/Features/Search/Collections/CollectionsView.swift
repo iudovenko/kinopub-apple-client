@@ -58,19 +58,21 @@ struct CollectionsView: View {
             .frame(minHeight: 400)
             .accessibilityIdentifier("collections.empty")
         } else {
-          // Cards of a fixed size at the start of their cells: the first column on the page's margin.
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.collectionCardWidth ?? 430), spacing: metrics.cardSpacing,
-                                       alignment: .topLeading)],
-                    spacing: metrics.cardSpacing) {
+          // Four cards across, a shelf's gap between them, from margin to margin (430-wide cards made three columns
+          // with 170 pt between them).
+          let cardWidth = metrics.collectionGridCardWidth ?? metrics.collectionCardWidth ?? 430
+          LazyVGrid(columns: Array(repeating: GridItem(.fixed(cardWidth), spacing: metrics.cardSpacing, alignment: .topLeading),
+                                   count: metrics.collectionGridColumns),
+                    alignment: .leading, spacing: metrics.cardSpacing) {
             if model.phase == .loading {
               ForEach(0..<8, id: \.self) { index in
-                CollectionCaptionCard(collection: MediaCollection(id: -index, title: "Placeholder title"))
+                CollectionCaptionCard(collection: MediaCollection(id: -index, title: "Placeholder title"), width: cardWidth)
                   .skeleton(enabled: true)
               }
             } else {
               ForEach(model.visibleItems) { collection in
                 NavigationLink(value: AppRoute.collection(collection)) {
-                  CollectionCaptionCard(collection: collection)
+                  CollectionCaptionCard(collection: collection, width: cardWidth)
                     .onAppear { model.loadMore(after: collection) }
                 }
                 .cardButtonStyle()

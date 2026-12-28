@@ -44,10 +44,12 @@ struct GenresListView: View {
       EmptyView()
     } content: {
       if !groups.isEmpty {
-        // Tiles of a fixed size at the start of their cells: the first column on the page's margin.
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.tileWidth ?? 300), spacing: metrics.cardSpacing,
+        // Tiles of a fixed size from the page's margin, a shelf's gap between them both ways (in wider cells the gap
+        // across was 60 against 40 down).
+        let tile = metrics.tileWidth ?? 300
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: tile, maximum: tile), spacing: metrics.cardSpacing,
                                      alignment: .topLeading)],
-                  spacing: metrics.cardSpacing) {
+                  alignment: .leading, spacing: metrics.cardSpacing) {
           ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
             NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
               DiscoverTile(title: Text(group.title), symbol: group.symbol, index: index)

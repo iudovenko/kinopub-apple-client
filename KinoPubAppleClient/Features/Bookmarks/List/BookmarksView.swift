@@ -150,6 +150,8 @@ struct BookmarksView: View {
         }
       }
       .padding(.horizontal, screenInset)
+      // Room for a first-row poster's lift (a TV): it grew right into the folders' bar.
+      .padding(.top, metrics.cardFocusRoom)
     }
   }
 
