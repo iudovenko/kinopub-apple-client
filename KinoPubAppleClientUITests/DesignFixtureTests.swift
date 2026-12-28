@@ -969,6 +969,50 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
   }
 
+  /// iPhone: a short swipe on a downloaded film shows «Удалить» as a red circle with a trash icon (the app's white tint
+  /// used to fill it, so the circle was blank white). Delete is never tapped.
+  func testDownloadsSwipeDeleteIsRed() throws {
+    guard UIDevice.current.userInterfaceIdiom == .phone else {
+      throw XCTSkip("На iPad готовые загрузки в две колонки, без свайпа")
+    }
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    openTab("Загрузки", in: app)
+    let single = element("downloads.single", in: app)
+    XCTAssertTrue(single.waitForExistence(timeout: uiTimeout), "Нет скачанного фильма")
+    let start = single.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+    let end = single.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.1)
+    let delete = app.buttons["Удалить"].firstMatch
+    XCTAssertTrue(delete.waitForExistence(timeout: uiTimeout), "Действие «Удалить» не появилось")
+    sleep(1)
+    let shot = XCUIScreen.main.screenshot()
+    let attachment = XCTAttachment(screenshot: shot)
+    attachment.name = "downloads-swipe-delete"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    // The circle sits above the «Удалить» caption: sample its fill left of the icon.
+    let frame = delete.frame
+    let point = CGPoint(x: frame.minX + frame.width * 0.22, y: frame.minY + frame.width * 0.45)
+    let color = try XCTUnwrap(Self.pixel(of: shot.image, at: point), "Не прочитать цвет кнопки")
+    XCTAssertTrue(color.red > 0.6 && color.green < 0.45 && color.blue < 0.45,
+                  "Кнопка «Удалить» не красная: r=\(color.red) g=\(color.green) b=\(color.blue)")
+  }
+
+  /// The colour of one point (in screen points) of a screenshot.
+  private static func pixel(of image: UIImage, at point: CGPoint) -> (red: CGFloat, green: CGFloat, blue: CGFloat)? {
+    guard let cgImage = image.cgImage else { return nil }
+    let scale = CGFloat(cgImage.width) / image.size.width
+    let x = Int(point.x * scale), y = Int(point.y * scale)
+    guard x >= 0, y >= 0, x < cgImage.width, y < cgImage.height else { return nil }
+    var bytes = [UInt8](repeating: 0, count: 4)
+    guard let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    context.draw(cgImage, in: CGRect(x: -x, y: y - cgImage.height + 1, width: cgImage.width, height: cgImage.height))
+    return (CGFloat(bytes[0]) / 255, CGFloat(bytes[1]) / 255, CGFloat(bytes[2]) / 255)
+  }
+
   /// «Скачанное»: a downloaded show and film have the shared title menu before «Удалить». Delete is never tapped.
   func testDownloadsLongPressOffersOpenPage() throws {
     XCUIDevice.shared.orientation = .portrait
