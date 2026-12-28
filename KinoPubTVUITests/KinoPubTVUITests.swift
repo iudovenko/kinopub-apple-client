@@ -798,6 +798,30 @@ final class KinoPubTVUITests: XCTestCase {
     let sort = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shelfList.sort.' AND hasFocus == true")).firstMatch
     XCTAssertTrue(sort.waitForExistence(timeout: 5), "Вверх с первого ряда не попал на сортировку (фокус: \(focusedLabel(app)))")
     attach(app, "wall-sort-focus")
+    // Right along the title row: «Фильтр» at the far end is reachable too.
+    let filter = app.buttons["shelfList.filter"].firstMatch
+    for _ in 0..<6 where !filter.hasFocus { remote.press(.right); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(filter), "«Фильтр» недостижим вправо (фокус: \(focusedLabel(app)))")
+    attach(app, "wall-filter-focus")
+  }
+
+  /// A genre tile on Обзор opens a wall named after the genre, with its order menu at the far end.
+  func testGenreIsWall() {
+    let app = launch()
+    openDiscover(app)
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    for _ in 0..<16 where focused(app).identifier != "discover.genre" { XCUIRemote.shared.press(.down); usleep(500_000) }
+    let tile = focused(app)
+    XCTAssertEqual(tile.identifier, "discover.genre", "Жанр не в фокусе (фокус: \(focusedLabel(app)))")
+    let name = tile.label
+    XCUIRemote.shared.press(.select)
+    let title = app.staticTexts["wall.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "Стена жанра не открылась")
+    XCTAssertTrue(name.contains(title.label), "Заголовок «\(title.label)» не жанр «\(name)»")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "genreItems.sort").firstMatch.exists,
+                  "Нет меню сортировки")
+    sleep(2)
+    attach(app, "genre-wall")
   }
 
   /// Обзор: no shelf shows «Все ›» while the focus is on the chips (also after coming back up from a shelf); a card in
