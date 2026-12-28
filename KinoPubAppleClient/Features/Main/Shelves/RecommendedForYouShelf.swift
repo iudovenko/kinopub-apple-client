@@ -148,6 +148,10 @@ struct RecommendationsListView: View {
           .padding(.horizontal, screenInset)
           .padding(.vertical, 6)
           .frame(maxWidth: .infinity, alignment: .leading)
+          // Up under the bar's title and the tab bar: a dark backing for the title and the segment over the scrolled
+          // posters (the app's soft edge fade left them as bare text over bright art; a hard edge drew a light grey
+          // band on a phone).
+          .background(Color.KinoPub.background.opacity(0.92).ignoresSafeArea(edges: .top))
       }
     }
     .navigationTitle("Reco_Main_Title")

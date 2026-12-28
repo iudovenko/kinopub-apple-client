@@ -19,14 +19,16 @@ The owner on a real iPad 10th gen, landscape: «На айпад 4 коряво �
  ‹                  [▤ Главная  Обзор  Библиотека  ◉  ⌕]
                        Вам может понравиться              ← the bar's inline title (system)
  [Все | Фильмы | Сериалы]                                 ← PillSegment, pinned (safeAreaBar)
- ░░░░░░░░░░░░ scroll edge effect under all three rows ░░░░░░░░░░░░
+ ▓▓▓▓▓▓▓▓▓▓▓▓ dark backing under all three rows while scrolling ▓▓▓▓▓▓▓▓▓▓
  ▭▭▭▭  ▭▭▭▭  ▭▭▭▭  ▭▭▭▭  ▭▭▭▭  ▭▭▭▭                         ← PosterGrid, 22 pt rows, 16 pt padding
 ```
 
 - The switch is `PillSegment` (each segment as wide as its label, the picked one white), pinned under the bar with
-  `.safeAreaBar(edge: .top)` as Library pins its segments. A bar under the title extends the system's soft scroll
-  edge effect down to the segment, so the title and the switch sit on the fade and the posters go under it. The
-  look of the effect stays the app's `.soft` one (mockups).
+  `.safeAreaBar(edge: .top)` as Library pins its segments. The bar carries a dark backing (the page's black at
+  92 %) that reaches up under the title and the tab bar: the soft scroll edge effect alone left the title and the
+  segment as bare text over bright posters. At rest it is black on black, so the top of the page looks as before.
+  `.scrollEdgeEffectStyle(.hard)` was tried for this page: still see-through on an iPad, and on a phone it drew a
+  light grey band behind the bar even at rest. The app-wide style stays `.soft`.
 - The title stays the system inline one on every size (`.inlineNavigationTitle()`): a large title under the pinned
   bar came out blurred by the edge effect on a phone.
 - The grid is `PagedItemsGridView`'s: `PosterGrid.columns`, 22-pt rows, 16-pt padding; on a TV the wall's spacing.
@@ -40,7 +42,7 @@ The owner on a real iPad 10th gen, landscape: «На айпад 4 коряво �
 | --- | --- | --- |
 | Page shell | `WallPage` (Features/Shared) | `ChromeMetrics.wallTitleSize` picks wall (TV) or plain scroll view |
 | Switch | `PillSegment` (Features/Shared), also `ShelfListView`'s «Популярные \| Свежие \| Горячие» | `ChromeMetrics.chipTextSize / chipHeight / chipPadding`, `chipButtonStyle()` |
-| Pinned bar | `.safeAreaBar(edge: .top)` | skipped when the page is a wall |
+| Pinned bar | `.safeAreaBar(edge: .top)` + `Color.KinoPub.background` backing | skipped when the page is a wall |
 | Grid | `PosterGrid.columns / rowSpacing` | `ChromeMetrics.posterGridMinimum` (TV) |
 | Title | `.navigationTitle` + `inlineNavigationTitle()` | `PlatformAdapters` (iOS inline, Mac toolbar) |
 
