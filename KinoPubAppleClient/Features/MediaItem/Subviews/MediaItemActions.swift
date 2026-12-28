@@ -20,6 +20,9 @@ struct MediaItemActionStyle {
   var fillsWidth: Bool
   /// Labels keep their natural width (iPad's one row of actions).
   var sizesToFit: Bool
+  /// «Видео пока нет» is a dimmed button of the row's size and font (a TV's header), not the touch screens' small
+  /// capsule.
+  var unavailableIsButton = false
 }
 
 /// «Смотреть», «Продолжить: С2 · Э4», «Видео пока нет» or a loading placeholder of the same size.
@@ -66,8 +69,29 @@ struct MediaItemPrimaryButton: View {
     .onScrollVisibilityChange(threshold: 0.2) { onPrimaryVisible($0) }
   }
 
-  /// «Видео пока нет» on a dim capsule: not a button, nothing to press.
+  /// «Видео пока нет»: nothing to press. On a TV a disabled grey glass button as tall as the bookmarks beside it;
+  /// elsewhere a dim capsule.
+  @ViewBuilder
   private var noVideoLabel: some View {
+    if style.unavailableIsButton {
+      Button {} label: {
+        Label("MediaItem_NoVideo", systemImage: "clock")
+          .font(style.labelFont)
+          .padding(.horizontal, 6)
+          // As tall as the bookmarks beside it.
+          .frame(minHeight: style.iconSide)
+          .fixedSize(horizontal: style.sizesToFit, vertical: false)
+      }
+      .buttonStyle(.glass)
+      .tint(Color.white.opacity(0.55))
+      .disabled(true)
+      .accessibilityIdentifier("title.noVideo")
+    } else {
+      noVideoCapsule
+    }
+  }
+
+  private var noVideoCapsule: some View {
     Label("MediaItem_NoVideo", systemImage: "clock")
       .font(.headline)
       .foregroundStyle(Color.white.opacity(0.55))

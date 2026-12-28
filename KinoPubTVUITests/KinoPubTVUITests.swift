@@ -823,6 +823,28 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "title-episodes-badge")
   }
 
+  /// A movie with nothing to play («Одиссея»): «Видео пока нет» is as tall as the bookmarks button beside it, and the
+  /// short plot starts level with the name instead of floating over the art.
+  func testMovieWithoutVideoHeader() {
+    let app = launch(["-openURL", "kinopub://item/990002"])
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 15), "Страница фильма не открылась")
+    // The primary slot's identifier is the row's own: «Видео пока нет» answers to it.
+    let pill = app.buttons.matching(identifier: "mediaItem.primary").matching(NSPredicate(format: "label == 'Видео пока нет'")).firstMatch
+    let bookmarks = app.descendants(matching: .any).matching(identifier: "mediaItem.bookmarks").firstMatch
+    XCTAssertTrue(pill.waitForExistence(timeout: 8) && bookmarks.exists, "Нет «Видео пока нет» или закладок")
+    // The focus starts on the bookmarks and lifts them: up to the plot, so both rest at their own size.
+    sleep(2)
+    XCUIRemote.shared.press(.up)
+    sleep(2)
+    XCTAssertEqual(pill.frame.height, bookmarks.frame.height, accuracy: 2, "«Видео пока нет» \(pill.frame) не той высоты, что закладки \(bookmarks.frame)")
+    XCTAssertEqual(pill.frame.midY, bookmarks.frame.midY, accuracy: 2, "«Видео пока нет» не на одной линии с закладками")
+    let plot = app.descendants(matching: .any).matching(identifier: "title.plot.more").firstMatch
+    XCTAssertTrue(plot.exists, "Нет описания")
+    XCTAssertEqual(plot.frame.minY, title.frame.minY, accuracy: 30, "Описание не на уровне названия: \(plot.frame) / \(title.frame)")
+    attach(app, "movie-header")
+  }
+
   /// TVmaze's dates (docs/specs/tvos-1.3.md §17, fixture `-tvmazeSchedule YES`): the release line and «Даты: TVmaze»
   /// in the header, «Серия 4 · …» with the date on the cards, the episodes still to come at the end of the row.
   func testTitleShowsReleaseDates() {

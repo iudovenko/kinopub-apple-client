@@ -28,21 +28,26 @@ struct MediaItemTVHeader: View {
   /// What the opening screen knew until the details come: the name and the art show at once.
   private var item: MediaItem { model.knownItem ?? model.mediaItem }
   private static let style = MediaItemActionStyle(labelFont: .system(size: 29, weight: .semibold), iconSide: 36,
-                                                  controlSize: .regular, fillsWidth: false, sizesToFit: true)
+                                                  controlSize: .regular, fillsWidth: false, sizesToFit: true,
+                                                  unavailableIsButton: true)
 
   @State private var isShown = false
 
   var body: some View {
     // The art is the page's `TitleStage`, fixed behind it.
     VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .bottom, spacing: 80) {
+      // The plot's column starts level with the name and ends no lower than the facts (a short plot sits beside the
+      // name, not in mid-air); the names keep to the bottom, by the buttons.
+      HStack(alignment: .top, spacing: 80) {
         names
-          .frame(maxWidth: .infinity, alignment: .leading)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
           .modifier(TitleEntrance(isShown: isShown, order: 0))
         aboutColumn
           .frame(width: metrics.titleAboutWidth, alignment: .leading)
+          .frame(maxHeight: .infinity, alignment: .top)
           .modifier(TitleEntrance(isShown: isShown, order: 3))
       }
+      .fixedSize(horizontal: false, vertical: true)
       // Across the whole width over the buttons: Up from any of them lands on the plot at the right.
       .focusSection()
       VStack(alignment: .leading, spacing: 14) {
@@ -141,6 +146,8 @@ struct MediaItemTVHeader: View {
       }
       .accessibilityIdentifier("title.techChips")
     }
+    // Over the brightest part of the art: the same lift off it as the name on the left.
+    .shadow(color: .black.opacity(0.55), radius: 14)
   }
 
   private var buttons: some View {
@@ -190,6 +197,12 @@ struct MediaItemTVHeader: View {
           .font(.system(size: 24))
           .foregroundStyle(Color.KinoPub.subtitle)
       }
+    } else {
+      // Its room is kept: a movie's name and buttons stand where a series' do, not lower over the art.
+      Text(verbatim: " ")
+        .font(.system(size: 24))
+        .hidden()
+        .accessibilityHidden(true)
     }
   }
 
