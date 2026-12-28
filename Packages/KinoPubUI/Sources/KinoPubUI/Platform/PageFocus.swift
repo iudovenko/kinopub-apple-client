@@ -11,11 +11,12 @@ import SwiftUI
 
 /// Whether a shelf shows its «Все ›». Pure, so `swift test` covers it.
 public enum ShelfSeeAllPolicy {
-  /// `isOnHero`: the focus is on the page's banner. `focused`: the shelf whose card had the focus last.
+  /// `isOnHero`: the focus is on the page's banner. `focused`: the shelf whose card has the focus; nil before any
+  /// card had it and once it moved on to the page's controls (Обзор's chips), so no shelf shows it then.
   /// `shelf`: the shelf asking; nil for a header outside any shelf area, which always shows it.
   public static func allowsSeeAll(isOnHero: Bool, focused: UUID?, shelf: UUID?) -> Bool {
     if isOnHero { return false }
-    guard let focused, let shelf else { return true }
+    guard let shelf else { return true }
     return focused == shelf
   }
 }
@@ -48,6 +49,9 @@ public extension View {
 
   /// Inside a card button's label: tells the page which shelf has the focus.
   func reportsShelfFocus() -> some View { modifier(ShelfFocusReporter()) }
+
+  /// Inside the label of a page control above the shelves (Обзор's chips): in focus, no shelf has it any more.
+  func leavesShelves() -> some View { modifier(ShelfLeaver()) }
 }
 
 private struct ShelfArea: ViewModifier {
@@ -66,5 +70,13 @@ private struct ShelfFocusReporter: ViewModifier {
 
   func body(content: Content) -> some View {
     content.onButtonFocus { if pageFocus?.shelf != shelfID { pageFocus?.shelf = shelfID } }
+  }
+}
+
+private struct ShelfLeaver: ViewModifier {
+  @Environment(\.pageFocus) private var pageFocus
+
+  func body(content: Content) -> some View {
+    content.onButtonFocus { if pageFocus?.shelf != nil { pageFocus?.shelf = nil } }
   }
 }

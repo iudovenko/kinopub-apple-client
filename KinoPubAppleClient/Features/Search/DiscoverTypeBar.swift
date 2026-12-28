@@ -71,6 +71,7 @@ struct DiscoverTypeBar: View {
         .frame(minHeight: metrics.chipHeight ?? (sizeClass == .compact ? 36 : 32))
         .background(isSelected ? Color.white : Color.clear, in: Capsule())
         .contentShape(Capsule())
+        .leavesShelves()
     }
     .chipButtonStyle()
     .accessibilityAddTraits(isSelected ? .isSelected : [])

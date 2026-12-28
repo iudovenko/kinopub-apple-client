@@ -19,8 +19,13 @@ final class ShelfSeeAllPolicyTests: XCTestCase {
   }
 
   func testUnknownShelfShowsIt() {
-    XCTAssertTrue(ShelfSeeAllPolicy.allowsSeeAll(isOnHero: false, focused: nil, shelf: own))
     XCTAssertTrue(ShelfSeeAllPolicy.allowsSeeAll(isOnHero: false, focused: own, shelf: nil))
+    XCTAssertTrue(ShelfSeeAllPolicy.allowsSeeAll(isOnHero: false, focused: nil, shelf: nil))
+  }
+
+  /// Before any card had the focus, and once it went up to the page's controls, no shelf shows «Все ›».
+  func testNoShelfInFocusHidesIt() {
+    XCTAssertFalse(ShelfSeeAllPolicy.allowsSeeAll(isOnHero: false, focused: nil, shelf: own))
   }
 
   @MainActor

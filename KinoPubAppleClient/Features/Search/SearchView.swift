@@ -166,6 +166,7 @@ struct SearchView: View {
         .frame(height: metrics.chipHeight ?? 36)
         .glassEffect(.regular.interactive(), in: Capsule())
         .contentShape(Capsule())
+        .leavesShelves()
     }
     .chipButtonStyle()
     .fixedSize()
@@ -281,6 +282,7 @@ struct SearchView: View {
       .frame(height: metrics.chipHeight ?? 36)
       .glassEffect(count > 0 ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
       .contentShape(Capsule())
+      .leavesShelves()
     }
     .chipButtonStyle()
     .fixedSize()
