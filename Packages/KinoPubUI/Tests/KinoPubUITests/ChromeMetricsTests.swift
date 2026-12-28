@@ -79,7 +79,7 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.posterMarkHeight, 38); XCTAssertEqual(m.posterMarkInset, 12)
     XCTAssertEqual(m.focusedBackdropMaxLuminance, 0.04); XCTAssertEqual(m.wallTitleSize, 64)
     XCTAssertTrue(m.homeShowsLibraryShelves); XCTAssertTrue(m.discoverSplitsKinds)
-    XCTAssertEqual(m.titleAboutWidth, 720); XCTAssertEqual(m.titleHeaderHeight, 940)
+    XCTAssertEqual(m.titleAboutWidth, 720); XCTAssertEqual(m.titleHeaderHeight, 790)
     XCTAssertFalse(m.zoomsTitleOpen, "tvOS 27.2 draws the zoom as a plain cross-fade (spec §14)")
     XCTAssertEqual(m.episodeEyebrowSize, 23); XCTAssertEqual(m.episodeTitleSize, 28); XCTAssertEqual(m.episodeMarkSize, 22)
     XCTAssertTrue(m.searchGroupsKinds)

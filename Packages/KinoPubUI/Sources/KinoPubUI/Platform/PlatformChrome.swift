@@ -118,7 +118,7 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let titleMaxWidth: CGFloat
   public let showsTitleHero: Bool
   /// The full-screen header in two columns: the plot, ratings and quality on the right in a column this wide, the
-  /// header this tall (a TV: the «Серии» row peeks under it); nil: no such header.
+  /// header this tall (a TV: the name about mid-screen, «Серии» and the top of its row under it); nil: no such header.
   public let titleAboutWidth: CGFloat?
   public let titleHeaderHeight: CGFloat?
   /// A title page grows out of the poster that opened it and folds back into it on Back (not with Reduce Motion);
@@ -239,7 +239,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       posterMarkHeight = 38; posterMarkInset = 12
       continueCardWidth = 430; continueCaptionInset = 24; continueTitleSize = 26; continueCaptionSize = 20
       titleInset = 80; titleMaxWidth = .infinity; showsTitleHero = true; showsPlayerOverlays = false
-      titleAboutWidth = 720; titleHeaderHeight = 940; zoomsTitleOpen = false
+      titleAboutWidth = 720; titleHeaderHeight = 790; zoomsTitleOpen = false
       posterGridMinimum = 248; posterGridSpacing = 40; posterGridRowSpacing = 50
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
       searchInset = 40; searchKeepsSystemBackdrop = true

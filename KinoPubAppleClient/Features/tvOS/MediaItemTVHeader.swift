@@ -3,9 +3,11 @@
 //  KinoPubAppleClient
 //
 //  Apple TV title page header (docs/specs/tvos-1.3.md §2): over the page's `TitleStage` art, in two columns as in the
-//  Apple TV app. Left: title 96 pt, the original title 29 pt, year · seasons / runtime · genres. Right, `titleAboutWidth`
-//  wide: four lines of the plot (the rest in a sheet), KP / IMDb and the quality chips. Under both: the actions and the
-//  green progress; Up from the actions leads to the plot. The primary button and the bookmarks menu are the ones the
+//  Apple TV app, the name about the middle of the screen. Left: title 96 pt, the original title 29 pt, year · seasons /
+//  runtime · genres. Right, `titleAboutWidth` wide: four lines of the plot (the rest in a sheet), KP / IMDb and the
+//  quality chips; a movie (no release line under its facts) has KP / IMDb and the chips under the facts instead, so
+//  its plot stands alone beside the name. Under both: the actions and the green progress; Up from the actions leads to
+//  the plot. The primary button and the bookmarks menu are the ones the
 //  iPhone / iPad card uses (MediaItemActions.swift), in TV sizes.
 //
 
@@ -64,7 +66,8 @@ struct MediaItemTVHeader: View {
     }
     .padding(.horizontal, metrics.titleInset)
     .padding(.bottom, 40)
-    // A little short of the screen: the «Серии» row peeks at the bottom, so the page reads as one that scrolls.
+    // Well short of the screen: «Серии» (or «Похожее») and the top of its first row show under it, so the page reads
+    // as one that scrolls.
     .frame(height: metrics.titleHeaderHeight, alignment: .bottom)
     .frame(maxWidth: .infinity)
     // Leaves as the episodes come up over the art; never quite clear: a TV gives no focus to what cannot be seen, and
@@ -112,6 +115,10 @@ struct MediaItemTVHeader: View {
       // «Новая серия: среда, 30 декабря · С4 · Э11» and «Даты: TVmaze», once TVmaze has answered.
       TitleReleaseLine(model: model, textSize: 24)
         .padding(.top, 6)
+      if !isSeries {
+        ratingsRow
+          .padding(.top, 6)
+      }
     }
     .animation(.smooth(duration: 0.4), value: model.schedule)
   }
@@ -132,22 +139,32 @@ struct MediaItemTVHeader: View {
         .focused($focus, equals: .plot)
         .accessibilityIdentifier("title.plot.more")
       }
-      HStack(spacing: 18) {
-        TitleRatingsView(TitleRatings(kinopoisk: item.kinopoiskRating, imdb: item.imdbRating), style: .caption, size: 25)
-          .accessibilityIdentifier("title.ratings")
-        ForEach(chips, id: \.self) { chip in
-          Text(verbatim: chip)
-            .font(.system(size: 20, weight: .bold))
-            .foregroundStyle(.white.opacity(0.85))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.6), lineWidth: 1.5) }
-        }
-      }
-      .accessibilityIdentifier("title.techChips")
+      if isSeries { ratingsRow }
     }
     // Over the brightest part of the art: the same lift off it as the name on the left.
     .shadow(color: .black.opacity(0.55), radius: 14)
+  }
+
+  /// KP / IMDb and the quality chips: under the plot for a series, under the facts for a movie.
+  private var ratingsRow: some View {
+    HStack(spacing: 18) {
+      TitleRatingsView(TitleRatings(kinopoisk: item.kinopoiskRating, imdb: item.imdbRating), style: .caption, size: 25)
+        .accessibilityIdentifier("title.ratings")
+      ForEach(chips, id: \.self) { chip in
+        Text(verbatim: chip)
+          .font(.system(size: 20, weight: .bold))
+          .foregroundStyle(.white.opacity(0.85))
+          .padding(.horizontal, 9)
+          .padding(.vertical, 3)
+          .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.white.opacity(0.6), lineWidth: 1.5) }
+      }
+    }
+    .accessibilityIdentifier("title.techChips")
+  }
+
+  /// Seasons, or a kind that has them (the opening screen's item may not carry them yet).
+  private var isSeries: Bool {
+    item.seasons?.isEmpty == false || ["serial", "docuserial", "tvshow"].contains(item.type)
   }
 
   private var buttons: some View {
