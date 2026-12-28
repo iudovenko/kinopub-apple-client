@@ -191,7 +191,8 @@ final class TVPlayerSlots {
 
   private static func symbol(_ kind: PlayerMenuGroup.Kind) -> String {
     switch kind {
-    case .audio: "waveform"
+    // Not the waveform: the system's own audio button beside it has that one.
+    case .audio: "person.wave.2"
     case .quality: "sparkles.tv"
     case .speed: "gauge.with.dots.needle.67percent"
     case .sleepTimer: "moon.zzz"
