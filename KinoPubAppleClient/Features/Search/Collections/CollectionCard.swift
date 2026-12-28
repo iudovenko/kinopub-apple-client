@@ -118,17 +118,7 @@ struct CollectionCaptionCard: View {
     let shape = RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous)
     // The gap of a poster's caption: the cover grows into it in focus.
     VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
-      Color.KinoPub.skeleton
-        .overlay {
-          CachedImage(url: URL(string: collection.posterURL ?? "")) { phase in
-            switch phase {
-            case .success(let image): image.resizable().scaledToFill()
-            case .failure: Image(systemName: "rectangle.stack").font(.largeTitle).foregroundStyle(.secondary)
-            default: Color.clear
-            }
-          }
-        }
-        .frame(width: metrics.collectionCoverSize?.width, height: metrics.collectionCoverSize?.height)
+      CollectionCover(collection: collection, size: metrics.collectionCoverSize ?? CGSize(width: 430, height: 242))
         .clipShape(shape)
         .contentShape(shape)
         .artworkLift(cornerRadius: metrics.posterCornerRadius)

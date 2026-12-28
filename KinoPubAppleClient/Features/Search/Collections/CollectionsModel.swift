@@ -105,6 +105,15 @@ final class CollectionsModel {
     task = Task { [weak self] in
       guard let self else { return }
       do {
+        #if DEBUG
+        if page == 1, key.title.isEmpty, let fixture = DesignFixtures.collections() {
+          cache[key] = Snapshot(items: fixture, page: 1, hasMore: false)
+          items = fixture
+          phase = .loaded
+          isLoadingMore = false
+          return
+        }
+        #endif
         let result = try await content.fetchCollections(title: key.title.isEmpty ? nil : key.title,
                                                         sort: key.sort,
                                                         descending: key.descending,
