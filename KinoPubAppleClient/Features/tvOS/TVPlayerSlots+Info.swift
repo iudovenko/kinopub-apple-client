@@ -13,8 +13,12 @@ import SwiftUI
 import KinoPubUI
 
 extension TVPlayerSlots {
+  /// Once per player: replacing the info view controllers while their tabs are open brought AVKit down (tvos.md §0).
   func installInfo(on controller: AVPlayerViewController, manager: PlayerManager) {
     manager.loadInfo()
+    if manager.showId != nil, let tab = episodesTab(manager, controller: controller) {
+      controller.customInfoViewControllers = [tab]
+    }
   }
 
   /// The card's buttons follow whether there is a next episode.
@@ -48,6 +52,23 @@ extension TVPlayerSlots {
     return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
       symbol.draw(at: CGPoint(x: (side - symbol.size.width) / 2, y: (side - symbol.size.height) / 2))
     }.withRenderingMode(.alwaysTemplate)
+  }
+
+  /// «Серии» beside the info card; nil where the chrome has no such tab.
+  private func episodesTab(_ manager: PlayerManager, controller: AVPlayerViewController) -> UIViewController? {
+    guard let height = PlatformChrome.tv.metrics.playerEpisodesTabHeight else { return nil }
+    let tab = PlayerEpisodesTab(manager: manager) { [weak controller] in Self.closeInfo(controller) }
+    let hosting = UIHostingController(rootView: tab)
+    hosting.title = String(localized: "Player_Episodes")
+    hosting.view.backgroundColor = .clear
+    hosting.preferredContentSize = CGSize(width: 0, height: height)
+    return hosting
+  }
+
+  /// AVKit has no call to close the panel: the controls go for a moment and take it with them.
+  private static func closeInfo(_ controller: AVPlayerViewController?) {
+    controller?.showsPlaybackControls = false
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak controller] in controller?.showsPlaybackControls = true }
   }
 }
 #endif

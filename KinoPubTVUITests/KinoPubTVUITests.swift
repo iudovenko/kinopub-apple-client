@@ -402,6 +402,57 @@ final class KinoPubTVUITests: XCTestCase {
                   "Плеер закрылся вместе со списком")
   }
 
+  /// Under the video (docs/specs/tvos-1.3.md §15): Down opens the system info card with our «Серии» tab beside it; in
+  /// the tab the focus is on the episode playing (С2 · Э4). Nothing is picked (read-only).
+  /// Needs TEST_RUNNER_FIXTURE_VIDEO (a local video): AVKit shows no info panel without playback.
+  func testPlayerInfoHasEpisodesTab() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else {
+      throw XCTSkip("FIXTURE_VIDEO not set")
+    }
+    let app = launch(["-fixtureVideoURL", video])
+    let about = app.buttons["main.hero.about"].firstMatch
+    XCTAssertTrue(about.waitForExistence(timeout: 15), "Нет кнопки «О сериале»")
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")
+    XCUIRemote.shared.press(.select)
+    // The hero opens the title page when the fixture's details are not at hand yet: «Продолжить» there.
+    let container = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    if !container.waitForExistence(timeout: 6), primary.exists {
+      XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+      XCUIRemote.shared.press(.select)
+    }
+    XCTAssertTrue(container.waitForExistence(timeout: 10), "Плеер не открылся")
+    sleep(4)
+    let tab = app.descendants(matching: .any).matching(identifier: "player.episodesTab").firstMatch
+    var sawInfoCard = false
+    for _ in 0..<3 where !tab.exists {
+      XCUIRemote.shared.press(.down)
+      sleep(2)
+      // The system card first: the plot and our two buttons.
+      if !sawInfoCard, app.buttons["С начала"].firstMatch.exists {
+        sawInfoCard = true
+        XCTAssertTrue(app.buttons["Следующая серия"].firstMatch.exists, "Нет «Следующая серия» в карточке «Инфо»")
+        attach(app, "player-info-card")
+      }
+      if !tab.exists { XCUIRemote.shared.press(.right); sleep(2) }
+    }
+    XCTAssertTrue(sawInfoCard, "Нет «С начала» в карточке «Инфо»")
+    attach(app, "player-info")
+    XCTAssertTrue(tab.exists, "Нет вкладки «Серии» под видео (фокус: \(focusedLabel(app)))")
+    let cards = app.descendants(matching: .any).matching(identifier: "player.episodesTab.card")
+    let focusedCard = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    for step in 0..<3 where !focusedCard.exists {
+      XCUIRemote.shared.press(.down)
+      sleep(1)
+      attach(app, "player-down-\(step)")
+    }
+    XCTAssertTrue(focusedCard.exists, "Фокус не на карточке серии")
+    // The episode playing: С2 · Э4, half-watched.
+    XCTAssertTrue(focusedCard.label.contains("Серия 4") && "\(focusedCard.value ?? "")".contains("осталось"),
+                  "Фокус не на текущей серии: \(focusedCard.label) \(focusedCard.value ?? "")")
+    attach(app, "player-episodes-tab")
+  }
+
   private func focusedLabel(_ app: XCUIApplication) -> String {
     let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
     guard focused.exists else { return "" }
