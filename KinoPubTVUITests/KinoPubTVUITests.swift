@@ -743,10 +743,12 @@ final class KinoPubTVUITests: XCTestCase {
   func testShelfListSortKeepsFocus() {
     let app = launch(["-mainRecoKind", "all"])
     let all = app.descendants(matching: .any).matching(identifier: "main.shelf.hot.all").firstMatch
-    XCTAssertTrue(all.waitForExistence(timeout: 15), "Нет «Все ›» у «Сейчас смотрят»")
-    // «Все ›» sits above the right end of its row: down to the row under it, right along the cards, then up.
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    // «Все ›» shows only while its shelf has the focus and sits above the right end of its row: down to the row under
+    // it, right along the cards, then up.
     let remote = XCUIRemote.shared
-    for _ in 0..<10 where !(focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    for _ in 0..<10 where !(all.exists && focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(all.exists, "Нет «Все ›» у «Сейчас смотрят»")
     for _ in 0..<20 where focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
     for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
     XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
