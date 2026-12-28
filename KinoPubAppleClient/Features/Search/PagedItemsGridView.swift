@@ -18,6 +18,8 @@ final class PagedItemsModel {
 
   private(set) var items: [MediaItem] = MediaItem.skeletonMock()
   private(set) var phase: LoadPhase = .loading
+  /// How many titles the whole list has: the server's count, or what came once the last page is in; nil unknown.
+  private(set) var totalCount: Int?
 
   private let fetch: Fetch
   private var page = 0
@@ -51,6 +53,7 @@ final class PagedItemsModel {
     isLoadingMore = false
     phase = .loading
     items = MediaItem.skeletonMock()
+    totalCount = nil
     do {
       let result = try await fetch(nil)
       guard generation == self.generation else { return }
@@ -59,6 +62,7 @@ final class PagedItemsModel {
       // The fetch may have skipped pages (a filtered list): go on after the page it ended on.
       page = result.pagination?.current ?? 1
       hasMore = Self.hasMore(result, receivedNew: !result.items.isEmpty)
+      totalCount = result.pagination?.totalItems ?? (hasMore ? nil : items.count)
       phase = .loaded
     } catch {
       guard generation == self.generation, !Task.isCancelled else { return }
@@ -83,6 +87,7 @@ final class PagedItemsModel {
         items += fresh
         page = max(result.pagination?.current ?? next, next)
         hasMore = Self.hasMore(result, receivedNew: !fresh.isEmpty)
+        if totalCount == nil, !hasMore { totalCount = items.count }
       } catch {
         // Stop paginating quietly: the loaded part stays usable.
         if generation == self.generation { hasMore = false }
@@ -98,52 +103,103 @@ final class PagedItemsModel {
   }
 }
 
-/// Scrollable poster grid with an optional header, skeletons while loading, an error state and pagination.
-struct PagedItemsGridView<Header: View>: View {
+/// Scrollable poster grid with an optional header, skeletons while loading, an error state and pagination. Given a
+/// `wallTitle`, a TV shows it as a wall (`WallPage`): the name and count on top, `controls` at the far end, instead
+/// of `header`.
+struct PagedItemsGridView<Header: View, Controls: View>: View {
 
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.screenInset) private var screenInset
   var model: PagedItemsModel
   var errorIdentifier = "pagedItems.error"
+  var wallTitle: Text?
+  /// After `controls` (see `WallPage.trailing`).
+  var wallTrailing: AnyView?
+  @ViewBuilder let controls: () -> Controls
   @ViewBuilder let header: () -> Header
 
+  init(model: PagedItemsModel, errorIdentifier: String = "pagedItems.error", wallTitle: Text?,
+       wallTrailing: AnyView? = nil, @ViewBuilder controls: @escaping () -> Controls,
+       @ViewBuilder header: @escaping () -> Header) {
+    self.model = model
+    self.errorIdentifier = errorIdentifier
+    self.wallTitle = wallTitle
+    self.wallTrailing = wallTrailing
+    self.controls = controls
+    self.header = header
+  }
+
   private var columns: [GridItem] { PosterGrid.columns(sizeClass, metrics: metrics) }
+  private var isWall: Bool { metrics.wallTitleSize != nil && wallTitle != nil }
 
   var body: some View {
-    ScrollView {
-      header()
-      switch model.phase {
-      case .failed:
-        ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: errorIdentifier) {
-          Task { await model.reload() }
-        }
-        .frame(minHeight: 300)
-        .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
-          Task { await model.reload() }
-        }
-      case .loading, .loaded:
-        if model.phase == .loaded && model.items.isEmpty {
-          ContentUnavailableView("Search_NoResults", systemImage: "film.stack")
-            .frame(minHeight: 300)
-            .accessibilityIdentifier("pagedItems.empty")
-        } else {
-          LazyVGrid(columns: columns, spacing: 22) {
-            ForEach(model.items) { item in
-              NavigationLink(value: AppRoute.details(item)) {
-                ContentItemView(mediaItem: item, showsOriginalTitle: true)
-                  .onAppear { model.loadMore(after: item) }
-              }
-              .cardButtonStyle()
-            }
-          }
+    page
+      .refreshable { await model.reload() }
+      // Keyed by the model: a list that swaps its model (another sort or filter) starts the new one in place.
+      .task(id: ObjectIdentifier(model)) { await model.start() }
+  }
+
+  @ViewBuilder
+  private var page: some View {
+    if isWall, let wallTitle {
+      // Another order or list is another model: the page and its controls stay, only the posters change.
+      WallPage(title: wallTitle, subtitle: model.totalCount.map { Text("Bookmark_ItemsCount \($0)") },
+               firstArt: model.phase == .loaded ? URL(string: model.items.first?.posters.medium ?? "") : nil,
+               controls: { controls() }, trailing: wallTrailing, content: { list })
+    } else {
+      ScrollView {
+        header()
+        list
+      }
+      .background(Color.KinoPub.background)
+    }
+  }
+
+  @ViewBuilder
+  private var list: some View {
+    switch model.phase {
+    case .failed:
+      ErrorStateView(message: network.isOnline ? "Error_Server" : "Error_Offline", identifier: errorIdentifier) {
+        Task { await model.reload() }
+      }
+      .frame(minHeight: 300)
+      .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in
+        Task { await model.reload() }
+      }
+    case .loading, .loaded:
+      if model.phase == .loaded && model.items.isEmpty {
+        ContentUnavailableView("Search_NoResults", systemImage: "film.stack")
+          .frame(minHeight: 300)
+          .accessibilityIdentifier("pagedItems.empty")
+      } else if isWall {
+        // The screen's margins at the sides (the wall runs under the overscan margin) and room for the focus lift.
+        grid(spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics))
+          .padding(.horizontal, screenInset)
+          .padding(.top, metrics.cardFocusRoom)
+      } else {
+        grid(spacing: 22)
           .padding(16)
-        }
       }
     }
-    .background(Color.KinoPub.background)
-    .refreshable { await model.reload() }
-    // Keyed by the model: a list that swaps its model (another sort or filter) starts the new one in place.
-    .task(id: ObjectIdentifier(model)) { await model.start() }
+  }
+
+  private func grid(spacing: CGFloat) -> some View {
+    LazyVGrid(columns: columns, spacing: spacing) {
+      ForEach(model.items) { item in
+        NavigationLink(value: AppRoute.details(item)) {
+          ContentItemView(mediaItem: item, showsOriginalTitle: true)
+            .onAppear { model.loadMore(after: item) }
+        }
+        .cardButtonStyle()
+      }
+    }
+  }
+}
+
+extension PagedItemsGridView where Controls == EmptyView {
+  init(model: PagedItemsModel, errorIdentifier: String = "pagedItems.error", @ViewBuilder header: @escaping () -> Header) {
+    self.init(model: model, errorIdentifier: errorIdentifier, wallTitle: nil, controls: { EmptyView() }, header: header)
   }
 }

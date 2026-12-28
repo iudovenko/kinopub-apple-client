@@ -88,6 +88,31 @@ final class TVScreenSnapshotTests: XCTestCase {
     assertScreen(app, named: "library")
   }
 
+  /// «Все ›» of «Сейчас смотрят» as a wall (docs/specs/tvos-1.3.md §9): the name in big letters with the count,
+  /// the segment, Movies / Series and «Фильтр» at the far end, over the first title's colours.
+  func testWall() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openHotWall(app)
+    let first = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 5), "Ничего не в фокусе на стене")
+    sleep(2)
+    assertScreen(app, named: "wall")
+  }
+
+  /// From the hero down to «Сейчас смотрят», right along its cards to those under «Все ›», up to it and in.
+  private func openHotWall(_ app: XCUIApplication) {
+    let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let all = app.buttons["main.shelf.hot.all"].firstMatch
+    for _ in 0..<10 where !(all.exists && focused.frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(all.exists, "Нет «Все ›» у «Сейчас смотрят»")
+    for _ in 0..<20 where focused.frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе")
+    remote.press(.select)
+    XCTAssertTrue(app.staticTexts["wall.title"].firstMatch.waitForExistence(timeout: 8), "Стена не открылась")
+  }
+
   func testProfile() {
     let app = launch()
     openTab("Профиль", in: app)

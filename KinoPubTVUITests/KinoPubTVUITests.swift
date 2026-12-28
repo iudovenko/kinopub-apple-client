@@ -767,6 +767,39 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(fresh.hasFocus, "После смены сортировки фокус ушёл с «Свежие» (фокус: \(focusedLabel(app)))")
   }
 
+  /// «Все ›» of «Сейчас смотрят» opens a wall named after the shelf (docs/specs/tvos-1.3.md §9), with the count under
+  /// the name; Up from the first row of posters reaches the sort segment at the far end of the title row.
+  func testShelfListIsWallAndUpReachesSort() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
+    let all = app.descendants(matching: .any).matching(identifier: "main.shelf.hot.all").firstMatch
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let remote = XCUIRemote.shared
+    for _ in 0..<10 where !(all.exists && focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(all.exists, "Нет «Все ›» у «Сейчас смотрят»")
+    for _ in 0..<20 where focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
+    remote.press(.select)
+    let title = app.staticTexts["wall.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "Стена не открылась")
+    XCTAssertEqual(title.label, "Сейчас смотрят")
+    XCTAssertTrue(app.staticTexts["wall.subtitle"].firstMatch.waitForExistence(timeout: 5), "Нет числа тайтлов")
+    XCTAssertTrue(app.buttons["shelfList.filter"].firstMatch.exists, "Нет «Фильтр»")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "shelfList.type").firstMatch.exists,
+                  "Нет «Фильмы ⌄»")
+    // Down into the posters, then Up from the first row: the focus lands on the title row's controls.
+    for _ in 0..<3 where !(focused(app).frame.minY > title.frame.maxY) { remote.press(.down); usleep(500_000) }
+    let poster = focused(app)
+    XCTAssertGreaterThan(poster.frame.minY, title.frame.maxY, "Постер не взял фокус (фокус: \(focusedLabel(app)))")
+    XCTAssertGreaterThan(poster.frame.height, 300, "В фокусе не постер: \(focusedLabel(app))")
+    attach(app, "wall-poster-focus")
+    remote.press(.up)
+    sleep(1)
+    let sort = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shelfList.sort.' AND hasFocus == true")).firstMatch
+    XCTAssertTrue(sort.waitForExistence(timeout: 5), "Вверх с первого ряда не попал на сортировку (фокус: \(focusedLabel(app)))")
+    attach(app, "wall-sort-focus")
+  }
+
   /// Moves focus to `target` with the remote: up / down to its row, then right / left along it.
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {

@@ -263,6 +263,14 @@ enum DesignFixtures {
     return ItemsPage(items: scaledItems().filter { type == nil || $0.type == type?.rawValue }, pagination: nil)
   }
 
+  /// «Все ›» of a shelf offline (`-fixtureCatalog YES`): the seeded titles of the kind, every page in one.
+  static func shelfList(type: MediaType, filter: CatalogFilter) -> ItemsPage? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "fixtureCatalog")
+    else { return nil }
+    let items = filter.apply(to: scaledItems().filter { $0.type == type.rawValue })
+    return ItemsPage(items: items, pagination: Pagination(total: 1, current: 1, perpage: 20, totalItems: items.count))
+  }
+
   /// Search over the seeded titles (by either title, case ignored), so the search screen is checked offline.
   static func search(query: String, type: MediaType?) -> ItemsPage? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
