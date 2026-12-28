@@ -32,7 +32,7 @@ struct MediaItemTVHeader: View {
   private var item: MediaItem { model.knownItem ?? model.mediaItem }
   private static let style = MediaItemActionStyle(labelFont: .system(size: 29, weight: .semibold), iconSide: 36,
                                                   controlSize: .regular, fillsWidth: false, sizesToFit: true,
-                                                  unavailableIsCaption: true)
+                                                  unavailableIsCaption: true, primaryWhiteOnlyInFocus: true)
 
   @State private var isShown = false
 
@@ -205,8 +205,11 @@ struct MediaItemTVHeader: View {
             .font(.system(size: 29, weight: .semibold))
             // The focused platter is white: a white icon would vanish on it.
             .foregroundStyle(focus == .fromStart ? Color.black : Color.white)
+            .frame(minHeight: Self.style.iconSide)
         }
-        .buttonBorderShape(.circle)
+        // The bookmarks' glass capsule: the system circle was smaller than it (70 against 91 × 68).
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
         .focused($focus, equals: .fromStart)
         .accessibilityIdentifier("title.playFromStart")
       }
@@ -218,8 +221,10 @@ struct MediaItemTVHeader: View {
             .labelStyle(.iconOnly)
             .font(.system(size: 29, weight: .semibold))
             .foregroundStyle(focus == .trailer ? Color.black : Color.white)
+            .frame(minHeight: Self.style.iconSide)
         }
-        .buttonBorderShape(.circle)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
         .focused($focus, equals: .trailer)
         .accessibilityIdentifier("title.trailer")
       }

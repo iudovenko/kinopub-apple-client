@@ -23,6 +23,9 @@ struct MediaItemActionStyle {
   /// «Видео пока нет» is plain text in the row's font (a TV's header: a dimmed button there read as a broken one),
   /// not the touch screens' small capsule.
   var unavailableIsCaption = false
+  /// The primary button is white only in focus, translucent with white text at rest, as the other buttons beside it
+  /// (a TV's header: white at rest it read as a second focus while the remote was on the seasons or an episode).
+  var primaryWhiteOnlyInFocus = false
 }
 
 /// «Смотреть», «Продолжить: С2 · Э4», «Видео пока нет» or a loading placeholder of the same size.
@@ -61,8 +64,7 @@ struct MediaItemPrimaryButton: View {
           .disabled(true)
       }
     }
-    .buttonStyle(.glassProminent)
-    .tint(Color.white)
+    .modifier(PrimaryButtonLook(whiteOnlyInFocus: style.primaryWhiteOnlyInFocus))
     .controlSize(style.controlSize)
     .skeleton(enabled: isSkeleton)
     .accessibilityIdentifier("mediaItem.primary")
@@ -121,12 +123,36 @@ struct MediaItemPrimaryButton: View {
       Image(systemName: "play.fill")
     }
     .font(style.labelFont)
-    .foregroundStyle(Color.black)
+    .modifier(PrimaryInk(whiteOnlyInFocus: style.primaryWhiteOnlyInFocus))
     .padding(.horizontal, 6)
     .frame(maxWidth: style.fillsWidth ? .infinity : nil)
     .fixedSize(horizontal: style.sizesToFit, vertical: false)
     // VoiceOver reads «Продолжить: сезон 1, серия 6» instead of the abbreviated «С1 · Э6».
     .accessibilityLabel(Text(MediaItemDescriptionCard.primaryTitle(for: target, spoken: true)))
+  }
+}
+
+/// The primary button's platter: white glass everywhere, or (`whiteOnlyInFocus`) the clear glass of the buttons beside
+/// it, white only in focus.
+private struct PrimaryButtonLook: ViewModifier {
+  let whiteOnlyInFocus: Bool
+
+  func body(content: Content) -> some View {
+    if whiteOnlyInFocus {
+      content.buttonStyle(.glass).buttonBorderShape(.capsule)
+    } else {
+      content.buttonStyle(.glassProminent).tint(Color.white)
+    }
+  }
+}
+
+/// The primary label's colour: black on the white platter; white at rest when the platter is white only in focus.
+private struct PrimaryInk: ViewModifier {
+  let whiteOnlyInFocus: Bool
+  @Environment(\.isFocused) private var isFocused
+
+  func body(content: Content) -> some View {
+    content.foregroundStyle(!whiteOnlyInFocus || isFocused ? Color.black : Color.white)
   }
 }
 
