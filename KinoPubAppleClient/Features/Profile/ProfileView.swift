@@ -113,13 +113,22 @@ struct ProfileView: View {
             homeGroup
             appGroup
           }
-          // Room for the focused row, which grows past its edges.
+          // Room for the focused row, which grows past its edges; at the top as tall as the fade below, so a row
+          // scrolled up to the edge stays clear of it.
           .padding(.horizontal, 24)
-          .padding(.vertical, 30)
+          .padding(.top, 48)
+          .padding(.bottom, 30)
         }
         .scrollIndicators(.never)
-        // The rows end under the history row, not behind it.
+        // The rows end under the history row, not behind it, and dissolve there: cut with a hard edge, half a line of
+        // the TVmaze note hung under the history row as if broken.
         .clipped()
+        .mask {
+          VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 48)
+            Color.black
+          }
+        }
       }
       .focusGroup()
     }
