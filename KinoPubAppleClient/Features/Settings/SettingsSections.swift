@@ -12,11 +12,13 @@ import KinoPubBackend
 import KinoPubKit
 import KinoPubUI
 
-/// «Просмотр»: stream quality, autoplay, poster marks.
+/// «Просмотр»: stream quality, autoplay, poster marks, episode air dates.
 struct PlaybackSettingsRows: View {
   @AppStorage(StreamQualityPreference.defaultsKey) private var streamQuality = StreamQualityPreference.automatic
   @AppStorage(PlayerManager.autoplayDefaultsKey) private var autoplayNext = true
   @AppStorage(WatchStatusStore.enabledKey) private var showWatchStatus = true
+  /// TVmaze's dates (docs/specs/tvos-1.3.md §17): on until turned off; off means no request at all.
+  @AppStorage(EpisodeScheduleLoader.enabledKey) private var showsSchedule = true
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
@@ -26,6 +28,24 @@ struct PlaybackSettingsRows: View {
     SettingsDivider()
     SettingsToggle("Profile_Row_Marks", isOn: $showWatchStatus)
       .accessibilityIdentifier("profile.showWatchStatus")
+    SettingsDivider()
+    scheduleToggle
+  }
+
+  /// The switch and what it sends where, right under it.
+  private var scheduleToggle: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      SettingsToggle("Profile_Row_EpisodeSchedule", isOn: $showsSchedule)
+        .accessibilityIdentifier("profile.episodeSchedule")
+      Text("Profile_Row_EpisodeScheduleHint")
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 10)
+    }
+    .onChange(of: showsSchedule) { _, on in
+      if !on { Task { await EpisodeScheduleLoader.shared.clear() } }
+    }
   }
 
   private var qualitySegments: some View {

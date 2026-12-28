@@ -98,6 +98,8 @@ class MediaItemModel {
   public var bookmarkFoldersLoaded: Bool = false
   /// «Похожее»: titles the server finds similar; empty while loading or when it has none.
   public var similar: [MediaItem] = []
+  /// When the show's episodes air (see `loadSchedule`); nil while unknown, for a movie or with the dates turned off.
+  var schedule: EpisodeSchedule?
   /// What the screen that opened the page already knew: its art and name show at once, before the details come.
   let preview: MediaItem?
   /// Folders whose toggle request is still running: further taps on them are ignored so a rollback cannot invert state.

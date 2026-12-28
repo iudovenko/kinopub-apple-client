@@ -155,6 +155,23 @@ enum DesignFixtures {
     return item
   }
 
+  /// `-tvmazeSchedule YES`: the air dates of «Пацаны» (by id: the fixtures have no IMDb numbers) around
+  /// `ScheduleClock.now`. Its 12 episodes aired weekly, the 13th (С2 · Э7) aired yesterday and is not here yet, the
+  /// 14th airs in two days, the 15th a week later; the show goes on.
+  static func schedule(id: Int) -> EpisodeSchedule? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures"), UserDefaults.standard.bool(forKey: "tvmazeSchedule"),
+          id >= 990_000, (id - 990_000) % 12 == 1 else { return nil }
+    let calendar = ScheduleClock.calendar
+    let today = calendar.date(bySettingHour: 21, minute: 0, second: 0, of: ScheduleClock.now) ?? ScheduleClock.now
+    func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
+    let aired = (0..<12).map { index in
+      EpisodeSchedule.Airing(season: index / 6 + 1, number: index % 6 + 1,
+                             date: day(index < 6 ? -500 + index * 7 : -50 + (index - 6) * 7))
+    }
+    return EpisodeSchedule(airings: aired + [.init(season: 2, number: 7, date: day(-1)), .init(season: 2, number: 8, date: day(2)),
+                                             .init(season: 2, number: 9, date: day(9))], hasEnded: false)
+  }
+
   /// Bookmark folders of the Bookmarks tab (the same as on a title page, and an empty one).
   static func bookmarks() -> [Bookmark]? {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }

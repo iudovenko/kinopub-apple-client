@@ -68,12 +68,13 @@ public struct EpisodeSchedule: Equatable, Sendable {
 /// Loads schedules and keeps them for a few hours, in memory only.
 public actor EpisodeScheduleLoader {
   /// The app's loader: on unless the person turned the dates off in «Просмотр» (on when never set).
-  public static let shared = EpisodeScheduleLoader(isEnabled: {
-    UserDefaults.standard.object(forKey: EpisodeScheduleLoader.enabledKey) as? Bool ?? true
-  })
+  public static let shared = EpisodeScheduleLoader(isEnabled: { EpisodeScheduleLoader.isTurnedOn })
 
   /// The switch in «Просмотр».
   public static let enabledKey = "schedule.tvmaze"
+
+  /// What the switch says; on while it was never touched (`bool(forKey:)` would read an unset key as off).
+  public static var isTurnedOn: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
   private static let lifetime: TimeInterval = 6 * 3600
   private let session: URLSession

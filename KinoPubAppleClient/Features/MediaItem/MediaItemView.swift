@@ -107,6 +107,8 @@ struct MediaItemView: View {
       // Only the first appearance loads the item; coming back from a pushed screen keeps it (and the season picked).
       itemModel.loadIfNeeded()
     }
+    // TVmaze's dates once the details are in, apart from them: a slow answer only delays the dates.
+    .task(id: itemModel.itemLoaded) { await itemModel.loadSchedule() }
     // Back from a pushed screen or from the full screen player (a cover does not trigger `onAppear`).
     .onAppear { refreshAfterReturn() }
     .onChange(of: navigationState.playerDismissals) { refreshAfterReturn() }
