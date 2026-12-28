@@ -115,6 +115,16 @@ public enum AudioTrackLabel {
     return total == ordered.count && ordered.indices.contains(position) ? ordered[position] : nil
   }
 
+  /// What a download keeps of the API's tracks: those of `names` (the tracks it fetches) that match, matched against
+  /// the whole master (`master`: its NAMEs in order) and stored under their names, since the downloaded copy's own
+  /// playlist lists fewer tracks and positions no longer agree.
+  public static func stored(names: [String], master: [String], tracks: [AudioTrackDescriptor]) -> [AudioTrackDescriptor] {
+    names.compactMap { name in
+      guard let position = master.firstIndex(of: name) else { return nil }
+      return match(renditionName: name, position: position, of: master.count, in: tracks)?.named(name)
+    }
+  }
+
   /// Which rule `match` used, for the journal: "name", "number", "position" or nil.
   public static func matchLevel(renditionName: String, position: Int, of total: Int, in tracks: [AudioTrackDescriptor]) -> String? {
     if tracks.contains(where: { $0.renditionName == renditionName }) { return "name" }

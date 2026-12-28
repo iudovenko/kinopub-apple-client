@@ -30,12 +30,13 @@ extension PlayerManager {
     Task { @MainActor [weak self] in
       let audible = try? await item.asset.loadMediaSelectionGroup(for: .audible)
       let legible = try? await item.asset.loadMediaSelectionGroup(for: .legible)
-      var names: [String] = []
-      if let audible { names = AudioVoice.titles(await AudioVoice.voices(of: audible, descriptors: descriptors)) }
+      var voices: [AudioVoice] = []
+      if let audible { voices = await AudioVoice.voices(of: audible, descriptors: descriptors) }
       guard let self, self.player.currentItem === item, self.selectionObserver == nil else { return }
 
-      if let group = audible, let choice = memory.audio, let option = Self.option(matching: choice, in: group) {
-        item.select(option, in: group)
+      if let group = audible, let choice = memory.audio,
+         let index = MediaSelectionMatcher.bestMatch(for: choice, in: voices.map(\.candidate)), group.options.indices.contains(index) {
+        item.select(group.options[index], in: group)
       }
       if let group = legible, let choice = memory.subtitle {
         if choice.isOff {
@@ -46,17 +47,23 @@ extension PlayerManager {
       }
 
       self.audibleGroup = audible
-      self.audioNames = names
+      self.audioVoices = voices
       self.legibleGroup = legible
+      // What plays now is the player's doing, not a pick: the notification of these selections writes nothing.
+      self.appliedAudio = audible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
+      self.appliedSubtitle = legible.flatMap { item.currentMediaSelection.selectedMediaOption(in: $0) }
       self.selectionRevision += 1
+      if !voices.isEmpty { Journal.log("player", AudioVoice.journalLine(voices, apiCount: descriptors.count)) }
       self.observeMediaSelection(of: item, titleId: titleId)
     }
   }
 
-  /// What the API says about the audio tracks of what is playing (studio, kind, channels).
+  /// What the API says about the audio tracks of what is playing (studio, kind, channels). A download keeps those of
+  /// the tracks it fetched, under the stream's names; older downloads know none.
   private var audioDescriptors: [AudioTrackDescriptor] {
     if let episode = playItem as? Episode { return episode.audios.map(AudioTrackDescriptor.init) }
     if let item = playItem as? MediaItem { return item.videos?.first?.audios.map(AudioTrackDescriptor.init) ?? [] }
+    if let meta = playItem as? DownloadMeta { return meta.audioTracks ?? [] }
     return []
   }
 
@@ -69,17 +76,21 @@ extension PlayerManager {
     }
   }
 
+  /// A change in the system's menu (or any change: the notification also comes for the player's own selections and
+  /// for forced subtitles switched by a new dub). Only a group whose option differs from the applied one is written.
   func rememberMediaSelection(of item: AVPlayerItem, titleId: Int) {
     guard player.currentItem === item else { return }
     selectionRevision += 1
     let audible = audibleGroup
     let legible = legibleGroup
     let selection = item.currentMediaSelection
-    if let audible, let option = selection.selectedMediaOption(in: audible) {
-      selectionMemory.remember(audio: Self.choice(for: option), forTitle: titleId)
+    if let audible, let option = selection.selectedMediaOption(in: audible), option != appliedAudio {
+      rememberAudio(option, in: audible, titleId: titleId)
     }
     if let legible {
       let option = selection.selectedMediaOption(in: legible)
+      guard option != appliedSubtitle else { return }
+      appliedSubtitle = option
       // Forced-only subtitles are what AVKit shows for "Off": remember that as off.
       if let option, !option.hasMediaCharacteristic(.containsOnlyForcedSubtitles) {
         selectionMemory.remember(subtitle: Self.choice(for: option), forTitle: titleId)
@@ -87,6 +98,19 @@ extension PlayerManager {
         selectionMemory.remember(subtitle: .off, forTitle: titleId)
       }
     }
+  }
+
+  /// A person's pick of a dub (our menu or the system's): it becomes the applied one and, by `MediaSelectionWritePolicy`,
+  /// the remembered one.
+  func rememberAudio(_ option: AVMediaSelectionOption, in group: AVMediaSelectionGroup, titleId: Int) {
+    let applied = appliedAudio.flatMap { group.options.firstIndex(of: $0) }
+    appliedAudio = option
+    guard let index = group.options.firstIndex(of: option), audioVoices.indices.contains(index) else { return }
+    let voice = audioVoices[index]
+    let stored = selectionMemory.selection(forTitle: titleId).audio
+    guard MediaSelectionWritePolicy.shouldRemember(selected: index, applied: applied, hasDescriptor: voice.descriptor != nil,
+                                                   stored: stored) else { return }
+    selectionMemory.remember(audio: voice.choice, forTitle: titleId)
   }
 
   static func choice(for option: AVMediaSelectionOption) -> MediaSelectionChoice {

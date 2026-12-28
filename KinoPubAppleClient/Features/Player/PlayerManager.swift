@@ -156,9 +156,13 @@ class PlayerManager: ObservableObject {
   let selectionMemory = MediaSelectionMemory()
   /// Selection groups of the current item, loaded when it became ready.
   var audibleGroup: AVMediaSelectionGroup?
-  /// The menu's names of the audio tracks, in the group's order (empty until they are read: `displayName` then).
-  var audioNames: [String] = []
+  /// What is known about each option of `audibleGroup` (the stream's name, the API's studio), in its order.
+  var audioVoices: [AudioVoice] = []
   var legibleGroup: AVMediaSelectionGroup?
+  /// The tracks the player itself put on (the restored choice, its fallback or the stream's default): only another
+  /// option is a person's pick and is remembered.
+  var appliedAudio: AVMediaSelectionOption?
+  var appliedSubtitle: AVMediaSelectionOption?
   /// Bumped when the tracks or the picked ones change, so the settings menu redraws.
   @Published var selectionRevision = 0
   /// The speed the menu shows (the remembered one).
@@ -620,6 +624,12 @@ class PlayerManager: ObservableObject {
       NotificationCenter.default.removeObserver(observer)
     }
     selectionObserver = nil
+    // The previous item's tracks: their options mean nothing to this one (the next episode, another quality).
+    audibleGroup = nil
+    legibleGroup = nil
+    audioVoices = []
+    appliedAudio = nil
+    appliedSubtitle = nil
     guard let item = player.currentItem else { return }
 
     statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in

@@ -27,6 +27,9 @@ public struct DownloadMeta: PlayableItem, Codable, Equatable {
   /// The title's scores when it was downloaded, so the Downloads rows show them offline (`nil` in older entries).
   public var kinopoiskRating: Double? = nil
   public var imdbRating: Double? = nil
+  /// The API's studio and kind of the downloaded audio tracks, under the stream's names (the copy's playlist lists only
+  /// these, so positions no longer match the API's list); `nil` in older entries.
+  public var audioTracks: [AudioTrackDescriptor]? = nil
 }
 
 extension DownloadMeta {
@@ -38,7 +41,8 @@ extension DownloadMeta {
   /// An episode of a show (movies have no season).
   var isEpisode: Bool { metadata.season != nil }
 
-  static func make(from item: DownloadableMediaItem) -> DownloadMeta {
+  /// `audioNames`: the tracks the download fetches, `masterAudioNames`: all of the master, in its order.
+  static func make(from item: DownloadableMediaItem, audioNames: [String] = [], masterAudioNames: [String] = []) -> DownloadMeta {
     let isSeries = item.mediaItem.isSeries
     let originalTitle = isSeries ? "\(item.mediaItem.originalTitle) \(item.name)" : item.mediaItem.originalTitle
     let localizedTitle = isSeries ? "\(item.mediaItem.localizedTitle) \(item.name)" : item.mediaItem.localizedTitle
@@ -58,7 +62,20 @@ extension DownloadMeta {
                         showTitle: isSeries ? item.mediaItem.localizedTitle : nil,
                         episodeTitle: episodeTitle,
                         kinopoiskRating: item.mediaItem.kinopoiskRating,
-                        imdbRating: item.mediaItem.imdbRating)
+                        imdbRating: item.mediaItem.imdbRating,
+                        audioTracks: audioTracks(of: item, names: audioNames, master: masterAudioNames))
+  }
+
+  private static func audioTracks(of item: DownloadableMediaItem, names: [String], master: [String]) -> [AudioTrackDescriptor]? {
+    let api: [AudioTrackDescriptor]
+    if let season = item.watchingMetadata.season {
+      api = item.mediaItem.seasons?.first { $0.number == season }?
+        .episodes.first { $0.number == item.watchingMetadata.video }?.audios.map(AudioTrackDescriptor.init) ?? []
+    } else {
+      api = item.mediaItem.videos?.first?.audios.map(AudioTrackDescriptor.init) ?? []
+    }
+    let stored = AudioTrackLabel.stored(names: names, master: master, tracks: api)
+    return stored.isEmpty ? nil : stored
   }
 
   var ratings: TitleRatings { TitleRatings(kinopoisk: kinopoiskRating, imdb: imdbRating) }

@@ -19,7 +19,8 @@ struct EpisodesDownloadSheet: View {
   let items: [DownloadableMediaItem]
   let isDownloaded: (DownloadableMediaItem) -> Bool
   let inspect: (DownloadableMediaItem) async throws -> HLSStreamInfo
-  let onConfirm: ([DownloadableMediaItem], HLSDownloadSelection) -> Void
+  /// The chosen episodes, the tracks, and every audio track of the master in its order.
+  let onConfirm: ([DownloadableMediaItem], HLSDownloadSelection, [String]) -> Void
   /// Ids of episodes to tick when the sheet opens (e.g. "Download" from an episode's context menu).
   var preselected: Set<String> = []
 
@@ -295,7 +296,7 @@ struct EpisodesDownloadSheet: View {
     let selection = HLSDownloadSelection(quality: quality,
                                          audioNames: (info?.audioTracks ?? []).map(\.name).filter(audio.contains),
                                          subtitleNames: (info?.subtitleTracks ?? []).map(\.name).filter(subtitles.contains))
-    onConfirm(chosen, selection)
+    onConfirm(chosen, selection, (info?.audioTracks ?? []).map(\.name))
     dismiss()
   }
 }

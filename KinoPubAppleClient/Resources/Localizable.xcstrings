@@ -6890,6 +6890,23 @@
         }
       }
     },
+    "Player_Settings_Audio_Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригинал"
+          }
+        }
+      }
+    },
     "Player_Settings_Autoplay": {
       "extractionState": "manual",
       "localizations": {

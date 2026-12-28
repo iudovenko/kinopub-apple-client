@@ -114,6 +114,15 @@ final class AudioTrackLabelTests: XCTestCase {
     XCTAssertEqual(AudioTrackLabel.match(renditionName: "04. Дубляж (RUS)", position: 0, of: 2, in: all)?.authorTitle, "S4")
   }
 
+  func testDownloadStoresItsTracksUnderTheirNames() {
+    let api = [track(2, author: "B"), track(1, author: "A"), track(3, author: "C")]
+    let master = ["Русский", "Русский", "English"].enumerated().map { $0.element + ($0.offset == 1 ? " 2" : "") }
+    let stored = AudioTrackLabel.stored(names: ["English", "Русский"], master: master, tracks: api)
+    XCTAssertEqual(stored.map(\.authorTitle), ["C", "A"])
+    XCTAssertEqual(stored.map(\.renditionName), ["English", "Русский"])
+    XCTAssertTrue(AudioTrackLabel.stored(names: ["Missing"], master: master, tracks: api).isEmpty)
+  }
+
   func testDescriptorKeepsIdsAndRoundTrips() throws {
     let episode = try JSONDecoder().decode(EpisodeAudio.self, from: Data(#"{"id":1,"index":2,"codec":"aac","channels":2,"lang":"rus","type":{"id":4,"title":"Многоголосый","short_title":"MVO"},"author":{"id":17,"title":"LostFilm"}}"#.utf8))
     let descriptor = AudioTrackDescriptor(episode).named("02. Многоголосый (RUS)")
