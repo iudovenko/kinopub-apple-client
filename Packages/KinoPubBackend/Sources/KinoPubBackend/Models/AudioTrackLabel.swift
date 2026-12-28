@@ -32,13 +32,12 @@ public struct AudioTrackDescriptor: Hashable, Sendable {
 
 public enum AudioTrackLabel {
 
-  /// «Многоголосый · Дохалов (rus, 5.1)»; missing parts are left out.
+  /// «Дохалов · Многоголосый (rus, 5.1)»: worded as in the player's menu; missing parts are left out.
   public static func text(_ track: AudioTrackDescriptor) -> String {
-    let parts = [track.typeTitle, track.authorTitle].compactMap { $0 }.filter { !$0.isEmpty }
     var details = [String]()
     if !track.lang.isEmpty { details.append(track.lang) }
     if let layout = channelLayout(track.channels) { details.append(layout) }
-    let main = parts.joined(separator: " · ")
+    let main = voice(track) ?? ""
     let tail = details.isEmpty ? "" : "(\(details.joined(separator: ", ")))"
     return [main, tail].filter { !$0.isEmpty }.joined(separator: " ")
   }
@@ -48,6 +47,18 @@ public enum AudioTrackLabel {
   public static func voice(_ track: AudioTrackDescriptor) -> String? {
     let parts = [track.authorTitle, track.typeTitle].compactMap { $0 }.filter { !$0.isEmpty }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
+  /// Every voiceover of these tracks once, in the order they come: «LostFilm · Многоголосый». Languages other than
+  /// Russian are named too («Оригинал · Английский»); a track without a studio and a kind is its language alone.
+  public static func voices(_ tracks: [AudioTrackDescriptor], languageName: (String) -> String) -> [String] {
+    var seen = Set<String>()
+    return tracks.compactMap { track -> String? in
+      let isRussian = track.lang.lowercased().hasPrefix("ru")
+      let language = track.lang.isEmpty ? nil : languageName(track.lang)
+      guard let voice = voice(track) else { return language }
+      return isRussian ? voice : [voice, language].compactMap { $0 }.joined(separator: " · ")
+    }.filter { seen.insert($0).inserted }
   }
 
   /// A stream's own name without its number and language: «01. Дубляж (RUS)» is «Дубляж».

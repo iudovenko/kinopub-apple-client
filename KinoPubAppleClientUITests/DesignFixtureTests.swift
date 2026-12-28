@@ -99,6 +99,11 @@ final class DesignFixtureTests: KinoPubUITestCase {
     app.swipeUp(); app.swipeUp()
     if UIDevice.current.userInterfaceIdiom == .phone {
       XCTAssertTrue(bar.waitForExistence(timeout: uiTimeout), "Нет плашки «Продолжить» внизу")
+      // The whole bar plays, not only its ▶ at the right.
+      let play = element("mediaItem.resumeBar.play", in: app)
+      XCTAssertGreaterThan(play.frame.width, app.windows.firstMatch.frame.width * 0.8, "Нажимается не вся плашка")
+      play.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+      XCTAssertTrue(element("player.container", in: app).waitForExistence(timeout: uiTimeout), "Нажатие на текст плашки не открыло плеер")
     } else {
       XCTAssertFalse(bar.exists, "На iPad плашки быть не должно")
     }
@@ -262,6 +267,43 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(shot)
   }
 
+  /// «Озвучка» in the settings menu lists every audio track of the stream under its studio, as on the Apple TV.
+  /// Needs a stream with several tracks: TEST_RUNNER_FIXTURE_VIDEO, a master playlist on this computer.
+  func testPlayerSettingsListsEveryVoice() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"], video.contains(".m3u8") else {
+      throw XCTSkip("Нужен TEST_RUNNER_FIXTURE_VIDEO с несколькими озвучками")
+    }
+    let app = launchApp(seeded + ["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
+    let primary = element("mediaItem.primary", in: app)
+    XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout), "Нет «Продолжить» на странице тайтла")
+    primary.tap()
+    let settings = element("player.settings", in: app)
+    XCTAssertTrue(settings.waitForExistence(timeout: uiTimeout), "В плеере нет кнопки настроек")
+    sleep(3)  // the tracks are read after the stream starts
+    if !settings.isHittable { element("player.container", in: app).tap() }
+    settings.tap()
+    let audio = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Озвучка")).firstMatch
+    XCTAssertTrue(audio.waitForExistence(timeout: uiTimeout), "В меню нет «Озвучка»")
+    attach("voices-menu")
+    audio.tap()
+    for name in ["Red Head Sound · Дубляж", "LostFilm · Многоголосый", "Кубик в Кубе · Многоголосый",
+                 "NewStudio · Многоголосый", "Jaskier · Двухголосый", "Оригинал"] {
+      let voice = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+      XCTAssertTrue(voice.waitForExistence(timeout: 3), "В «Озвучке» нет «\(name)»")
+    }
+    attach("voices")
+    let first = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "LostFilm")).firstMatch
+    let last = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Оригинал")).firstMatch
+    XCTAssertLessThan(first.frame.minY, last.frame.minY, "Порядок озвучек не как у сервера")
+  }
+
+  private func attach(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
   /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
   func testEmptyFilteredCatalogShowsChipsAndResets() throws {
@@ -342,7 +384,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(row.label.contains("Б"), "Нет размера журнала: «\(row.label)»")
     row.tap()
     let sheet = app.otherElements["ActivityListView"].firstMatch
-    let fileName = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "KinoPub-logs-")).firstMatch
+    let fileName = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "KinoWatch-logs-")).firstMatch
     XCTAssertTrue(waitUntil(timeout: 10) { sheet.exists || fileName.exists }, "Окно «Поделиться» не открылось")
     attachScreenshot("export-logs-share", of: app)
     let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Закрыть", "Close"])).firstMatch
@@ -1172,7 +1214,7 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("continueWatching.card", in: app).waitForExistence(timeout: uiTimeout))
     openTab("Загрузки", in: app)
     let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Пилот' AND label CONTAINS ' из '")).firstMatch
-    let storage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'KinoPub —'")).firstMatch
+    let storage = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'KinoWatch —'")).firstMatch
     XCTAssertTrue(row.waitForExistence(timeout: uiTimeout), "Нет активной загрузки")
     XCTAssertTrue(storage.waitForExistence(timeout: uiTimeout), "Нет строки хранилища")
     let (rowBefore, storageBefore) = (row.label, storage.label)

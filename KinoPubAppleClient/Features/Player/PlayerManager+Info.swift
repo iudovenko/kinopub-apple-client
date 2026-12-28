@@ -23,7 +23,7 @@ extension PlayerManager {
 
   /// Once per title; the card then stays the same from episode to episode.
   func loadInfoPoster() {
-    guard PlatformChrome.playerListsTracks, infoPoster == nil, let text = infoTitle?.posters.medium,
+    guard PlatformChrome.playerShowsInfoCard, infoPoster == nil, let text = infoTitle?.posters.medium,
           let url = URL(string: text) else { return }
     Task { @MainActor [weak self] in
       guard let (data, response) = try? await URLSession.shared.data(from: url),
@@ -37,7 +37,7 @@ extension PlayerManager {
   /// Everything the system shows about the item: its title and, once known, the card's text and poster.
   var itemMetadata: [AVMetadataItem] {
     var items = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
-    guard PlatformChrome.playerListsTracks, let title = infoTitle else { return items }
+    guard PlatformChrome.playerShowsInfoCard, let title = infoTitle else { return items }
     let facts = [title.year > 0 ? String(title.year) : nil,
                  title.genres.prefix(3).compactMap(\.title).joined(separator: ", "),
                  title.countries.prefix(2).map(\.title).joined(separator: ", ")]

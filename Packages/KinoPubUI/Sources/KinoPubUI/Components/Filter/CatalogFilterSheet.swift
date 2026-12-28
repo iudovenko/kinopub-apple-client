@@ -70,6 +70,7 @@ public struct CatalogFilterSheet: View {
         }
         Section {
           Button("Filter_Reset", role: .destructive) { resetCriteria() }
+            .destructiveTint()
             .disabled(filter.criteriaCount == 0)
             .accessibilityIdentifier("filter.reset")
         }

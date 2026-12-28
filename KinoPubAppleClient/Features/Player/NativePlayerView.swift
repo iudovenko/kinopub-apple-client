@@ -31,7 +31,7 @@ struct NativePlayerView: UIViewControllerRepresentable {
     controller.allowsPictureInPicturePlayback = true
     controller.canStartPictureInPictureAutomaticallyFromInline = true
     controller.updatesNowPlayingInfoCenter = true
-    // Speed lives in our settings menu with everything else; AVKit keeps only its audio / subtitles button.
+    // Speed lives in our settings menu with everything else; the audio and subtitles too.
     controller.speeds = []
     // Observes taps without taking them from AVKit, so our overlay can appear together with the native controls.
     let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap))

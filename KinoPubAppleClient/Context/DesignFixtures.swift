@@ -119,13 +119,22 @@ enum DesignFixtures {
       return ["codec": "h264", "w": w, "h": h, "quality": quality, "quality_id": qid,
               "url": ["http": url, "hls": url, "hls4": url, "hls2": url]]
     }
+    let voices: [(String, String?, String)] = [("Дубляж", "Red Head Sound", "rus"), ("Многоголосый", "LostFilm", "rus"),
+                                               ("Многоголосый", "Кубик в Кубе", "rus"), ("Многоголосый", "NewStudio", "rus"),
+                                               ("Двухголосый", "Jaskier", "rus"), ("Оригинал", nil, "eng")]
+    let audios: [[String: Any]] = voices.enumerated().map { offset, voice in
+      var audio: [String: Any] = ["id": offset + 1, "index": offset + 1, "codec": "aac", "channels": 2, "lang": voice.2,
+                                  "type": ["id": offset + 1, "title": voice.0]]
+      if let studio = voice.1 { audio["author"] = ["id": offset + 1, "title": studio] }
+      return audio
+    }
     let seasons: [[String: Any]] = (1...2).map { season in
       let episodes: [[String: Any]] = names.enumerated().map { offset, name in
         let number = offset + 1
         let watched = season == 1 || number < 4
         let inProgress = season == 2 && number == 4
         return ["id": id * 100 + season * 10 + number, "title": name, "thumbnail": wide, "duration": 2_880 + number * 60,
-                "tracks": 1, "number": number, "ac3": 0, "audios": [], "watched": watched ? 1 : 0,
+                "tracks": 1, "number": number, "ac3": 0, "audios": audios, "watched": watched ? 1 : 0,
                 "watching": ["status": watched ? 1 : (inProgress ? 0 : -1), "time": inProgress ? 1_700 : 0],
                 "subtitles": [], "files": fixtureFiles]
       }

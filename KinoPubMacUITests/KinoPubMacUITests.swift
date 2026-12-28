@@ -106,8 +106,8 @@ final class KinoPubMacUITests: XCTestCase {
     let gone = NSPredicate(format: "exists == false")
     expectation(for: gone, evaluatedWith: next)
     waitForExpectations(timeout: 12)
-    // The player's own window (the one with the close button), not the main window behind it.
-    let player = app.windows.containing(.any, identifier: "player.close").firstMatch
+    // The player's own window, not the main window behind it.
+    let player = playerWindow(app)
     add(XCTAttachment(string: app.windows.allElementsBoundByIndex.map { "\($0.identifier) \($0.title) \($0.frame)" }.joined(separator: "\n")))
     let target = player.exists ? player : app.windows.firstMatch
     for dx in stride(from: 0.4, through: 0.6, by: 0.05) {
@@ -124,18 +124,23 @@ final class KinoPubMacUITests: XCTestCase {
     let episode = app.descendants(matching: .any)["episode.card"].firstMatch
     XCTAssertTrue(episode.waitForExistence(timeout: 15), "Нет карточки серии")
     episode.click()
-    let close = app.descendants(matching: .any)["player.close"].firstMatch
-    XCTAssertTrue(close.waitForExistence(timeout: 15), "Окно плеера не открылось")
-    return close
+    let player = playerWindow(app)
+    XCTAssertTrue(player.waitForExistence(timeout: 15), "Окно плеера не открылось")
+    return player
   }
 
-  /// The player window's ✕ closes that window (it calls the window's dismiss), the main window stays.
+  /// SwiftUI names a window after its scene's id (`WindowGroup(id: "player")`).
+  private func playerWindow(_ app: XCUIApplication) -> XCUIElement {
+    app.windows.matching(NSPredicate(format: "identifier BEGINSWITH 'player'")).firstMatch
+  }
+
+  /// The player window's own red button closes it, the main window stays.
   func testPlayerWindowCloseButtonClosesIt() throws {
     guard let video = ProcessInfo.processInfo.environment["FIXTURE_VIDEO"] else { throw XCTSkip("FIXTURE_VIDEO not set") }
     let app = launch(["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
-    let close = openEpisodePlayer(app)
-    close.click()
-    XCTAssertTrue(close.waitForNonExistence(timeout: 8), "✕ не закрыл окно плеера")
+    let player = openEpisodePlayer(app)
+    player.buttons[XCUIIdentifierCloseWindow].firstMatch.click()
+    XCTAssertTrue(player.waitForNonExistence(timeout: 8), "Красная кнопка не закрыла окно плеера")
     XCTAssertTrue(app.descendants(matching: .any)["episode.card"].firstMatch.waitForExistence(timeout: 5),
                   "Главное окно с тайтлом пропало")
     shot("mac-player-closed", app)
@@ -148,8 +153,7 @@ final class KinoPubMacUITests: XCTestCase {
     // The player window closes only when it sees the push on its own navigation (PlayerView just pushes there), so
     // the window going away is the hand-over; the main window then shows the series at its episodes.
     let app = launch(["-fixtureVideoURL", video, "-openURL", "kinopub://item/990001"])
-    let close = openEpisodePlayer(app)
-    let player = app.windows.containing(.any, identifier: "player.close").firstMatch
+    let player = openEpisodePlayer(app)
     let episodes = app.descendants(matching: .any)["player.episodes.open"].firstMatch
     if !episodes.waitForExistence(timeout: 3) {
       (player.exists ? player : app.windows.firstMatch).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
@@ -160,7 +164,7 @@ final class KinoPubMacUITests: XCTestCase {
     XCTAssertTrue(showPage.waitForExistence(timeout: 8), "Нет «Страница сериала» в панели серий")
     shot("mac-player-episodes", app)
     showPage.click()
-    XCTAssertTrue(close.waitForNonExistence(timeout: 8), "Окно плеера не закрылось")
+    XCTAssertTrue(player.waitForNonExistence(timeout: 8), "Окно плеера не закрылось")
     let cards = app.descendants(matching: .any)["episode.card"].firstMatch
     XCTAssertTrue(cards.waitForExistence(timeout: 8), "Главное окно не показало сериал с сериями")
     shot("mac-show-page", app)

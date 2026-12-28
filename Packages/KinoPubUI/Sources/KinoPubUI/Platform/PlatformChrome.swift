@@ -47,8 +47,8 @@ public enum PlatformChrome: Sendable, Hashable {
 #endif
   }
 
-  /// The player lists audio tracks and subtitles in its own menus instead of the system's.
-  public static var playerListsTracks: Bool {
+  /// The system player has a card about the title (plot, genres, poster) under the video.
+  public static var playerShowsInfoCard: Bool {
 #if os(tvOS)
     true
 #else

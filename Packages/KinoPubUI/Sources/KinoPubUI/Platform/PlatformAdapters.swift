@@ -145,6 +145,13 @@ public extension View {
 #endif
   }
 
+  /// For a button that deletes or hides. The app's tint is white and reaches into menus, swipe actions and toolbars:
+  /// the system then draws only the words red and leaves the icon (or the whole swipe circle) white.
+  @ViewBuilder
+  func destructiveTint(_ role: ButtonRole? = .destructive) -> some View {
+    if role == .destructive { tint(.red) } else { self }
+  }
+
   /// The colour of such an action's label; on a TV its plate decides.
   @ViewBuilder
   func actionLabelColor(_ color: Color) -> some View {

@@ -158,7 +158,7 @@ struct ProfileView: View {
   }
 
   private var version: some View {
-    Text(verbatim: "KinoPub \(Bundle.main.appVersionLong)")
+    Text(verbatim: "KinoWatch \(Bundle.main.appVersionLong)")
       .font(.footnote)
       .foregroundStyle(Color.KinoPub.subtitle)
   }
@@ -406,6 +406,7 @@ struct ProfileView: View {
       Button(role: .destructive) { showClearLogs = true } label: {
         Label("Profile_Logs_Clear", systemImage: "trash")
       }
+      .destructiveTint()
       .disabled(Journal.size() == 0)
     }
     .logExportPresentation(logExport)

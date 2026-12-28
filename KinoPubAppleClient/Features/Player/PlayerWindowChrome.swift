@@ -20,26 +20,16 @@ private struct PlayerWindowChrome: ViewModifier {
   @Environment(NavigationState.self) private var navigationState
 #endif
 #if os(macOS)
-  /// On the Mac the player is only ever inside its own window (`MacPlayerWindow`): dismissing closes that window.
-  @Environment(\.dismissWindow) private var dismissWindow
   /// Keeps the display awake while the video plays.
   @State private var displayActivity: NSObjectProtocol?
 #endif
 
   func body(content: Content) -> some View {
 #if os(macOS)
-    // A close button; ⌘W closes the window too. Esc is left to the system (it leaves full screen). Closing or
+    // The player is only ever inside its own window (`MacPlayerWindow`): the window's red button and ⌘W close it, so
+    // there is no ✕ of our own over the video. Esc is left to the system (it leaves full screen). Closing or
     // quitting stops playback, which stores the position, as the iOS cover does.
     content
-      .overlay(alignment: .topLeading) {
-        Button { dismissWindow() } label: {
-          Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 36)
-        }
-        .buttonStyle(.glass)
-        .padding(16)
-        .accessibilityLabel(Text("Player_Close"))
-        .accessibilityIdentifier("player.close")
-      }
       .onDisappear { stop() }
       .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in stop() }
       .onChange(of: manager.isPlaying, initial: true) { _, playing in

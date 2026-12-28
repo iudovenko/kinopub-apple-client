@@ -558,7 +558,7 @@ class PlayerManager: ObservableObject {
 
   func makeItem(url: URL) -> AVPlayerItem {
     // A trailer has no menus of ours.
-    let item = PlatformChrome.playerListsTracks && watchMode == .media
+    let item = watchMode == .media
       ? AVPlayerItem(asset: OwnMenusAsset(url: url)) : AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
 #if os(iOS) || os(tvOS)

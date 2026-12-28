@@ -45,14 +45,14 @@ enum LogExport {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd-HHmm"
-    return "KinoPub-logs-\(formatter.string(from: now)).txt"
+    return "KinoWatch-logs-\(formatter.string(from: now)).txt"
   }
 
   static func header() -> String {
     let info = Bundle.main.infoDictionary
     let version = info?["CFBundleShortVersionString"] as? String ?? "?"
     let build = info?["CFBundleVersion"] as? String ?? "?"
-    var lines = ["KinoPub \(version) (\(build))", "Exported: \(Date().formatted(.iso8601))"]
+    var lines = ["KinoWatch \(version) (\(build))", "Exported: \(Date().formatted(.iso8601))"]
     #if os(iOS)
     var system = utsname()
     uname(&system)

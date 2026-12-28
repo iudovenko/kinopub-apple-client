@@ -171,7 +171,7 @@ struct DownloadedEpisodeRow: View {
   }
 }
 
-/// "KinoPub uses X · Y free on this device" with a thin bar: ours (white), other data (gray), free (track).
+/// "KinoWatch uses X · Y free on this device" with a thin bar: ours (white), other data (gray), free (track).
 struct DownloadsStorageHeader: View {
 
   let summary: DownloadStorageSummary

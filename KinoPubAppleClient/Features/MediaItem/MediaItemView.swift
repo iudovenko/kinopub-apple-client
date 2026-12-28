@@ -194,13 +194,7 @@ struct MediaItemView: View {
     .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .all : (metrics.showsArtHeaders ? .top : []))
     .task(id: itemModel.itemLoaded) { await focusEpisodesIfNeeded(proxy) }
     }
-    .safeAreaInset(edge: .bottom) {
-      if !isRegular, primaryHidden, scrolledDown, itemModel.itemLoaded, let target = itemModel.playbackTarget {
-        MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
-          .motionTransition(.move(edge: .bottom).combined(with: .opacity))
-      }
-    }
-    .animation(.snappy, value: primaryHidden && scrolledDown)
+    .safeAreaInset(edge: .bottom) { resumeBarSlot }
     .artBar(Text(verbatim: (itemModel.knownItem ?? itemModel.mediaItem).localizedTitle), isBacked: pastArt)
     .toolbar {
       if metrics.showsArtHeaders {
@@ -211,6 +205,26 @@ struct MediaItemView: View {
 
   private var art: PageArt? { PageArt(itemModel.knownItem) }
   private var artHeight: CGFloat { metrics.artHeight(on: page.size) }
+
+  /// The resume bar's room is there from the start, and only the bar comes and goes in it: an inset that grew while
+  /// the page was still moving shifted its end, and a fast scroll to the bottom twitched.
+  @ViewBuilder
+  private var resumeBarSlot: some View {
+    if !isRegular, itemModel.itemLoaded, let target = itemModel.playbackTarget {
+      let isShown = primaryHidden && scrolledDown
+      ZStack(alignment: .bottom) {
+        Color.clear
+          .frame(height: MediaItemResumeBar.height)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+        if isShown {
+          MediaItemResumeBar(mediaItem: itemModel.mediaItem, target: target)
+            .motionTransition(.move(edge: .bottom).combined(with: .opacity))
+        }
+      }
+      .animation(.snappy, value: isShown)
+    }
+  }
 
   private static let episodesAnchor = "mediaItem.episodes"
   private static let headerAnchor = "mediaItem.header"

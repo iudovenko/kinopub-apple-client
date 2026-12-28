@@ -20,6 +20,8 @@ struct MediaItemInfoCard: View {
     let key: LocalizedStringKey
     /// Longest first; the card shows the first that fits in two lines.
     let values: [String]
+    /// Every value on a line of its own, none left out.
+    var listsAll = false
     var value: String { values.first ?? "" }
     var id: String { value }
   }
@@ -39,8 +41,7 @@ struct MediaItemInfoCard: View {
   private var subtitles: Fact? { facts("MediaItem_Subtitles", MediaItemModel.listVariants(model.subtitleNames, sentence: true)) }
   private var voice: Fact? {
     let all = model.voiceovers
-    let shown = all.prefix(2).joined(separator: "\n")
-    return fact("MediaItem_Voice", all.count > 2 ? shown + "\n" + String(format: String(localized: "MediaItem_AndMore %lld"), all.count - 2) : shown)
+    return all.isEmpty ? nil : Fact(key: "MediaItem_Voice", values: all, listsAll: true)
   }
 
   private func fact(_ key: LocalizedStringKey, _ value: String?) -> Fact? {
@@ -98,7 +99,12 @@ struct MediaItemInfoCard: View {
         .foregroundStyle(Color.KinoPub.subtitle)
       // Soft hyphens in long words only: «Великобри-тания» instead of «Великобритани…», but «Русский, / английский»
       // breaks at the comma.
-      FactValue(values: fact.values.map { Hyphenation.soft($0, minLength: 12) }, size: 14 * scale)
+      let values = fact.values.map { Hyphenation.soft($0, minLength: 12) }
+      if fact.listsAll {
+        FactList(values: values, size: 14 * scale)
+      } else {
+        FactValue(values: values, size: 14 * scale)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
@@ -196,8 +202,33 @@ private struct PeoplePills: View {
 }
 
 
-/// The first of `values` that fits in two lines of the column (three for a value written on lines of its own, like
-/// the voiceovers); the last one otherwise.
+/// All the values, each on its own line; a long list takes two columns where the card is wide enough.
+private struct FactList: View {
+  let values: [String]
+  var size: CGFloat = 14
+  @State private var width: CGFloat = 0
+
+  var body: some View {
+    let columns = values.count > 4 && width >= size * 40 ? 2 : 1
+    let rows = (values.count + columns - 1) / columns
+    HStack(alignment: .top, spacing: size) {
+      ForEach(0..<columns, id: \.self) { column in
+        VStack(alignment: .leading, spacing: size * 0.2) {
+          ForEach(Array(values.dropFirst(column * rows).prefix(rows)), id: \.self) { value in
+            Text(verbatim: value)
+              .font(.system(size: size))
+              .foregroundStyle(Color.KinoPub.text)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+  }
+}
+
+/// The first of `values` that fits in two lines of the column; the last one otherwise.
 private struct FactValue: View {
   let values: [String]
   /// The text size; the «fits in two lines» measure uses the same.
