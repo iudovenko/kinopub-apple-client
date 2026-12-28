@@ -47,14 +47,48 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "tabs")
   }
 
-  /// Home shows its shelves and the remote moves the focus onto a card.
+  /// Home shows its shelves and the remote moves the focus onto a card, not onto a «Все ›»; the hero hides every
+  /// «Все ›».
   func testHomeShelvesTakeFocus() {
     let app = launch()
     XCTAssertTrue(app.staticTexts["Продолжить"].firstMatch.waitForExistence(timeout: 15), "Нет полки «Продолжить»")
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch), "Фокус не в герое")
+    XCTAssertFalse(app.buttons["main.continue.all"].exists, "«Все ›» видно, пока фокус в герое")
     XCUIRemote.shared.press(.down)
     let element = focused(app)
     XCTAssertTrue(element.waitForExistence(timeout: 5), "Ни один элемент не в фокусе")
+    XCTAssertNotEqual(element.identifier, "main.continue.all", "Вниз из героя попал на «Все ›»")
+    XCTAssertTrue(app.buttons["main.continue.all"].waitForExistence(timeout: 3), "Нет «Все ›» у полки в фокусе")
     attach(app, "home")
+  }
+
+  /// «Все ›» follows the focus: Down from «Продолжить» lands on a «Сейчас смотрят» card, whose «Все ›» shows while
+  /// those of «Продолжить» and the shelves below are hidden; Up from the card reaches that «Все ›», white in focus.
+  func testSeeAllFollowsFocus() {
+    let app = launch()
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let remote = XCUIRemote.shared
+    remote.press(.down)
+    sleep(1)
+    remote.press(.down)
+    let hotAll = app.buttons["main.shelf.hot.all"].firstMatch
+    XCTAssertTrue(hotAll.waitForExistence(timeout: 5), "Нет «Все ›» у «Сейчас смотрят»")
+    let card = focused(app)
+    XCTAssertTrue(card.waitForExistence(timeout: 5), "Ни один элемент не в фокусе")
+    XCTAssertGreaterThan(card.frame.minY, hotAll.frame.maxY, "Фокус не на карточке «Сейчас смотрят»: \(card.label)")
+    XCTAssertNotEqual(card.identifier, "main.shelf.hot.all", "Вниз попал на «Все ›», а не на карточку")
+    XCTAssertFalse(app.buttons["main.continue.all"].exists, "«Все ›» у «Продолжить» видно")
+    let others = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.all' AND identifier != 'main.shelf.hot.all'"))
+    XCTAssertEqual(others.count, 0, "«Все ›» у других полок: \(others.allElementsBoundByIndex.map(\.identifier))")
+    attach(app, "see-all-hidden")
+    // Right along the row to the cards under «Все ›», then Up (from the left cards of a long row Up goes on to the
+    // shelf above, as the system's).
+    for _ in 0..<16 where !hotAll.hasFocus {
+      remote.press(focused(app).frame.maxX < hotAll.frame.midX ? .right : .up)
+      usleep(500_000)
+    }
+    XCTAssertTrue(waitForFocus(hotAll), "«Все ›» «Сейчас смотрят» не в фокусе (фокус: \(focused(app).label))")
+    attach(app, "see-all-focused")
   }
 
   /// Home opens on the hero with «Продолжить» in focus; Down goes to the «Продолжить» row and Up comes back.

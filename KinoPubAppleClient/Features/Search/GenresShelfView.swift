@@ -60,6 +60,7 @@ struct GenresShelfView: View {
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: tileRadius, style: .continuous).strokeBorder(Color.white.opacity(0.08)) }
                 .contentShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
+                .reportsShelfFocus()
               }
               .buttonStyle(.plain)
               .accessibilityIdentifier("discover.genre")
@@ -68,6 +69,7 @@ struct GenresShelfView: View {
           .padding(.horizontal, screenInset)
         }
         .padding(.bottom, 6)
+        .shelfArea()
       }
     }
   }

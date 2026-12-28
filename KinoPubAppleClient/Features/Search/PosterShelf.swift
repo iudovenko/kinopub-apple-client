@@ -45,7 +45,8 @@ struct PosterShelf<Route: Hashable>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       if let title {
-        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset ?? screenInset)
+        ShelfHeader(title: title, subtitle: subtitle, seeAll: seeAll, seeAllIdentifier: seeAllIdentifier, inset: inset ?? screenInset,
+                    cardsWidth: CGFloat(items.count) * (metrics.posterWidth + metrics.cardSpacing))
       }
       ScrollView(.horizontal) {
         LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
@@ -53,7 +54,7 @@ struct PosterShelf<Route: Hashable>: View {
             if isPlaceholder {
               poster(item)
             } else {
-              NavigationLink(value: route(item)) { poster(item) }
+              NavigationLink(value: route(item)) { poster(item).reportsShelfFocus() }
                 .cardButtonStyle()
             }
           }
@@ -67,6 +68,8 @@ struct PosterShelf<Route: Hashable>: View {
       .accessibilityHidden(isPlaceholder)
     }
     .padding(.bottom, 6)
+    // Without a title the shelf is part of a caller's area (its header is above, e.g. «Рекомендуем вам»).
+    .shelfArea(title != nil)
   }
 
   private func poster(_ item: MediaItem) -> some View {

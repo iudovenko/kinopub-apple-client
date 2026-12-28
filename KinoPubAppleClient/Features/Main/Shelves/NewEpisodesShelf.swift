@@ -169,11 +169,12 @@ struct NewEpisodesShelf: View {
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
-                    count: visible.count)
+                    count: visible.count,
+                    cardsWidth: CGFloat(visible.count) * (metrics.posterWidth + metrics.cardSpacing))
         ScrollView(.horizontal) {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
-              NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
+              NavigationLink(value: AppRoute.details(entry.item)) { card(entry).reportsShelfFocus() }
                 .cardButtonStyle()
             }
           }
@@ -190,6 +191,7 @@ struct NewEpisodesShelf: View {
     .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
       Task { await model.load(content: content, actions: actions, token: key, force: true) }
     }
+    .shelfArea()
   }
 
   private func card(_ entry: NewEpisodesEntry) -> some View {

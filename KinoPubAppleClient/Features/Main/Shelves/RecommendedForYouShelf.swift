@@ -73,6 +73,7 @@ struct RecommendedForYouShelf: View {
               .accessibilityIdentifier("main.reco.shelf")
           }
         }
+        .shelfArea()
         .transition(.opacity)
       }
     }

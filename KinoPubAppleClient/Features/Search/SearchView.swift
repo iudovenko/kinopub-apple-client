@@ -40,6 +40,8 @@ struct SearchView: View {
   @State private var searchPresented = false
   @State private var pickFailed = false
   @State private var showFilters = false
+  /// A TV: which shelf of the feed has the focus, so only its «Все ›» shows.
+  @State private var pageFocus = PageFocus()
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
   @State private var feedReloadToken = 0
 
@@ -83,6 +85,7 @@ struct SearchView: View {
         }
       }
       .environment(\.screenInset, screenInset)
+      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
       // Attached above the feed / catalog switch: a criterion picked on «Всё» turns the feed into the movie catalog
       // under the sheet, and a sheet attached lower would close with it.
       .sheet(isPresented: $showFilters) {

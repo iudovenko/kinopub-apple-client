@@ -148,6 +148,20 @@ struct ShelfRetryRow: View {
   }
 }
 
+/// Hidden keeps the place in the layout, takes no focus and is gone for VoiceOver and UI tests (an opacity of 0 left
+/// the button in the accessibility tree on a TV).
+private struct ShownOrHidden: ViewModifier {
+  let isShown: Bool
+
+  func body(content: Content) -> some View {
+    if isShown {
+      content
+    } else {
+      content.hidden().disabled(true).accessibilityHidden(true)
+    }
+  }
+}
+
 /// Section header of every shelf: a bold 20 pt title, an optional "why" line, and «All ›» as a quiet white text
 /// link that opens the full list. The title stays its own element (tests and VoiceOver find it by `titleIdentifier`).
 struct ShelfHeader: View {
@@ -163,12 +177,35 @@ struct ShelfHeader: View {
   var inset: CGFloat?
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
+  @Environment(\.pageFocus) private var pageFocus
+  @Environment(\.shelfID) private var shelfID
   /// Controls on the right of the title row (the kind switch of the personal picks), before «All ›».
   var accessory: AnyView?
   /// Room on the right for a control floating over the row (Home's dice on an iPad).
   var trailingExtra: CGFloat = 0
+  /// How far the shelf's cards run (a TV). When they end before «Все ›», nothing below leads up to it, so the whole
+  /// title row takes the focus. A longer row needs no help: Up from the cards under «Все ›» reaches it.
+  var cardsWidth: CGFloat?
+  @State private var width: CGFloat = 0
+
+  /// A TV offers «Все ›» only on the shelf in focus (`PageFocus`); elsewhere always.
+  private var offersSeeAll: Bool { pageFocus?.allowsSeeAll(of: shelfID) ?? true }
 
   var body: some View {
+    Group {
+      if metrics.seeAllFollowsFocus, let cardsWidth, seeAll != nil, cardsWidth < width - 2 * (inset ?? screenInset) - Self.seeAllRoom {
+        row.focusGroup()
+      } else {
+        row
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+  }
+
+  /// About the width of «Все 10 ›» on a TV.
+  private static let seeAllRoom: CGFloat = 130
+
+  private var row: some View {
     HStack(alignment: .center, spacing: 12) {
       titles
       Spacer(minLength: 0)
@@ -180,15 +217,18 @@ struct ShelfHeader: View {
             Image(systemName: "chevron.right").imageScale(.small)
           }
           .font(.system(size: metrics.seeAllSize, weight: .semibold))
-          .foregroundStyle(Color.white.opacity(0.7))
+          // A TV's focused capsule is white and draws the label as on a light screen: there the text is semantic.
+          .foregroundStyle(metrics.seeAllFollowsFocus ? Color.primary.opacity(0.7) : Color.white.opacity(0.7))
           .padding(.leading, 12)
           .frame(minHeight: 36)
           .contentShape(Rectangle().inset(by: -6))
         }
-        .buttonStyle(.plain)
+        .seeAllButtonStyle()
         .accessibilityLabel(Text("Shelf_All"))
         .accessibilityHint(Text("Shelf_All_Hint"))
         .accessibilityIdentifier(seeAllIdentifier ?? "shelf.all")
+        // Hidden, not removed: the row keeps its height and the title its place.
+        .modifier(ShownOrHidden(isShown: offersSeeAll))
       }
     }
     .frame(minHeight: 36)

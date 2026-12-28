@@ -122,6 +122,22 @@ public extension View {
 #endif
   }
 
+  /// «Все ›» of a shelf. In a TV's focus a white capsule with dark text around the label, which does not move;
+  /// elsewhere `.plain`.
+  @ViewBuilder
+  func seeAllButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVSeeAllButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// Inside a button's label: runs `action` when that button gets the focus (a TV; touch screens have none).
+  func onButtonFocus(perform action: @escaping () -> Void) -> some View {
+    modifier(ButtonFocusObserver(action: action))
+  }
+
   /// A card that opens something (a poster). A TV puts no platter around it: what is marked with `artworkLift` rises,
   /// tilts and shines under the focus, as an icon of the Home Screen, and the caption stays below. Not the system
   /// `.borderless`: it lifts the picture inside the card as well, which then stretches in its frame. Only for labels
@@ -384,6 +400,34 @@ public struct PlatformShareLink<Label: View>: View {
 }
 
 #if os(tvOS)
+/// The capsule goes around the label without moving it: unfocused, the text ends at the screen's margin. The label is
+/// drawn as on a light screen in focus, so its `primary` turns dark.
+private struct TVSeeAllButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Link(configuration: configuration)
+  }
+
+  private struct Link: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+    @ReducesMotion private var reduceMotion: Bool
+
+    var body: some View {
+      configuration.label
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .background {
+          // The label has 12 pt of its own on the left.
+          Capsule().fill(Color.white.opacity(isFocused ? 1 : 0))
+            .padding(EdgeInsets(top: -8, leading: -12, bottom: -8, trailing: -24))
+        }
+        .scaleEffect(configuration.isPressed || reduceMotion ? 1 : (isFocused ? 1.05 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 12, y: 6)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+
 /// No platter: the card's `artworkLift` shows the focus; a press sinks the card a little (not with Reduce Motion).
 private struct TVCardButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
@@ -511,3 +555,14 @@ private struct SearchFieldPlacement: ViewModifier {
   }
 }
 #endif
+
+private struct ButtonFocusObserver: ViewModifier {
+  let action: () -> Void
+  @Environment(\.isFocused) private var isFocused
+
+  func body(content: Content) -> some View {
+    content.onChange(of: isFocused) { _, focused in
+      if focused { action() }
+    }
+  }
+}

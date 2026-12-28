@@ -23,6 +23,8 @@ struct MainView: View {
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
   @State private var continueModel = ContinueWatchingModel()
+  /// A TV: which shelf has the focus, so only its «Все ›» shows.
+  @State private var pageFocus = PageFocus()
   @State private var newEpisodesModel = NewEpisodesModel()
   /// Where the feed is scrolled, for the haze. Only `MainHaze` reads it, so scrolling redraws the haze, not Home.
   @State private var hazeScroll = MainHazeScroll()
@@ -111,6 +113,7 @@ struct MainView: View {
       }
       // A TV: shelves run to the screen's edge (under the overscan margin) and keep their own 80 pt inset.
       .fullBleedContent()
+      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
       .overlay(alignment: .top) {
         if refreshFailed {
           refreshFailedCapsule

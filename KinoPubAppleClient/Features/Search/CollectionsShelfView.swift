@@ -46,6 +46,7 @@ struct CollectionsShelfView: View {
                       // Three across an iPad (as in the mockup), one and a bit on a phone.
                       metrics.collectionCardWidth ?? (sizeClass == .compact ? length / 1.25 : (length - 32 - 28) / 3)
                     }
+                    .reportsShelfFocus()
                 }
                 .buttonStyle(.plain)
               }
@@ -56,6 +57,7 @@ struct CollectionsShelfView: View {
           .shelfScrollClip()
         }
         .padding(.bottom, 6)
+        .shelfArea()
         .accessibilityIdentifier("discover.collections")
       }
     }

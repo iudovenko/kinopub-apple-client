@@ -19,6 +19,8 @@ struct MainHeroView: View {
   @Environment(NavigationState.self) private var navigationState
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
+  /// Told when the focus is on the hero: no shelf offers «Все ›» then.
+  @Environment(\.pageFocus) private var pageFocus
   @FocusState private var focus: HeroButton?
   @State private var isOpening = false
   @State private var didTakeFocus = false
@@ -71,6 +73,8 @@ struct MainHeroView: View {
       }
     }
     .animation(.easeOut(duration: 0.25), value: isPending)
+    .onChange(of: focus) { _, button in pageFocus?.isOnHero = button != nil }
+    .onDisappear { pageFocus?.isOnHero = false }
     .task(id: continueModel.items.isEmpty) {
       // Only when there is nothing to continue; the shelf below loads the same list, so normally from its snapshot.
       guard continueModel.items.isEmpty, hot.value == nil else { return }
