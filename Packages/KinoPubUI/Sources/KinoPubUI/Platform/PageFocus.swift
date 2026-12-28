@@ -26,6 +26,12 @@ public enum ShelfSeeAllPolicy {
 @Observable
 public final class PageFocus {
   public var isOnHero = false
+  /// Home's banner took the focus at launch. Kept here, with the page: the banner sits in a lazy stack and loses its
+  /// own state once scrolled away, and it would pull the focus up to itself again on the way back from a pushed page.
+  @ObservationIgnored public var heroTookFocus = false
+  /// A page is pushed over this one: the focus left for it, not for the tab bar, so the shelf keeps its «Все ›» and
+  /// Back can return the focus to it (a hidden, disabled «Все ›» could not take it, and the system put it elsewhere).
+  @ObservationIgnored public var isCovered = false
   /// The shelf whose card (or «Все ›») has the focus.
   public var shelf: UUID?
   /// The reporters (cards, «Все ›») that have the focus now: the system tells the old one it lost the focus and the
@@ -58,7 +64,7 @@ public final class PageFocus {
     let settle = settle
     Task { [weak self] in
       try? await Task.sleep(for: settle)
-      guard let self, self.holders.isEmpty, self.shelf != nil else { return }
+      guard let self, self.holders.isEmpty, self.shelf != nil, !self.isCovered else { return }
       self.shelf = nil
     }
   }

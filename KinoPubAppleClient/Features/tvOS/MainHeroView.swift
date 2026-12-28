@@ -118,23 +118,26 @@ struct MainHeroView: View {
     }
   }
 
-  /// The text over the art, then the buttons: the main one, and «О сериале» reaching to the page's edge, so the
-  /// next banner's main button is right beside it for the remote.
+  /// The text over the art, then the buttons: the main one and «О сериале». The row's empty rest, to the page's edge,
+  /// is a focus area of its own: coming back from the next banner the remote lands on the last button, while the
+  /// button itself (its focus frame, what VoiceOver outlines) stays the size of its pill.
   private func banner(_ subject: Subject, focus: FocusState<HeroTarget<Int>?>.Binding) -> some View {
     let page = pageRoute(subject)
     return VStack(alignment: .leading, spacing: 24) {
       text(subject)
       HStack(spacing: 24) {
-        mainButton(subject, isLast: page == nil)
+        mainButton(subject)
           .focused(focus, equals: HeroTarget(page: subject.id))
         if let page {
           Button { navigationState.mainRoutes.append(page) } label: {
-            lastPill(BannerPill(title: Text(isSeries(subject) ? "Hero_AboutSeries" : "Hero_AboutMovie")))
+            BannerPill(title: Text(isSeries(subject) ? "Hero_AboutSeries" : "Hero_AboutMovie"))
           }
           .focused(focus, equals: HeroTarget(page: subject.id, isSecond: true))
           .accessibilityIdentifier("main.hero.about")
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .focusGroup()
       .disabled(openingId != nil)
     }
     .padding(.leading, screenInset)
@@ -143,28 +146,21 @@ struct MainHeroView: View {
   }
 
   @ViewBuilder
-  private func mainButton(_ subject: Subject, isLast: Bool) -> some View {
+  private func mainButton(_ subject: Subject) -> some View {
     let isBusy = openingId == subject.id
     switch subject.page {
     case .resume(let item):
       let pill = BannerPill(title: Text(verbatim: primaryTitle(item)), systemImage: "play.fill", isBusy: isBusy)
-      Button { play(item) } label: { if isLast { lastPill(pill) } else { pill } }
+      Button { play(item) } label: { pill }
         .accessibilityLabel(Text(verbatim: primarySpoken(item)))
         .accessibilityIdentifier("main.hero.continue")
         .titleActions(item.titleMenu(hide: { continueModel.hide(item) }))
     case .hot(let item):
       let pill = BannerPill(title: Text("Hero_Watch"), systemImage: "play.fill", isBusy: isBusy)
-      Button { watch(item) } label: { if isLast { lastPill(pill) } else { pill } }
+      Button { watch(item) } label: { pill }
         .accessibilityIdentifier("main.hero.watch")
         .posterContextMenu(for: item)
     }
-  }
-
-  /// The last button reaches the edge of the page.
-  private func lastPill(_ pill: BannerPill) -> some View {
-    pill
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .contentShape(Rectangle())
   }
 
   /// Where the second button leads; nil when the main one already opens the page (a series from «Сейчас смотрят»).

@@ -1183,10 +1183,10 @@ final class KinoPubTVUITests: XCTestCase {
                                 "Поднятая карточка \(frame) заходит на заголовок \(title.frame)")
   }
 
-  /// «Продолжить › Все» as a wall (docs/specs/tvos-1.3.md §9, §12a): the name in big letters with «N фильмов и
-  /// сериалов · по дате просмотра» under it, Home's 16:9 cards lifting without a platter, and Up from the first row
-  /// reaches the Все / Сериалы / Фильмы switch at the far end.
-  func testContinueAllIsWall() {
+  /// «Продолжить › Все» on a TV (docs/specs/tvos-1.3.md §12a): the list's rows at a TV's sizes under a wall's big name
+  /// and count, the switch at the far end. A focused row has no platter (it stays as wide as one at rest), «Смотреть»
+  /// beside it is a button of its own, Up from the first row reaches the switch and «Сериалы» filters.
+  func testContinueAllIsTVList() {
     let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
     let remote = XCUIRemote.shared
     XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
@@ -1200,34 +1200,138 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(all), "«Все ›» у «Продолжить» не в фокусе (фокус: \(focused(app).label))")
     remote.press(.select)
     let title = app.staticTexts["wall.title"].firstMatch
-    XCTAssertTrue(title.waitForExistence(timeout: 8), "Стена «Продолжить» не открылась")
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "«Продолжить › Все» не открылась")
     XCTAssertEqual(title.label, "Продолжить")
+    XCTAssertGreaterThan(title.frame.height, 60, "Название не крупное: \(title.frame)")
     let subtitle = app.staticTexts["wall.subtitle"].firstMatch
-    XCTAssertTrue(subtitle.exists, "Нет строки с числом под названием")
     XCTAssertTrue(subtitle.label.hasSuffix("по дате просмотра"), "Подзаголовок: \(subtitle.label)")
-    let cards = app.descendants(matching: .any).matching(identifier: "continueWatching.card")
-    let focusedCard = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    XCTAssertTrue(focusedCard.waitForExistence(timeout: 5), "Карточка стены не в фокусе: \(focused(app).identifier)")
-    XCTAssertTrue(subtitle.label.hasPrefix("\(cards.count) "), "Число \(subtitle.label) и карточек \(cards.count) не совпадают")
+    let rows = app.buttons.matching(identifier: "continue.row")
+    let focusedRow = rows.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(focusedRow.waitForExistence(timeout: 5), "Строка не в фокусе: \(focused(app).identifier)")
+    // A lazy list: only the rows on screen exist, never more than the count says.
+    let total = Int(subtitle.label.split(separator: " ").first ?? "") ?? 0
+    XCTAssertGreaterThanOrEqual(total, rows.count, "Число \(subtitle.label) меньше строк \(rows.count)")
     sleep(2)
-    attach(app, "continue-all")
-    let resting = cards.matching(NSPredicate(format: "hasFocus == false")).firstMatch
-    XCTAssertEqual(focusedCard.frame.size, resting.frame.size,
-                   "Карточка в фокусе \(focusedCard.frame) и в покое \(resting.frame) разного размера (платтер?)")
-    XCTAssertGreaterThanOrEqual(focusedCard.frame.minY - 20, subtitle.frame.maxY, "Поднятая карточка заходит на подзаголовок")
+    attach(app, "continue-all-list")
+    let resting = rows.matching(NSPredicate(format: "hasFocus == false")).firstMatch
+    XCTAssertEqual(focusedRow.frame.width, resting.frame.width, accuracy: 2,
+                   "Строка в фокусе \(focusedRow.frame) шире строки в покое \(resting.frame) (платтер?)")
+    XCTAssertEqual(focusedRow.frame.minX, 80, accuracy: 4, "Строка не на поле 80: \(focusedRow.frame)")
+    let play = app.buttons.matching(identifier: "continue.row.play").firstMatch
+    XCTAssertGreaterThan(play.frame.minX, focusedRow.frame.maxX, "«Смотреть» не справа от строки")
+    remote.press(.right)
+    XCTAssertTrue(waitForFocus(play), "«Смотреть» не берёт фокус (фокус: \(focused(app).identifier))")
+    attach(app, "continue-all-play")
+    remote.press(.left)
+    remote.press(.up)
     let switches = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'continue.filter.'"))
     XCTAssertEqual(switches.count, 3, "Нет переключателя Все / Сериалы / Фильмы")
-    remote.press(.up)
     let onSwitch = switches.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    XCTAssertTrue(onSwitch.waitForExistence(timeout: 5), "Вверх с первого ряда не попал на переключатель: \(focused(app).identifier)")
+    XCTAssertTrue(onSwitch.waitForExistence(timeout: 5), "Вверх с первой строки не попал на переключатель: \(focused(app).identifier)")
     XCTAssertGreaterThan(onSwitch.frame.minX, title.frame.maxX, "Переключатель не справа от названия")
     remote.press(.right)
-    let series = app.buttons["continue.filter.series"].firstMatch
-    XCTAssertTrue(waitForFocus(series), "«Сериалы» не в фокусе")
+    let seriesChip = app.buttons["continue.filter.series"].firstMatch
+    XCTAssertTrue(waitForFocus(seriesChip), "«Сериалы» не в фокусе")
+    let movieRows = rows.matching(NSPredicate(format: "NOT (label CONTAINS 'Сезон')"))
+    XCTAssertGreaterThan(movieRows.count, 0, "Во «Все» нет фильмов")
     remote.press(.select)
     sleep(1)
-    XCTAssertLessThan(cards.count, Int(subtitle.label.split(separator: " ").first ?? "") ?? 0, "«Сериалы» не отфильтровали фильмы")
+    XCTAssertGreaterThan(rows.count, 0, "«Сериалы» пусто")
+    XCTAssertEqual(movieRows.count, 0, "«Сериалы» не отфильтровали фильмы")
     attach(app, "continue-all-series")
+  }
+
+  /// Pages pushed on a TV name themselves in big letters at the screen's margin, never in the system's grey centred bar
+  /// title: «Жанры» (its coloured cards, whole names), a collection, a person's titles.
+  func testPushedPagesNameThemselves() {
+    let app = launch()
+    openDiscover(app)
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    for _ in 0..<16 where focused(app).identifier != "discover.genre" { XCUIRemote.shared.press(.down); usleep(500_000) }
+    let all = app.buttons["discover.genres.all"].firstMatch
+    for _ in 0..<20 where all.exists && focused(app).frame.maxX < all.frame.minX { XCUIRemote.shared.press(.right); usleep(400_000) }
+    XCUIRemote.shared.press(.up)
+    XCTAssertTrue(waitForFocus(all), "«Все ›» жанров не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    let title = app.staticTexts["wall.title"].firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 8), "«Жанры» без крупного названия")
+    XCTAssertEqual(title.label, "Жанры")
+    XCTAssertEqual(title.frame.minX, 80, accuracy: 4, "Название не на поле 80: \(title.frame)")
+    XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Жанры'")).count, 1, "Название дважды")
+    let tile = app.buttons.matching(identifier: "discover.genre").firstMatch
+    XCTAssertTrue(tile.waitForExistence(timeout: 5), "Нет плиток жанров")
+    XCTAssertGreaterThanOrEqual(tile.frame.height, 150, "Плитка мелкая: \(tile.frame)")
+    attach(app, "genres-wall")
+    XCUIRemote.shared.press(.menu)
+    sleep(1)
+    XCUIRemote.shared.press(.menu)
+    // A person: the name in big letters, «Актёр · 1 тайтл» under it.
+    let titleApp = openTitleFromHero()
+    XCTAssertTrue(titleApp.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    let chip = walkToPeople(titleApp)
+    XCTAssertEqual(chip.identifier, "title.person", "Фокус не дошёл до актёров")
+    let name = chip.label
+    XCUIRemote.shared.press(.select)
+    let personTitle = titleApp.staticTexts["wall.title"].firstMatch
+    XCTAssertTrue(personTitle.waitForExistence(timeout: 8), "Страница «\(name)» без крупного имени")
+    XCTAssertEqual(personTitle.label, name)
+    let subtitle = titleApp.staticTexts["wall.subtitle"].firstMatch
+    XCTAssertTrue(subtitle.waitForExistence(timeout: 5) && subtitle.label.contains("·"), "Нет «Актёр · N тайтлов»: \(subtitle.label)")
+    XCTAssertEqual(titleApp.staticTexts.matching(NSPredicate(format: "label == %@", name)).count, 1, "Имя дважды (серый заголовок?)")
+    attach(titleApp, "person-wall")
+  }
+
+  /// A kind's catalog that failed to load (ТВ-шоу under the silent server): from «Фильтры» Down reaches the order menu,
+  /// then «Повторить»; Left and Right move along the kinds row; no «Найдено: 0» beside the error.
+  func testKindCatalogErrorIsReachable() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openDiscover(app)
+    XCTAssertTrue(app.buttons["discover.filters"].firstMatch.waitForExistence(timeout: 8), "Обзор не открылся")
+    let tile = app.buttons["discover.kind.tvshow"].firstMatch
+    for _ in 0..<24 where !(tile.exists && tile.hasFocus) {
+      let now = focused(app).frame
+      XCUIRemote.shared.press(tile.exists && now.midY > tile.frame.minY ? (now.midX > tile.frame.midX ? .left : .right) : .down)
+      usleep(500_000)
+    }
+    XCTAssertTrue(tile.hasFocus, "Плитка «ТВ-шоу» не в фокусе (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.select)
+    let retry = app.buttons["search.error.retry"].firstMatch
+    XCTAssertTrue(retry.waitForExistence(timeout: 10), "Нет «Повторить»")
+    XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Найдено'")).firstMatch.exists,
+                   "«Найдено: 0» рядом с ошибкой")
+    let filters = app.buttons["discover.filters"].firstMatch
+    XCTAssertTrue(waitForFocus(filters, timeout: 5), "Фокус не на «Фильтры» (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.down)
+    // The order is a menu: its label (not the menu's element) takes the focus.
+    sleep(1)
+    XCTAssertTrue(focusedLabel(app).contains("Популярные"), "Вниз с «Фильтры» не попал на порядок (фокус: \(focusedLabel(app)))")
+    XCUIRemote.shared.press(.down)
+    XCTAssertTrue(waitForFocus(retry), "Вниз не попал на «Повторить» (фокус: \(focusedLabel(app)))")
+    attach(app, "kind-error-retry")
+    XCUIRemote.shared.press(.up)
+    XCUIRemote.shared.press(.up)
+    XCTAssertTrue(waitForFocus(filters) || app.buttons["discover.type.serial"].firstMatch.hasFocus
+                  || app.buttons["discover.type.movie"].firstMatch.hasFocus, "Вверх не вернул в ряд типов")
+    XCUIRemote.shared.press(.right)
+    sleep(1)
+    XCTAssertNotEqual(focusedLabel(app), "", "Фокус потерялся")
+  }
+
+  /// Back from a «Все ›» page opened on Home puts the focus on that «Все ›» again, not up on the banner.
+  func testBackFromSeeAllReturnsToIt() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
+    let all = app.descendants(matching: .any).matching(identifier: "main.shelf.hot.all").firstMatch
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let remote = XCUIRemote.shared
+    for _ in 0..<10 where !(all.exists && focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    for _ in 0..<20 where all.exists && focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
+    remote.press(.select)
+    XCTAssertTrue(app.staticTexts["wall.title"].firstMatch.waitForExistence(timeout: 8), "Стена не открылась")
+    sleep(1)
+    remote.press(.menu)
+    XCTAssertTrue(waitForFocus(all, timeout: 6), "После «Назад» фокус не на «Все ›» (фокус: \(focused(app).identifier))")
   }
 
   /// Библиотека: six posters across (80 pt margins); a focused poster lifts its artwork, the label starts with the
@@ -1315,6 +1419,10 @@ final class KinoPubTVUITests: XCTestCase {
     for _ in 0..<10 where !rowHasFocus(logout, timeout: 0.5) { remote.press(.down); usleep(400_000) }
     XCTAssertTrue(rowHasFocus(logout), "Строки не доходят до «Выйти из аккаунта» (фокус: \(focused(app).identifier))")
     attach(app, "profile-logout-row")
+    // Up from the bottom comes back to «История просмотров» (fixed over the rows), not past it to the tab bar.
+    for _ in 0..<16 where !rowHasFocus(history, timeout: 0.5) { remote.press(.up); usleep(300_000) }
+    XCTAssertTrue(rowHasFocus(history), "Вверх не вернулся на «История просмотров» (фокус: \(focused(app).identifier))")
+    XCTAssertFalse(profileTab.hasFocus, "Вверх ушёл на вкладки мимо «Истории»")
   }
 
   /// «Жанр» in the filter sheet lists the genres (offline fixture); one picked shows as a chip over the catalog.
@@ -1413,6 +1521,8 @@ final class KinoPubTVUITests: XCTestCase {
     sleep(1)
     let sort = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shelfList.sort.' AND hasFocus == true")).firstMatch
     XCTAssertTrue(sort.waitForExistence(timeout: 5), "Вверх с первого ряда не попал на сортировку (фокус: \(focusedLabel(app)))")
+    // The shown order («Горячие» for «Сейчас смотрят»), not the nearest one («Популярные» at the segment's start).
+    XCTAssertEqual(sort.identifier, "shelfList.sort.hot", "Вверх попал не на выбранную сортировку")
     attach(app, "wall-sort-focus")
     // Right along the title row: «Фильтр» at the far end is reachable too.
     let filter = app.buttons["shelfList.filter"].firstMatch

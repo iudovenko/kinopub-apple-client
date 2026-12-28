@@ -116,6 +116,7 @@ struct MainView: View {
       // A TV: shelves run to the screen's edge (under the overscan margin) and keep their own 80 pt inset.
       .fullBleedContent()
       .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
+      .onChange(of: navigationState.mainRoutes.isEmpty, initial: true) { _, isEmpty in pageFocus.isCovered = !isEmpty }
       .overlay(alignment: .top) {
         if refreshFailed {
           refreshFailedCapsule

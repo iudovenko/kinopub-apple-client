@@ -72,6 +72,9 @@ struct PosterShelf<Route: Hashable>: View {
       }
       .scrollIndicators(.never)
       .shelfScrollClip()
+      // A TV: the whole row is one focus area. Down from the right end of a long shelf lands in a short one under it
+      // («Избранное» with two titles), instead of skipping it for the next shelf that has a card below.
+      .focusGroup()
       .scrollDisabled(isPlaceholder)
       .accessibilityHidden(isPlaceholder)
     }
