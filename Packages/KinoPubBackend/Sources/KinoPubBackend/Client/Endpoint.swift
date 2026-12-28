@@ -15,12 +15,17 @@ public protocol Endpoint {
   var forceSendAsGetParams: Bool { get }
   /// POST parameters as an `application/x-www-form-urlencoded` body (what the `/v1/` write endpoints read).
   var sendsFormBody: Bool { get }
+  /// Nothing depends on the answer (device settings): sent once, never retried, and it neither counts towards
+  /// `ServerHealth` nor towards the 401 streak, so a sick device endpoint cannot hold back the rest of the app.
+  var isAdvisory: Bool { get }
 }
 
 extension Endpoint {
-  var forceSendAsGetParams: Bool {
+  public var forceSendAsGetParams: Bool {
     return false
   }
 
   public var sendsFormBody: Bool { false }
+
+  public var isAdvisory: Bool { false }
 }
