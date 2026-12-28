@@ -89,7 +89,7 @@ struct MainHeroView: View {
       Color.KinoPub.skeleton
         .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
         .frame(maxWidth: .infinity)
-        .modifier(HeroArtFades())
+        .modifier(HeroArtFades(rise: Self.riseUnderTabs))
       VStack(alignment: .leading, spacing: 12) {
         SkeletonBar(width: 200, height: 24)
         SkeletonBar(width: 560, height: metrics.homeHeroTitleSize * 0.8)

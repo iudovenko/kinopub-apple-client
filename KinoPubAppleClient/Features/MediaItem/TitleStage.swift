@@ -70,6 +70,7 @@ struct TitleStage: View {
 private struct TitleArtShade: ViewModifier {
   func body(content: Content) -> some View {
     content
+      .modifier(UnderTabsShade())
       .overlay {
         LinearGradient(stops: [.init(color: .black.opacity(0.9), location: 0), .init(color: .black.opacity(0.72), location: 0.3),
                                .init(color: .black.opacity(0.3), location: 0.58), .init(color: .clear, location: 0.82)],

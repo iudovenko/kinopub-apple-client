@@ -130,7 +130,7 @@ struct DiscoverHeroView: View {
   private var skeleton: some View {
     Color.KinoPub.skeleton
       .frame(height: height + Self.rise)
-      .modifier(HeroArtFades())
+      .modifier(HeroArtFades(rise: Self.rise))
       .overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 16) {
           SkeletonBar(width: 620, height: metrics.homeHeroTitleSize * 0.8)

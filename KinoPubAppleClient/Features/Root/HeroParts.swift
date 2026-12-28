@@ -12,8 +12,12 @@ import KinoPubUI
 /// How full-screen art gives way to the page: a shade under the text on the left, and the art itself dissolving at
 /// the bottom into whatever is behind it (the page's `FocusedArt`), not into black.
 struct HeroArtFades: ViewModifier {
+  /// How far the art reaches up under the tab bar (`HeroPager`'s `rise`).
+  var rise: CGFloat = 0
+
   func body(content: Content) -> some View {
     content
+      .modifier(UnderTabsShade(rise: rise))
       .overlay {
         LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
                                .init(color: .clear, location: 0.7)],
@@ -23,6 +27,29 @@ struct HeroArtFades: ViewModifier {
         LinearGradient(stops: [.init(color: .black, location: 0.3), .init(color: .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
       }
+  }
+}
+
+/// A shade along the top of full-screen art, under the tab bar (`ChromeMetrics.artTopShadeHeight`): bright art (big
+/// letters of a poster) stuck out around the bar's glass. Nothing where the height is 0.
+struct UnderTabsShade: ViewModifier {
+  /// The art's top is this far above the page's (a banner reaching up under the tab bar): the shade is full over it.
+  var rise: CGFloat = 0
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    content.overlay(alignment: .top) {
+      if metrics.artTopShadeHeight > 0 {
+        let height = rise + metrics.artTopShadeHeight
+        let full = rise / height
+        LinearGradient(stops: [.init(color: .black.opacity(0.8), location: 0), .init(color: .black.opacity(0.8), location: full),
+                               .init(color: .black.opacity(0.35), location: full + (1 - full) * 0.5),
+                               .init(color: .clear, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+          .frame(height: height)
+          .allowsHitTesting(false)
+      }
+    }
   }
 }
 
@@ -151,7 +178,7 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
         }
       }
       .clipped()
-      .modifier(HeroArtFades())
+      .modifier(HeroArtFades(rise: rise))
       .accessibilityHidden(true)
   }
 }
