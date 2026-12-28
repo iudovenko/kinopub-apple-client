@@ -258,18 +258,23 @@ private struct PosterBoundsKey: PreferenceKey {
   static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
-/// «4K» on a poster: dark with a thin light border, never green (green is progress and «watched»).
+/// «4K» on a poster: dark with a thin light border, never green (green is progress and «watched»). A TV's is bigger
+/// (`posterMarkHeight`, the text 0.58 of it); nil keeps the 18 pt mark.
 struct QualityBadge: View {
+  @Environment(\.chromeMetrics) private var metrics
+
   var body: some View {
+    let height = metrics.posterMarkHeight ?? 18
+    let shape = RoundedRectangle(cornerRadius: height / 3, style: .continuous)
     Text(verbatim: "4K")
-      .font(.system(size: 10.5, weight: .heavy))
+      .font(.system(size: metrics.posterMarkHeight.map { $0 * 0.58 } ?? 10.5, weight: .heavy))
       .tracking(0.3)
       .foregroundStyle(.white)
-      .padding(.horizontal, 6)
-      .frame(height: 18)
-      .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-      .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
-      .padding(6)
+      .padding(.horizontal, height / 3)
+      .frame(height: height)
+      .background(.black.opacity(0.62), in: shape)
+      .overlay { shape.strokeBorder(.white.opacity(0.22), lineWidth: 1) }
+      .padding(metrics.posterMarkInset)
       .accessibilityHidden(true)
   }
 }
