@@ -57,7 +57,7 @@ extension PlayerManager {
         let line = AudioVoice.journalLine(voices, apiCount: descriptors.count)
         Journal.log("player", line)
         // An Apple TV has no log export: Console.app shows it.
-        Logger.app.info("[player] \(Redactor.redact(line), privacy: .public)")
+        Logger.app.notice("[player] \(Redactor.redact(line), privacy: .public)")
       }
       self.observeMediaSelection(of: item, titleId: titleId)
     }

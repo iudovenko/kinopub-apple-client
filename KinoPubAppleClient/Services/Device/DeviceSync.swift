@@ -170,10 +170,10 @@ final class DeviceSync {
   // MARK: - Journal
 
   /// The journal («Отправить логи») and the system log: an Apple TV has no log export, its lines are read in
-  /// Console.app (subsystem of the app, category «app», text «[device]»). Nothing here carries a token or a URL.
+  /// Console.app (subsystem com.iudovenko.kinopub, text «[device]»; notice level, shown without «Include Info Messages»). Nothing here carries a token or a URL.
   nonisolated static func log(_ message: String) {
     Journal.log("device", message)
-    Logger.app.info("[device] \(Redactor.redact(message), privacy: .public)")
+    Logger.app.notice("[device] \(Redactor.redact(message), privacy: .public)")
   }
 
   /// «id 77 AppleTV14,1 · server hevc=1 hdr=0 4k=0 ssl=1 mixed=0 streaming=4 (hls4) location=2 · device hevc=1

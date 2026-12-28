@@ -10,6 +10,7 @@
 
 import AVFoundation
 import KinoPubLogging
+import OSLog
 #if os(iOS) || os(tvOS)
 import UIKit
 #endif
@@ -124,7 +125,10 @@ extension PlayerManager {
       let rate = variant.peakBitRate.map { String(format: "%.1fM", $0 / 1_000_000) } ?? "-"
       return "\(codecs) \(size) \(range) \(rate)"
     }
-    Journal.log("player", "variants \(variants.count): " + lines.joined(separator: "; "))
+    let line = "variants \(variants.count): " + lines.joined(separator: "; ")
+    Journal.log("player", line)
+    // An Apple TV has no log export: Console.app shows it (notice level).
+    Logger.app.notice("[player] \(Redactor.redact(line), privacy: .public)")
   }
 
   /// « 1920x1080 @5.1M»: the picture playing now and the bitrate the stream says it has.
