@@ -81,6 +81,18 @@ enum DesignFixtures {
     }
   }
 
+  /// The watch history (Profile): the «Продолжить» entries, the latest first.
+  static func history() -> [HistoryEntry]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    let entries = continueItems(makeItems()).map(\.entry)
+    // `-fixtureFixedDates YES` (snapshot tests): the same times on every run, a day apart.
+    guard UserDefaults.standard.bool(forKey: "fixtureFixedDates") else { return entries }
+    return entries.enumerated().map { order, entry in
+      HistoryEntry(time: entry.time, counter: entry.counter, lastSeen: 1_766_000_000 - order * 24 * 3600,
+                   item: entry.item, media: entry.media)
+    }
+  }
+
   private static func newEpisodes(_ items: [MediaItem]) -> [NewEpisodesEntry] {
     [(5, 3, 8, 3, false), (0, 2, 2, 1, true), (9, 5, 1, 2, false), (6, 3, 3, 1, false)].compactMap { index, season, episode, unwatched, fresh in
       let json: [String: Any] = ["showId": items[index].id, "unwatched": unwatched,

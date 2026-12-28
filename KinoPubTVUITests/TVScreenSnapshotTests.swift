@@ -99,6 +99,19 @@ final class TVScreenSnapshotTests: XCTestCase {
     assertScreen(app, named: "wall")
   }
 
+  /// The watch history as a wall of frames (Profile → «История просмотров»).
+  func testHistory() {
+    let app = launch()
+    openTab("Профиль", in: app)
+    let history = app.descendants(matching: .any).matching(identifier: "profile.history").firstMatch
+    XCTAssertTrue(history.waitForExistence(timeout: 8), "Нет строки «История просмотров»")
+    remote.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "history.card").firstMatch
+      .waitForExistence(timeout: 8), "История не открылась")
+    sleep(2)
+    assertScreen(app, named: "history")
+  }
+
   /// From the hero down to «Сейчас смотрят», right along its cards to those under «Все ›», up to it and in.
   private func openHotWall(_ app: XCUIApplication) {
     let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
