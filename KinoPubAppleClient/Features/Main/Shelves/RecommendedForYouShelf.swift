@@ -92,12 +92,14 @@ struct RecommendedForYouShelf: View {
           Text(title)
             // A TV takes the kind chips' sizes (the touch ones are unreadable from the sofa).
             .font(.system(size: metrics.chipTextSize ?? (sizeClass == .compact ? 15 : 14), weight: .semibold))
-            .foregroundStyle(kind == value ? Color.black : Color.KinoPub.text)
+            // A TV keeps white for the focus: its picked capsule is translucent (`chipSelection`).
+            .foregroundStyle(kind == value && !metrics.focusPaintsChipsWhite ? Color.black : Color.KinoPub.text)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, metrics.chipPadding ?? 14)
             .frame(height: metrics.chipHeight ?? (sizeClass == .compact ? 34 : 30))
-            .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
+            .background(kind == value ? Color.white.opacity(metrics.focusPaintsChipsWhite ? 0.24 : 1) : Color(white: 0.165),
+                        in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
             // The kind switch is part of its shelf: in focus, the shelf keeps its «Все ›».
@@ -136,7 +138,6 @@ struct RecommendationsListView: View {
     let items = store.items(kind: kind)
     WallPage(title: Text("Reco_Main_Title"),
              subtitle: items.isEmpty ? nil : Text("Bookmark_ItemsCount \(items.count)"),
-             firstArt: URL(string: items.first?.posters.medium ?? ""),
              controls: { kindSegment }) {
       list(items)
     }

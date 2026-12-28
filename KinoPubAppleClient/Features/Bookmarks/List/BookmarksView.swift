@@ -19,8 +19,6 @@ struct BookmarksView: View {
   @Environment(NetworkMonitor.self) var network: NetworkMonitor
   @Environment(\.appContext) var appContext
   @State private var catalogHolder: LazyModel<BookmarksCatalog>
-  /// A TV: the focused title's art behind the library (the first title's until a poster has the focus).
-  @State private var focusedArt = FocusedArt()
   private var catalog: BookmarksCatalog { catalogHolder.value }
   
   /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
@@ -61,10 +59,7 @@ struct BookmarksView: View {
         }
       }
       .fullBleedContent()
-      .focusedArtBackdrop(focusedArt)
-      .onChange(of: catalog.sortedItems.first(where: { $0.skeleton != true })?.posters.medium, initial: true) { _, first in
-        focusedArt.show(first.flatMap { URL(string: $0) })
-      }
+      .background { Color.KinoPub.background.ignoresSafeArea() }
       .refreshable(action: catalog.refresh)
       .task {
         await catalog.fetchItems()
@@ -96,6 +91,9 @@ struct BookmarksView: View {
             if showsGrid { orderMenu }
           }
           .padding(.trailing, screenInset)
+          // Up from any poster, even under the middle of a short row of chips, lands on the folders, not past them
+          // on the tab bar.
+          .focusGroup()
         } else {
           folderSegments
         }
@@ -220,12 +218,13 @@ private struct BookmarkFolderSegments: View {
                   .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
                 Text(verbatim: folder.count)
                   .font(metrics.chipTextSize.map { .system(size: $0) } ?? .subheadline)
-                  .foregroundStyle(isSelected ? Color.black.opacity(0.55) : Color.KinoPub.subtitle)
+                  // On a white picked chip a darker black; a TV's picked chip is not white (`chipSelection`).
+                  .foregroundStyle(isSelected && !metrics.focusPaintsChipsWhite ? Color.black.opacity(0.55)
+                                                                               : Color.KinoPub.subtitle)
               }
-              .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
               .padding(.horizontal, metrics.chipPadding ?? 14)
               .frame(minHeight: metrics.chipHeight ?? 34)
-              .background { if isSelected { Capsule().fill(Color.white) } }
+              .chipSelection(isSelected)
               .contentShape(Capsule())
             }
             .chipButtonStyle()
