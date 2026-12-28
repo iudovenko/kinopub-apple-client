@@ -46,7 +46,7 @@ shade, and the first row of the page peeks under it.
   dissolves at the bottom into the page's background as before.
 - **Focus:** the facts + plot block is one focus section across the width, the buttons another, so Up from any
   button lands on the plot right above them (from the season tabs Up reaches the buttons first), and Down from the plot returns to the
-  buttons. The plot keeps its faint focus plate and opens the full text.
+  buttons. Select on the plot opens the full text; its focus look is below.
 - **«Видео пока нет»:** not a button any more. In the primary slot a plain caption, clock icon + text, 29 semibold,
   the subtitle grey, as tall as the bookmarks button and on its centre line; not focusable. Identifiers stay:
   `mediaItem.primary` (the slot) and `title.noVideo` (the caption), one element for VoiceOver. The focus starts on
@@ -54,6 +54,23 @@ shade, and the first row of the page peeks under it.
 - **Fixture art:** the generated disc is not moved. With the column on the left (x 80…1080 of 1920) the movie's
   disc lands right of the text, the series' above it; the `/wide/` URL also feeds episode stills, Home, Обзор and the
   component snapshots on every platform, so moving it would churn many unrelated references for nothing.
+
+## The plot's focus
+
+The owner on the faint plate behind the focused plot: «подложка выглядит несуразно». It was wider than the text,
+stuck out left of the column's edge and lay as a grey slab over the art. Now there is no plate at all; the text itself
+shows the focus, as a description on the Apple TV app's product page:
+
+- **At rest** white at 0.72 (was 0.9): a secondary line under the facts, so focus has somewhere to go. Its frame is
+  the column's, as before: the left edge on the name's line.
+- **Focused** full white and 4 % larger, grown from the leading edge (`scaleEffect(anchor: .leading)`), so the left
+  edge stays on the column line and the text grows only to the right (1000 → 1040 pt, still inside the screen). The
+  lift is 0.2 s ease-out; with Reduce Motion only the colour changes. The column's shadow stays as it was.
+- **No «Ещё ›»**: three lines show most plots whole, the lift already says the text is selectable, and anything
+  below the text would push the bottom-anchored column up. Select opens the whole text in the sheet, as before.
+- Identifiers and focus routes unchanged (`title.plot.more`, Up from the buttons lands on it, Down goes back).
+- TV references `movie`, `series`, `series-schedule` recorded again: the resting plot is dimmer there (the focus is
+  on the buttons). No other platform has this header.
 
 ## Sizes (ChromeMetrics, TV only)
 

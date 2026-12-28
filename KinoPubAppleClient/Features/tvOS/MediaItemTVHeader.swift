@@ -144,7 +144,6 @@ struct MediaItemTVHeader: View {
           .lineSpacing(3)
           .lineLimit(metrics.titlePlotLines)
           .multilineTextAlignment(.leading)
-          .foregroundStyle(.white.opacity(0.9))
           .frame(maxWidth: .infinity, alignment: .leading)
       }
       .buttonStyle(PlotButtonStyle())
@@ -264,25 +263,23 @@ struct MediaItemTVHeader: View {
     return result
   }
 }
-/// Plain text that shows its focus with a faint plate around it; the text itself does not move.
+/// Plain text with no plate (docs/specs/tvos-title-header-redo.md, «The plot's focus»): at rest a secondary white, on
+/// focus full white and a little larger, grown from its leading edge so it never leaves the column's line.
 private struct PlotButtonStyle: ButtonStyle {
   func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-    Plate(configuration: configuration)
+    Lift(configuration: configuration)
   }
 
-  private struct Plate: View {
+  private struct Lift: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isFocused) private var isFocused
     @ReducesMotion private var reduceMotion: Bool
 
     var body: some View {
       configuration.label
-        .background {
-          RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(.white.opacity(isFocused ? 0.2 : 0))
-            .padding(-18)
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isFocused)
+        .foregroundStyle(.white.opacity(isFocused ? 1 : 0.72))
+        .scaleEffect(isFocused && !reduceMotion ? 1.04 : 1, anchor: .leading)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
     }
   }
 }

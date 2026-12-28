@@ -1003,6 +1003,7 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(plot.exists, "Нет описания")
     XCTAssertEqual(plot.frame.minX, title.frame.minX, accuracy: 12, "Описание не в колонке названия: \(plot.frame) / \(title.frame)")
     XCTAssertLessThan(plot.frame.maxY, bookmarks.frame.minY, "Описание не над кнопками: \(plot.frame)")
+    attach(app, "movie-header-rest")
     // Up to the plot, so the bookmarks rest at their own size.
     XCUIRemote.shared.press(.up)
     sleep(2)
