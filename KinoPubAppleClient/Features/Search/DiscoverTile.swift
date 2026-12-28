@@ -23,14 +23,14 @@ struct DiscoverTile: View {
     DiscoverTilePalette.gradient(at: index)
       .overlay(alignment: .topTrailing) {
         Image(systemName: symbol)
-          .font(.system(size: 76, weight: .semibold))
+          .font(.system(size: metrics.tileSymbolSize, weight: .semibold))
           .foregroundStyle(.white.opacity(0.18))
-          .padding(18)
+          .padding(16)
           .accessibilityHidden(true)
       }
       .overlay(alignment: .bottomLeading) {
         title
-          .font(.system(size: 28, weight: .bold))
+          .font(.system(size: metrics.tileTitleSize, weight: .bold))
           .foregroundStyle(.white)
           .lineLimit(2)
           .minimumScaleFactor(0.7)

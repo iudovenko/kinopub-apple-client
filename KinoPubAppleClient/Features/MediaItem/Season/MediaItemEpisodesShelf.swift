@@ -92,9 +92,13 @@ struct MediaItemEpisodesShelf: View {
           }
         }
         .defaultFocus($focusedCard, model.upNext?.id, priority: .userInitiated)
-        .padding(.horizontal, horizontalInset)
+        .scrollTargetLayout()
         .padding(.vertical, metrics.chipFocusRoom)
       }
+      // The cards stop at the page's column (its margin), not wherever the focus left them: the first one shown
+      // starts under «Серии», never cut at the left.
+      .contentMargins(.horizontal, horizontalInset, for: .scrollContent)
+      .scrollTargetBehavior(.viewAligned)
       .scrollIndicators(.never)
       .shelfScrollClip()
       .focusGroup()
@@ -139,10 +143,9 @@ struct MediaItemEpisodesShelf: View {
                 }
               }
               .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
-              .foregroundStyle(selected ? Color.black : Color.KinoPub.text)
               .padding(.horizontal, metrics.chipPadding ?? 14)
               .frame(minHeight: metrics.chipHeight ?? 32)
-              .background { if selected { Capsule().fill(Color.white) } }
+              .chipSelection(selected)
               .contentShape(Capsule())
             }
             .chipButtonStyle()
@@ -226,15 +229,15 @@ struct MediaItemEpisodesShelf: View {
         (onPlayRandom ?? onPlayFromStart)(episode)
       } label: {
         Label("MediaItem_RandomEpisode", systemImage: "dice")
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.text)
+          .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
           .labelStyle(RandomLabelStyle(compact: sizeClass == .compact))
-          .padding(.horizontal, sizeClass == .compact ? 10 : 14)
+          .padding(.horizontal, metrics.chipPadding ?? (sizeClass == .compact ? 10 : 14))
           .frame(height: metrics.chipHeight ?? 36)
-          .glassEffect(.regular.interactive(), in: Capsule())
+          .chipGlass()
           .contentShape(Capsule())
       }
-      .buttonStyle(.plain)
+      // A TV: the capsule itself turns white and grows a little, no platter over «Просмотрено» and «⋯» beside it.
+      .chipButtonStyle()
       .fixedSize()
       .accessibilityIdentifier("title.randomEpisode")
     }

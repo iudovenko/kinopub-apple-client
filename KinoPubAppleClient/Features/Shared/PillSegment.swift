@@ -24,6 +24,7 @@ struct PillSegment<Value: Hashable>: View {
   let identifierPrefix: String
   /// A TV takes the kind chips' sizes and their focus.
   @Environment(\.chromeMetrics) private var metrics
+  @FocusState private var focused: Value?
 
   var body: some View {
     HStack(spacing: 2) {
@@ -34,13 +35,13 @@ struct PillSegment<Value: Hashable>: View {
             .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
             .lineLimit(1)
             .fixedSize()
-            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
             .padding(.horizontal, metrics.chipPadding ?? 12)
             .frame(height: metrics.chipHeight ?? 30)
-            .background { if isSelected { Capsule().fill(Color.white) } }
+            .chipSelection(isSelected)
             .contentShape(Capsule())
         }
         .chipButtonStyle()
+        .focused($focused, equals: option.value)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifierPrefix + option.identifier)
       }
@@ -49,5 +50,10 @@ struct PillSegment<Value: Hashable>: View {
     .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     .sensoryFeedback(.selection, trigger: selected)
     .fixedSize()
+    // A TV: the remote coming to the segment from outside lands on the shown option, not the nearest one (moving
+    // along the segment is left alone).
+    .onChange(of: focused) { old, new in
+      if old == nil, let new, new != selected { focused = selected }
+    }
   }
 }

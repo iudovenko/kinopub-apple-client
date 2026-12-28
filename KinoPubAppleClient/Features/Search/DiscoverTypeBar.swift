@@ -75,10 +75,9 @@ struct DiscoverTypeBar: View {
         .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
         .lineLimit(1)
         .fixedSize()
-        .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
         .padding(.horizontal, metrics.chipPadding ?? 12)
         .frame(minHeight: metrics.chipHeight ?? (sizeClass == .compact ? 36 : 32))
-        .background(isSelected ? Color.white : Color.clear, in: Capsule())
+        .chipSelection(isSelected)
         .contentShape(Capsule())
         .leavesShelves()
     }

@@ -38,10 +38,13 @@ public extension ToolbarItemPlacement {
 }
 
 public extension View {
-  /// A small title in the navigation bar on iOS; a Mac always shows the title in the window toolbar.
+  /// A small title in the navigation bar on iOS; a Mac always shows the title in the window toolbar. A TV shows no bar
+  /// title: tvOS draws it grey and centred over the page, so a TV page names itself in its own big header (`WallPage`).
   func inlineNavigationTitle() -> some View {
 #if os(iOS)
     navigationBarTitleDisplayMode(.inline)
+#elseif os(tvOS)
+    toolbar(.hidden, for: .navigationBar)
 #else
     self
 #endif
@@ -111,14 +114,49 @@ public extension View {
 }
 
 public extension View {
-  /// A capsule chip button (kind segments, «Фильтры», filter and recent-query chips). A TV lifts and lights the
-  /// focused one (a clear chip would show no focus otherwise); touch screens keep the plain style.
+  /// A capsule chip button (kind segments, «Фильтры», filter and recent-query chips, «Смотреть»). A TV's focused chip
+  /// is white with dark text, a little bigger, with a shadow (docs/specs/tvos-1.3.md §11): the label's `primary` /
+  /// `KinoPub.text` turn dark by themselves. Touch screens keep the plain style.
   @ViewBuilder
   func chipButtonStyle() -> some View {
 #if os(tvOS)
     buttonStyle(TVChipButtonStyle())
 #else
     buttonStyle(.plain)
+#endif
+  }
+
+  /// Inside a chip's label: its fill and ink by whether it is the picked one. Touch screens: the picked chip white with
+  /// black text, the others clear. A TV keeps white for the focus (`chipButtonStyle`): the picked chip is a light
+  /// translucent capsule (white 0.24) with white text, the others clear, so focus and pick never look alike.
+  @ViewBuilder
+  func chipSelection(_ isSelected: Bool) -> some View {
+#if os(tvOS)
+    foregroundStyle(Color.KinoPub.text)
+      .background { Capsule().fill(Color.white.opacity(isSelected ? 0.24 : 0)) }
+#else
+    foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+      .background { if isSelected { Capsule().fill(Color.white) } }
+#endif
+  }
+
+  /// Inside a glass chip's label («Фильтры», «Что посмотреть?», season and cast chips): the glass capsule on touch
+  /// screens (`tinted`: white glass with black text). A TV draws no glass (white glass under a white focus was the
+  /// same white, focus did not show): a quiet translucent capsule (brighter when `tinted`), white in focus.
+  /// `faint`: on touch screens a lightly tinted, still glass with white text (the lists' «Фильтры»).
+  @ViewBuilder
+  func chipGlass(tinted: Bool = false, faint: Bool = false) -> some View {
+#if os(tvOS)
+    foregroundStyle(Color.KinoPub.text)
+      .background { Capsule().fill(Color.white.opacity(tinted ? 0.24 : 0.1)) }
+#else
+    if faint {
+      foregroundStyle(Color.KinoPub.text)
+        .glassEffect(tinted ? .regular.tint(.white.opacity(0.25)) : .regular, in: Capsule())
+    } else {
+      foregroundStyle(tinted ? Color.black : Color.KinoPub.text)
+        .glassEffect(tinted ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
+    }
 #endif
   }
 
@@ -230,6 +268,16 @@ public extension View {
 #endif
   }
 
+  /// A sheet on touch screens; the whole screen on a TV, whose sheet is a narrow card (the filters' form was squeezed
+  /// into it, «Готово» running into the title).
+  func pageSheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
+#if os(tvOS)
+    fullScreenCover(isPresented: isPresented, content: content)
+#else
+    sheet(isPresented: isPresented, content: content)
+#endif
+  }
+
   /// A menu picker in a form row. A TV draws such a picker as its value alone, so the row puts the title beside it;
   /// elsewhere the picker shows its own title.
   @ViewBuilder
@@ -321,19 +369,24 @@ public extension View {
 #endif
   }
 
-  /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a TV and a Mac keep their own.
+  /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a Mac keeps its toolbar. A TV shows
+  /// no bar title (see `inlineNavigationTitle`).
   func inlineLargeTitle() -> some View {
 #if os(iOS)
     toolbarTitleDisplayMode(.inlineLarge)
+#elseif os(tvOS)
+    toolbar(.hidden, for: .navigationBar)
 #else
     self
 #endif
   }
 
-  /// `.inlineLarge` on a phone, `.inline` elsewhere.
+  /// `.inlineLarge` on a phone, `.inline` elsewhere; no bar title on a TV.
   func inlineLargeTitle(when compact: Bool) -> some View {
 #if os(iOS)
     toolbarTitleDisplayMode(compact ? .inlineLarge : .inline)
+#elseif os(tvOS)
+    toolbar(.hidden, for: .navigationBar)
 #else
     self
 #endif
@@ -511,7 +564,8 @@ private struct TVCardButtonStyle: ButtonStyle {
   }
 }
 
-/// The focused chip grows a little, gets a light fill behind its label and a shadow.
+/// The focused chip is white with its label drawn as on a light screen (dark text), grows a little and casts a shadow;
+/// the capsule is drawn over the label's own fill (`chipSelection`, `chipGlass`), so focus looks the same on every chip.
 private struct TVChipButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     Chip(configuration: configuration)
@@ -520,12 +574,15 @@ private struct TVChipButtonStyle: ButtonStyle {
   private struct Chip: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+    @ReducesMotion private var reduceMotion: Bool
 
     var body: some View {
       configuration.label
-        .background(Capsule().fill(Color.white.opacity(isFocused ? 0.22 : 0)))
-        .scaleEffect(configuration.isPressed ? 1.02 : (isFocused ? 1.08 : 1))
-        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 12, y: 6)
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .background { Capsule().fill(Color.white.opacity(isFocused ? 1 : 0)) }
+        .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 1.02 : (isFocused ? 1.06 : 1)))
+        .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 12, y: 6)
         .animation(.easeOut(duration: 0.15), value: isFocused)
     }
   }
