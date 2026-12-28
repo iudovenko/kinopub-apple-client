@@ -17,8 +17,11 @@ struct PersonFilmographyView: View {
   init(query: PersonQuery, content: VideoContentService) {
     self.query = query
     _paged = State(wrappedValue: PagedItemsModel { _ in
+      #if DEBUG
+      if let fixture = DesignFixtures.filmography(query) { return ItemsPage(items: fixture, pagination: nil) }
+      #endif
       // One logical page: the client-side filter already reads a few search pages.
-      ItemsPage(items: try await content.fetchFilmography(query), pagination: nil)
+      return ItemsPage(items: try await content.fetchFilmography(query), pagination: nil)
     })
   }
 

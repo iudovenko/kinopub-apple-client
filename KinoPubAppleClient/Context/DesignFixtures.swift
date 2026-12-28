@@ -329,6 +329,14 @@ enum DesignFixtures {
     return ItemsPage(items: items, pagination: nil)
   }
 
+  /// An actor's or director's titles offline: the seeded titles that list the person, through the same exact-name
+  /// filter as the server's answer (`PersonFilmography`), so a cast chip on a fixture title page opens a page of
+  /// posters instead of the error of the silent server.
+  static func filmography(_ query: PersonQuery) -> [MediaItem]? {
+    guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return nil }
+    return PersonFilmography.filter(makeItems(), for: query)
+  }
+
   /// Marks on some of the seeded posters, one of each kind, so the overlay can be looked at.
   static func statuses() -> [Int: WatchStatus] {
     guard UserDefaults.standard.bool(forKey: "seedFixtures") else { return [:] }
