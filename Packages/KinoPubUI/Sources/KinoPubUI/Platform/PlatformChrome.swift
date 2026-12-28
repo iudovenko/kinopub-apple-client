@@ -58,6 +58,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let fullBleedFeed: Bool
   /// Home's blurred backdrop behind the feed.
   public let showsHomeHaze: Bool
+  /// The focused title's art lies blurred behind Home, Обзор, Библиотека and the walls (a TV), dimmed until its
+  /// brightest pixel is at most this relative luminance (and grey text stays readable on it, see `ArtWash`); nil: no
+  /// such backdrop.
+  public let focusedBackdropMaxLuminance: Double?
   /// A big title on top of Home.
   public let showsHomeHero: Bool
   /// Home's hero on a TV: its height (the art runs higher, under the tabs) and title size. Small enough that the
@@ -146,6 +150,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let episodesPanelTitleSize: CGFloat
   /// A tab's root shows its title (a TV names the tab in the tab bar already, and its title would be grey).
   public let tabRootShowsTitle: Bool
+  /// A wall of cards («Все ›» of a shelf, a genre, the history) names itself in letters this big over the grid, its
+  /// controls at the far end (a TV); nil: the navigation bar names it.
+  public let wallTitleSize: CGFloat?
   /// Обзор's «Случайный» sits in the kinds bar beside «Фильтры» instead of the toolbar.
   public let randomInFilterBar: Bool
   /// The title's facts card (running time, genre, voiceovers…): its 12 / 14 pt text, spacing and corners times this.
@@ -183,6 +190,7 @@ public struct ChromeMetrics: Sendable, Equatable {
     switch chrome {
     case .tv:
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
+      focusedBackdropMaxLuminance = 0.04; wallTitleSize = 64
       homeHeroHeight = 450; homeHeroTitleSize = 76
       shelfSpacing = 50; cardSpacing = 40; shelfTitleSize = 32; seeAllSize = 24; seeAllFollowsFocus = true
       liftsArtwork = true; posterWidth = 248; posterCornerRadius = 16; posterStackSpacing = 26; posterTitleSize = 22; posterSubtitleSize = 19
@@ -205,6 +213,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       settingsAccountWidth = 620; settingsRowsShareCard = false
     case .phone, .pad, .mac:
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
+      focusedBackdropMaxLuminance = nil; wallTitleSize = nil
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0
       shelfSpacing = 8; cardSpacing = 14; shelfTitleSize = 20; seeAllSize = 15; seeAllFollowsFocus = false
       liftsArtwork = false; posterWidth = 132; posterCornerRadius = 12; posterStackSpacing = 5; posterTitleSize = 14; posterSubtitleSize = 13
