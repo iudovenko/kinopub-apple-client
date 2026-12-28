@@ -253,8 +253,8 @@ final class KinoPubTVUITests: XCTestCase {
   }
 
   /// The header in one column at the bottom left (docs/specs/tvos-title-header-redo.md): the original title «The Boys»
-  /// under the name, the plot under the facts in the name's column and right above the buttons; Up from «Продолжить»
-  /// goes to the plot.
+  /// under the name, the plot under the facts in the name's column and right above the buttons. «Пацаны»'s plot fits
+  /// its three lines: plain text that takes no focus, so Up from «Продолжить» goes past it to the tabs.
   func testTitleHeaderOneColumn() {
     let app = openTitleFromHero()
     let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
@@ -264,23 +264,33 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(original.label, "The Boys")
     let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
     let meta = app.descendants(matching: .any).matching(identifier: "mediaItem.meta").firstMatch
-    let plot = app.buttons["title.plot.more"].firstMatch
+    let plot = app.staticTexts["title.plot"].firstMatch
     XCTAssertTrue(plot.exists && title.exists && meta.exists, "Нет сюжета, названия или фактов")
+    XCTAssertFalse(app.buttons["title.plot.more"].exists, "Сюжет целиком в трёх строках, а берёт фокус")
     XCTAssertEqual(plot.frame.minX, title.frame.minX, accuracy: 12, "Сюжет не в колонке названия: \(plot.frame) / \(title.frame)")
     XCTAssertGreaterThan(plot.frame.minY, meta.frame.maxY, "Сюжет не под фактами: \(plot.frame) / \(meta.frame)")
     XCTAssertLessThan(plot.frame.maxY, primary.frame.minY, "Сюжет не над кнопками: \(plot.frame) / \(primary.frame)")
     XCTAssertLessThan(plot.frame.width, 1100, "Сюжет шире колонки: \(plot.frame)")
     XCUIRemote.shared.press(.up)
-    XCTAssertTrue(waitForFocus(plot), "«Вверх» с «Продолжить» не дошёл до сюжета")
+    sleep(1)
+    let tabs = ["Поиск", "Главная", "Обзор", "Библиотека", "Профиль"]
+    XCTAssertTrue(tabs.contains(focusedLabel(app)), "«Вверх» с «Продолжить» не ушёл во вкладки (фокус: \(focusedLabel(app)))")
     attach(app, "title-header-plot")
   }
 
-  /// Up from the buttons to the plot above them; select opens the full text, Back closes it.
+  /// A plot longer than its three lines («Офис») takes the focus: Up from the buttons lands on it, select opens the
+  /// full text, Back closes it.
   func testTitlePlotOpensFullText() {
-    let app = openTitleFromHero()
-    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
-    XCTAssertTrue(waitForFocus(primary, timeout: 8), "«Продолжить» не в фокусе")
+    let app = launch(["-openURL", "kinopub://item/990003"])
+    let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 15), "Страница «Офиса» не открылась")
     let plot = app.buttons["title.plot.more"].firstMatch
+    XCTAssertTrue(plot.waitForExistence(timeout: 8), "Длинный сюжет не берёт фокус")
+    XCTAssertFalse(app.staticTexts["title.plot"].exists, "Длинный сюжет показан простым текстом")
+    // The focus starts on a header button (the primary one, or the bookmarks without anything to play).
+    func onButtons() -> Bool { let frame = focused(app).frame; return frame.minY > plot.frame.maxY && frame.maxY < 1000 }
+    for _ in 0..<8 where !onButtons() { sleep(1) }
+    XCTAssertTrue(onButtons(), "Кнопки шапки не в фокусе (фокус: \(focusedLabel(app)))")
     XCUIRemote.shared.press(.up)
     XCTAssertTrue(waitForFocus(plot), "Сюжет не взял фокус")
     XCUIRemote.shared.press(.select)
@@ -978,7 +988,7 @@ final class KinoPubTVUITests: XCTestCase {
 
   /// A movie with nothing to play («Одиссея»): «Видео пока нет» is plain text on the bookmarks' centre line, not a
   /// button (a dimmed one read as broken), and the focus never lands on it; the plot is in the name's column, as a
-  /// series' (docs/specs/tvos-title-header-redo.md).
+  /// series' (docs/specs/tvos-title-header-redo.md), plain text as it fits its lines.
   func testMovieWithoutVideoHeader() {
     let app = launch(["-openURL", "kinopub://item/990002"])
     let title = app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch
@@ -999,17 +1009,19 @@ final class KinoPubTVUITests: XCTestCase {
     sleep(1)
     XCTAssertTrue(bookmarksFocused(), "Фокус ушёл с закладок влево: \(focused(app).frame)")
     XCTAssertFalse(caption.hasFocus, "«Видео пока нет» взяло фокус")
-    let plot = app.descendants(matching: .any).matching(identifier: "title.plot.more").firstMatch
+    // The plot fits its three lines: plain text, no focus.
+    let plot = app.staticTexts["title.plot"].firstMatch
     XCTAssertTrue(plot.exists, "Нет описания")
+    XCTAssertFalse(app.buttons["title.plot.more"].exists, "Короткое описание берёт фокус")
     XCTAssertEqual(plot.frame.minX, title.frame.minX, accuracy: 12, "Описание не в колонке названия: \(plot.frame) / \(title.frame)")
     XCTAssertLessThan(plot.frame.maxY, bookmarks.frame.minY, "Описание не над кнопками: \(plot.frame)")
     attach(app, "movie-header-rest")
-    // Up to the plot, so the bookmarks rest at their own size.
+    // Up past the plot to the tabs, so the bookmarks rest at their own size.
     XCUIRemote.shared.press(.up)
     sleep(2)
     XCTAssertEqual(caption.frame.midY, bookmarks.frame.midY, accuracy: 4, "«Видео пока нет» \(caption.frame) не на одной линии с закладками \(bookmarks.frame)")
     XCTAssertLessThan(caption.frame.maxX, bookmarks.frame.minX, "«Видео пока нет» не слева от закладок")
-    XCTAssertTrue(plot.hasFocus, "«Вверх» с закладок не дошёл до сюжета")
+    XCTAssertFalse(bookmarksFocused(), "«Вверх» с закладок никуда не ушёл")
     attach(app, "movie-header")
   }
 
