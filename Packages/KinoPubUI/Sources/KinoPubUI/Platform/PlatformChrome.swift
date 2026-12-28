@@ -143,6 +143,8 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// 112 × 72 cover).
   public let tileHeight: CGFloat?
   public let tileSpacing: CGFloat?
+  /// Genre tiles as coloured cards this wide in one row (a TV); nil: the grid of quiet tiles.
+  public let tileWidth: CGFloat?
   public let collectionCardWidth: CGFloat?
   public let collectionCardHeight: CGFloat?
   public let collectionCoverSize: CGSize?
@@ -209,7 +211,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       searchInset = 40; searchKeepsSystemBackdrop = true
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
       discoverSplitsKinds = true
-      tileHeight = 88; tileSpacing = 40
+      tileHeight = 170; tileSpacing = 40; tileWidth = 300
       collectionCardWidth = 520; collectionCardHeight = 190; collectionCoverSize = CGSize(width: 256, height: 144)
       episodeCardWidth = 360; sectionTitleSize = 38; peopleLabelWidth = 220; episodesPanelTitleSize = 38
       tabRootShowsTitle = false; randomInFilterBar = true; factsScale = 2
@@ -234,7 +236,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       searchInset = nil; searchKeepsSystemBackdrop = false
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
       discoverSplitsKinds = false
-      tileHeight = nil; tileSpacing = nil
+      tileHeight = nil; tileSpacing = nil; tileWidth = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil
       episodeCardWidth = nil; sectionTitleSize = nil; peopleLabelWidth = nil; episodesPanelTitleSize = 20
       tabRootShowsTitle = true; randomInFilterBar = false; factsScale = 1

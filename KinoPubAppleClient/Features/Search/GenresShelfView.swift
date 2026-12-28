@@ -37,40 +37,68 @@ struct GenresShelfView: View {
       } else if let groups = loader.value, !groups.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ShelfHeader(title: "Shelf_Genres", seeAll: .genres, seeAllIdentifier: "discover.genres.all")
-          // Two rows of tiles, name on the left and › on the right, as in the mockup: six across an iPad, three on a
-          // phone (three cut «Фантастика»); the rest is behind «Все ›».
-          LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: metrics.tileSpacing ?? 10),
-                                   count: sizeClass == .compact ? 2 : 6),
-                    spacing: metrics.tileSpacing ?? 10) {
-            ForEach(groups.prefix(sizeClass == .compact ? 6 : 12)) { group in
-              NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
-                HStack(spacing: 6) {
-                  Text(group.title)
-                    .font(.system(size: metrics.chipTextSize ?? (sizeClass == .compact ? 16 : 14), weight: .semibold))
-                    .foregroundStyle(Color.KinoPub.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                  Spacer(minLength: 0)
-                  Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.KinoPub.subtitle)
-                }
-                .padding(.horizontal, 14)
-                .frame(height: metrics.tileHeight ?? (sizeClass == .compact ? 48 : 44))
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: tileRadius, style: .continuous).strokeBorder(Color.white.opacity(0.08)) }
-                .contentShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
-                .reportsShelfFocus()
-              }
-              .buttonStyle(.plain)
-              .accessibilityIdentifier("discover.genre")
-            }
+          if metrics.tileWidth != nil {
+            row(groups)
+          } else {
+            grid(groups)
           }
-          .padding(.horizontal, screenInset)
         }
         .padding(.bottom, 6)
         .shelfArea()
       }
     }
+  }
+
+  /// A TV: every genre in one row of coloured cards that lift in focus.
+  private func row(_ groups: [GenreGroup]) -> some View {
+    ScrollView(.horizontal) {
+      LazyHStack(spacing: metrics.cardSpacing) {
+        ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+          NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
+            DiscoverTile(title: Text(group.title), symbol: group.symbol, index: index).reportsShelfFocus()
+          }
+          .cardButtonStyle()
+          .accessibilityIdentifier("discover.genre")
+        }
+      }
+      .padding(.horizontal, screenInset)
+      .padding(.top, metrics.cardFocusRoom)
+    }
+    .scrollIndicators(.never)
+    .shelfScrollClip()
+  }
+
+  /// Touch screens: the quiet tiles of the mockup.
+  private func grid(_ groups: [GenreGroup]) -> some View {
+    // Two rows of tiles, name on the left and › on the right, as in the mockup: six across an iPad, three on a
+    // phone (three cut «Фантастика»); the rest is behind «Все ›».
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: metrics.tileSpacing ?? 10),
+                             count: sizeClass == .compact ? 2 : 6),
+              spacing: metrics.tileSpacing ?? 10) {
+      ForEach(groups.prefix(sizeClass == .compact ? 6 : 12)) { group in
+        NavigationLink(value: AppRoute.genre(title: group.title, ids: group.ids)) {
+          HStack(spacing: 6) {
+            Text(group.title)
+              .font(.system(size: metrics.chipTextSize ?? (sizeClass == .compact ? 16 : 14), weight: .semibold))
+              .foregroundStyle(Color.KinoPub.text)
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(Color.KinoPub.subtitle)
+          }
+          .padding(.horizontal, 14)
+          .frame(height: metrics.tileHeight ?? (sizeClass == .compact ? 48 : 44))
+          .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
+          .overlay { RoundedRectangle(cornerRadius: tileRadius, style: .continuous).strokeBorder(Color.white.opacity(0.08)) }
+          .contentShape(RoundedRectangle(cornerRadius: tileRadius, style: .continuous))
+          .reportsShelfFocus()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("discover.genre")
+      }
+    }
+    .padding(.horizontal, screenInset)
   }
 }
