@@ -226,8 +226,11 @@ struct ShelfHeader: View {
   private var row: some View {
     HStack(alignment: .center, spacing: 12) {
       titles
+      // A TV puts the shelf's own switch beside its name: at the far end it stood right against «Все ›», two «Все»
+      // side by side.
+      if metrics.seeAllFollowsFocus, let accessory { accessory.padding(.leading, 20) }
       Spacer(minLength: 0)
-      if let accessory { accessory }
+      if !metrics.seeAllFollowsFocus, let accessory { accessory }
       if let seeAll {
         NavigationLink(value: seeAll) { seeAllLabel }
           .modifier(SeeAllButton(identifier: seeAllIdentifier, isShown: offersSeeAll))

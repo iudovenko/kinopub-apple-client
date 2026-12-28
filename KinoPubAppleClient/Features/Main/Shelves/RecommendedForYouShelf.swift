@@ -98,7 +98,10 @@ struct RecommendedForYouShelf: View {
             .fixedSize()
             .padding(.horizontal, metrics.chipPadding ?? 14)
             .frame(height: metrics.chipHeight ?? (sizeClass == .compact ? 34 : 30))
-            .background(kind == value ? Color.white.opacity(metrics.focusPaintsChipsWhite ? 0.24 : 1) : Color(white: 0.165),
+            // Translucent on a TV: the focus draws its white capsule under the label, and an opaque fill hid it (the
+            // focused chip was a dark capsule with dark text).
+            .background(kind == value ? Color.white.opacity(metrics.focusPaintsChipsWhite ? 0.24 : 1)
+                          : (metrics.focusPaintsChipsWhite ? Color.white.opacity(0.1) : Color(white: 0.165)),
                         in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
