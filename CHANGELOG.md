@@ -10,10 +10,43 @@
 - **«Новые серии»** shows only shows you actually watch.
 - **Apple TV profile** in the style of the system Settings: the account on the left, one column of rows on the right,
   quality in a menu, watch history as the first row (contributed by Vladimir Anisimov, PR #1).
+- **«Озвучка» by studio.** The player names the dubs by studio («LostFilm · Многоголосый») under their languages: in
+  the settings menu on iPhone, iPad and Mac and on the Apple TV transport bar. The pick is remembered for the show by
+  studio, so the next episode plays the same studio, then the same kind, then the language; downloads keep the
+  studios of their tracks.
+- **Profile → «Устройство»** on every device (a tab of the Mac Settings): the model, the codecs, 4K and HDR as the
+  server sends them to this device, read-only (changed in the kino.watch account). Behind it one «[device]» line in
+  the journal and the system log; the app never writes the device's settings.
+- **Episode air dates from TVmaze** on every device, behind «Даты выхода серий (TVmaze)» in Profile (on by default,
+  with what it sends under it: the show's IMDb number, no account data): «Новая серия: среда, 30 декабря» /
+  «Сериал завершён» on the title page, the air date in each episode's caption and the dated episodes still to come.
+- **Apple TV Top Shelf** shows «Новые серии» (Play starts the next episode) and the first bookmark folder after
+  «Продолжить»; switching «Новые серии» off in Profile takes the row off the Top Shelf too.
+- **Apple TV «Up Next».** In the last 25 seconds of an episode the system card shows the next one with its frame and
+  countdown; «Отмена» or Menu lets the credits play on. Without the card the bar keeps «Следующая серия».
+- **Apple TV player.** Down on the remote brings the info card with the plot, the facts, the poster and «Следующая
+  серия» / «С начала», and a «Серии» tab beside it with the show's episodes, opening on the one playing.
+- **Apple TV Главная.** The hero turns through up to 8 titles being watched (dots say which page), and the first four
+  bookmark folders follow as shelves under «Вам может понравиться».
+- **Apple TV Обзор** split into «Фильмы | Сериалы» with a full-screen banner, «Фильтры» and «Что посмотреть?»,
+  genres as coloured cards, «Подборки» as 16:9 covers and «Ещё разделы» (documentaries, concerts, TV shows, 3D).
+- **Apple TV search by kind.** «Всё · Сериалы · Фильмы · Другое» chips under the keyboard; «Всё» shows each kind in a
+  row, a kind its own grid.
 
 ### Changed
 - **Apple TV search** shows the system backdrop beside the keyboard instead of a black rectangle, and four posters a
   row (PR #1).
+- **Apple TV title page.** The title's art fills the screen behind the page; two columns: the name (with the original
+  title) and the facts on the left, the plot with KP / IMDb and the quality on the right. Episode cards are 420 pt
+  with ▶ or a green ✓, the progress and «осталось 19 мин» on the picture and a «Продолжить» / «Далее» capsule.
+- **Apple TV pages** lie on the blurred art of the title in focus. Posters lift their artwork in focus like Home
+  Screen icons instead of sitting on a white platter; 4K and the watched ✓ are big enough to read from the sofa.
+- **Apple TV «Все ›»** shows only on the shelf in focus, and Down lands on the next shelf's cards. «Все ›», a genre
+  and «История просмотров» open walls: the name in big letters with the count, the order and «Фильтр» in one row.
+- **Apple TV margins.** Обзор, Библиотека and all collections start 80 pt from the screen's edge, as Главная does;
+  Библиотека shows six posters across, its folder chips and the order menu in one row.
+- **Apple TV display.** With Match Content on in Settings a title switches the TV to its frame rate and range (HDR,
+  Dolby Vision); live channels do not, so zapping does not blank the screen.
 
 ### Fixed
 - **Bookmarks** could not be added or removed (the server wants the parameters in the request body).
