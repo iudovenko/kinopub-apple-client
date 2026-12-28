@@ -42,6 +42,8 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertFalse(m.homeShowsLibraryShelves); XCTAssertFalse(m.discoverSplitsKinds)
       XCTAssertNil(m.titleAboutWidth); XCTAssertNil(m.titleHeaderHeight); XCTAssertFalse(m.zoomsTitleOpen)
       XCTAssertNil(m.episodeEyebrowSize); XCTAssertNil(m.episodeTitleSize); XCTAssertNil(m.episodeMarkSize)
+      XCTAssertFalse(m.searchGroupsKinds)
+      XCTAssertNil(m.playerEpisodesTabHeight); XCTAssertNil(m.playerEpisodeCardWidth)
     }
     XCTAssertEqual(PlatformChrome.phone.metrics.screenInset, 16)
     XCTAssertEqual(PlatformChrome.pad.metrics.screenInset, 20)
@@ -80,6 +82,17 @@ final class ChromeMetricsTests: XCTestCase {
     XCTAssertEqual(m.titleAboutWidth, 720); XCTAssertEqual(m.titleHeaderHeight, 940)
     XCTAssertFalse(m.zoomsTitleOpen, "tvOS 27.2 draws the zoom as a plain cross-fade (spec §14)")
     XCTAssertEqual(m.episodeEyebrowSize, 23); XCTAssertEqual(m.episodeTitleSize, 28); XCTAssertEqual(m.episodeMarkSize, 22)
+    XCTAssertTrue(m.searchGroupsKinds)
+    XCTAssertEqual(m.playerEpisodesTabHeight, 380); XCTAssertEqual(m.playerEpisodeCardWidth, 340)
+  }
+
+  /// Only a TV's player fills the system info card.
+  func testPlayerFillsInfoCardOnlyOnTV() {
+#if os(tvOS)
+    XCTAssertTrue(PlatformChrome.playerFillsInfoCard)
+#else
+    XCTAssertFalse(PlatformChrome.playerFillsInfoCard)
+#endif
   }
 
   /// iOS follows the width class; a Mac and a TV are what they are whatever the class.

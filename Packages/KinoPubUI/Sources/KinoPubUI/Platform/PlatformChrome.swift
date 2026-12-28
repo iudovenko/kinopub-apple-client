@@ -37,6 +37,16 @@ public enum PlatformChrome: Sendable, Hashable {
 
   public var metrics: ChromeMetrics { ChromeMetrics(self) }
 
+  /// The system player's info card under the video (a TV, Down on the remote) gets the title's plot, facts and poster,
+  /// and its buttons «Следующая серия» / «С начала» (docs/specs/tvos-1.3.md §15). iOS keeps the title line only.
+  public static var playerFillsInfoCard: Bool {
+#if os(tvOS)
+    true
+#else
+    false
+#endif
+  }
+
   /// Titles can be saved for offline viewing. Not on a TV (docs/specs/tvos.md §1.9): its storage is a cache the
   /// system may purge.
   public static var supportsDownloads: Bool {
@@ -144,6 +154,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   /// The pinned kind bar sits on the screen's background (a TV has no glass bar behind it, so content would show
   /// through under the chips).
   public let opaqueTypeBar: Bool
+  /// Search results split by kind: «Всё · Сериалы 3 · Фильмы 12 · Другое 2» chips, a section per kind under «Всё» (a TV,
+  /// docs/specs/tvos-1.3.md §11). Elsewhere one grid of everything found.
+  public let searchGroupsKinds: Bool
   /// Обзор as «Фильмы | Сериалы», each a feed of its own under full-screen banners of its new titles, the other
   /// kinds as tiles at the end; the kinds scroll with the page (a TV). Elsewhere «Всё» and a catalog per kind.
   public let discoverSplitsKinds: Bool
@@ -173,6 +186,9 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let peopleLabelWidth: CGFloat?
   /// The show's name in the player's one-line episodes header.
   public let episodesPanelTitleSize: CGFloat
+  /// The player's «Серии» tab beside the system info card (a TV): its height and the episode cards in it; nil: none.
+  public let playerEpisodesTabHeight: CGFloat?
+  public let playerEpisodeCardWidth: CGFloat?
   /// A tab's root shows its title (a TV names the tab in the tab bar already, and its title would be grey).
   public let tabRootShowsTitle: Bool
   /// A wall of cards («Все ›» of a shelf, a genre, the history) names itself in letters this big over the grid, its
@@ -228,7 +244,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       searchStartShowsPopular = true; searchOffersRefinements = false; offersListLayout = false; chipTextSize = 26
       searchInset = 40; searchKeepsSystemBackdrop = true
       chipHeight = 56; chipPadding = 24; chipFocusRoom = 14; fadesTypeBarEdge = false; opaqueTypeBar = true
-      discoverSplitsKinds = true
+      discoverSplitsKinds = true; searchGroupsKinds = true
+      playerEpisodesTabHeight = 380; playerEpisodeCardWidth = 340
       tileHeight = 170; tileSpacing = 40; tileWidth = 300
       collectionCardWidth = 430; collectionCardHeight = 320; collectionCoverSize = CGSize(width: 430, height: 242)
       collectionCaptionBelow = true
@@ -256,7 +273,8 @@ public struct ChromeMetrics: Sendable, Equatable {
       searchStartShowsPopular = false; searchOffersRefinements = true; offersListLayout = true; chipTextSize = nil
       searchInset = nil; searchKeepsSystemBackdrop = false
       chipHeight = nil; chipPadding = nil; chipFocusRoom = 0; fadesTypeBarEdge = true; opaqueTypeBar = false
-      discoverSplitsKinds = false
+      discoverSplitsKinds = false; searchGroupsKinds = false
+      playerEpisodesTabHeight = nil; playerEpisodeCardWidth = nil
       tileHeight = nil; tileSpacing = nil; tileWidth = nil
       collectionCardWidth = nil; collectionCardHeight = nil; collectionCoverSize = nil; collectionCaptionBelow = false
       episodeCardWidth = nil; episodeEyebrowSize = nil; episodeTitleSize = nil; episodeMarkSize = nil
