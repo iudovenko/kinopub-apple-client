@@ -510,7 +510,9 @@ struct SearchView: View {
         discoverBar
       }
       Group {
-        ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, type: kind, content: content, reloadToken: feedReloadToken)
+        // Without the titles on the banners above: the same list, and they showed twice in a row.
+        ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, type: kind, content: content, reloadToken: feedReloadToken,
+                       shownAbove: DiscoverHeroView.picks)
         ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, type: kind, content: content, reloadToken: feedReloadToken)
         CollectionsShelfView(content: content, reloadToken: feedReloadToken)
         GenresShelfView(content: content, reloadToken: feedReloadToken)

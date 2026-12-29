@@ -5,6 +5,7 @@
 //  The full-screen banners on top of a TV's «Обзор» (docs/specs/tvos-1.3.md §6): the new films or series, whichever
 //  is chosen, over their wide art, one per screen, turned with the remote (`HeroPager`). The kinds and «Фильтры» lie
 //  on the art above the banner's text; a press opens the title. It does not take the focus when the tab opens.
+//  The «Новинки» shelf right under it leaves out the titles on the banners (`BannerPicks`), so none shows twice.
 //
 
 import SwiftUI
@@ -63,11 +64,15 @@ struct DiscoverHeroView: View {
 
   private var isAuthorized: Bool { authState.userState == .authorized }
 
-  /// What came out this year or last goes first: «Новинки» are new on the server, old titles among them.
   private var banners: [Banner] {
+    Self.picks(fresh.value ?? []).compactMap(Banner.init)
+  }
+
+  /// The titles of «Новинки» on the banners: with wide art, what came out this year or last first, at most 8, and the
+  /// shelf below keeps at least 4 (`BannerPicks`). The shelf leaves these out.
+  static func picks(_ items: [MediaItem]) -> [MediaItem] {
     let recent = Calendar.current.component(.year, from: .now) - 1
-    let banners = (fresh.value ?? []).compactMap(Banner.init)
-    return Array((banners.filter { $0.item.year >= recent } + banners.filter { $0.item.year < recent }).prefix(Self.limit))
+    return BannerPicks.pick(items, hasWideArt: { Banner($0) != nil }, isRecent: { $0.year >= recent }, limit: limit)
   }
 
   private func load() async {

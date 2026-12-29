@@ -23,13 +23,16 @@ struct ItemsShelfView: View {
   var reloadToken = 0
   /// Accessibility identifiers: `<prefix>.shelf.<shortcut>` (`main` on Home, `discover` on Discover).
   let identifierPrefix: String
+  /// Titles shown above the shelf from the same list (Обзор's banners): the shelf leaves them out; nil: none.
+  var shownAbove: (([MediaItem]) -> [MediaItem])?
   /// Bumped by the Retry button of a failed shelf.
   @State private var retryCount = 0
   private var token: Int { reloadToken &+ retryCount &* 1000 }
 
   init(title: LocalizedStringKey, shortcut: MediaShortcut, type: MediaType? = nil, content: VideoContentService,
-       reloadToken: Int = 0, identifierPrefix: String = "discover") {
+       reloadToken: Int = 0, identifierPrefix: String = "discover", shownAbove: (([MediaItem]) -> [MediaItem])? = nil) {
     self.title = title
+    self.shownAbove = shownAbove
     self.identifierPrefix = identifierPrefix
     self.shortcut = shortcut
     self.type = type
@@ -69,7 +72,7 @@ struct ItemsShelfView: View {
         PosterShelf(title: title, items: Array(MediaItem.skeletonMock().prefix(8)), isPlaceholder: true) { AppRoute.details($0) }
           .loadingPlaceholder(title: title, identifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).loading")
           .transition(.opacity)
-      } else if let items = loader.value, !items.isEmpty {
+      } else if let items = loader.value.map(shelfItems), !items.isEmpty {
         PosterShelf(title: title, items: items, seeAll: .shelf(shortcut),
                     seeAllIdentifier: "\(identifierPrefix).shelf.\(shortcut.rawValue).all",
                     originalTitles: identifierPrefix == "discover") { AppRoute.details($0) }
@@ -80,5 +83,10 @@ struct ItemsShelfView: View {
       }
     }
     .animation(.easeOut(duration: 0.25), value: loader.value == nil)
+  }
+
+  private func shelfItems(_ items: [MediaItem]) -> [MediaItem] {
+    guard let shownAbove else { return items }
+    return BannerPicks.rest(items, without: shownAbove(items), id: \.id)
   }
 }
