@@ -21,8 +21,8 @@ public enum ResumeReconciler {
   public static let noiseFraction: Double = 0.03
   /// The user already watched this long since the start: never touch the position.
   public static let settledSeconds: TimeInterval = 15
-  /// Same meaning as `PlayerClosePolicy.finishedFraction` in KinoPubUI (which cannot be imported here).
-  public static let finishedFraction: Double = 0.95
+  /// Same meaning as `PlayerClosePolicy.finishedFraction` in KinoPubUI.
+  public static let finishedFraction: Double = WatchedThreshold.episodeFraction
 
   /// - Parameters:
   ///   - local: the journal entry this playback started from (nil: it started without one).

@@ -35,12 +35,30 @@ internal class RequestBuilder {
           request = convertParamsToURL(for: url, request: request, endpoint: endpoint)
           break
         }
+        if endpoint.sendsFormBody {
+          request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+          request.httpBody = Self.formBody(parameters)
+          break
+        }
         let bodyData = try? JSONSerialization.data(withJSONObject: parameters)
         request.httpBody = bodyData
       }
     }
 
     return request
+  }
+
+  /// `key=value&…`, sorted, values percent-encoded like a form (no `&`, `=`, `+` left raw).
+  static func formBody(_ parameters: [String: Any]) -> Data? {
+    var allowed = CharacterSet.urlQueryAllowed
+    allowed.remove(charactersIn: "&=+")
+    return parameters.sorted { $0.key < $1.key }
+      .map { key, value in
+        let encode = { (text: String) in text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text }
+        return "\(encode(key))=\(encode("\(value)"))"
+      }
+      .joined(separator: "&")
+      .data(using: .utf8)
   }
 
   private func convertParamsToURL(for url: URL, request: URLRequest, endpoint: Endpoint) -> URLRequest {

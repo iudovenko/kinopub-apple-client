@@ -88,8 +88,46 @@ final class TVScreenSnapshotTests: XCTestCase {
     assertScreen(app, named: "library")
   }
 
-  func testProfile() {
+  /// «Все ›» of «Сейчас смотрят» as a wall (docs/specs/tvos-1.3.md §9): the name in big letters with the count,
+  /// the segment, Movies / Series and «Фильтр» at the far end, over the first title's colours.
+  func testWall() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openHotWall(app)
+    let first = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 5), "Ничего не в фокусе на стене")
+    sleep(2)
+    assertScreen(app, named: "wall")
+  }
+
+  /// The watch history as a wall of frames (Profile → «История просмотров»).
+  func testHistory() {
     let app = launch()
+    openTab("Профиль", in: app)
+    let history = app.descendants(matching: .any).matching(identifier: "profile.history").firstMatch
+    XCTAssertTrue(history.waitForExistence(timeout: 8), "Нет строки «История просмотров»")
+    remote.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "history.card").firstMatch
+      .waitForExistence(timeout: 8), "История не открылась")
+    sleep(2)
+    assertScreen(app, named: "history")
+  }
+
+  /// From the hero down to «Сейчас смотрят», right along its cards to those under «Все ›», up to it and in.
+  private func openHotWall(_ app: XCUIApplication) {
+    let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let all = app.buttons["main.shelf.hot.all"].firstMatch
+    for _ in 0..<10 where !(all.exists && focused.frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(all.exists, "Нет «Все ›» у «Сейчас смотрят»")
+    for _ in 0..<20 where focused.frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<2 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе")
+    remote.press(.select)
+    XCTAssertTrue(app.staticTexts["wall.title"].firstMatch.waitForExistence(timeout: 8), "Стена не открылась")
+  }
+
+  func testProfile() {
+    let app = launch(["-deviceFixture", "YES"])
     openTab("Профиль", in: app)
     XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.waitForExistence(timeout: 8), "Профиль не открылся")
     assertScreen(app, named: "profile")
@@ -101,6 +139,17 @@ final class TVScreenSnapshotTests: XCTestCase {
     XCTAssertTrue(primary.waitForExistence(timeout: 15), "Страница сериала не открылась")
     XCTAssertTrue(waitForFocus(primary, timeout: 8), "Кнопка не в фокусе")
     assertScreen(app, named: "series")
+  }
+
+  /// The series with TVmaze's dates (fixture): the release line and «Даты: TVmaze» in the header.
+  func testSeriesSchedule() {
+    let app = launch(["-openURL", "kinopub://item/990001", "-tvmazeSchedule", "YES"])
+    let primary = app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+    XCTAssertTrue(primary.waitForExistence(timeout: 15), "Страница сериала не открылась")
+    XCTAssertTrue(waitForFocus(primary, timeout: 8), "Кнопка не в фокусе")
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "title.release").firstMatch
+      .waitForExistence(timeout: 8), "Нет строки выхода серий")
+    assertScreen(app, named: "series-schedule")
   }
 
   func testMovie() {

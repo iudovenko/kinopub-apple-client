@@ -66,19 +66,22 @@ public extension EnvironmentValues {
 
 public struct CardStatusOverlay: View {
   let status: WatchStatus
+  /// A TV's marks are bigger (`posterMarkHeight`); nil keeps the 22 pt circle.
+  @Environment(\.chromeMetrics) private var metrics
 
   public init(status: WatchStatus) { self.status = status }
 
   public var body: some View {
     ZStack {
       if status.watched {
+        let size = metrics.posterMarkHeight ?? 22
         Image(systemName: "checkmark")
-          .font(.system(size: 11, weight: .bold))
+          .font(.system(size: size / 2, weight: .bold))
           .foregroundStyle(Color.KinoPub.accent)
-          .frame(width: 22, height: 22)
+          .frame(width: size, height: size)
           .background(Color(red: 11 / 255, green: 11 / 255, blue: 13 / 255).opacity(0.72), in: Circle())
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-          .padding(6)
+          .padding(metrics.posterMarkInset)
           .accessibilityIdentifier("card.status.watched")
       }
       if let progress = status.progress {

@@ -1,38 +1,22 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something does not work as it should
 title: ''
-labels: ''
-assignees: ''
-
+labels: bug
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**What happened**
+A short description, and what you expected instead.
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**Steps**
+1. …
+2. …
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**Device**
+- Platform: iPhone / iPad / foldable iPhone / Apple TV / Mac
+- Model and OS version (for example iPad Pro 11 M5, iPadOS 26.2)
+- App version (Profile → bottom line, for example KinoPub 1.2)
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
-
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
-
-**Smartphone (please complete the following information):**
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
-
-**Additional context**
-Add any other context about the problem here.
+**Logs and screenshots**
+Profile → «Отправить логи» saves a log file without tokens; attach it if you can. Screenshots or a screen recording
+help too. Never paste your kino.pub code, tokens or password.

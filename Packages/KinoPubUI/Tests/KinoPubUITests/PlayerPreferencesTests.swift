@@ -37,6 +37,127 @@ final class PlayerPreferencesTests: XCTestCase {
     XCTAssertNil(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "fr", name: "Other"), in: dubs))
   }
 
+  // MARK: Matcher by studio (1.3)
+
+  /// Five Russian dubs, an English original; the API's studio and kind on each.
+  private let voiced = [
+    MediaSelectionCandidate(language: "rus", name: "01. Дубляж (RUS)", studio: "Невафильм", studioId: 1, kind: "Дубляж", kindId: 2),
+    MediaSelectionCandidate(language: "rus", name: "02. Многоголосый (RUS)", studio: "Кубик в Кубе", studioId: 2, kind: "Многоголосый", kindId: 4),
+    MediaSelectionCandidate(language: "rus", name: "03. Многоголосый (RUS)", studio: "LostFilm", studioId: 3, kind: "Многоголосый", kindId: 4),
+    MediaSelectionCandidate(language: "rus", name: "04. Многоголосый (RUS) AC3", studio: "LostFilm", studioId: 3, kind: "Многоголосый", kindId: 4),
+    MediaSelectionCandidate(language: "eng", name: "05. Оригинал (ENG)", kind: "Оригинал", kindId: 1)
+  ]
+
+  private func best(_ choice: MediaSelectionChoice, _ candidates: [MediaSelectionCandidate]? = nil) -> Int? {
+    MediaSelectionMatcher.bestMatch(for: choice, in: candidates ?? voiced)
+  }
+
+  func testLevel1StudioKindAndNameTellStereoFrom51() {
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "04. Многоголосый (RUS) AC3", studio: "LostFilm", studioId: 3,
+                                             kind: "Многоголосый", kindId: 4)), 3)
+  }
+
+  func testLevel2StudioAndKindWhenTheNumberMoved() {
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "07. Многоголосый (RUS)", studio: "LostFilm", studioId: 3,
+                                             kind: "Многоголосый", kindId: 4)), 2)
+  }
+
+  func testLevel3StudioAloneWhenTheKindChanged() {
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "x", studio: "LostFilm", studioId: 3, kind: "Дубляж", kindId: 2)), 2)
+  }
+
+  func testLevel4UniqueNameAndLanguage() {
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "02. Многоголосый (RUS)", studio: "Другая", studioId: 99)), 1)
+  }
+
+  func testLevel5UniqueNameInAnotherLanguage() {
+    XCTAssertEqual(best(MediaSelectionChoice(language: "ukr", name: "05. оригинал (eng)")), 4)
+  }
+
+  func testLevel6KindWhenTheStudioIsGone() {
+    let next = voiced.filter { $0.studioId != 3 }
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "09. Многоголосый (RUS)", studio: "LostFilm", studioId: 3,
+                                             kind: "Многоголосый", kindId: 4), next), 1)
+  }
+
+  func testLevel7LanguageSkipsForced() {
+    let subs = [MediaSelectionCandidate(language: "rus", name: "Forced", isForced: true),
+                MediaSelectionCandidate(language: "rus", name: "Full")]
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "Other"), subs), 1)
+  }
+
+  func testLevel8NothingFits() {
+    XCTAssertNil(best(MediaSelectionChoice(language: "fra", name: "Autre", studio: "Gaumont", kind: "Дубляж")))
+  }
+
+  /// A stream that names its tracks by language alone: the name points to all five, so the studio and then the kind
+  /// decide, not «the first Русский».
+  func testNameOfManyTracksIsNoMatch() {
+    let plain = voiced.map { MediaSelectionCandidate(language: $0.language, name: $0.language == "rus" ? "Русский" : "English",
+                                                     studio: $0.studio, studioId: $0.studioId, kind: $0.kind, kindId: $0.kindId) }
+    let gone = plain.filter { $0.studioId != 3 }
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "Русский", studio: "LostFilm", studioId: 3,
+                                             kind: "Многоголосый", kindId: 4), gone), 1)
+  }
+
+  func testIdsWinOverRenamedTitles() {
+    // The studio was renamed in the API: same id, new title.
+    var renamed = voiced
+    renamed[2].studio = "LostFilm (TV)"
+    renamed[3].studio = "LostFilm (TV)"
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "x", studio: "LostFilm", studioId: 3), renamed), 2)
+    // Another studio took the old title: the id says it is not ours.
+    renamed[0].studio = "LostFilm"
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "x", studio: "LostFilm", studioId: 3), renamed), 2)
+    // No id on the choice (an older record): the title decides.
+    XCTAssertEqual(best(MediaSelectionChoice(language: "rus", name: "x", studio: "lostfilm"), renamed), 0)
+  }
+
+  func testStudioNeedsTheLanguage() {
+    let choice = MediaSelectionChoice(language: "eng", name: "x", studio: "LostFilm", studioId: 3)
+    XCTAssertEqual(best(choice), 4, "LostFilm is Russian here: the English track by language")
+  }
+
+  /// What 1.2 stored: the system's name «Русский» only. Several tracks or none carry it, so the first Russian one
+  /// plays, as before.
+  func testChoiceStoredBy12PicksTheFirstTrackOfTheLanguage() throws {
+    let old = Data(#"{"audio":{"language":"rus","name":"Русский","isOff":false},"subtitle":{"isOff":true}}"#.utf8)
+    let selection = try JSONDecoder().decode(TitleMediaSelection.self, from: old)
+    XCTAssertEqual(selection.audio, MediaSelectionChoice(language: "rus", name: "Русский"))
+    XCTAssertEqual(selection.subtitle, .off)
+    XCTAssertNil(selection.audio?.studioId)
+    XCTAssertEqual(best(selection.audio!), 0)
+    let plain = voiced.map { MediaSelectionCandidate(language: $0.language, name: "Русский", studio: $0.studio, studioId: $0.studioId) }
+    XCTAssertEqual(best(selection.audio!, plain), 0)
+  }
+
+  /// Reading does not rewrite the record; only a pick does, in the new format.
+  func testReadingDoesNotRewriteAnOldRecord() {
+    let old = Data(#"{"audio":{"language":"rus","name":"Русский","isOff":false}}"#.utf8)
+    defaults.set(old, forKey: MediaSelectionMemory.keyPrefix + "7")
+    let memory = MediaSelectionMemory(defaults: defaults)
+    _ = memory.selection(forTitle: 7)
+    XCTAssertEqual(defaults.data(forKey: MediaSelectionMemory.keyPrefix + "7"), old)
+    memory.remember(audio: MediaSelectionChoice(language: "rus", name: "03. Многоголосый (RUS)", studio: "LostFilm", studioId: 3), forTitle: 7)
+    XCTAssertEqual(memory.selection(forTitle: 7).audio?.studioId, 3)
+  }
+
+  // MARK: Write policy
+
+  func testFallbackAndAutomaticChangesAreNotRemembered() {
+    let rich = MediaSelectionChoice(language: "rus", name: "x", studio: "LostFilm", studioId: 3)
+    XCTAssertFalse(MediaSelectionWritePolicy.shouldRemember(selected: 1, applied: 1, hasDescriptor: true, stored: rich),
+                   "The fallback the player put on is not a pick")
+    XCTAssertTrue(MediaSelectionWritePolicy.shouldRemember(selected: 2, applied: 1, hasDescriptor: true, stored: rich))
+    XCTAssertFalse(MediaSelectionWritePolicy.shouldRemember(selected: 2, applied: 1, hasDescriptor: false, stored: rich),
+                   "A track without the API's data must not erase the studio")
+    XCTAssertTrue(MediaSelectionWritePolicy.shouldRemember(selected: 2, applied: 1, hasDescriptor: false,
+                                                           stored: MediaSelectionChoice(language: "rus", name: "Русский")))
+    XCTAssertTrue(MediaSelectionWritePolicy.shouldRemember(selected: 2, applied: 1, hasDescriptor: false, stored: nil))
+    XCTAssertTrue(MediaSelectionWritePolicy.shouldRemember(selected: nil, applied: 1, hasDescriptor: true, stored: nil),
+                  "Subtitles turned off")
+  }
+
   func testOffAndEmptyNeverMatch() {
     XCTAssertNil(MediaSelectionMatcher.bestMatch(for: .off, in: dubs))
     XCTAssertNil(MediaSelectionMatcher.bestMatch(for: MediaSelectionChoice(language: "ru", name: "Дубляж"), in: []))
@@ -101,6 +222,22 @@ final class PlayerPreferencesTests: XCTestCase {
     XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2900, duration: nil, countdownVisible: false))
     XCTAssertFalse(PlayerClosePolicy.isFinished(position: .nan, duration: 3000, countdownVisible: false))
     XCTAssertFalse(PlayerClosePolicy.isFinished(position: 10, duration: 0, countdownVisible: false))
+  }
+
+  func testMovieCreditsCountAsFinished() {
+    XCTAssertTrue(PlayerClosePolicy.isFinished(position: 2700, duration: 3000, countdownVisible: false, isMovie: true))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2699, duration: 3000, countdownVisible: false, isMovie: true))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2700, duration: 3000, countdownVisible: false))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2900, duration: nil, countdownVisible: false, isMovie: true))
+    XCTAssertFalse(PlayerClosePolicy.isFinished(position: 2900, duration: .nan, countdownVisible: false, isMovie: true))
+  }
+
+  func testMovieInTheCreditsStartsOver() {
+    XCTAssertNil(ResumePolicy.resumeTime(saved: 2760, duration: 3000, isMovie: true))
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 2760, duration: 3000), 2760)
+    XCTAssertEqual(ResumePolicy.resumeTime(saved: 2690, duration: 3000, isMovie: true), 2690)
+    XCTAssertNil(ResumeOfferPolicy.offer(saved: 2760, duration: 3000, position: 0, isMovie: true))
+    XCTAssertEqual(ResumeOfferPolicy.offer(saved: 2760, duration: 3000, position: 0), 2760)
   }
 
   func testCloseSavesPosition() {

@@ -7,22 +7,40 @@
 //
 
 import Foundation
+import KinoPubBackend
 
 // MARK: - Audio / subtitle selection memory
 
 /// A remembered audio track or subtitle choice. `isOff` means "subtitles explicitly turned off".
+/// Version 1.2 stored only `language`, `name` (then the system's `displayName`, «Русский») and `isOff`: the other
+/// fields are optional, so such a record still reads (as nil) and is rewritten on the next explicit pick.
 public struct MediaSelectionChoice: Codable, Equatable, Sendable {
   public var language: String?
+  /// The stream's own name of the track («02. Многоголосый (RUS)»).
   public var name: String?
   public var isOff: Bool
+  /// Who voiced it («LostFilm», `author` in the API) and how («Многоголосый», `type`): the same in every episode,
+  /// while the stream numbers its tracks anew in each.
+  public var studio: String?
+  public var studioId: Int?
+  public var kind: String?
+  public var kindId: Int?
 
-  public init(language: String?, name: String?, isOff: Bool = false) {
+  public init(language: String?, name: String?, isOff: Bool = false, studio: String? = nil, studioId: Int? = nil,
+              kind: String? = nil, kindId: Int? = nil) {
     self.language = language
     self.name = name
     self.isOff = isOff
+    self.studio = studio
+    self.studioId = studioId
+    self.kind = kind
+    self.kindId = kindId
   }
 
   public static let off = MediaSelectionChoice(language: nil, name: nil, isOff: true)
+
+  /// It knows who voiced the track: a choice without that must not replace it.
+  public var hasStudio: Bool { studioId != nil || MediaSelectionMatcher.normalizedName(studio) != nil }
 }
 
 /// A media selection option as offered by the stream, reduced to the fields used for matching.
@@ -30,20 +48,35 @@ public struct MediaSelectionCandidate: Equatable, Sendable {
   public var language: String?
   public var name: String
   public var isForced: Bool
+  public var studio: String?
+  public var studioId: Int?
+  public var kind: String?
+  public var kindId: Int?
 
-  public init(language: String?, name: String, isForced: Bool = false) {
+  public init(language: String?, name: String, isForced: Bool = false, studio: String? = nil, studioId: Int? = nil,
+              kind: String? = nil, kindId: Int? = nil) {
     self.language = language
     self.name = name
     self.isForced = isForced
+    self.studio = studio
+    self.studioId = studioId
+    self.kind = kind
+    self.kindId = kindId
   }
 }
 
 public enum MediaSelectionMatcher {
 
-  /// Index of the candidate that best matches a remembered choice, or `nil` when nothing fits
-  /// (the caller then keeps the stream's own default).
-  /// Order: name + language, then name only, then language only. Several dubs often share a language
-  /// and differ only by name, so the name is the stronger signal. Forced subtitles are only picked by exact name.
+  /// Index of the candidate that best matches a remembered choice, or `nil` when nothing fits (the caller then keeps
+  /// the stream's own default). The studio and the kind compare by id when both sides have one, else by title.
+  /// Every level but 5 needs the language to match:
+  /// 1. studio + kind + name (stereo and 5.1 of one studio differ by name);
+  /// 2. studio + kind; 3. studio;
+  /// 4. name + language, 5. name alone: only when the name points to exactly one track (a stream that names its
+  ///    tracks by language alone calls five dubs «Russian», and level 6 would never be reached);
+  /// 6. kind + language (the studio is gone, «Многоголосый» is not);
+  /// 7. language, never a forced track;
+  /// 8. nil.
   public static func bestMatch(for choice: MediaSelectionChoice, in candidates: [MediaSelectionCandidate]) -> Int? {
     guard !choice.isOff, !candidates.isEmpty else { return nil }
     let name = normalizedName(choice.name)
@@ -53,15 +86,36 @@ public enum MediaSelectionMatcher {
       guard let name else { return false }
       return normalizedName(candidate.name) == name
     }
+    /// Both without a language (an original the stream did not tag) count as the same.
     func languageMatches(_ candidate: MediaSelectionCandidate) -> Bool {
-      guard let language else { return false }
-      return primaryLanguage(candidate.language) == language
+      primaryLanguage(candidate.language) == language
+    }
+    func sameStudio(_ candidate: MediaSelectionCandidate) -> Bool {
+      same(id: choice.studioId, title: choice.studio, as: candidate.studioId, candidate.studio) && languageMatches(candidate)
+    }
+    func sameKind(_ candidate: MediaSelectionCandidate) -> Bool {
+      same(id: choice.kindId, title: choice.kind, as: candidate.kindId, candidate.kind) && languageMatches(candidate)
+    }
+    func unique(_ test: (MediaSelectionCandidate) -> Bool) -> Int? {
+      let found = candidates.indices.filter { test(candidates[$0]) }
+      return found.count == 1 ? found[0] : nil
     }
 
-    if let index = candidates.firstIndex(where: { nameMatches($0) && languageMatches($0) }) { return index }
-    if let index = candidates.firstIndex(where: { nameMatches($0) }) { return index }
-    if let index = candidates.firstIndex(where: { !$0.isForced && languageMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameStudio($0) && sameKind($0) && nameMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameStudio($0) && sameKind($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameStudio($0) }) { return index }
+    if let index = unique({ nameMatches($0) && languageMatches($0) }) { return index }
+    if let index = unique({ nameMatches($0) }) { return index }
+    if let index = candidates.firstIndex(where: { sameKind($0) }) { return index }
+    if language != nil, let index = candidates.firstIndex(where: { !$0.isForced && languageMatches($0) }) { return index }
     return nil
+  }
+
+  /// By id when both have one, else by title; nothing known on the choice's side matches nothing.
+  static func same(id: Int?, title: String?, as otherId: Int?, _ otherTitle: String?) -> Bool {
+    if let id, let otherId { return id == otherId }
+    guard let title = normalizedName(title) else { return false }
+    return normalizedName(otherTitle) == title
   }
 
   static func normalizedName(_ name: String?) -> String? {
@@ -74,6 +128,20 @@ public enum MediaSelectionMatcher {
     guard let tag = tag?.trimmingCharacters(in: .whitespacesAndNewlines), !tag.isEmpty else { return nil }
     let primary = tag.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? tag
     return primary.lowercased()
+  }
+}
+
+/// When a track the player plays is written to the memory.
+public enum MediaSelectionWritePolicy {
+  /// `selected`: the option on now; `applied`: the one the player itself put on (the restored choice, a fallback of
+  /// it, or the stream's default), both as indices in their group. Only another option is a person's pick: a fallback
+  /// in an episode without the remembered studio must not replace the choice, nor must an automatic change of the
+  /// other group (forced subtitles after a new dub). A track the API knows nothing about (an old download) does not
+  /// replace a record that knows the studio.
+  public static func shouldRemember(selected: Int?, applied: Int?, hasDescriptor: Bool, stored: MediaSelectionChoice?) -> Bool {
+    guard selected != applied else { return false }
+    if !hasDescriptor, stored?.hasStudio == true { return false }
+    return true
   }
 }
 
@@ -158,13 +226,16 @@ public enum ResumePolicy {
   public static let minimumPosition: TimeInterval = 10
   /// Positions in the last part of the video (credits) start over instead.
   public static let endMargin: TimeInterval = 30
-  public static let endFraction: Double = 0.95
+  public static let endFraction: Double = WatchedThreshold.episodeFraction
 
   /// Where to resume from, or `nil` to start at the beginning. `duration` may be unknown (nil / 0 / NaN).
-  public static func resumeTime(saved: TimeInterval?, duration: TimeInterval?) -> TimeInterval? {
+  /// A movie in its last 10 % (`WatchedThreshold`) is watched: it starts over.
+  public static func resumeTime(saved: TimeInterval?, duration: TimeInterval?, isMovie: Bool = false) -> TimeInterval? {
     guard let saved, saved.isFinite, saved >= minimumPosition else { return nil }
     if let duration, duration.isFinite, duration > 0 {
-      if saved >= duration - endMargin || saved >= duration * endFraction { return nil }
+      if saved >= duration - endMargin || WatchedThreshold.isWatched(position: saved, duration: duration, isMovie: isMovie) {
+        return nil
+      }
     }
     return saved
   }
@@ -192,8 +263,9 @@ public enum ResumeOfferPolicy {
   public static let margin: TimeInterval = 10
 
   /// The position to offer, or `nil`: none saved, too early, in the credits (`ResumePolicy`), or already reached.
-  public static func offer(saved: TimeInterval?, duration: TimeInterval?, position: TimeInterval) -> TimeInterval? {
-    guard let time = ResumePolicy.resumeTime(saved: saved, duration: duration) else { return nil }
+  public static func offer(saved: TimeInterval?, duration: TimeInterval?, position: TimeInterval,
+                           isMovie: Bool = false) -> TimeInterval? {
+    guard let time = ResumePolicy.resumeTime(saved: saved, duration: duration, isMovie: isMovie) else { return nil }
     if position.isFinite, position >= time - margin { return nil }
     return time
   }
@@ -210,17 +282,17 @@ public enum ResumeOfferPolicy {
 
 /// What the player stores when it is closed.
 public enum PlayerClosePolicy {
-  /// Closing past this fraction of the video counts as having watched it.
-  public static let finishedFraction: Double = 0.95
+  /// Closing an episode past this fraction counts as having watched it (a movie: `WatchedThreshold.movieFraction`).
+  public static let finishedFraction: Double = WatchedThreshold.episodeFraction
   /// Earlier positions are not stored on close (an accidental open must not overwrite a real position).
   public static let minimumSavedPosition: TimeInterval = 60
 
   /// `true` when closing counts as having watched the item to its end: the "next episode" countdown is on screen
-  /// or the playhead is in the last 5 %.
-  public static func isFinished(position: TimeInterval, duration: TimeInterval?, countdownVisible: Bool) -> Bool {
+  /// or the playhead is in the last 5 % (a movie: the last 10 %, its credits).
+  public static func isFinished(position: TimeInterval, duration: TimeInterval?, countdownVisible: Bool,
+                                isMovie: Bool = false) -> Bool {
     if countdownVisible { return true }
-    guard position.isFinite, let duration, duration.isFinite, duration > 0 else { return false }
-    return position >= duration * finishedFraction
+    return WatchedThreshold.isWatched(position: position, duration: duration, isMovie: isMovie)
   }
 
   /// Whether `position` is stored on close. After "start over" every position is stored, 0 included,

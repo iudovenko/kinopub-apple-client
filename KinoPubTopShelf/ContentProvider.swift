@@ -2,8 +2,9 @@
 //  ContentProvider.swift
 //  KinoPubTopShelf
 //
-//  The Apple TV Top Shelf: «Продолжить» as the app last saved it (App Group snapshot, KinoPubKit). No network and no
-//  account here; the system loads the frames. Select opens the title, Play starts it where it stopped.
+//  The Apple TV Top Shelf as the app last saved it (App Group snapshot, KinoPubKit): «Продолжить» as 16:9 frames with
+//  progress, then «Новые серии» and the first bookmark folder as posters (`TopShelfLayout`). No network and no account
+//  here; the system loads the images. Select opens the title, Play starts it (where it stopped, or the next episode).
 //
 
 import Foundation
@@ -17,28 +18,25 @@ final class ContentProvider: TVTopShelfContentProvider {
 
   /// nil (nothing saved, or the App Group is missing): the system shows the app's static Top Shelf image.
   static func content(from snapshot: TopShelfSnapshot?) -> (any TVTopShelfContent)? {
-    guard let snapshot, !snapshot.continueItems.isEmpty else { return nil }
-    let items = snapshot.continueItems.map { entry -> TVTopShelfSectionedItem in
-      let item = TVTopShelfSectionedItem(identifier: String(entry.id))
-      item.title = [entry.title, entry.subtitle].compactMap { $0 }.joined(separator: " · ")
-      item.imageShape = .hdtv
-      if let url = entry.imageURL { item.setImageURL(url, for: [.screenScale1x, .screenScale2x]) }
-      if let progress = entry.progress { item.playbackProgress = progress }
-      item.displayAction = TVTopShelfAction(url: entry.displayURL)
-      item.playAction = TVTopShelfAction(url: entry.playURL)
-      return item
+    guard let snapshot else { return nil }
+    let rows = TopShelfLayout.rows(for: snapshot, language: Locale.preferredLanguages.first)
+    guard !rows.isEmpty else { return nil }
+    let sections = rows.map { row -> TVTopShelfItemCollection<TVTopShelfSectionedItem> in
+      let section = TVTopShelfItemCollection(items: row.entries.map { item(for: $0, shape: row.shape) })
+      section.title = row.title
+      return section
     }
-    let section = TVTopShelfItemCollection(items: items)
-    section.title = continueTitle
-    return TVTopShelfSectionedContent(sections: [section])
+    return TVTopShelfSectionedContent(sections: sections)
   }
 
-  /// The section title in the app's languages (the extension carries no string catalog).
-  private static var continueTitle: String {
-    switch Locale.preferredLanguages.first.map({ String($0.prefix(2)) }) {
-    case "ru": "Продолжить"
-    case "lt": "Tęsti"
-    default: "Continue"
-    }
+  private static func item(for entry: TopShelfRow.Entry, shape: TopShelfRow.Shape) -> TVTopShelfSectionedItem {
+    let item = TVTopShelfSectionedItem(identifier: String(entry.id))
+    item.title = entry.label
+    item.imageShape = shape == .wide ? .hdtv : .poster
+    if let url = entry.imageURL { item.setImageURL(url, for: [.screenScale1x, .screenScale2x]) }
+    if let progress = entry.progress { item.playbackProgress = progress }
+    item.displayAction = TVTopShelfAction(url: entry.displayURL)
+    item.playAction = TVTopShelfAction(url: entry.playURL)
+    return item
   }
 }

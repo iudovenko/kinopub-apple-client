@@ -14,6 +14,7 @@ import KinoPubBackend
 struct ShelfListView: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.chromeMetrics) private var metrics
   let content: VideoContentService
   /// The list shown: opened from one shelf, switched with «Популярные | Свежие | Горячие» (as on kino.watch).
   @State private var shortcut: MediaShortcut
@@ -34,7 +35,14 @@ struct ShelfListView: View {
   private var type: MediaType { MediaType(rawValue: typeRaw) == .serial ? .serial : .movie }
 
   var body: some View {
-    ShelfListGrid(shortcut: shortcut, type: type, filter: filter, content: content) {
+    // A TV: a wall named after the list («Сейчас смотрят»), the segment, Movies / Series and «Фильтр» at its far end
+    // (the navigation bar with the title's menu is hidden there).
+    ShelfListGrid(key: ListKey(shortcut: shortcut, type: type, filter: filterVersion),
+                  filter: filter, content: content,
+                  wallTitle: metrics.wallTitleSize == nil ? nil : Text(Self.wallTitle(shortcut)),
+                  wallTrailing: AnyView(wallTrailing)) {
+      ShortcutSegment(selected: $shortcut)
+    } header: {
       // The segment and «Фильтр» do not shrink: on a narrow phone the row was wider than the screen and widened the
       // whole scroll content (grid cut on both sides). Too narrow: «Фильтр» keeps only its icon.
       ViewThatFits(in: .horizontal) {
@@ -44,8 +52,9 @@ struct ShelfListView: View {
       .padding(.horizontal, screenInset)
       .padding(.vertical, 8)
     }
-    .id(ListKey(shortcut: shortcut, type: type, filter: filterVersion))
-    .onChange(of: filter) { filterVersion += 1 } // another list: a fresh model, a fresh first page
+    // Another list: a fresh model and first page under the same header, so on a TV the focus stays on the segment
+    // or «Фильтр» (rebuilding the whole page with `.id` dropped it).
+    .onChange(of: filter) { filterVersion += 1 }
     .background(Color.KinoPub.background)
     .navigationTitle(type == .serial ? "Shelf_Series" : "Shelf_Movies")
     .inlineLargeTitle(when: sizeClass == .compact)
@@ -57,7 +66,7 @@ struct ShelfListView: View {
       }
       .accessibilityIdentifier("shelfList.type")
     }
-    .sheet(isPresented: $showFilters) {
+    .pageSheet(isPresented: $showFilters) {
       CatalogFilterSheet(filter: $filter, genres: genres, countries: countries, hasQuery: false)
     }
     .task {
@@ -67,6 +76,31 @@ struct ShelfListView: View {
       countries = (await loadedCountries ?? []).sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
     }
     .accessibilityIdentifier("shelfList.\(shortcut.rawValue)")
+  }
+
+  /// Movies / Series and «Фильтр» after the segment at the far end of a TV's wall.
+  private var wallTrailing: some View {
+    HStack(spacing: 24) {
+      Menu {
+        Picker("Shelf_All", selection: $typeRaw) {
+          Text("Shelf_Movies").tag(MediaType.movie.rawValue)
+          Text("Shelf_Series").tag(MediaType.serial.rawValue)
+        }
+      } label: {
+        WallMenuLabel(title: type == .serial ? "Shelf_Series" : "Shelf_Movies")
+      }
+      .accessibilityIdentifier("shelfList.type")
+      filterButton(compact: false)
+    }
+  }
+
+  /// The wall's name: the list's shelf.
+  private static func wallTitle(_ shortcut: MediaShortcut) -> LocalizedStringKey {
+    switch shortcut {
+    case .hot: "Shelf_Hot"
+    case .fresh: "Shelf_Fresh"
+    case .popular: "Shelf_Popular"
+    }
   }
 
   private func headerRow(compactFilter: Bool) -> some View {
@@ -81,21 +115,20 @@ struct ShelfListView: View {
     Button { showFilters = true } label: {
       Label("Filter_Title", systemImage: "line.3.horizontal.decrease")
         .labelStyle(FilterLabelStyle(iconOnly: compact))
-        .font(.system(size: 14, weight: .semibold))
+        .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
         .lineLimit(1)
         .fixedSize()
-        .foregroundStyle(Color.KinoPub.text)
-        .padding(.horizontal, 14)
-        .frame(height: 36)
-        .glassEffect(filter.isActive ? .regular.tint(.white.opacity(0.25)) : .regular, in: Capsule())
+        .padding(.horizontal, metrics.chipPadding ?? 14)
+        .frame(height: metrics.chipHeight ?? 36)
+        .chipGlass(tinted: filter.isActive, faint: true)
         .frame(minHeight: 44)
         .contentShape(Capsule())
     }
-    .buttonStyle(.plain)
+    .chipButtonStyle()
     .accessibilityIdentifier("shelfList.filter")
   }
 
-  private struct ListKey: Hashable {
+  fileprivate struct ListKey: Hashable {
     let shortcut: MediaShortcut
     let type: MediaType
     let filter: Int
@@ -115,34 +148,16 @@ private struct FilterLabelStyle: LabelStyle {
   }
 }
 
-/// «Популярные | Свежие | Горячие»: each segment as wide as its label, the shown one a white pill.
+/// «Популярные | Свежие | Горячие»: the app's `PillSegment`.
 private struct ShortcutSegment: View {
   @Binding var selected: MediaShortcut
 
   var body: some View {
-    HStack(spacing: 2) {
-      ForEach([MediaShortcut.popular, .fresh, .hot], id: \.self) { value in
-        let isSelected = value == selected
-        Button { withAnimation(.snappy) { selected = value } } label: {
-          Text(Self.title(value))
-            .font(.system(size: 14, weight: .semibold))
-            .lineLimit(1)
-            .fixedSize()
-            .foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
-            .padding(.horizontal, 12)
-            .frame(height: 30)
-            .background { if isSelected { Capsule().fill(Color.white) } }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("shelfList.sort.\(value.rawValue)")
-      }
-    }
-    .padding(3)
-    .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
-    .sensoryFeedback(.selection, trigger: selected)
-    .fixedSize()
+    PillSegment(selected: $selected,
+                options: [MediaShortcut.popular, .fresh, .hot].map {
+                  .init(value: $0, title: Self.title($0), identifier: $0.rawValue)
+                },
+                identifierPrefix: "shelfList.sort.")
   }
 
   static func title(_ shortcut: MediaShortcut) -> LocalizedStringKey {
@@ -154,33 +169,60 @@ private struct ShortcutSegment: View {
   }
 }
 
-private struct ShelfListGrid<Header: View>: View {
+private struct ShelfListGrid<Controls: View, Header: View>: View {
+  let key: ShelfListView.ListKey
+  let filter: CatalogFilter
+  let content: VideoContentService
+  let wallTitle: Text?
+  let wallTrailing: AnyView?
   @State private var paged: PagedItemsModel
+  @ViewBuilder let controls: () -> Controls
   @ViewBuilder let header: () -> Header
 
-  init(shortcut: MediaShortcut, type: MediaType, filter: CatalogFilter, content: VideoContentService,
+  init(key: ShelfListView.ListKey, filter: CatalogFilter, content: VideoContentService, wallTitle: Text?,
+       wallTrailing: AnyView?, @ViewBuilder controls: @escaping () -> Controls,
        @ViewBuilder header: @escaping () -> Header) {
+    self.key = key
+    self.filter = filter
+    self.content = content
+    self.wallTitle = wallTitle
+    self.wallTrailing = wallTrailing
+    self.controls = controls
     self.header = header
+    _paged = State(wrappedValue: Self.model(key: key, filter: filter, content: content))
+  }
+
+  var body: some View {
+    PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error", wallTitle: wallTitle,
+                       wallTrailing: wallTrailing, controls: controls, header: header)
+      .onChange(of: key) { paged = Self.model(key: key, filter: filter, content: content) }
+  }
+
+  private static func model(key: ShelfListView.ListKey, filter: CatalogFilter,
+                            content: VideoContentService) -> PagedItemsModel {
     // A filter may leave a page empty: that is not a sick server then.
-    _paged = State(wrappedValue: PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
+    PagedItemsModel(emptyIsFailure: !filter.isActive) { page in
+      #if DEBUG
+      if let fixture = DesignFixtures.shelfList(type: key.type, filter: filter) { return fixture }
+      #endif
       // Filtered on the device: a page that leaves nothing would end the list, so keep fetching (up to 10 pages)
       // until something passes or the server has no more.
       var next = page
       for _ in 0..<10 {
-        let result = try await content.fetch(shortcut: shortcut, contentType: type, page: next)
+        let result = try await content.fetch(shortcut: key.shortcut, contentType: key.type, page: next)
         let kept = filter.apply(to: result.items)
         let current = result.pagination.current
         let hasMore = current < result.pagination.total
         if !kept.isEmpty || !hasMore || !filter.isActive {
-          return ItemsPage(items: kept, pagination: result.pagination)
+          // The server's count is of the unfiltered list.
+          let server = result.pagination
+          let pagination = filter.isActive
+            ? Pagination(total: server.total, current: server.current, perpage: server.perpage) : server
+          return ItemsPage(items: kept, pagination: pagination)
         }
         next = current + 1
       }
       return ItemsPage(items: [], pagination: nil)
-    })
-  }
-
-  var body: some View {
-    PagedItemsGridView(model: paged, errorIdentifier: "shelfList.error", header: header)
+    }
   }
 }

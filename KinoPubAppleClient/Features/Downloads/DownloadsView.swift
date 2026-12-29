@@ -417,6 +417,8 @@ struct DownloadsView: View {
     Button(role: .destructive, action: action) {
       Label("Downloads_Delete", systemImage: "trash")
     }
+    // The app's white tint fills swipe buttons: without its own red the circle was blank white, the icon invisible.
+    .tint(.red)
   }
 
   private func confirmDelete(_ fileInfo: DownloadedFileInfo<DownloadMeta>) {

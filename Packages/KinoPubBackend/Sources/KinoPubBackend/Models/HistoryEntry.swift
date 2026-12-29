@@ -57,8 +57,9 @@ public struct HistoryEntry: Codable, Hashable {
     case lastSeen = "last_seen"
   }
 
+  /// Movies come with `snumber: 0` (and `number: 1`) in the history, so only a real season makes a series.
   public var isSeries: Bool {
-    media?.snumber != nil || ["serial", "docuserial", "tvshow"].contains(item.type ?? "")
+    (media?.snumber ?? 0) > 0 || ["serial", "docuserial", "tvshow"].contains(item.type ?? "")
   }
 }
 

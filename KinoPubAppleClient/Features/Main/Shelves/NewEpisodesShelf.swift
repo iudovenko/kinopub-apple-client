@@ -16,19 +16,22 @@ struct NewEpisodesEntry: Identifiable, Hashable, Codable {
   var id: Int { item.id }
 }
 
-/// Shows from the history and the newest bookmark folders that have episodes after the furthest watched one.
+/// Shows the user really watches that got episodes since (`NewEpisodesResolver.isOwn` / `hasNews`); without the
+/// server's list, the history and the newest bookmark folders.
 /// Kept light for a flaky backend: bounded candidates, three requests at a time, nothing retried.
 @MainActor
 @Observable
 final class NewEpisodesModel {
 
-  private(set) var entries: [NewEpisodesEntry] = []
+  private(set) var entries: [NewEpisodesEntry] = [] { didSet { TopShelfPublisher.publishNewEpisodes(entries) } }
   private var loadedToken: ContinueReloadKey?
   /// The latest pull-to-refresh token whose load has finished (or was cancelled).
   private(set) var finishedRefresh = 0
   private let hidden: ContinueHiddenStore
 
-  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: "newEpisodes", maxAge: 3 * 24 * 3600)
+  private let snapshot = SnapshotCache<[NewEpisodesEntry]>(name: NewEpisodesModel.snapshotName, maxAge: 3 * 24 * 3600)
+  /// A new name with the «own shows» rule: the old shelf held every show ever opened.
+  static let snapshotName = "newEpisodes.own"
 
   init(hidden: ContinueHiddenStore = NewEpisodesHidden.store()) {
     self.hidden = hidden
@@ -44,7 +47,7 @@ final class NewEpisodesModel {
     withAnimation(.snappy) { entries.removeAll { $0.id == entry.id } }
   }
 
-  private static let maxCandidates = 10
+  private static let maxCandidates = 16
   private static let maxFolders = 3
   private static let concurrency = 3
 
@@ -73,12 +76,22 @@ final class NewEpisodesModel {
       var reachedServer = false
       let history = try? await SharedHistory.fetch(content: content, fresh: force)
       if history != nil { reachedServer = true }
-      for entry in history ?? [] where entry.isSeries { seenAt[entry.item.id] = entry.lastSeen }
+      var rows = history ?? []
+      if let history, let more = try? await SharedHistory.fetchSecondPage(content: content, firstPage: history) { rows += more }
+      // Rows are per episode, the newest first: the first row of a show is its last view.
+      for entry in rows where entry.isSeries && seenAt[entry.item.id] == nil { seenAt[entry.item.id] = entry.lastSeen }
       // The server already knows which started shows have unwatched episodes: one request, and shows outside the
       // history are found too.
       if let serials = try? await actions.fetchWatchingSerials() {
         reachedServer = true
-        for serial in serials where serial.new > 0 { add(serial.id, item: nil, lastSeen: seenAt[serial.id]) }
+        // It lists every show ever opened, if only for a few seconds: only the user's own ones, the latest watched
+        // first.
+        let own = serials.filter {
+          $0.new > 0 && NewEpisodesResolver.isOwn(watched: $0.watched, inHistory: seenAt[$0.id] != nil)
+        }
+        for serial in own.sorted(by: { seenAt[$0.id] ?? 0 > seenAt[$1.id] ?? 0 }) {
+          add(serial.id, item: nil, lastSeen: seenAt[serial.id])
+        }
       } else {
         // Older server / request failed: history, then the newest bookmark folders.
         for (id, lastSeen) in seenAt.sorted(by: { $0.value > $1.value }) { add(id, item: nil, lastSeen: lastSeen) }
@@ -105,6 +118,7 @@ final class NewEpisodesModel {
             if let known = seed?.item { item = known }
             else if let loaded = await ContinueDetailsCache.shared.details(for: id, content: content) { item = loaded }
             else { return nil }
+            guard NewEpisodesResolver.hasNews(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen, now: .now) else { return nil }
             summary.isFresh = NewEpisodesResolver.isFresh(updatedAt: item.updatedAt, lastSeen: seed?.lastSeen)
             return NewEpisodesEntry(item: item, summary: summary)
           }
@@ -155,12 +169,15 @@ struct NewEpisodesShelf: View {
         .task(id: key) { await model.load(content: content, actions: actions, token: key) }
       if !visible.isEmpty {
         ShelfHeader(title: "NewEpisodes_Title", seeAll: .newEpisodes, seeAllIdentifier: "main.newEpisodes.all",
-                    count: visible.count)
+                    // What «Все» opens holds every show, those offered by «Продолжить» too.
+                    count: model.entries.count,
+                    cardsWidth: CGFloat(visible.count) * (metrics.posterWidth + metrics.cardSpacing))
         ScrollView(.horizontal) {
           LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
             ForEach(visible) { entry in
-              NavigationLink(value: AppRoute.details(entry.item)) { card(entry) }
-                .buttonStyle(.plain)
+              NavigationLink(value: AppRoute.details(entry.item)) { card(entry).reportsShelfFocus() }
+                .cardButtonStyle()
+                .opensTitle(entry.item.id)
             }
           }
           .padding(.horizontal, screenInset)
@@ -176,6 +193,7 @@ struct NewEpisodesShelf: View {
     .onReceive(NotificationCenter.default.publisher(for: .continueHiddenChanged)) { _ in
       Task { await model.load(content: content, actions: actions, token: key, force: true) }
     }
+    .shelfArea()
   }
 
   private func card(_ entry: NewEpisodesEntry) -> some View {
@@ -184,16 +202,9 @@ struct NewEpisodesShelf: View {
       ContentItemView(mediaItem: entry.item, showsKind: false, showsMenu: false, showsQuality: false,
                       caption: Text(NewEpisodesCaption.text(entry))
                         .fontWeight(.semibold)
-                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle))
-        .overlay(alignment: .topLeading) {
-          Text("+\(entry.summary.unwatched)")
-            .font(.caption.weight(.bold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.white, in: Capsule())
-            .foregroundStyle(.black)
-            .padding(6)
-        }
+                        .foregroundStyle(entry.summary.isFresh ? Color.KinoPub.text : Color.KinoPub.subtitle),
+                      // On the poster, so it rises with it in a TV's focus.
+                      cornerBadge: Text("+\(entry.summary.unwatched)"))
     }
     .frame(width: metrics.posterWidth)
     .accessibilityElement(children: .ignore)
@@ -232,6 +243,7 @@ struct NewEpisodesListView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.screenInset) private var screenInset
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.chromeMetrics) private var metrics
   @State private var own = NewEpisodesModel()
   @State private var loading = false
   @State private var opening: Int?
@@ -246,21 +258,92 @@ struct NewEpisodesListView: View {
   }
 
   var body: some View {
+    Group {
+      if metrics.wallTitleSize != nil { wall } else { list }
+    }
+    .newEpisodesMarks()
+    .navigationTitle("NewEpisodes_Title")
+    .inlineLargeTitle()
+    .accessibilityIdentifier("newEpisodesList")
+    .task {
+      // Opened without Home's model, or before it finished: load (the shared history makes it cheap).
+      guard model.entries.isEmpty else { return }
+      loading = true
+      await model.load(content: appContext.contentService, actions: appContext.actionsService,
+                       token: ContinueReloadKey(refresh: -1, playerDismissals: navigationState.playerDismissals))
+      loading = false
+    }
+  }
+
+  /// A TV: «Новые серии» in big letters with the count, then the list's rows at a TV's sizes in «На этой неделе» and
+  /// «Раньше»: the frame lifts in focus, the row lights up a little; a press plays the next episode, «О сериале» beside
+  /// it opens the page.
+  private var wall: some View {
+    WallPage(title: Text("NewEpisodes_Title"),
+             subtitle: model.entries.isEmpty ? nil : Text("Bookmark_ItemsCount \(model.entries.count)")) {
+      EmptyView()
+    } content: {
+      if model.entries.isEmpty {
+        emptyOrLoading
+      } else {
+        LazyVStack(alignment: .leading, spacing: metrics.wallRowSpacing) {
+          // One group needs no name: a lone «Раньше» over the whole list said nothing.
+          let named = sections.count > 1
+          ForEach(sections, id: \.entries.first?.id) { section in
+            if named {
+              Text(section.title)
+                .font(.system(size: metrics.shelfTitleSize, weight: .bold))
+                .foregroundStyle(Color.KinoPub.text)
+                .padding(.top, metrics.cardFocusRoom)
+            } else {
+              Color.clear.frame(height: metrics.cardFocusRoom)
+            }
+            ForEach(section.entries) { entry in wallRow(entry) }
+          }
+        }
+        .padding(.horizontal, screenInset)
+      }
+    }
+  }
+
+  private func wallRow(_ entry: NewEpisodesEntry) -> some View {
+    let next = entry.summary.next
+    let full = EpisodeLabel.full(season: next.season, episode: next.episode)
+    let nextLine = String(localized: "NewEpisodes_NextLine \(full)")
+    return WallListRow(thumbnail: URL(string: entry.item.posters.wide ?? entry.item.posters.medium), title: entry.item.localizedTitle,
+                       lines: [WallListRowLine(text: Text(verbatim: countLine(entry)), spoken: countLine(entry),
+                                               isProminent: entry.summary.isFresh),
+                               WallListRowLine(text: Text(verbatim: nextLine), spoken: nextLine,
+                                               ratings: TitleRatings(entry.item))],
+                       isSeries: true, isOpening: opening == entry.id,
+                       menu: entry.titleMenu(extras: [
+                         .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
+                       ]),
+                       rowIdentifier: "newEpisodesList.card", pageIdentifier: "newEpisodesList.page",
+                       onPlay: { Task { await play(entry) } },
+                       onOpenPage: { navigationState.mainRoutes.append(.details(entry.item)) })
+  }
+
+  private var emptyOrLoading: some View {
+    Group {
+      if loading {
+        ProgressView().controlSize(.large).padding(.top, 120)
+      } else {
+        ContentUnavailableView("NewEpisodes_Empty_Title", systemImage: "sparkles.tv",
+                               description: Text("NewEpisodes_Empty_Hint"))
+          .padding(.top, 80)
+      }
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private var list: some View {
     let columns = sizeClass == .regular
       ? [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)]
       : [GridItem(.flexible(), alignment: .top)]
-    ScrollView {
+    return ScrollView {
       if model.entries.isEmpty {
-        Group {
-          if loading {
-            ProgressView().controlSize(.large).padding(.top, 120)
-          } else {
-            ContentUnavailableView("NewEpisodes_Empty_Title", systemImage: "sparkles.tv",
-                                   description: Text("NewEpisodes_Empty_Hint"))
-              .padding(.top, 80)
-          }
-        }
-        .frame(maxWidth: .infinity)
+        emptyOrLoading
       } else {
         LazyVStack(alignment: .leading, spacing: 12) {
           ForEach(sections, id: \.entries.first?.id) { section in
@@ -277,19 +360,7 @@ struct NewEpisodesListView: View {
         .padding(.bottom, 16)
       }
     }
-    .newEpisodesMarks()
     .background(Color.KinoPub.background)
-    .navigationTitle("NewEpisodes_Title")
-    .inlineLargeTitle()
-    .accessibilityIdentifier("newEpisodesList")
-    .task {
-      // Opened without Home's model, or before it finished: load (the shared history makes it cheap).
-      guard model.entries.isEmpty else { return }
-      loading = true
-      await model.load(content: appContext.contentService, actions: appContext.actionsService,
-                       token: ContinueReloadKey(refresh: -1, playerDismissals: navigationState.playerDismissals))
-      loading = false
-    }
   }
 
   /// Poster, title, «+3 серии · 12 дек.», «Далее: С4 · Э8» and ▶ that plays the next episode. The row opens the

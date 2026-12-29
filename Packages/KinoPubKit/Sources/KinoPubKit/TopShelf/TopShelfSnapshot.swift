@@ -2,24 +2,58 @@
 //  TopShelfSnapshot.swift
 //  KinoPubKit
 //
-//  What the Apple TV Top Shelf shows: «Продолжить» as the app last saw it. The app writes it to the shared App Group
-//  container; the Top Shelf extension reads it (no network, no account there).
+//  What the Apple TV Top Shelf shows: «Продолжить», «Новые серии» and the first bookmark folder as the app last saw
+//  them. The app writes it to the shared App Group container; the Top Shelf extension reads it (no network, no
+//  account there). Version 1 held «Продолжить» only and still loads.
 //
 
 import Foundation
 
 public struct TopShelfSnapshot: Codable, Equatable, Sendable {
-  public static let currentVersion = 1
+  /// 2: `newEpisodes` and `bookmarks` next to `continueItems`.
+  public static let currentVersion = 2
+  /// Per row: the Top Shelf shows a handful, and the file stays small.
   public static let maxItems = 10
 
   public var version: Int
   public var savedAt: Date
   public var continueItems: [Item]
+  /// Own shows with episodes not watched yet; each item's season / episode is the next one to watch.
+  public var newEpisodes: [Item]
+  /// The first bookmark folder with titles in it.
+  public var bookmarks: Folder?
 
-  public init(savedAt: Date = Date(), continueItems: [Item]) {
+  public init(savedAt: Date = Date(), continueItems: [Item], newEpisodes: [Item] = [], bookmarks: Folder? = nil) {
     self.version = Self.currentVersion
     self.savedAt = savedAt
     self.continueItems = Array(continueItems.prefix(Self.maxItems))
+    self.newEpisodes = Array(newEpisodes.prefix(Self.maxItems))
+    self.bookmarks = bookmarks.map { Folder(title: $0.title, items: $0.items) }
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case version, savedAt, continueItems, newEpisodes, bookmarks
+  }
+
+  /// A version 1 file has no `newEpisodes` / `bookmarks`: they read as empty.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    version = try container.decode(Int.self, forKey: .version)
+    savedAt = try container.decode(Date.self, forKey: .savedAt)
+    continueItems = try container.decode([Item].self, forKey: .continueItems)
+    newEpisodes = try container.decodeIfPresent([Item].self, forKey: .newEpisodes) ?? []
+    bookmarks = try container.decodeIfPresent(Folder.self, forKey: .bookmarks)
+  }
+
+  /// A bookmark folder: its own name titles the row.
+  public struct Folder: Codable, Equatable, Sendable {
+    public let title: String
+    public let items: [Item]
+
+    public init(title: String, items: [Item]) {
+      self.title = title
+      self.items = Array(items.prefix(TopShelfSnapshot.maxItems))
+    }
   }
 
   public struct Item: Codable, Equatable, Sendable, Identifiable {
@@ -62,7 +96,7 @@ public struct NoopTopShelfSnapshotStore: TopShelfSnapshotStore {
   public func clear() {}
 }
 
-/// A JSON file in a directory (the App Group container). No directory (the group is not provisioned): nothing is
+/// A JSON file in a directory (the App Group container's caches). No directory (the group is not provisioned): nothing is
 /// kept, and the Top Shelf falls back to its static image.
 public struct FileTopShelfSnapshotStore: TopShelfSnapshotStore {
   public static let appGroup = "group.com.iudovenko.kinopub"
@@ -72,8 +106,15 @@ public struct FileTopShelfSnapshotStore: TopShelfSnapshotStore {
     file = directory?.appendingPathComponent("TopShelf", isDirectory: true).appendingPathComponent("snapshot.json")
   }
 
+  /// In the container's caches: a real Apple TV refuses writes anywhere else in it (a simulator does not). The
+  /// system may purge caches; the Top Shelf then shows its static image until the app saves again.
   public init(appGroup: String = Self.appGroup) {
-    self.init(directory: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup))
+    self.init(directory: Self.directory(inContainer:
+      FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)))
+  }
+
+  static func directory(inContainer container: URL?) -> URL? {
+    container?.appendingPathComponent("Library/Caches", isDirectory: true)
   }
 
   public func save(_ snapshot: TopShelfSnapshot) {
@@ -90,8 +131,8 @@ public struct FileTopShelfSnapshotStore: TopShelfSnapshotStore {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .secondsSince1970
     guard let snapshot = try? decoder.decode(TopShelfSnapshot.self, from: data),
-          snapshot.version == TopShelfSnapshot.currentVersion else {
-      // Unreadable or from another version: drop it rather than show something wrong.
+          (1...TopShelfSnapshot.currentVersion).contains(snapshot.version) else {
+      // Unreadable or from a newer version: drop it rather than show something wrong.
       try? FileManager.default.removeItem(at: file)
       return nil
     }

@@ -20,7 +20,14 @@ struct KinoPubAppleClientApp: App {
   @State var errorHandler = ErrorHandler()
   @State var networkMonitor = NetworkMonitor.shared
   @State var authState = AuthState(authService: AppContext.shared.authService,
-                                         accessTokenService: AppContext.shared.accessTokenService)
+                                   accessTokenService: AppContext.shared.accessTokenService,
+                                   onUserStateChange: { state, signedIn in
+                                     if state == .authorized {
+                                       DeviceSync.shared.run(service: AppContext.shared.deviceService, afterSignIn: signedIn)
+                                     } else {
+                                       DeviceSync.shared.reset()
+                                     }
+                                   })
   
 #if os(macOS)
   @State var windowSettings = WindowSettings()

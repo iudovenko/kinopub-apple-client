@@ -9,6 +9,16 @@ import KinoPubUI
 import KinoPubBackend
 
 struct MainView: View {
+  /// DEBUG `-noFocusedBackdrop YES`: the plain page, to measure what the art behind it costs
+  /// (docs/specs/tvos-1.3-polish.md).
+  private static var showsFocusedBackdrop: Bool {
+    #if DEBUG
+    !UserDefaults.standard.bool(forKey: "noFocusedBackdrop")
+    #else
+    true
+    #endif
+  }
+
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
   @Environment(NavigationState.self) var navigationState: NavigationState
@@ -23,6 +33,10 @@ struct MainView: View {
   /// Bumped on pull-to-refresh so every shelf reloads.
   @State private var reloadToken = 0
   @State private var continueModel = ContinueWatchingModel()
+  /// A TV: which shelf has the focus, so only its «Все ›» shows.
+  @State private var pageFocus = PageFocus()
+  /// A TV: the focused title's art (the hero's, then a card's) behind the feed.
+  @State private var focusedArt = FocusedArt()
   @State private var newEpisodesModel = NewEpisodesModel()
   /// Where the feed is scrolled, for the haze. Only `MainHaze` reads it, so scrolling redraws the haze, not Home.
   @State private var hazeScroll = MainHazeScroll()
@@ -110,7 +124,9 @@ struct MainView: View {
         }
       }
       // A TV: shelves run to the screen's edge (under the overscan margin) and keep their own 80 pt inset.
-      .ignoresSafeArea(.container, edges: metrics.fullBleedFeed ? .horizontal : [])
+      .fullBleedContent()
+      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
+      .onChange(of: navigationState.mainRoutes.isEmpty, initial: true) { _, isEmpty in pageFocus.isCovered = !isEmpty }
       .overlay(alignment: .top) {
         if refreshFailed {
           refreshFailedCapsule
@@ -157,7 +173,7 @@ struct MainView: View {
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
       .hidesNavigationBar(sizeClass == .regular)
-      .background(Color.KinoPub.background)
+      .focusedArtBackdrop(focusedArt, isEnabled: Self.showsFocusedBackdrop)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
                             home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)

@@ -262,6 +262,103 @@ final class DesignFixtureTests: KinoPubUITestCase {
     add(shot)
   }
 
+  /// «Озвучка» in the settings menu names the dubs by studio under their languages (the system's button says
+  /// «Русский» twice); a pick gets the check and is what the menu shows. Needs TEST_RUNNER_FIXTURE_AUDIO_HLS: a local
+  /// master with the renditions «01. Дубляж (RUS)», «02. Многоголосый (RUS)», «03. Original (ENG)» (the fixture
+  /// episodes carry the API's studios for them). Read-only: the pick is kept on the device only.
+  func testPlayerAudioMenuNamesTheStudios() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_AUDIO_HLS"] else { throw XCTSkip("FIXTURE_AUDIO_HLS not set") }
+    let app = launchApp(seeded + ["-readOnlyAccount", "YES", "-fixtureVideoURL", video])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    let settings = element("player.settings", in: app)
+    // A button of the open menu (the title page under the player has an «Озвучка» line too).
+    let audio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Озвучка")).firstMatch
+    // The menu lists the dubs once the stream is ready: open it until «Озвучка» is there.
+    var found = false
+    for _ in 0..<6 where !found {
+      if !settings.waitForExistence(timeout: 3) { element("player.container", in: app).tap() }
+      guard settings.waitForExistence(timeout: uiTimeout) else { continue }
+      settings.tap()
+      found = audio.waitForExistence(timeout: 3)
+      if !found { app.tap(); sleep(2) }
+    }
+    XCTAssertTrue(found, "В меню нет «Озвучки»")
+    audio.tap()
+    for name in ["Невафильм · Дубляж", "LostFilm · Многоголосый", "Оригинал"] {
+      XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: uiTimeout), "В «Озвучке» нет «\(name)»")
+    }
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "audio-menu"
+    shot.lifetime = .keepAlways
+    add(shot)
+    app.buttons["LostFilm · Многоголосый"].firstMatch.tap()
+    // The menu closes; opened again it says what plays.
+    sleep(2)
+    var reopened = false
+    for _ in 0..<4 where !reopened {
+      if !settings.waitForExistence(timeout: 3) { element("player.container", in: app).tap() }
+      guard settings.waitForExistence(timeout: uiTimeout) else { continue }
+      settings.tap()
+      reopened = audio.waitForExistence(timeout: 3)
+      // The controls had faded (the button is still in the tree): bring them back.
+      if !reopened { element("player.container", in: app).tap(); sleep(1) }
+    }
+    XCTAssertTrue(reopened, "Меню не открылось снова")
+    XCTAssertTrue(audio.label.contains("LostFilm"), "«Озвучка» не показывает выбранную студию: \(audio.label)")
+    audio.tap()
+    let checked = app.buttons["LostFilm · Многоголосый"].firstMatch
+    XCTAssertTrue(checked.waitForExistence(timeout: uiTimeout))
+    XCTAssertTrue(checked.isSelected, "Нет галочки у выбранной озвучки")
+    let after = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    after.name = "audio-menu-picked"
+    after.lifetime = .keepAlways
+    add(after)
+  }
+
+  /// «Субтитры» in the settings menu, after «Озвучка»: «Выкл» and the stream's tracks, a check at the shown one, which
+  /// is what the row says. TEST_RUNNER_FIXTURE_AUDIO_HLS (as above) has no subtitle renditions, so its only track is
+  /// the closed captions AVFoundation offers for an HLS master without `CLOSED-CAPTIONS=NONE` («Скрытые субтитры»,
+  /// as in AVKit's own button). The pick is undone at the end: it is remembered for the title on the device.
+  func testPlayerSubtitlesMenu() throws {
+    guard let video = ProcessInfo.processInfo.environment["FIXTURE_AUDIO_HLS"] else { throw XCTSkip("FIXTURE_AUDIO_HLS not set") }
+    let app = launchApp(seeded + ["-readOnlyAccount", "YES", "-fixtureVideoURL", video])
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Нет серий на странице тайтла")
+    episode.tap()
+    // The fixture has no subtitle renditions; AVFoundation still adds «Скрытые субтитры» (closed captions), which
+    // our menu leaves out, so with nothing else to pick there is no «Субтитры» row while «Озвучка» is there.
+    let audio = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Озвучка")).firstMatch
+    XCTAssertTrue(openPlayerSettings(app, until: audio), "В меню нет «Озвучки»")
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "settings-without-captions"
+    shot.lifetime = .keepAlways
+    add(shot)
+    XCTAssertFalse(element("player.settings.subtitles", in: app).exists, "«Субтитры» только со скрытыми субтитрами")
+    XCTAssertFalse(app.buttons["Скрытые субтитры"].exists, "«Скрытые субтитры» в нашем меню")
+  }
+
+  /// Opens the player's settings menu until `row` is in it (the menu fills once the stream is ready; the controls fade).
+  private func openPlayerSettings(_ app: XCUIApplication, until row: XCUIElement) -> Bool {
+    let settings = element("player.settings", in: app)
+    for _ in 0..<6 {
+      if !settings.waitForExistence(timeout: 3) { element("player.container", in: app).tap() }
+      guard settings.waitForExistence(timeout: uiTimeout) else { continue }
+      settings.tap()
+      if row.waitForExistence(timeout: 3) { return true }
+      element("player.container", in: app).tap()
+      sleep(1)
+    }
+    return false
+  }
+
   /// Criteria show as chips with ✕ under the segments; nothing matching offers to reset them, which brings the
   /// catalog back. `-simulateEmptyCatalog` empties any filtered catalog.
   func testEmptyFilteredCatalogShowsChipsAndResets() throws {
@@ -487,6 +584,54 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("recoList.kind", in: app).exists, "Нет переключателя Все / Фильмы / Сериалы")
   }
 
+  /// «All ›» of the personal picks on a landscape iPad looks like the other «Все ›» lists: a compact All / Movies /
+  /// Series segment (not a segmented bar across the screen), pinned with the bar's title above the grid, so the
+  /// posters scroll under the bar's edge effect instead of under a title floating alone (docs/specs/reco-list-ipad.md).
+  func testRecommendationsListOnIPadIsCompact() throws {
+    guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Только iPad") }
+    XCUIDevice.shared.orientation = .landscapeLeft
+    /// The screen's shot: the app's own is drawn sideways in landscape.
+    func attachScreen(_ name: String) {
+      let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      attachment.name = name
+      attachment.lifetime = .keepAlways
+      add(attachment)
+    }
+    let app = launchApp(seeded + ["-mainRecoKind", "all", "-fixtureImages", "YES", "-fixtureFixedDates", "YES"])
+    let all = element("main.reco.all", in: app)
+    XCTAssertTrue(all.waitForExistence(timeout: uiTimeout) || scrollUntil(all, in: app), "Нет «Все ›» у «Вам может понравиться»")
+    all.tap()
+    let card = element("recoList.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "В списке нет карточек")
+    let window = app.windows.firstMatch.frame
+    let kind = element("recoList.kind", in: app)
+    XCTAssertTrue(kind.exists, "Нет переключателя Все / Фильмы / Сериалы")
+    XCTAssertLessThan(kind.frame.width, window.width * 0.4, "Переключатель растянут на всю ширину: \(kind.frame)")
+    for id in ["recoList.kind.all", "recoList.kind.movies", "recoList.kind.series"] {
+      XCTAssertTrue(element(id, in: app).exists, "Нет «\(id)»")
+    }
+    attachScreen("reco-list-ipad-top")
+    let title = app.navigationBars.staticTexts["Вам может понравиться"].firstMatch
+    XCTAssertTrue(title.exists, "Нет заголовка в панели навигации")
+    let restingTitle = title.frame
+    let restingKind = kind.frame
+    let restingCard = card.frame
+    XCTAssertLessThanOrEqual(restingTitle.maxY, restingKind.minY, "Переключатель под заголовком: \(restingTitle) / \(restingKind)")
+    XCTAssertLessThanOrEqual(restingKind.maxY, restingCard.minY, "Постеры под переключателем: \(restingKind) / \(restingCard)")
+    // A slow drag that stops without momentum.
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+    start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow,
+                thenHoldForDuration: 0.5)
+    Thread.sleep(forTimeInterval: 1)
+    attachScreen("reco-list-ipad-scrolled")
+    // The first row really went under the bar (the fixture's two rows scroll by about a hundred points).
+    XCTAssertLessThan(card.frame.minY, restingKind.maxY, "Список не ушёл под панель: \(card.frame)")
+    // The title and the segment stay together at the top (one bar): the posters go under them.
+    XCTAssertEqual(title.frame.minY, restingTitle.minY, accuracy: 2, "Заголовок уехал при прокрутке: \(title.frame)")
+    XCTAssertEqual(kind.frame.minY, restingKind.minY, accuracy: 2, "Переключатель не закреплён под заголовком: \(kind.frame)")
+    XCTAssertLessThan(title.frame.maxY, window.height * 0.2, "Заголовок посреди экрана: \(title.frame)")
+  }
+
   /// The round actions sit in one row inside the window, and the half-watched episode says
   /// how much is left. Nothing is tapped on the title page.
   func testTitleActionsFitAndEpisodeSaysTimeLeft() throws {
@@ -617,6 +762,34 @@ final class DesignFixtureTests: KinoPubUITestCase {
     let episode = app.descendants(matching: .any).matching(identifier: "episode.card")
       .matching(NSPredicate(format: "label CONTAINS %@", "Прибытие")).firstMatch
     XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout), "Серии первого сезона не показались")
+  }
+
+  /// TVmaze's dates (docs/specs/tvos-1.3.md §17, fixture `-tvmazeSchedule YES`): the release line and «Даты: TVmaze»
+  /// under the facts, the date in the episode rows and the episodes still to come at the end of season 2. Without the
+  /// fixture the page says nothing about dates.
+  func testTitleShowsReleaseDates() throws {
+    let app = launchApp(seeded + ["-tvmazeSchedule", "YES", "-fixtureFixedDates", "YES", "-openURL", "kinopub://item/990001"])
+    let release = element("title.release", in: app)
+    XCTAssertTrue(release.waitForExistence(timeout: uiTimeout), "Нет строки выхода серий")
+    XCTAssertTrue(release.label.contains("С2 · Э7"), "Строка выхода не о С2 · Э7: \(release.label)")
+    XCTAssertTrue(app.staticTexts["Даты: TVmaze"].firstMatch.exists, "Нет атрибуции «Даты: TVmaze»")
+    let upcoming = app.descendants(matching: .any).matching(identifier: "episode.upcoming")
+    var swipes = 0
+    while !(upcoming.firstMatch.exists && upcoming.firstMatch.isHittable) && swipes < 6 { app.swipeUp(); swipes += 1 }
+    XCTAssertEqual(upcoming.count, 3, "Не три будущие серии в конце сезона 2")
+    XCTAssertTrue(upcoming.firstMatch.label.contains("Скоро появится"), "Первая будущая: \(upcoming.firstMatch.label)")
+    let attachment = XCTAttachment(screenshot: app.screenshot())
+    attachment.name = "title-upcoming-ipad"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  func testTitleWithoutScheduleHasNoReleaseLine() throws {
+    let app = launchApp(seeded + ["-openURL", "kinopub://item/990001"])
+    XCTAssertTrue(app.staticTexts["Пацаны"].firstMatch.waitForExistence(timeout: uiTimeout), "Страница сериала не открылась")
+    sleep(2)
+    XCTAssertFalse(element("title.release", in: app).exists, "Строка выхода без расписания")
+    XCTAssertFalse(app.staticTexts["Даты: TVmaze"].firstMatch.exists)
   }
 
   /// On a sick server Home keeps the saved shelves («Продолжить», «Сейчас смотрят» from their snapshots) and never
@@ -818,6 +991,45 @@ final class DesignFixtureTests: KinoPubUITestCase {
     XCTAssertTrue(element("mediaItem.primary", in: app).waitForExistence(timeout: uiTimeout), "Страница тайтла не открылась")
   }
 
+  /// Profile → «Устройство» shows what the server sends to this device (fixture: HEVC on, 4K and HDR off, the device
+  /// can do HDR); a server that does not answer says so and the player still opens. Read-only: nothing is written.
+  func testProfileDeviceSection() throws {
+    let app = launchApp(seeded + ["-deviceFixture", "YES"])
+    openTab("Профиль", in: app)
+    let section = element("profile.device", in: app)
+    XCTAssertTrue(section.waitForExistence(timeout: uiTimeout), "Нет раздела «Устройство»")
+    let codecs = element("profile.device.codecs", in: app)
+    if !codecs.waitForExistence(timeout: uiTimeout) { app.swipeUp() }
+    XCTAssertTrue(codecs.waitForExistence(timeout: uiTimeout), "Нет строки «Кодеки»")
+    XCTAssertTrue(codecs.label.contains("H.264 · HEVC"), "Кодеки: \(codecs.label)")
+    XCTAssertTrue(element("profile.device.model", in: app).exists, "Нет строки «Модель»")
+    XCTAssertTrue(element("profile.device.uhd", in: app).label.contains("Выкл."), "4K не «Выкл»")
+    XCTAssertTrue(element("profile.device.hdr", in: app).exists, "Нет строки HDR")
+    XCTAssertFalse(element("profile.device.state", in: app).exists, "«Сервер не ответил» при ответе")
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "profile-device"
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func testProfileDeviceSaysWhenTheServerIsSilent() throws {
+    let app = launchApp(seeded)
+    openTab("Профиль", in: app)
+    let state = element("profile.device.state", in: app)
+    if !state.waitForExistence(timeout: 20) { app.swipeUp() }
+    XCTAssertTrue(state.waitForExistence(timeout: uiTimeout), "Нет «Сервер не ответил»")
+    XCTAssertFalse(element("profile.device.codecs", in: app).exists)
+    // The player does not depend on it.
+    openTab("Главная", in: app)
+    let card = element("continueWatching.card", in: app)
+    XCTAssertTrue(card.waitForExistence(timeout: uiTimeout), "Нет карточки «Продолжить»")
+    card.tap()
+    let episode = element("episode.card", in: app)
+    XCTAssertTrue(episode.waitForExistence(timeout: uiTimeout))
+    episode.tap()
+    XCTAssertTrue(element("player.container", in: app).waitForExistence(timeout: uiTimeout), "Плеер не открылся")
+  }
+
   /// Home is titled «Главная» on a phone (an iPad has no bar over the feed, as in the mockup); no dice on it.
   func testHomeIsTitledMain() throws {
     let app = launchApp(seeded)
@@ -967,6 +1179,50 @@ final class DesignFixtureTests: KinoPubUITestCase {
     // The page scrolls to the current episode; on a phone the «Серии» header may then sit under the bar.
     if !random.isHittable { app.swipeDown() }
     XCTAssertTrue(random.isHittable, "«Случайная серия» не нажимается")
+  }
+
+  /// iPhone: a short swipe on a downloaded film shows «Удалить» as a red circle with a trash icon (the app's white tint
+  /// used to fill it, so the circle was blank white). Delete is never tapped.
+  func testDownloadsSwipeDeleteIsRed() throws {
+    guard UIDevice.current.userInterfaceIdiom == .phone else {
+      throw XCTSkip("На iPad готовые загрузки в две колонки, без свайпа")
+    }
+    XCUIDevice.shared.orientation = .portrait
+    let app = launchApp(seeded)
+    openTab("Загрузки", in: app)
+    let single = element("downloads.single", in: app)
+    XCTAssertTrue(single.waitForExistence(timeout: uiTimeout), "Нет скачанного фильма")
+    let start = single.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+    let end = single.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5))
+    start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.1)
+    let delete = app.buttons["Удалить"].firstMatch
+    XCTAssertTrue(delete.waitForExistence(timeout: uiTimeout), "Действие «Удалить» не появилось")
+    sleep(1)
+    let shot = XCUIScreen.main.screenshot()
+    let attachment = XCTAttachment(screenshot: shot)
+    attachment.name = "downloads-swipe-delete"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    // The circle sits above the «Удалить» caption: sample its fill left of the icon.
+    let frame = delete.frame
+    let point = CGPoint(x: frame.minX + frame.width * 0.22, y: frame.minY + frame.width * 0.45)
+    let color = try XCTUnwrap(Self.pixel(of: shot.image, at: point), "Не прочитать цвет кнопки")
+    XCTAssertTrue(color.red > 0.6 && color.green < 0.45 && color.blue < 0.45,
+                  "Кнопка «Удалить» не красная: r=\(color.red) g=\(color.green) b=\(color.blue)")
+  }
+
+  /// The colour of one point (in screen points) of a screenshot.
+  private static func pixel(of image: UIImage, at point: CGPoint) -> (red: CGFloat, green: CGFloat, blue: CGFloat)? {
+    guard let cgImage = image.cgImage else { return nil }
+    let scale = CGFloat(cgImage.width) / image.size.width
+    let x = Int(point.x * scale), y = Int(point.y * scale)
+    guard x >= 0, y >= 0, x < cgImage.width, y < cgImage.height else { return nil }
+    var bytes = [UInt8](repeating: 0, count: 4)
+    guard let context = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    context.draw(cgImage, in: CGRect(x: -x, y: y - cgImage.height + 1, width: cgImage.width, height: cgImage.height))
+    return (CGFloat(bytes[0]) / 255, CGFloat(bytes[1]) / 255, CGFloat(bytes[2]) / 255)
   }
 
   /// «Скачанное»: a downloaded show and film have the shared title menu before «Удалить». Delete is never tapped.

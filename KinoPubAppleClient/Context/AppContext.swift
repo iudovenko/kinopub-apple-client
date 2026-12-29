@@ -28,6 +28,7 @@ typealias AppContextProtocol = AuthorizationServiceProvider
 & FileSaverProvider
 & UserServiceProvider
 & UserActionsServiceProvider
+& DeviceServiceProvider
 
 // MARK: - AppContext
 
@@ -43,6 +44,7 @@ struct AppContext: AppContextProtocol {
   var downloadManager: DownloadManager<DownloadMeta>
   var downloadedFilesDatabase: DownloadedFilesDatabase<DownloadMeta>
   var actionsService: UserActionsService
+  var deviceService: DeviceService?
   
   static let shared: AppContext = {
     FirstShelvesMark.begin()
@@ -89,8 +91,24 @@ struct AppContext: AppContextProtocol {
                       fileSaver: fileSaver,
                       downloadManager: downloadManager,
                       downloadedFilesDatabase: downloadedFilesDatabase,
-                      actionsService: UserActionsServiceImpl(apiClient: apiClient, isWriteBlocked: { ReadOnlyGuards.isEnabled }))
+                      actionsService: UserActionsServiceImpl(apiClient: apiClient, isWriteBlocked: { ReadOnlyGuards.isEnabled }),
+                      deviceService: makeDeviceService(apiClient: apiClient))
   }()
+
+  /// The device's record and settings; read-only runs block both writes (`DeviceSync.writesEnabled` gates them anyway).
+  private static func makeDeviceService(apiClient: APIClient) -> DeviceService? {
+    #if DEBUG
+    if FixtureDeviceService.isRequested { return FixtureDeviceService() }
+    // Test runs reach the real server only through a fake session (`-simulateHTTPStatus` answers every GET itself):
+    // a read-only run or a test host without one does not ask about the device at all.
+    let fakeSession = NetworkMonitor.isOfflineSimulated || RevokedSessionSimulation.current != nil || HangingURLSession.isRequested
+      || UserDefaults.standard.object(forKey: "simulateHTTPStatus") != nil
+    let testRun = ReadOnlyGuards.isEnabled || SnapshotHost.isOn || FixtureActivation.isOn
+      || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    if testRun, !fakeSession { return nil }
+    #endif
+    return DeviceServiceImpl(apiClient: apiClient, isWriteBlocked: { ReadOnlyGuards.isEnabled })
+  }
   
   // MARK: - API Client building
   
@@ -216,6 +234,30 @@ final class MemoryKeychainStorage: KeychainStorage, @unchecked Sendable {
     values[key.rawValue] = object.flatMap { try? JSONEncoder().encode($0) }
   }
   func clear() { values = [:] }
+}
+
+/// Debug helper behind `-deviceFixture YES`: a made-up device record (an iPad with HEVC on, HDR and 4K off), so
+/// Profile → «Устройство» shows values without the server. `-deviceFixture fail`: the server does not answer.
+/// Nothing leaves the device; the writes are no-ops.
+struct FixtureDeviceService: DeviceService {
+  static var isRequested: Bool { UserDefaults.standard.string(forKey: "deviceFixture") != nil }
+  private var fails: Bool { UserDefaults.standard.string(forKey: "deviceFixture")?.lowercased() == "fail" }
+
+  func currentDevice(title: String, hardware: String) async throws -> Device {
+    try await Task.sleep(for: .milliseconds(200))
+    if fails { throw APIClientError.networkError(URLError(.timedOut)) }
+    return Device(id: 4242, title: title, hardware: hardware, software: "fixture", lastSeen: nil)
+  }
+
+  func settings(deviceId: Int) async throws -> DeviceSettings {
+    DeviceSettings(flags: [DeviceSettings.supportSsl: true, DeviceSettings.supportHevc: true, DeviceSettings.supportHdr: false,
+                           DeviceSettings.support4k: false, DeviceSettings.mixedPlaylist: false],
+                   lists: [DeviceSettings.streamingType: [DeviceSettingOption(id: 4, label: "hls4", isSelected: true)],
+                           DeviceSettings.serverLocation: [DeviceSettingOption(id: 2, label: "Россия", isSelected: true)]])
+  }
+
+  func saveSettings(deviceId: Int, form: DeviceSettingsForm) async throws {}
+  func notify(title: String, hardware: String, software: String) async throws {}
 }
 
 /// Debug helper behind `-simulateOffline YES`: every request fails like it does without internet.

@@ -36,7 +36,16 @@ public enum ContinueMovies {
     guard resume > 0 else { return .drop }
     let duration = videos.first?.duration ?? fallback?.media?.duration
     guard let duration, duration > 0 else { return .show(fraction: nil) }
+    // Closed in the credits: watched, even though the server has no mark (a movie in several parts is not judged
+    // by its first part).
+    if videos.count <= 1, WatchedThreshold.isWatched(position: resume, duration: duration, isMovie: true) { return .drop }
     return .show(fraction: min(max(resume / duration, 0), 1))
+  }
+
+  /// A movie history row already past the credits threshold: left off the shelf before any watch-mark request.
+  public static func isFinishedInHistory(_ entry: HistoryEntry) -> Bool {
+    guard !entry.isSeries, let time = entry.time else { return false }
+    return WatchedThreshold.isWatched(position: time, duration: entry.media?.duration, isMovie: true)
   }
 
   /// A history-shaped entry for a movie that is only known from the watching list.

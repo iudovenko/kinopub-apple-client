@@ -108,7 +108,8 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
   }
 
   func testProfile() {
-    let app = launchApp(seeded)
+    // The fixture device: «Устройство» shows values, not a silent server.
+    let app = launchApp(seeded + ["-deviceFixture", "YES"])
     waitFor("Продолжить", in: app, "Главная не открылась")
     openTab("Профиль", in: app)
     waitFor("kinofan", in: app, "Профиль не открылся")
@@ -119,6 +120,14 @@ final class ScreenSnapshotTests: KinoPubUITestCase {
     let app = launchApp(seeded + ["-openURL", "kinopub://item/990001"])
     waitFor("Пацаны", in: app, "Страница сериала не открылась")
     assertScreen(app, named: "series")
+  }
+
+  /// The series with TVmaze's dates (fixture): the release line and «Даты: TVmaze» under the facts.
+  func testSeriesSchedule() {
+    let app = launchApp(seeded + ["-openURL", "kinopub://item/990001", "-tvmazeSchedule", "YES"])
+    waitFor("Пацаны", in: app, "Страница сериала не открылась")
+    XCTAssertTrue(element("title.release", in: app).waitForExistence(timeout: 8), "Нет строки выхода серий")
+    assertScreen(app, named: "series-schedule")
   }
 
   func testMovie() {

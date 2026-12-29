@@ -18,11 +18,17 @@ final class BookmarkFoldersTests: XCTestCase {
     XCTAssertNil(request?.httpBody)
   }
 
-  func testToggleRequest_BuildsPostWithQueryParams() {
+  func testToggleRequest_BuildsPostWithFormBody() {
     let request = builder.build(with: ToggleBookmarkItemRequest(itemId: 42, folderId: 7))
     XCTAssertEqual(request?.httpMethod, "POST")
-    XCTAssertEqual(request?.url?.absoluteString, "https://api.example.com/v1/bookmarks/toggle-item?folder=7&item=42")
-    XCTAssertNil(request?.httpBody)
+    XCTAssertEqual(request?.url?.absoluteString, "https://api.example.com/v1/bookmarks/toggle-item")
+    XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded")
+    XCTAssertEqual(request?.httpBody.flatMap { String(data: $0, encoding: .utf8) }, "folder=7&item=42")
+  }
+
+  func testFormBody_EncodesReservedCharacters() {
+    let body = RequestBuilder.formBody(["title": "A&B=C+D Е"]).flatMap { String(data: $0, encoding: .utf8) }
+    XCTAssertEqual(body, "title=A%26B%3DC%2BD%20%D0%95")
   }
 
   // MARK: - get-item-folders

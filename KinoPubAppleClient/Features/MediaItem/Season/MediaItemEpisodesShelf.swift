@@ -42,6 +42,10 @@ struct MediaItemEpisodesShelf: View {
   @State private var highlighted: Episode.ID?
   /// Some card of the card row has focus.
   @State private var cardFocused = false
+  /// The card in focus in the card row; coming down into the row it is the episode to continue.
+  @FocusState private var focusedCard: Episode.ID?
+  /// The season tab in focus.
+  @FocusState private var focusedSeason: Int?
   private static let headerAnchor = "mediaItem.episodes.headerAnchor"
 
   var body: some View {
@@ -78,13 +82,25 @@ struct MediaItemEpisodesShelf: View {
         LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
           ForEach(episodes) { episode in
             card(episode, reportsFocus: true)
+              .focused($focusedCard, equals: episode.id)
               .frame(width: width)
               .id(episode.id)
           }
+          // Dated episodes still to come (TVmaze), after the last one here.
+          ForEach(model.upcomingEpisodes(inSeason: season?.number)) { airing in
+            UpcomingEpisodeCard(airing: airing)
+              .frame(width: width)
+              .id(airing.id)
+          }
         }
-        .padding(.horizontal, horizontalInset)
+        .defaultFocus($focusedCard, model.upNext?.id, priority: .userInitiated)
+        .scrollTargetLayout()
         .padding(.vertical, metrics.chipFocusRoom)
       }
+      // The cards stop at the page's column (its margin), not wherever the focus left them: the first one shown
+      // starts under «Серии», never cut at the left.
+      .contentMargins(.horizontal, horizontalInset, for: .scrollContent)
+      .scrollTargetBehavior(.viewAligned)
       .scrollIndicators(.never)
       .shelfScrollClip()
       .focusGroup()
@@ -102,6 +118,10 @@ struct MediaItemEpisodesShelf: View {
         card(episode)
           .id(episode.id)
       }
+      ForEach(model.upcomingEpisodes(inSeason: season?.number)) { airing in
+        UpcomingEpisodeRow(airing: airing)
+          .id(airing.id)
+      }
     }
     .padding(.horizontal, horizontalInset)
   }
@@ -115,7 +135,7 @@ struct MediaItemEpisodesShelf: View {
           ForEach(model.sortedSeasons) { season in
             let selected = season.number == model.selectedSeason
             Button {
-              withAnimation(.snappy) { model.selectedSeason = season.number }
+              pickSeason(season.number)
             } label: {
               HStack(spacing: 4) {
                 Text("MediaItem_Season \(season.number)")
@@ -125,13 +145,15 @@ struct MediaItemEpisodesShelf: View {
                 }
               }
               .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
-              .foregroundStyle(selected ? Color.black : Color.KinoPub.text)
               .padding(.horizontal, metrics.chipPadding ?? 14)
               .frame(minHeight: metrics.chipHeight ?? 32)
-              .background { if selected { Capsule().fill(Color.white) } }
+              .chipSelection(selected)
               .contentShape(Capsule())
+              // A TV: the season the focus rests on shows, as the system's top tabs.
+              .selectsOnFocus(isSelected: selected) { pickSeason(season.number) }
             }
             .chipButtonStyle()
+            .focused($focusedSeason, equals: season.number)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("mediaItem.seasonTab")
             .id(season.number)
@@ -145,7 +167,15 @@ struct MediaItemEpisodesShelf: View {
       .fixedSize(horizontal: model.sortedSeasons.count <= 4, vertical: false)
       .sensoryFeedback(.selection, trigger: model.selectedSeason)
       .onAppear { proxy.scrollTo(model.selectedSeason, anchor: .center) }
+      // Coming in from the episodes (or the header) the remote lands on the shown season, so it switches nothing.
+      .onChange(of: focusedSeason) { old, new in
+        if old == nil, let new, new != model.selectedSeason { focusedSeason = model.selectedSeason }
+      }
     }
+  }
+
+  private func pickSeason(_ number: Int) {
+    withAnimation(.snappy) { model.selectedSeason = number }
   }
 
   // MARK: - Header
@@ -212,15 +242,15 @@ struct MediaItemEpisodesShelf: View {
         (onPlayRandom ?? onPlayFromStart)(episode)
       } label: {
         Label("MediaItem_RandomEpisode", systemImage: "dice")
-          .font(.subheadline.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.text)
+          .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
           .labelStyle(RandomLabelStyle(compact: sizeClass == .compact))
-          .padding(.horizontal, sizeClass == .compact ? 10 : 14)
+          .padding(.horizontal, metrics.chipPadding ?? (sizeClass == .compact ? 10 : 14))
           .frame(height: metrics.chipHeight ?? 36)
-          .glassEffect(.regular.interactive(), in: Capsule())
+          .chipGlass()
           .contentShape(Capsule())
       }
-      .buttonStyle(.plain)
+      // A TV: the capsule itself turns white and grows a little, no platter over «Просмотрено» and «⋯» beside it.
+      .chipButtonStyle()
       .fixedSize()
       .accessibilityIdentifier("title.randomEpisode")
     }
@@ -261,10 +291,14 @@ struct MediaItemEpisodesShelf: View {
       FocusReporter(isOn: reportsFocus, focused: $cardFocused) {
       EpisodeCardView(episode: episode, state: state, isDownloaded: downloaded, isRow: metrics.episodeCardWidth == nil,
                       isHighlighted: highlighted == episode.id,
-                      isUpNext: state.inProgress && model.upNext?.id == episode.id)
+                      // A TV's card says «Далее» on an episode not started yet as well.
+                      isUpNext: (state.inProgress || metrics.episodeMarkSize != nil) && model.upNext?.id == episode.id,
+                      airDate: model.airDate(of: episode))
       }
     }
-    .buttonStyle(.plain)
+    .cardButtonStyle()
+    // The card's own, not joined with its «Продолжить» capsule's.
+    .accessibilityIdentifier("episode.card")
     .contextMenu {
       Button {
         onPlayFromStart(episode)

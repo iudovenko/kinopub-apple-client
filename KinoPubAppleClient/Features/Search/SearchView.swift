@@ -23,7 +23,7 @@ enum SearchRole {
 }
 
 struct SearchView: View {
-  @Environment(\.screenInset) private var screenInset
+  @Environment(\.screenInset) private var rootInset
 
   @Environment(NavigationState.self) var navigationState: NavigationState
   @Environment(ErrorHandler.self) var errorHandler: ErrorHandler
@@ -40,6 +40,16 @@ struct SearchView: View {
   @State private var searchPresented = false
   @State private var pickFailed = false
   @State private var showFilters = false
+  /// A TV's Обзор: «Фильмы» or «Сериалы», the last one picked; the same choice as in the lists behind «Все ›».
+  @AppStorage("shelfList.type") private var kindRaw: String = MediaType.movie.rawValue
+  /// A TV's Обзор: the focus in the kinds row. Coming into the row (Down from the tab bar lands on «Фильтры», right
+  /// under the tab) it goes to the picked kind.
+  @FocusState private var barFocus: DiscoverBarTarget?
+  /// The row's control the focus left last; forgotten once the focus went down into the page. The focus coming back
+  /// to it (from the filter sheet, a title opened by «Что посмотреть?», the tab bar) stays there.
+  @State private var lastBarTarget: DiscoverBarTarget?
+  /// A TV: which shelf of the feed has the focus, so only its «Все ›» shows.
+  @State private var pageFocus = PageFocus()
   /// Bumped on pull-to-refresh of the feed so the shelves reload.
   @State private var feedReloadToken = 0
 
@@ -48,6 +58,30 @@ struct SearchView: View {
   init(model: @autoclosure @escaping () -> SearchModel, role: SearchRole = .discover) {
     _modelHolder = State(wrappedValue: LazyModel(model))
     self.role = role
+  }
+
+  /// The search tab may have its own margin (a TV's results pane); the screens it opens keep the root's.
+  private var screenInset: CGFloat {
+    role == .search ? metrics.searchInset ?? rootInset : rootInset
+  }
+
+  private var backdrop: Color {
+    role == .search && metrics.searchKeepsSystemBackdrop ? .clear : Color.KinoPub.background
+  }
+
+  /// A TV's «Обзор»: a feed per kind under full-screen banners, instead of «Всё» and a catalog per kind.
+  private var splitsKinds: Bool { role == .discover && metrics.discoverSplitsKinds }
+  private var kind: MediaType { MediaType(rawValue: kindRaw) == .serial ? .serial : .movie }
+
+  /// A criterion picked over a kind's feed opens that kind's catalog (not the movies of «Всё»).
+  private var sheetFilter: Binding<CatalogFilter> {
+    Binding {
+      model.filter
+    } set: { new in
+      var next = new
+      if splitsKinds, next.type == nil, !next.isDefault { next.type = kind }
+      model.filter = next
+    }
   }
 
   private var routes: Binding<[AppRoute]> {
@@ -73,17 +107,27 @@ struct SearchView: View {
           resultsView
         }
       }
+      .environment(\.screenInset, screenInset)
+      // From a catalog Back leads to the kind's feed, not out of the tab (a TV).
+      .onBack(splitsKinds && model.mode != .feed ? { model.resetFilter() } : nil)
       // Attached above the feed / catalog switch: a criterion picked on «Всё» turns the feed into the movie catalog
       // under the sheet, and a sheet attached lower would close with it.
-      .sheet(isPresented: $showFilters) {
-        CatalogFilterSheet(filter: $model.filter, genres: model.genres, countries: model.countries,
+      .pageSheet(isPresented: $showFilters) {
+        CatalogFilterSheet(filter: sheetFilter, genres: model.genres, countries: model.countries,
                            hasQuery: model.mode == .search)
       }
       .safeAreaBar(edge: .top, spacing: 0) {
         // The search tab shows the kinds and filters once there are results to narrow.
-        if role == .discover || (model.isSearching && metrics.searchOffersRefinements) { discoverBar }
+        // A TV's kinds scroll away with the page (see `feed` and `catalogTop`): pinned, they would need a backing.
+        if !splitsKinds, role == .discover || (model.isSearching && metrics.searchOffersRefinements) { discoverBar }
       }
-      .background(Color.KinoPub.background)
+      // Over the bar too: its chips tell the page that no shelf has the focus any more.
+      .environment(\.pageFocus, metrics.seeAllFollowsFocus ? pageFocus : nil)
+      // The search tab's results share the screen with the system keyboard: its margins stay.
+      .fullBleedContent(role == .discover)
+      // A calm page (the focused card's colours are Home's only); the search tab keeps the system's backdrop behind
+      // its keyboard. Under the safe areas: on the Mac the sidebar's glass and the title bar show the page's colour.
+      .background { backdrop.ignoresSafeArea() }
       .navigationTitle(role == .search ? "Tab_Search" : "Tab_Discover")
       // The big title on the row of the toolbar buttons, as in the mockup (no empty bar above the content).
       .inlineLargeTitle()
@@ -95,9 +139,11 @@ struct SearchView: View {
       .toolbar { if role == .discover, !metrics.randomInFilterBar { toolbar } }
       .sensoryFeedback(.selection, trigger: model.filter)
       .task { await model.loadFacets() }
+      .tint(Color.KinoPub.text)
       .alert("Search_Random_Nothing", isPresented: $pickFailed) {
         Button("Filter_Done", role: .cancel) {}
       }
+      .systemDialogTint()
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       // Remember the query once a result is actually opened (keeps the link's own tap highlight intact).
       .onChange(of: routes.wrappedValue) { _, routes in
@@ -130,7 +176,7 @@ struct SearchView: View {
   private func pickRandom() {
     Task {
       do {
-        if let item = try await model.randomPick() {
+        if let item = try await model.randomPick(type: splitsKinds ? kind : nil) {
           open(.details(item))
         } else {
           pickFailed = true
@@ -146,13 +192,14 @@ struct SearchView: View {
     Button(action: pickRandom) {
       Label("Search_Random", systemImage: "dice")
         .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
-        .foregroundStyle(Color.KinoPub.text)
         .padding(.horizontal, metrics.chipPadding ?? 14)
         .frame(height: metrics.chipHeight ?? 36)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .chipGlass()
         .contentShape(Capsule())
+        .leavesShelves()
     }
     .chipButtonStyle()
+    .modifier(BarTargetFocus(binding: splitsKinds ? $barFocus : nil, target: .random))
     .fixedSize()
     .disabled(model.isPicking)
     .accessibilityIdentifier("discover.random")
@@ -164,8 +211,13 @@ struct SearchView: View {
   private var discoverBar: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
-        DiscoverTypeBar(selected: model.selectedSegment, onSelectAll: { model.selectAll() },
-                        onSelect: { model.select(type: $0) })
+        // A TV's kind feeds follow the focus; over a catalog a kind is picked with a press, since picking one there
+        // drops the catalog and its filters.
+        DiscoverTypeBar(selected: splitsKinds && model.mode == .feed ? kind : model.selectedSegment,
+                        onSelectAll: { model.selectAll() },
+                        onSelect: { select(type: $0) }, mainKindsOnly: splitsKinds,
+                        followsFocus: splitsKinds && model.mode == .feed,
+                        focus: splitsKinds ? $barFocus : nil)
           .mask(LinearGradient(stops: [.init(color: .black, location: metrics.fadesTypeBarEdge ? 0.92 : 1),
                                        .init(color: metrics.fadesTypeBarEdge ? .clear : .black, location: 1)],
                                startPoint: .leading, endPoint: .trailing))
@@ -179,7 +231,7 @@ struct SearchView: View {
     .padding(.horizontal, screenInset)
     .padding(.vertical, 6)
     .background {
-      if metrics.opaqueTypeBar {
+      if metrics.opaqueTypeBar && !splitsKinds {
         // Opaque up to the screen's top, and a short fade below, so the shelves scrolling under the bar slide out
         // of sight instead of ending at a hard edge.
         Color.KinoPub.background.ignoresSafeArea(edges: .top)
@@ -192,7 +244,31 @@ struct SearchView: View {
           }
       }
     }
+    .onChange(of: barFocus) { old, new in
+      guard let new else { return }
+      // Coming into the row anew (from the tab bar above or the banner below), the focus goes to the picked kind
+      // (landing on the other kind would switch the feed, now that the kinds follow the focus).
+      if old == nil, new == .otherKind, model.mode == .feed {
+        barFocus = .selectedKind
+      } else if old == nil, new == .filters || new == .random, new != lastBarTarget, model.mode == .feed {
+        barFocus = .selectedKind
+      } else {
+        lastBarTarget = new
+      }
+    }
+    .onChange(of: pageFocus.isOnHero) { _, onHero in if onHero { lastBarTarget = nil } }
+    .onChange(of: pageFocus.shelf) { _, shelf in if shelf != nil { lastBarTarget = nil } }
     .focusGroup()
+  }
+
+  /// A TV: the kind's feed, whatever was filtered before; elsewhere the kind's catalog.
+  private func select(type: MediaType) {
+    if splitsKinds {
+      kindRaw = type.rawValue
+      model.resetFilter()
+    } else {
+      model.select(type: type)
+    }
   }
 
   /// The picked criteria under the segments, each with ✕, then «Сбросить».
@@ -260,17 +336,40 @@ struct SearchView: View {
         }
       }
       .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
-      // Picked criteria turn it white, as in the mockup.
-      .foregroundStyle(count > 0 ? Color.black : Color.KinoPub.text)
       .padding(.horizontal, metrics.chipPadding ?? 14)
       .frame(height: metrics.chipHeight ?? 36)
-      .glassEffect(count > 0 ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
+      // Picked criteria turn it white, as in the mockup.
+      .chipGlass(tinted: count > 0)
       .contentShape(Capsule())
+      .leavesShelves()
     }
     .chipButtonStyle()
+    .modifier(BarTargetFocus(binding: splitsKinds ? $barFocus : nil, target: .filters))
     .fixedSize()
     .accessibilityLabel(count > 0 ? Text("Discover_FiltersCount \(count)") : Text("Discover_Filters"))
     .accessibilityIdentifier("discover.filters")
+  }
+
+  /// What stands over a catalog: its header, and on a TV the kinds (they scroll with the page) and the catalog's name.
+  private var catalogTop: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      if splitsKinds {
+        discoverBar
+        if let type = model.filter.type {
+          Text(type.filterTitle)
+            .font(.system(size: metrics.wallTitleSize ?? 34, weight: .heavy))
+            .foregroundStyle(Color.KinoPub.text)
+            .padding(.horizontal, screenInset)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("discover.catalog.title")
+        }
+      }
+      catalogHeader
+        .padding(.horizontal, screenInset)
+        .padding(.top, 4)
+        // Across the width: Down from «Фильтры» at the far end reaches the order menu at the start.
+        .focusGroup()
+    }
   }
 
   /// Above the results: the order as a menu («Популярные ▾») while browsing, the count, and grid / list.
@@ -287,7 +386,7 @@ struct SearchView: View {
         } label: {
           HStack(spacing: 6) {
             Text(model.filter.sort.title(hasQuery: false))
-              .font(.system(size: 20, weight: .bold))
+              .font(.system(size: metrics.chipTextSize ?? 20, weight: .bold))
             Image(systemName: "chevron.down")
               .font(.footnote.weight(.bold))
           }
@@ -376,20 +475,24 @@ struct SearchView: View {
 
   private var feed: some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: 8) {  // the mockup's tighter rhythm between shelves
-        // «Всё»: what is new and popular, collections, the personal picks, then genres. What people watch right
-        // now («Сейчас смотрят») is on Home. Recent searches show up under the focused search field.
-        ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
-                       reloadToken: feedReloadToken)
-        ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
-                       reloadToken: feedReloadToken)
-        // After what is new and popular, as in the mockup.
-        CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
-        // Personalised; computed once per session (see `RecommendationsStore`).
-        RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
-        GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+      if splitsKinds {
+        kindFeed
+      } else {
+        LazyVStack(alignment: .leading, spacing: 8) {  // the mockup's tighter rhythm between shelves
+          // «Всё»: what is new and popular, collections, the personal picks, then genres. What people watch right
+          // now («Сейчас смотрят») is on Home. Recent searches show up under the focused search field.
+          ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, content: appContext.contentService,
+                         reloadToken: feedReloadToken)
+          ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, content: appContext.contentService,
+                         reloadToken: feedReloadToken)
+          // After what is new and popular, as in the mockup.
+          CollectionsShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+          // Personalised; computed once per session (see `RecommendationsStore`).
+          RecommendationShelvesView(placement: .search, content: appContext.contentService) { AppRoute.details($0) }
+          GenresShelfView(content: appContext.contentService, reloadToken: feedReloadToken)
+        }
+        .padding(.vertical, 8)
       }
-      .padding(.vertical, 8)
     }
     .scrollDismissesKeyboard(.interactively)
     // Shelves that failed behind the sign-in screen (no session yet) load again once it is accepted.
@@ -402,36 +505,79 @@ struct SearchView: View {
     }
   }
 
+  /// A TV's «Фильмы» or «Сериалы» (docs/specs/tvos-1.3.md §6): the kinds and «Фильтры» on the banners of the kind's
+  /// new titles, then its shelves: Новинки, Популярное, Подборки, Жанры and «Ещё разделы» (the other kinds).
+  private var kindFeed: some View {
+    let content = appContext.contentService
+    return LazyVStack(alignment: .leading, spacing: metrics.shelfSpacing) {
+      ZStack(alignment: .top) {
+        DiscoverHeroView(type: kind, content: content)
+          .id(kind)
+        discoverBar
+      }
+      Group {
+        // Without the titles on the banners above: the same list, and they showed twice in a row.
+        ItemsShelfView(title: "Shelf_Fresh", shortcut: .fresh, type: kind, content: content, reloadToken: feedReloadToken,
+                       shownAbove: DiscoverHeroView.picks)
+        ItemsShelfView(title: "Shelf_Popular", shortcut: .popular, type: kind, content: content, reloadToken: feedReloadToken)
+        CollectionsShelfView(content: content, reloadToken: feedReloadToken)
+        GenresShelfView(content: content, reloadToken: feedReloadToken)
+        MoreKindsShelfView { type in
+          model.select(type: type)
+          // The pressed tile goes with the feed: the focus would fall back to the tab bar, out of the catalog.
+          Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            barFocus = .filters
+          }
+        }
+      }
+      .id(kind)
+    }
+    .padding(.bottom, metrics.screenVerticalInset)
+  }
+
   // MARK: Results
+
+  /// A TV's catalog without posters (an error, nothing found) still in a scroll view of its own, the screen tall. The
+  /// feed it replaced was a scroll view scrolled far down (to the kinds' tiles at its end): the tab bar stayed hidden
+  /// with that offset and the focus could leave «Фильтры» in no direction.
+  @ViewBuilder
+  private func catalogState<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    if splitsKinds {
+      ScrollView { content().containerRelativeFrame(.vertical, alignment: .top) }
+    } else {
+      content()
+    }
+  }
 
   @ViewBuilder
   private var resultsView: some View {
     switch model.phase {
     case .failed:
       // A part of the page: segments, filters and the order stay above it.
-      VStack(spacing: 0) {
-        if model.mode != .search {
-          catalogHeader
-            .padding(.horizontal, screenInset)
-            .padding(.top, 4)
+      catalogState {
+        VStack(spacing: 0) {
+          if model.mode != .search {
+            catalogTop
+          }
+        MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
+                         title: model.mode == .search ? "Search_LoadFailed" : "Catalog_LoadFailed",
+                         message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
+                         primary: .init("Error_Retry", systemImage: "arrow.clockwise",
+                                        identifier: "search.error.retry") { model.restart() },
+                         identifier: "search.error")
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-      MessageStateView(systemImage: network.isOnline ? "xmark.icloud" : "wifi.slash",
-                       title: model.mode == .search ? "Search_LoadFailed" : "Catalog_LoadFailed",
-                       message: network.isOnline ? "MediaItem_LoadFailed_Server" : "Error_Offline",
-                       primary: .init("Error_Retry", systemImage: "arrow.clockwise",
-                                      identifier: "search.error.retry") { model.restart() },
-                       identifier: "search.error")
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
         .onReceive(NotificationCenter.default.publisher(for: .networkRestored)) { _ in model.restart() }
     case .loading, .loaded:
       if model.phase == .loaded && model.visible.isEmpty {
         // The order and the count stay above, as over any catalog.
-        VStack(spacing: 0) {
-          catalogHeader
-            .padding(.horizontal, screenInset)
-            .padding(.top, 4)
-          noResultsView
+        catalogState {
+          VStack(spacing: 0) {
+            catalogTop
+            noResultsView
+          }
         }
       } else if layout == .grid || !metrics.offersListLayout {
         resultsGrid
@@ -472,26 +618,89 @@ struct SearchView: View {
     PosterGrid.columns(sizeClass, metrics: metrics)
   }
 
+  /// A TV's search by kind (docs/specs/tvos-1.3.md §11): the chips over the results, and under «Всё» a section per kind.
+  private var groupsKinds: Bool { role == .search && model.groupsKinds && model.mode == .search }
+
   private var resultsGrid: some View {
     ScrollView {
-      catalogHeader
-        .padding(.horizontal, screenInset)
-        .padding(.top, 4)
+      if groupsKinds {
+        // One kind only: «Всё» and that kind would show the same, and the chips would be one more stop on the way down
+        // from the keyboard; its section's name says the kind (docs/specs/tvos-1.3-ux.md).
+        if let groups = model.kindGroups, groups.groups.count > 1 || model.shownKind != nil {
+          SearchKindChips(model: model, groups: groups)
+        }
+      } else {
+        catalogTop
+      }
+      if groupsKinds, model.shownKind == nil, let groups = model.kindGroups {
+        kindSections(groups)
+      } else {
+        resultsGridCells
+      }
+    }
+    .allowsHitTesting(!isLoading)
+    .scrollDismissesKeyboard(.interactively)
+  }
+
+  /// Under «Всё»: each kind's name and its first titles in a row.
+  private func kindSections(_ groups: SearchKindGroups) -> some View {
+    // Three sections at most: no need to be lazy.
+    VStack(alignment: .leading, spacing: metrics.shelfSpacing) {
+      ForEach(groups.groups) { group in
+        VStack(alignment: .leading, spacing: 0) {
+          Text(SearchKindChips.name(group.kind))
+            .font(.system(size: metrics.shelfTitleSize, weight: .bold))
+            .foregroundStyle(Color.KinoPub.text)
+            .padding(.horizontal, screenInset)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("search.section.\(group.kind.rawValue)")
+          ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: metrics.cardSpacing) {
+              ForEach(group.items) { item in
+                NavigationLink(value: AppRoute.details(item)) {
+                  ContentItemView(mediaItem: item, showsKind: group.kind == .other, showsOriginalTitle: true)
+                    .frame(width: metrics.posterWidth)
+                }
+                .cardButtonStyle()
+                .opensTitle(item.id)
+                .accessibilityIdentifier("search.result")
+              }
+            }
+            .padding(.horizontal, screenInset)
+            .padding(.vertical, metrics.cardFocusRoom)
+          }
+          .scrollIndicators(.never)
+          .shelfScrollClip()
+        }
+        .focusGroup()
+      }
+    }
+    .padding(.top, 4)
+    .padding(.bottom, 16)
+  }
+
+  /// Search results mix kinds: «сериал» under the poster, but not in a grid of one kind.
+  private var showsKindUnderPosters: Bool {
+    model.mode == .search && (!groupsKinds || model.shownKind == .other)
+  }
+
+  private var resultsGridCells: some View {
       LazyVGrid(columns: gridColumns, spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics)) {
-        ForEach(model.visible) { item in
+        ForEach(model.shownItems) { item in
           NavigationLink(value: AppRoute.details(item)) {
             // A catalog is one kind: «фильм» under every poster says nothing. Search results mix kinds.
-            ContentItemView(mediaItem: item, showsKind: model.mode == .search, showsOriginalTitle: true)
+            ContentItemView(mediaItem: item, showsKind: showsKindUnderPosters, showsOriginalTitle: true)
           }
-          .buttonStyle(.plain)
+          .cardButtonStyle()
+          .opensTitle(item.id)
           .inertPlaceholder(item.skeleton ?? false)
           .accessibilityIdentifier("search.result")
           .onAppear { model.loadMore(after: item) }
         }
         // The next page: eight more cells of the same grid, no spinner.
-        if model.hasMore && !isLoading {
+        if model.hasMore && !isLoading && !model.showsOther {
           ForEach(0..<8, id: \.self) { index in
-            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: model.mode == .search,
+            ContentItemView(mediaItem: MediaItem.mock(id: -100 - index, skeleton: true), showsKind: showsKindUnderPosters,
                             showsOriginalTitle: true)
               .accessibilityHidden(true)
           }
@@ -501,9 +710,6 @@ struct SearchView: View {
       .padding(.horizontal, screenInset)
       .padding(.top, 4)
       .padding(.bottom, 16)
-    }
-    .allowsHitTesting(!isLoading)
-    .scrollDismissesKeyboard(.interactively)
   }
 
   private var loadingFooter: some View {
@@ -515,7 +721,8 @@ struct SearchView: View {
   /// "Found: 120 · By rating · Filters: 3" (the order only for a search: while browsing it is the menu)
   @ViewBuilder
   private var summary: some View {
-    if !isLoading {
+    // Nothing found is not what a failed load says: no «Найдено: 0» beside the error.
+    if !isLoading, model.phase != .failed {
       HStack(spacing: 6) {
         countText
         // While browsing the order is the menu beside it.
@@ -673,6 +880,102 @@ private struct SearchFieldModifier<Suggestions: View>: ViewModifier {
         .searchSuggestions { suggestions() }
     } else {
       content
+    }
+  }
+}
+
+
+/// «Всё · Сериалы 3 · Фильмы 12 · Другое 2» over a TV's search results (docs/specs/tvos-1.3.md §11). The focused chip is
+/// white with black text and lifts; the picked one, out of focus, is a faint plate in bold.
+private struct SearchKindChips: View {
+  let model: SearchModel
+  let groups: SearchKindGroups
+  @Environment(\.screenInset) private var screenInset
+  @Environment(\.chromeMetrics) private var metrics
+
+  static func name(_ kind: SearchKindGroups.Kind?) -> LocalizedStringKey {
+    switch kind {
+    case nil: "Discover_All"
+    case .movie: MediaType.movie.filterTitle
+    case .serial: MediaType.serial.filterTitle
+    case .other: "Search_Kind_Other"
+    }
+  }
+
+  /// The chip in focus: «Всё» stands for nil, so the focus has a value of its own for it.
+  @FocusState private var focused: Chip?
+
+  private enum Chip: Hashable { case all, kind(SearchKindGroups.Kind) }
+
+  private static func chip(_ kind: SearchKindGroups.Kind?) -> Chip { kind.map(Chip.kind) ?? .all }
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(spacing: 16) {
+        chip(nil, count: nil)
+        ForEach(groups.groups) { chip($0.kind, count: $0.total) }
+      }
+      .padding(.horizontal, screenInset)
+      .padding(.vertical, metrics.chipFocusRoom)
+    }
+    .scrollIndicators(.never)
+    .shelfScrollClip()
+    .focusGroup()
+    // Coming in from the keyboard or the results the remote lands on the shown kind, so it switches nothing.
+    .onChange(of: focused) { old, new in
+      let shown = Self.chip(model.shownKind)
+      if old == nil, let new, new != shown { focused = shown }
+    }
+  }
+
+  private func chip(_ kind: SearchKindGroups.Kind?, count: Int?) -> some View {
+    let isSelected = model.shownKind == kind
+    return Button { model.show(kind: kind) } label: {
+      HStack(spacing: 10) {
+        Text(Self.name(kind))
+        if let count { Text(verbatim: "\(count)").opacity(0.6) }
+      }
+      .font(.system(size: metrics.chipTextSize ?? 14, weight: isSelected ? .bold : .medium))
+      .lineLimit(1)
+      .fixedSize()
+      // A TV: the kind the focus rests on shows, as the system's top tabs.
+      .selectsOnFocus(isSelected: isSelected) { model.show(kind: kind) }
+    }
+    .buttonStyle(KindChipStyle(isSelected: isSelected, height: metrics.chipHeight ?? 36,
+                               padding: metrics.chipPadding ?? 14))
+    .focused($focused, equals: Self.chip(kind))
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .accessibilityIdentifier("search.kind.\(kind?.rawValue ?? "all")")
+  }
+}
+
+/// Focused: white, black text, ×1.05 with a shadow. Picked: white 0.24. Otherwise clear.
+private struct KindChipStyle: ButtonStyle {
+  let isSelected: Bool
+  let height: CGFloat
+  let padding: CGFloat
+
+  func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    Chip(configuration: configuration, isSelected: isSelected, height: height, padding: padding)
+  }
+
+  private struct Chip: View {
+    let configuration: ButtonStyleConfiguration
+    let isSelected: Bool
+    let height: CGFloat
+    let padding: CGFloat
+    @Environment(\.isFocused) private var isFocused
+    @ReducesMotion private var reduceMotion: Bool
+
+    var body: some View {
+      configuration.label
+        .foregroundStyle(isFocused ? Color.black : Color.KinoPub.text)
+        .padding(.horizontal, padding)
+        .frame(height: height)
+        .background(Capsule().fill(Color.white.opacity(isFocused ? 1 : (isSelected ? 0.24 : 0.08))))
+        .scaleEffect(configuration.isPressed ? 1.02 : (isFocused ? 1.05 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 14, y: 8)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isFocused)
     }
   }
 }

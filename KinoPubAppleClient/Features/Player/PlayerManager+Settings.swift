@@ -8,19 +8,15 @@
 import Foundation
 import AVFoundation
 import KinoPubUI
-
-/// An audio track or subtitles of the current stream, as the settings menu lists it.
-struct PlayerTrackOption: Identifiable, Equatable {
-  /// Index in its selection group.
-  let id: Int
-  let name: String
-}
+import KinoPubPlayer
 
 extension PlayerManager {
-  /// Audio tracks of the current stream.
-  var audioOptions: [PlayerTrackOption] {
+  /// Audio tracks of the current stream by studio and kind, under their languages (the system's own names say only
+  /// the language).
+  var audioOptions: [PlayerAudioTrack] {
     _ = selectionRevision
-    return audibleGroup.map { $0.options.enumerated().map { PlayerTrackOption(id: $0.offset, name: $0.element.displayName) } } ?? []
+    guard let group = audibleGroup, audioVoices.count == group.options.count else { return [] }
+    return AudioVoice.tracks(audioVoices)
   }
 
   /// Index of the audio track playing now.
@@ -31,13 +27,15 @@ extension PlayerManager {
     return group.options.firstIndex(of: option)
   }
 
-  /// Subtitles a person can pick (forced-only tracks are what «off» shows, so they are left out).
-  var subtitleOptions: [PlayerTrackOption] {
+  /// Subtitles a person can pick. Forced-only tracks are what «off» shows, and «Скрытые субтитры» (closed captions)
+  /// is a placeholder AVFoundation adds to any master without `CLOSED-CAPTIONS=NONE`: kino.pub's streams carry no
+  /// captions, so picking it showed nothing. Both are left out.
+  var subtitleOptions: [PlayerSubtitleTrack] {
     _ = selectionRevision
     guard let group = legibleGroup else { return [] }
     return group.options.enumerated()
-      .filter { !$0.element.hasMediaCharacteristic(.containsOnlyForcedSubtitles) }
-      .map { PlayerTrackOption(id: $0.offset, name: $0.element.displayName) }
+      .filter { Self.isPickableSubtitle($0.element) }
+      .map { PlayerSubtitleTrack(id: $0.offset, title: $0.element.displayName) }
   }
 
   /// Index of the shown subtitles; `nil` when they are off.
@@ -45,17 +43,28 @@ extension PlayerManager {
     _ = selectionRevision
     guard let group = legibleGroup, let item = player.currentItem,
           let option = item.currentMediaSelection.selectedMediaOption(in: group),
-          !option.hasMediaCharacteristic(.containsOnlyForcedSubtitles) else { return nil }
+          Self.isPickableSubtitle(option) else { return nil }
     return group.options.firstIndex(of: option)
   }
 
+  /// Not forced-only and not the closed-captions placeholder.
+  static func isPickableSubtitle(_ option: AVMediaSelectionOption) -> Bool {
+    !option.hasMediaCharacteristic(.containsOnlyForcedSubtitles) && option.mediaType != .closedCaption
+  }
+
+  /// Picked in our menu: plays it and remembers it for the title at once (the system's notification then finds it
+  /// applied and writes nothing more).
   func selectAudio(_ index: Int) {
-    guard let group = audibleGroup, group.options.indices.contains(index) else { return }
-    player.currentItem?.select(group.options[index], in: group)
+    guard let group = audibleGroup, group.options.indices.contains(index), let item = player.currentItem else { return }
+    let option = group.options[index]
+    item.select(option, in: group)
+    if watchMode == .media { rememberAudio(option, in: group, titleId: Self.watchMetadata(of: playItem).id) }
     selectionRevision += 1
   }
 
-  /// `nil` turns subtitles off (forced subtitles, if the stream has them, stay as AVKit would show them).
+  /// `nil` turns subtitles off (forced subtitles, if the stream has them, stay as AVKit would show them). Picked in
+  /// our menu (⚙ or the Apple TV bar): the system's selection notification remembers it for the title, as a pick in
+  /// AVKit's own button (`rememberMediaSelection`), so nothing is written here.
   func selectSubtitle(_ index: Int?) {
     guard let group = legibleGroup, let item = player.currentItem else { return }
     if let index, group.options.indices.contains(index) {

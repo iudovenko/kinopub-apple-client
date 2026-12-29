@@ -34,29 +34,8 @@ struct ProfileView: View {
     @Bindable var errorHandler = errorHandler
     @Bindable var navigationState = navigationState
     NavigationStack(path: $navigationState.profileRoutes) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 26) {
-          header
-          // As in the mockup: two columns of groups on an iPad, one on a phone.
-          if sizeClass == .regular {
-            HStack(alignment: .top, spacing: 24) {
-              VStack(alignment: .leading, spacing: 26) { watchingGroup; if PlatformChrome.supportsDownloads { downloadsGroup } }
-              VStack(alignment: .leading, spacing: 26) { homeGroup; appGroup }
-            }
-          } else {
-            VStack(alignment: .leading, spacing: 26) {
-              watchingGroup
-              if PlatformChrome.supportsDownloads { downloadsGroup }
-              homeGroup
-              appGroup
-            }
-          }
-        }
-        .padding(.horizontal, metrics.settingsInset ?? (sizeClass == .regular ? 32 : 16))
-        .padding(.top, 8)
-        .padding(.bottom, 32)
-        .frame(maxWidth: metrics.settingsMaxWidth, alignment: .leading)
-        .frame(maxWidth: .infinity)
+      Group {
+        if let accountWidth = metrics.settingsAccountWidth { splitLayout(accountWidth) } else { stackedLayout }
       }
       .background(Color.KinoPub.background)
       .navigationTitle("Profile")
@@ -67,17 +46,150 @@ struct ProfileView: View {
       .navigationBarTitleDisplayMode(sizeClass == .compact ? .large : .inline)
 #endif
       // A popover at the button on an iPad, a sheet on a phone. Logging out keeps the downloads (only the token goes).
+      .tint(Color.KinoPub.text)
       .confirmationDialog("Profile_Logout_Title", isPresented: $showLogoutAlert, titleVisibility: .visible) {
         Button("Profile_Logout_Confirm", role: .destructive) { model.logout() }
         Button("Cancel", role: .cancel) { }
       } message: {
         Text("Profile_Logout_Message")
       }
+      .systemDialogTint()
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
       .refreshable { await model.reload() }
     }
+  }
+
+  // MARK: - Layouts
+
+  private var stackedLayout: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 26) {
+        header
+        // As in the mockup: two columns of groups on an iPad, one on a phone.
+        if sizeClass == .regular {
+          HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 26) {
+              watchingGroup
+              deviceGroup
+              if PlatformChrome.supportsDownloads { downloadsGroup }
+            }
+            VStack(alignment: .leading, spacing: 26) { homeGroup; appGroup }
+          }
+        } else {
+          VStack(alignment: .leading, spacing: 26) {
+            watchingGroup
+            deviceGroup
+            if PlatformChrome.supportsDownloads { downloadsGroup }
+            homeGroup
+            appGroup
+          }
+        }
+      }
+      .padding(.horizontal, metrics.settingsInset ?? (sizeClass == .regular ? 32 : 16))
+      .padding(.top, 8)
+      .padding(.bottom, 32)
+      .frame(maxWidth: metrics.settingsMaxWidth, alignment: .leading)
+      .frame(maxWidth: .infinity)
+    }
+  }
+
+  /// As a TV's own Settings: who is signed in on the left, one column of rows on the right.
+  private func splitLayout(_ accountWidth: CGFloat) -> some View {
+    HStack(alignment: .center, spacing: 60) {
+      accountColumn
+        .frame(width: accountWidth)
+        .frame(maxHeight: .infinity)
+        .focusGroup()
+      VStack(alignment: .leading, spacing: 0) {
+        // Fixed over the rows, always in sight: scrolled away with them, Up from the first group passed it for the
+        // tab bar (which stays shown over this column), so the history could not be reached again.
+        historyLink
+          .padding(.horizontal, 24)
+          .padding(.top, 30)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 40) {
+            watchingGroup
+            deviceGroup
+            homeGroup
+            appGroup
+          }
+          // Room for the focused row, which grows past its edges; at the top as tall as the fade below, so a row
+          // scrolled up to the edge stays clear of it.
+          .padding(.horizontal, 24)
+          .padding(.top, 64)
+          .padding(.bottom, 30)
+        }
+        .scrollIndicators(.never)
+        // The rows end under the history row, not behind it, and dissolve there: cut with a hard edge, half a line of
+        // the TVmaze note hung under the history row as if broken.
+        .clipped()
+        .mask {
+          VStack(spacing: 0) {
+            // Clear for the first 32 pt, so a line half under the history row is gone, not dimmed.
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.5),
+                                   .init(color: .black, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+              .frame(height: 64)
+            Color.black
+          }
+        }
+      }
+      .focusGroup()
+    }
+    .padding(.horizontal, metrics.settingsInset ?? 0)
+    .frame(maxWidth: metrics.settingsMaxWidth)
+    .frame(maxWidth: .infinity)
+  }
+
+  /// A big avatar, the login, the subscription and the app's version; Retry in their place when the server fails.
+  private var accountColumn: some View {
+    VStack(spacing: 14) {
+      Image(systemName: "person.fill")
+        .font(.system(size: 110))
+        .foregroundStyle(Color.KinoPub.text)
+        .frame(width: 240, height: 240)
+        .background(avatarFill, in: Circle())
+        .padding(.bottom, 18)
+        .accessibilityHidden(true)
+      if model.loadFailed {
+        Text("Profile_LoadFailed_HintShort")
+          .font(.body)
+          .foregroundStyle(Color.KinoPub.subtitle)
+          .multilineTextAlignment(.center)
+          .accessibilityIdentifier("profile.loadFailed")
+        Button { model.fetch() } label: { Label("Error_Retry", systemImage: "arrow.clockwise") }
+          .padding(.top, 16)
+          .accessibilityIdentifier("profile.loadFailed.retry")
+      } else {
+        VStack(spacing: 10) {
+          Text(model.userData.username)
+            .font(.title2.weight(.bold))
+            .foregroundStyle(Color.KinoPub.text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+          Text(subscriptionText)
+            .font(.body)
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .multilineTextAlignment(.center)
+        }
+        .skeleton(enabled: model.userData.skeleton ?? false)
+        .accessibilityElement(children: .combine)
+      }
+      version.padding(.top, 10)
+    }
+  }
+
+  private var avatarFill: LinearGradient {
+    LinearGradient(colors: [Color(red: 0.29, green: 0.29, blue: 0.31), Color(red: 0.165, green: 0.165, blue: 0.18)],
+                   startPoint: .top, endPoint: .bottom)
+  }
+
+  private var version: some View {
+    Text(verbatim: "KinoPub \(Bundle.main.appVersionLong)")
+      .font(.footnote)
+      .foregroundStyle(Color.KinoPub.subtitle)
   }
 
   // MARK: - Header
@@ -142,8 +254,7 @@ struct ProfileView: View {
         .font(.system(size: 30, weight: .regular))
         .foregroundStyle(Color.KinoPub.text)
         .frame(width: 72, height: 72)
-        .background(LinearGradient(colors: [Color(red: 0.29, green: 0.29, blue: 0.31), Color(red: 0.165, green: 0.165, blue: 0.18)],
-                                   startPoint: .top, endPoint: .bottom), in: Circle())
+        .background(avatarFill, in: Circle())
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) {
         Text(model.userData.username)
@@ -162,20 +273,31 @@ struct ProfileView: View {
 
   private var historyRow: some View {
     NavigationLink(value: AppRoute.history) {
-      HStack {
-        Text("Profile_History_Button").foregroundStyle(Color.KinoPub.text)
-        Spacer(minLength: 8)
-        Image(systemName: "chevron.right")
-          .font(.footnote.weight(.semibold))
-          .foregroundStyle(Color.KinoPub.subtitle)
-      }
-      .padding(.horizontal, 16)
-      .frame(minHeight: 52)
-      .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-      .contentShape(Rectangle())
+      historyLabel
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .accessibilityIdentifier("profile.history")
+  }
+
+  /// The same row on a settings platter.
+  private var historyLink: some View {
+    NavigationLink(value: AppRoute.history) { historyLabel }
+      .settingsRowButtonStyle()
+      .accessibilityIdentifier("profile.history")
+  }
+
+  private var historyLabel: some View {
+    HStack {
+      Text("Profile_History_Button").foregroundStyle(Color.KinoPub.text)
+      Spacer(minLength: 8)
+      Image(systemName: "chevron.right")
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Color.KinoPub.subtitle)
+    }
   }
 
   private var historyButton: some View {
@@ -195,6 +317,21 @@ struct ProfileView: View {
 
   private var watchingGroup: some View {
     SettingsGroup("Profile_Section_Watching") { PlaybackSettingsRows() }
+  }
+
+  /// What the server sends to this device (read-only: it is changed in the account on the site).
+  private var deviceGroup: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SettingsGroup("Profile_Section_Device") { DeviceSettingsRows(state: DeviceSync.shared.state) }
+      Text("Profile_Device_Footer")
+        .font(.footnote)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, metrics.settingsRowsShareCard ? 6 : 28)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("profile.device")
+    .onAppear { DeviceSync.shared.refreshIfNeeded(service: appContext.deviceService) }
   }
 
   private var downloadsGroup: some View {
@@ -246,10 +383,8 @@ struct ProfileView: View {
         .settingsRowButtonStyle()
         .accessibilityIdentifier("profile.logout")
       }
-      Text(verbatim: "KinoPub \(Bundle.main.appVersionLong)")
-        .font(.footnote)
-        .foregroundStyle(Color.KinoPub.subtitle)
-        .padding(.leading, 6)
+      // Beside the rows it stands under the account.
+      if metrics.settingsAccountWidth == nil { version.padding(.leading, 6) }
     }
   }
 
@@ -288,6 +423,7 @@ struct ProfileView: View {
       .disabled(Journal.size() == 0)
     }
     .logExportPresentation(logExport)
+    .tint(Color.KinoPub.text)
     .confirmationDialog("Profile_Logs_ClearTitle", isPresented: $showClearLogs, titleVisibility: .visible) {
       Button("Profile_Logs_ClearConfirm", role: .destructive) {
         Journal.clear()
@@ -297,17 +433,20 @@ struct ProfileView: View {
     } message: {
       Text("Profile_Logs_ClearMessage")
     }
+    .systemDialogTint()
     .onAppear { logsSummary = LogExport.summary() }
     .onChange(of: logExport.file?.id) { logsSummary = LogExport.summary() }
   }
 
-  /// "62 days left · until 15 February 2027" (whole days, rounded down).
+  /// "62 days left · until 15 February 2027" (whole days, rounded down). Counted on the dates' clock, so a fixture run
+  /// (`-fixtureFixedDates YES`, the snapshots) shows the same «до …» every day.
   private var subscriptionText: String {
     let subscription = model.userData.subscription
-    guard let period = SubscriptionPeriod(days: subscription.days, isActive: subscription.active) else {
+    guard let period = SubscriptionPeriod(days: subscription.days, isActive: subscription.active,
+                                          now: ScheduleClock.now) else {
       return String(localized: "Profile_SubscriptionInactive")
     }
-    let until = String(localized: "Profile_SubscriptionUntil \(period.formattedEndDate())")
+    let until = String(localized: "Profile_SubscriptionUntil \(period.formattedEndDate(calendar: ScheduleClock.calendar))")
     guard period.daysLeft > 0 else { return until }
     return "\(String(localized: "Profile_SubscriptionDaysLeft \(period.daysLeft)")) · \(until)"
   }

@@ -8,11 +8,12 @@ import KinoPubBackend
 import KinoPubUI
 
 /// Home: what is personal and what is on now. Each shelf is its own view; this only lists them.
-/// Continue → What people watch now → New episodes (rare, so lower) → You might like.
+/// Continue → What people watch now → New episodes (rare, so lower) → You might like (→ a TV's bookmark folders).
 struct MainShelvesHeader: View {
   /// Owned by Home, which also hands it to the «Все» screen.
   var continueModel: ContinueWatchingModel
   var newEpisodesModel: NewEpisodesModel
+  @Environment(\.chromeMetrics) private var metrics
   @AppStorage(AppFeatureFlags.showNewEpisodesKey) private var showNewEpisodes = true
   let content: VideoContentService
   let actions: UserActionsService
@@ -29,6 +30,10 @@ struct MainShelvesHeader: View {
     }
     // "You might like": one shelf from the shared session cache, with the All / Movies / Series switch.
     RecommendedForYouShelf(content: content)
+    if metrics.homeShowsLibraryShelves {
+      // A TV: the first bookmark folders, below what is personal and what is on now.
+      LibraryShelves(continueModel: continueModel, content: content, reloadToken: reloadToken)
+    }
   }
 
 }

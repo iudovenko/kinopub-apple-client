@@ -8,6 +8,7 @@ import Observation
 import Combine
 import KinoPubBackend
 import KinoPubLogging
+import KinoPubUI
 import OSLog
 
 /// State of the Search tab: shelves feed, filtered browse (`/v1/items`) or typed search (`/v1/items/search`).
@@ -58,6 +59,13 @@ final class SearchModel {
   private(set) var countries: [Country] = []
   private(set) var collectionSuggestions: [MediaCollection] = []
   private(set) var isPicking = false
+  /// A TV's search splits what it finds by kind (docs/specs/tvos-1.3.md §11): two more requests per query (movies,
+  /// series) give the counts. The search tab of a TV only (Обзор has no query).
+  let groupsKinds: Bool
+  /// The kinds of the current query, once its three answers are in; nil while not known (or not grouping).
+  private(set) var kindGroups: SearchKindGroups?
+  /// «Другое» picked: the titles of the other kinds out of the answer about every kind.
+  private(set) var showsOther = false
 
   private let content: VideoContentService
   private let store = RecentSearches()
@@ -73,10 +81,16 @@ final class SearchModel {
   private var autoLoadedPages = 0
   private var facetsLoaded = false
   private var debounce: Task<Void, Never>?
+  /// The query the kind requests were made for, their answers (nil: failed) and the answer about every kind.
+  private var kindsQuery: String?
+  private var kindTask: Task<Void, Never>?
+  private var kindPages: (movies: ItemsPage?, series: ItemsPage?)?
+  private var allKindsItems: [MediaItem]?
 
   /// `searchField: false` for «Обзор», which has no field: a query never reaches it (not even `-searchQuery`).
   init(content: VideoContentService, searchField: Bool = true) {
     self.content = content
+    groupsKinds = searchField && PlatformChrome.platformDefault.metrics.searchGroupsKinds
     if !searchField { query = "" }
     recents = RecentSearches().values
     // Discover always opens at «Всё» (the feed): a type or filter lasts for this visit only.
@@ -130,6 +144,57 @@ final class SearchModel {
     let text = trimmedQuery
     guard text.count >= Self.minQueryLength else { return [] }
     return Array(countries.filter { TextMatch.contains($0.title, text) }.prefix(2))
+  }
+
+  // MARK: Kinds (a TV's search)
+
+  /// The kind shown alone; nil: «Всё», a section per kind.
+  var shownKind: SearchKindGroups.Kind? {
+    if showsOther { return .other }
+    return filter.type.map { $0 == .serial ? .serial : .movie }
+  }
+
+  /// A kind chip: movies or series as their own paged search, «Другое» out of the answer about everything, nil: «Всё».
+  func show(kind: SearchKindGroups.Kind?) {
+    showsOther = kind == .other
+    filter.type = kind?.type
+  }
+
+  /// What the grid shows: «Другое» picks its kinds out of the answer about every kind.
+  var shownItems: [MediaItem] {
+    showsOther ? visible.filter { ($0.skeleton ?? false) || SearchKindGroups.Kind($0) == .other } : visible
+  }
+
+  /// Movies and series of a new query, at once with the answer about every kind; cancelled with it.
+  private func loadKindsIfNeeded() {
+    guard groupsKinds, mode == .search, kindsQuery != trimmedQuery else { return }
+    kindTask?.cancel()
+    let text = trimmedQuery
+    kindsQuery = text
+    kindGroups = nil
+    kindPages = nil
+    allKindsItems = nil
+    kindTask = Task { [weak self] in
+      guard let self else { return }
+      async let movies = kindAnswer(text, type: .movie)
+      async let series = kindAnswer(text, type: .serial)
+      let pages = await (movies: movies, series: series)
+      guard !Task.isCancelled, text == kindsQuery else { return }
+      kindPages = pages
+      makeKindGroups()
+    }
+  }
+
+  private func kindAnswer(_ text: String, type: MediaType) async -> ItemsPage? {
+    #if DEBUG
+    if let fixture = DesignFixtures.search(query: text, type: type) { return fixture }
+    #endif
+    return try? await content.searchItems(query: text, type: type, page: nil)
+  }
+
+  private func makeKindGroups() {
+    guard let kindPages, let allKindsItems else { return }
+    kindGroups = SearchKindGroups(all: allKindsItems, movies: kindPages.movies, series: kindPages.series)
   }
 
   // MARK: Filter
@@ -248,11 +313,14 @@ final class SearchModel {
   /// A random well-rated title matching the current filter: from the visible results when there are any,
   /// otherwise from a random page of the filtered catalog sorted by rating.
   /// Throws when the catalog could not be loaded; `nil` means nothing matches the filter.
-  func randomPick() async throws -> MediaItem? {
+  /// `type`: the kind to pick from when the filter names none (a TV's «Фильмы» / «Сериалы» feed).
+  func randomPick(type: MediaType? = nil) async throws -> MediaItem? {
     isPicking = true
     defer { isPicking = false }
     var pool = mode == .feed ? [] : visible.filter { !($0.skeleton ?? false) }
     if pool.isEmpty {
+      var filter = filter
+      if filter.type == nil { filter.type = type }
       let query = filter.discoverQuery
       for page in Set([Int.random(in: 1...5), 1]).sorted(by: >) {
         let result = try await content.discoverItems(type: query.type, genreIds: query.genreIds,
@@ -323,6 +391,11 @@ final class SearchModel {
   func update() {
     normalize()
     refreshSuggestions()
+    // Another query starts at «Всё»: the kinds are counted for it anew.
+    if groupsKinds, isSearching, kindsQuery != trimmedQuery, shownKind != nil {
+      showsOther = false
+      filter.type = nil
+    }
     guard fetchKey != loadedKey else { return }
     restart()
   }
@@ -337,6 +410,13 @@ final class SearchModel {
     hasMore = false
     results = []
     loadedKey = fetchKey
+    if mode != .search || !isSearching {
+      kindTask?.cancel()
+      kindsQuery = nil
+      kindGroups = nil
+      showsOther = false
+    }
+    loadKindsIfNeeded()
     guard mode != .feed else {
       visible = []
       phase = .loaded
@@ -397,6 +477,10 @@ final class SearchModel {
            EmptyResultPolicy.isSuspicious(itemsEmpty: result.items.isEmpty, page: page,
                                           query: safe ? filter.safeDiscoverQuery : key.discover, searchText: nil) {
           throw URLError(.badServerResponse)
+        }
+        if groupsKinds, key.mode == .search, key.searchType == nil, page == nil, key.query == kindsQuery {
+          allKindsItems = result.items
+          makeKindGroups()
         }
         var seen = Set(results.map(\.id))
         let fresh = result.items.filter { seen.insert($0.id).inserted }

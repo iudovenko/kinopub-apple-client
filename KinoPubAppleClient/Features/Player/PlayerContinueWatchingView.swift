@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import KinoPubUI
+import KinoPubKit
 
 /// Glass card offered during the last seconds of an episode that has a successor.
 struct PlayerNextEpisodeCard: View {
@@ -183,6 +184,42 @@ struct ResumeOfferMarker: View {
         .accessibilityElement()
         .accessibilityIdentifier("player.resumeOffer.state")
         .accessibilityLabel(MediaItemDescriptionCard.clock(offer))
+    }
+    #endif
+  }
+}
+
+/// DEBUG only, for UI tests: the last seconds of an episode offer the next one (a TV shows «Следующая серия» as a
+/// contextual action of AVKit's transport bar, which UI tests cannot see); the label is the seconds left. One point.
+struct NextEpisodeOfferMarker: View {
+  let offer: NextEpisodeOffer?
+
+  var body: some View {
+    #if DEBUG
+    if let offer {
+      Color.clear.frame(width: 1, height: 1)
+        .accessibilityElement()
+        .accessibilityIdentifier("player.nextOffer.state")
+        .accessibilityLabel(Text(verbatim: "\(offer.secondsLeft)"))
+    }
+    #endif
+  }
+}
+
+/// DEBUG only, for UI tests: which episode plays («2-5»; AVKit's own title on a TV is out of their reach), and as its
+/// value whether it has ended. One point, no room taken.
+struct PlayingEpisodeMarker: View {
+  let position: EpisodePosition?
+  var ended = false
+
+  var body: some View {
+    #if DEBUG
+    if let position {
+      Color.clear.frame(width: 1, height: 1)
+        .accessibilityElement()
+        .accessibilityIdentifier("player.episode.state")
+        .accessibilityLabel(Text(verbatim: "\(position.season)-\(position.episode)"))
+        .accessibilityValue(Text(verbatim: ended ? "ended" : "playing"))
     }
     #endif
   }

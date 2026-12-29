@@ -142,6 +142,9 @@ class PlayerManager: ObservableObject {
   var shufflePick: (key: String, next: Episode)?
   /// Every episode of the show in playback order (from the item that opened the player or fetched once by id).
   @Published var catalogEpisodes: [Episode]?
+  /// The show itself, from the same request, and its poster: the info card under a TV's video (PlayerManager+Info).
+  var catalogItem: MediaItem?
+  var infoPoster: Data?
   /// The show's title, from the same request (the «Episodes» panel header).
   @Published var catalogTitle: String? {
     // The show's name arrives after the item started: the system controls get it then.
@@ -156,7 +159,13 @@ class PlayerManager: ObservableObject {
   let selectionMemory = MediaSelectionMemory()
   /// Selection groups of the current item, loaded when it became ready.
   var audibleGroup: AVMediaSelectionGroup?
+  /// What is known about each option of `audibleGroup` (the stream's name, the API's studio), in its order.
+  var audioVoices: [AudioVoice] = []
   var legibleGroup: AVMediaSelectionGroup?
+  /// The tracks the player itself put on (the restored choice, its fallback or the stream's default): only another
+  /// option is a person's pick and is remembered.
+  var appliedAudio: AVMediaSelectionOption?
+  var appliedSubtitle: AVMediaSelectionOption?
   /// Bumped when the tracks or the picked ones change, so the settings menu redraws.
   @Published var selectionRevision = 0
   /// The speed the menu shows (the remembered one).
@@ -304,7 +313,8 @@ class PlayerManager: ObservableObject {
     if watchMode == .media {
       let position = player.currentTime().seconds
       let duration = currentDuration ?? (playItem as? Episode).map { TimeInterval($0.duration) }
-      if PlayerClosePolicy.isFinished(position: position, duration: duration, countdownVisible: nextEpisodeOffer != nil) {
+      if PlayerClosePolicy.isFinished(position: position, duration: duration, countdownVisible: nextEpisodeOffer != nil,
+                                     isMovie: playsMovie) {
         markFinished(playItem, duration: currentDuration)
       } else {
         saveCurrentPosition()
@@ -367,7 +377,7 @@ class PlayerManager: ObservableObject {
       let duration = self.currentDuration ?? episodeDuration
       // A late answer must not yank the user back if they already scrubbed or watched a while.
       let position = self.player.currentTime().seconds
-      if let resume = ResumePolicy.resumeTime(saved: saved, duration: duration),
+      if let resume = ResumePolicy.resumeTime(saved: saved, duration: duration, isMovie: self.playsMovie),
          !position.isFinite || position < 15 {
         self.seekWhenReady(to: resume)
         self.resumedFrom = resume
@@ -391,7 +401,7 @@ class PlayerManager: ObservableObject {
       if let data { self.watchMark = data }
       let saved = data.flatMap { Self.entry(in: $0, for: meta) }?.time ?? known
       let offer = ResumeOfferPolicy.offer(saved: saved, duration: self.currentDuration ?? episodeDuration,
-                                          position: self.player.currentTime().seconds)
+                                          position: self.player.currentTime().seconds, isMovie: self.playsMovie)
       self.resumeOfferShownAt = nil
       self.resumeOffer = offer
     }
@@ -401,7 +411,7 @@ class PlayerManager: ObservableObject {
   func acceptResumeOffer() {
     guard let offer = resumeOffer else { return }
     resumeOffer = nil
-    guard ResumePolicy.resumeTime(saved: offer, duration: currentDuration) != nil else { return }
+    guard ResumePolicy.resumeTime(saved: offer, duration: currentDuration, isMovie: playsMovie) != nil else { return }
     seekWhenReady(to: offer)
     player.play()
   }
@@ -463,7 +473,7 @@ class PlayerManager: ObservableObject {
     guard let target = pendingSeek else { return }
     pendingSeek = nil
     if let resumedFrom, resumedFrom == target,
-       ResumePolicy.resumeTime(saved: target, duration: currentDuration) == nil {
+       ResumePolicy.resumeTime(saved: target, duration: currentDuration, isMovie: playsMovie) == nil {
       self.resumedFrom = nil
       return
     }
@@ -491,6 +501,14 @@ class PlayerManager: ObservableObject {
     let scrubbed = lastTickPosition.map { Date() > ignoreJumpsUntil && abs(position - $0) > 3 } ?? false
     if scrubbed, resumedFrom != nil {
       resumedFrom = nil
+    }
+
+    // Played into the credits: watched now, not only on a close. Going to the background or being killed there
+    // never reaches `stop()`, and the title stayed in «Продолжить» at 98 %. A scrub past the threshold does not count.
+    if watchMode == .media, !scrubbed, lastTickPosition != nil,
+       PlayerClosePolicy.isFinished(position: position, duration: currentDuration, countdownVisible: false,
+                                    isMovie: playsMovie) {
+      markFinished(playItem, duration: currentDuration)
     }
     // «Продолжить с X» goes after a few seconds of playback, on scrubbing, or once the playhead gets there.
     if let offer = resumeOffer {
@@ -547,7 +565,7 @@ class PlayerManager: ObservableObject {
     let item = AVPlayerItem(url: url)
     item.preferredForwardBufferDuration = forwardBuffer
 #if os(iOS) || os(tvOS)
-    item.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+    item.externalMetadata = itemMetadata
 #endif
     return item
   }
@@ -555,7 +573,7 @@ class PlayerManager: ObservableObject {
   /// Title and «С2 · Э4 · Чужие берега» over the system scrubber (and on the Now Playing screen).
   func applyTitleMetadata() {
 #if os(iOS) || os(tvOS)
-    player.currentItem?.externalMetadata = Self.titleMetadata(for: playItem, showTitle: catalogTitle)
+    player.currentItem?.externalMetadata = itemMetadata
 #endif
   }
 
@@ -609,6 +627,12 @@ class PlayerManager: ObservableObject {
       NotificationCenter.default.removeObserver(observer)
     }
     selectionObserver = nil
+    // The previous item's tracks: their options mean nothing to this one (the next episode, another quality).
+    audibleGroup = nil
+    legibleGroup = nil
+    audioVoices = []
+    appliedAudio = nil
+    appliedSubtitle = nil
     guard let item = player.currentItem else { return }
 
     statusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
@@ -619,6 +643,9 @@ class PlayerManager: ObservableObject {
           self.endOpenInterval()
           self.playbackFailed = false
           self.applyPendingSeek()
+          #if DEBUG
+          self.applyFixtureStartBeforeEnd()
+          #endif
           self.restoreMediaSelection(for: item)
         case .failed:
           Logger.app.error("Player item failed: \(String(describing: item.error), privacy: .public)")

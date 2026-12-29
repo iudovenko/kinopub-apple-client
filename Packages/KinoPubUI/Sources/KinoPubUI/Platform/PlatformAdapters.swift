@@ -38,10 +38,13 @@ public extension ToolbarItemPlacement {
 }
 
 public extension View {
-  /// A small title in the navigation bar on iOS; a Mac always shows the title in the window toolbar.
+  /// A small title in the navigation bar on iOS; a Mac always shows the title in the window toolbar. A TV shows no bar
+  /// title: tvOS draws it grey and centred over the page, so a TV page names itself in its own big header (`WallPage`).
   func inlineNavigationTitle() -> some View {
 #if os(iOS)
     navigationBarTitleDisplayMode(.inline)
+#elseif os(tvOS)
+    toolbar(.hidden, for: .navigationBar)
 #else
     self
 #endif
@@ -108,11 +111,24 @@ public extension View {
     self
 #endif
   }
+
+  /// Put after a `.confirmationDialog` / `.alert` whose screen keeps the app's white tint below it
+  /// (`.tint(Color.KinoPub.text)` before the dialog). A TV draws the focused dialog button white and its label in the
+  /// tint, so the white tint left a blank pill («Отмена»); the system tint gives it dark text. Touch screens and the Mac
+  /// keep the white tint.
+  func systemDialogTint() -> some View {
+#if os(tvOS)
+    tint(nil)
+#else
+    self
+#endif
+  }
 }
 
 public extension View {
-  /// A capsule chip button (kind segments, «Фильтры», filter and recent-query chips). A TV lifts and lights the
-  /// focused one (a clear chip would show no focus otherwise); touch screens keep the plain style.
+  /// A capsule chip button (kind segments, «Фильтры», filter and recent-query chips, «Смотреть»). A TV's focused chip
+  /// is white with dark text, a little bigger, with a shadow (docs/specs/tvos-1.3.md §11): the label's `primary` /
+  /// `KinoPub.text` turn dark by themselves. Touch screens keep the plain style.
   @ViewBuilder
   func chipButtonStyle() -> some View {
 #if os(tvOS)
@@ -122,14 +138,163 @@ public extension View {
 #endif
   }
 
-  /// A button that is a whole settings row (logout, «Скрытые тайтлы»). A TV draws the system platter, as around its
-  /// toggles (a plain button there shows no row and a faint focus); touch screens keep the plain row.
+  /// Inside a chip's label: its fill and ink by whether it is the picked one. Touch screens: the picked chip white with
+  /// black text, the others clear. A TV keeps white for the focus (`chipButtonStyle`): the picked chip is a light
+  /// translucent capsule (white 0.24) with white text, the others clear, so focus and pick never look alike.
+  @ViewBuilder
+  func chipSelection(_ isSelected: Bool) -> some View {
+#if os(tvOS)
+    foregroundStyle(Color.KinoPub.text)
+      .background { Capsule().fill(Color.white.opacity(isSelected ? 0.24 : 0)) }
+#else
+    foregroundStyle(isSelected ? Color.black : Color.KinoPub.text)
+      .background { if isSelected { Capsule().fill(Color.white) } }
+#endif
+  }
+
+  /// Inside a glass chip's label («Фильтры», «Что посмотреть?», season and cast chips): the glass capsule on touch
+  /// screens (`tinted`: white glass with black text). A TV draws no glass (white glass under a white focus was the
+  /// same white, focus did not show): a quiet translucent capsule (brighter when `tinted`), white in focus.
+  /// `faint`: on touch screens a lightly tinted, still glass with white text (the lists' «Фильтры»).
+  @ViewBuilder
+  func chipGlass(tinted: Bool = false, faint: Bool = false) -> some View {
+#if os(tvOS)
+    foregroundStyle(Color.KinoPub.text)
+      .background { Capsule().fill(Color.white.opacity(tinted ? 0.24 : 0.1)) }
+#else
+    if faint {
+      foregroundStyle(Color.KinoPub.text)
+        .glassEffect(tinted ? .regular.tint(.white.opacity(0.25)) : .regular, in: Capsule())
+    } else {
+      foregroundStyle(tinted ? Color.black : Color.KinoPub.text)
+        .glassEffect(tinted ? .regular.tint(.white).interactive() : .regular.interactive(), in: Capsule())
+    }
+#endif
+  }
+
+  /// «Все ›» of a shelf. In a TV's focus a white capsule with dark text around the label, which does not move;
+  /// elsewhere `.plain`.
+  @ViewBuilder
+  func seeAllButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVSeeAllButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// The remote's Play/Pause button on this view (a TV); nil leaves it alone. Nothing elsewhere.
+  @ViewBuilder
+  func onPlayButton(_ action: (() -> Void)?) -> some View {
+#if os(tvOS)
+    if let action { onPlayPauseCommand(perform: action) } else { self }
+#else
+    self
+#endif
+  }
+
+  /// The remote's Back button inside this view; nil leaves it to the system. Nothing elsewhere.
+  @ViewBuilder
+  func onBack(_ action: (() -> Void)?) -> some View {
+#if os(tvOS)
+    if let action { onExitCommand(perform: action) } else { self }
+#else
+    self
+#endif
+  }
+
+  /// Inside a button's label: runs `action` when that button gets the focus (a TV; touch screens have none).
+  func onButtonFocus(perform action: @escaping () -> Void) -> some View {
+    modifier(ButtonFocusObserver(action: action))
+  }
+
+  /// Inside a button's label: runs `action` with `true` when that button gets the focus and `false` when it loses it.
+  func onButtonFocusChange(perform action: @escaping (Bool) -> Void) -> some View {
+    modifier(ButtonFocusChangeObserver(action: action))
+  }
+
+  /// Inside the label of a switch's option (kinds, folders, seasons, a list's order): picks it once the focus has
+  /// rested on it for `ChromeMetrics.segmentFocusSettle`, as a TV's top tabs, so switching takes no press and sweeping
+  /// across loads nothing on the way. A press still picks at once. Not while `isEnabled` is false (a switch that would
+  /// throw away what the page holds, such as filters). Nothing where the settle is nil (touch screens, the Mac).
+  func selectsOnFocus(isSelected: Bool, isEnabled: Bool = true, perform action: @escaping () -> Void) -> some View {
+    modifier(SelectsOnFocus(isSelected: isSelected, isEnabled: isEnabled, action: action))
+  }
+
+  /// A card that opens something (a poster). A TV puts no platter around it: what is marked with `artworkLift` rises,
+  /// tilts and shines under the focus, as an icon of the Home Screen, and the caption stays below. Not the system
+  /// `.borderless`: it lifts the picture inside the card as well, which then stretches in its frame. Only for labels
+  /// that carry an `artworkLift`, or the focus would not show. Elsewhere `.plain`.
+  @ViewBuilder
+  func cardButtonStyle() -> some View {
+#if os(tvOS)
+    buttonStyle(TVCardButtonStyle())
+#else
+    buttonStyle(.plain)
+#endif
+  }
+
+  /// The part of a card that rises in a TV's focus (see `cardButtonStyle`), whole: frame, marks and all. A page opened
+  /// from the card grows out of this part (`artworkZoomSource`, `zoomsOpen`). Nothing elsewhere.
+  @ViewBuilder
+  func artworkLift(cornerRadius: CGFloat) -> some View {
+#if os(tvOS)
+    modifier(TVArtworkLift(cornerRadius: cornerRadius))
+#else
+    self
+#endif
+  }
+
+  /// Opens out of the card marked with `artworkZoomSource` (a TV); elsewhere pages are pushed as usual.
+  @ViewBuilder
+  func zoomsOpen(from source: some Hashable, in namespace: Namespace.ID) -> some View {
+#if os(tvOS)
+    navigationTransition(.zoom(sourceID: source, in: namespace))
+#else
+    self
+#endif
+  }
+
+  /// A button that is a whole settings row (logout, hidden titles). A TV draws a platter per row, as its system
+  /// Settings do: white with black text in focus; touch screens keep the plain row.
   @ViewBuilder
   func settingsRowButtonStyle() -> some View {
 #if os(tvOS)
-    buttonStyle(.bordered)
+    buttonStyle(TVSettingsRowButtonStyle())
 #else
     buttonStyle(.plain)
+#endif
+  }
+
+  /// A settings row that only shows a value. A TV draws it as the other rows' platter and lets it take the focus (its
+  /// column scrolls by focus, as the system Settings' info rows do); touch screens keep the plain row, read as one.
+  @ViewBuilder
+  func settingsInfoRow() -> some View {
+#if os(tvOS)
+    Button {} label: { self }.buttonStyle(TVSettingsRowButtonStyle())
+#else
+    accessibilityElement(children: .combine)
+#endif
+  }
+
+  /// A switch in a settings row. A TV shows it as a row with On / Off at the end (the texts come from the app:
+  /// this package has no strings); elsewhere the system switch.
+  @ViewBuilder
+  func settingsToggleStyle(on: Text, off: Text) -> some View {
+#if os(tvOS)
+    toggleStyle(TVSettingsToggleStyle(on: on, off: off))
+#else
+    self
+#endif
+  }
+
+  /// A sheet on touch screens; the whole screen on a TV, whose sheet is a narrow card (the filters' form was squeezed
+  /// into it, «Готово» running into the title).
+  func pageSheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
+#if os(tvOS)
+    fullScreenCover(isPresented: isPresented, content: content)
+#else
+    sheet(isPresented: isPresented, content: content)
 #endif
   }
 
@@ -224,19 +389,24 @@ public extension View {
 #endif
   }
 
-  /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a TV and a Mac keep their own.
+  /// The big title that sits on the row of the toolbar buttons (`.inlineLarge`); a Mac keeps its toolbar. A TV shows
+  /// no bar title (see `inlineNavigationTitle`).
   func inlineLargeTitle() -> some View {
 #if os(iOS)
     toolbarTitleDisplayMode(.inlineLarge)
+#elseif os(tvOS)
+    toolbar(.hidden, for: .navigationBar)
 #else
     self
 #endif
   }
 
-  /// `.inlineLarge` on a phone, `.inline` elsewhere.
+  /// `.inlineLarge` on a phone, `.inline` elsewhere; no bar title on a TV.
   func inlineLargeTitle(when compact: Bool) -> some View {
 #if os(iOS)
     toolbarTitleDisplayMode(compact ? .inlineLarge : .inline)
+#elseif os(tvOS)
+    toolbar(.hidden, for: .navigationBar)
 #else
     self
 #endif
@@ -348,7 +518,74 @@ public struct PlatformShareLink<Label: View>: View {
 }
 
 #if os(tvOS)
-/// The focused chip grows a little, gets a light fill behind its label and a shadow.
+/// The capsule goes around the label without moving it: unfocused, the text ends at the screen's margin. The label is
+/// drawn as on a light screen in focus, so its `primary` turns dark.
+private struct TVSeeAllButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Link(configuration: configuration)
+  }
+
+  private struct Link: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+    @ReducesMotion private var reduceMotion: Bool
+
+    var body: some View {
+      configuration.label
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .background {
+          // The label has 12 pt of its own on the left.
+          Capsule().fill(Color.white.opacity(isFocused ? 1 : 0))
+            .padding(EdgeInsets(top: -8, leading: -12, bottom: -8, trailing: -24))
+        }
+        .scaleEffect(configuration.isPressed || reduceMotion ? 1 : (isFocused ? 1.05 : 1))
+        .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 12, y: 6)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+
+/// No platter: the card's `artworkLift` shows the focus; a press sinks the card a little (not with Reduce Motion).
+#if os(tvOS)
+private struct TVArtworkLift: ViewModifier {
+  let cornerRadius: CGFloat
+  @Environment(\.artworkZoomSource) private var zoom
+
+  func body(content: Content) -> some View {
+    source(content)
+      .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+      .hoverEffect(.highlight)
+  }
+
+  /// Under the lift: a transition source cuts what it holds to its bounds, and a card that grows inside one does not
+  /// look grown.
+  @ViewBuilder
+  private func source(_ content: Content) -> some View {
+    if let zoom { content.matchedTransitionSource(id: zoom.id, in: zoom.namespace) } else { content }
+  }
+}
+#endif
+
+private struct TVCardButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Card(configuration: configuration)
+  }
+
+  private struct Card: View {
+    let configuration: ButtonStyleConfiguration
+    @ReducesMotion private var reduceMotion: Bool
+
+    var body: some View {
+      configuration.label
+        .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+        .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+  }
+}
+
+/// The focused chip is white with its label drawn as on a light screen (dark text), grows a little and casts a shadow;
+/// the capsule is drawn over the label's own fill (`chipSelection`, `chipGlass`), so focus looks the same on every chip.
 private struct TVChipButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     Chip(configuration: configuration)
@@ -357,14 +594,63 @@ private struct TVChipButtonStyle: ButtonStyle {
   private struct Chip: View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+    @ReducesMotion private var reduceMotion: Bool
 
     var body: some View {
       configuration.label
-        .background(Capsule().fill(Color.white.opacity(isFocused ? 0.22 : 0)))
-        .scaleEffect(configuration.isPressed ? 1.02 : (isFocused ? 1.08 : 1))
-        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 12, y: 6)
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .background { Capsule().fill(Color.white.opacity(isFocused ? 1 : 0)) }
+        .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 1.02 : (isFocused ? 1.06 : 1)))
+        .shadow(color: .black.opacity(isFocused ? 0.35 : 0), radius: 12, y: 6)
         .animation(.easeOut(duration: 0.15), value: isFocused)
     }
+  }
+}
+#endif
+
+#if os(tvOS)
+/// A settings row on its own platter. In focus the platter is white and the label is drawn as on a light screen, so
+/// its semantic colours (`primary`, `secondary`) turn dark by themselves.
+private struct TVSettingsRowButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Row(configuration: configuration)
+  }
+
+  private struct Row: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+      configuration.label
+        .environment(\.colorScheme, isFocused ? .light : colorScheme)
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+        .background {
+          // The shadow belongs to the platter: on the whole row it would also smudge the text.
+          RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(Color.white.opacity(isFocused ? 1 : 0.1))
+            .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 16, y: 8)
+        }
+        .scaleEffect(isFocused && !configuration.isPressed ? 1.025 : 1)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+  }
+}
+
+private struct TVSettingsToggleStyle: ToggleStyle {
+  let on: Text
+  let off: Text
+
+  func makeBody(configuration: Configuration) -> some View {
+    Button { configuration.isOn.toggle() } label: {
+      HStack(spacing: 16) {
+        configuration.label
+        (configuration.isOn ? on : off).foregroundStyle(.secondary)
+      }
+    }
+    .buttonStyle(TVSettingsRowButtonStyle())
   }
 }
 #endif
@@ -411,3 +697,57 @@ private struct SearchFieldPlacement: ViewModifier {
   }
 }
 #endif
+
+private struct ButtonFocusChangeObserver: ViewModifier {
+  let action: (Bool) -> Void
+  @Environment(\.isFocused) private var isFocused
+
+  func body(content: Content) -> some View {
+    content.onChange(of: isFocused) { _, focused in action(focused) }
+  }
+}
+
+private struct SelectsOnFocus: ViewModifier {
+  let isSelected: Bool
+  let isEnabled: Bool
+  let action: () -> Void
+  @Environment(\.isFocused) private var isFocused
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    let settle = metrics.segmentFocusSettle
+    // A new id cancels the wait: the focus moved on before it settled.
+    content.task(id: settle != nil && isEnabled && isFocused && !isSelected) {
+      guard let settle, isEnabled, isFocused, !isSelected else { return }
+      try? await Task.sleep(for: .seconds(settle))
+      guard !Task.isCancelled else { return }
+      action()
+    }
+  }
+}
+
+private struct ButtonFocusObserver: ViewModifier {
+  let action: () -> Void
+  @Environment(\.isFocused) private var isFocused
+
+  func body(content: Content) -> some View {
+    content.onChange(of: isFocused) { _, focused in
+      if focused { action() }
+    }
+  }
+}
+
+/// A page opens out of this card's artwork (a TV, see `zoomsOpen`); `artworkLift` marks the place.
+public struct ArtworkZoomSource {
+  let id: UUID
+  let namespace: Namespace.ID
+
+  public init(id: UUID, namespace: Namespace.ID) {
+    self.id = id
+    self.namespace = namespace
+  }
+}
+
+public extension EnvironmentValues {
+  @Entry var artworkZoomSource: ArtworkZoomSource?
+}

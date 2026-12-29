@@ -21,6 +21,7 @@ struct RecommendedForYouShelf: View {
 
   private var isAuthorized: Bool { authState.userState == .authorized }
   private var items: [MediaItem] { store.items(kind: kind) }
+  @FocusState private var focusedKind: ContentKind?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -60,6 +61,11 @@ struct RecommendedForYouShelf: View {
           } else {
             ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all",
                         accessory: AnyView(kindCapsules))
+              // A TV: the header row is one focus area, so Up from any poster reaches it (from the left ones the
+              // nearest thing up was «Новые серии», over the capsules), and coming in lands on the picked kind, which
+              // then switches nothing.
+              .defaultFocus($focusedKind, kind, priority: .userInitiated)
+              .focusGroup()
           }
           if items.isEmpty {
             Text("Reco_Nothing")
@@ -73,6 +79,7 @@ struct RecommendedForYouShelf: View {
               .accessibilityIdentifier("main.reco.shelf")
           }
         }
+        .shelfArea()
         .transition(.opacity)
       }
     }
@@ -91,16 +98,26 @@ struct RecommendedForYouShelf: View {
           Text(title)
             // A TV takes the kind chips' sizes (the touch ones are unreadable from the sofa).
             .font(.system(size: metrics.chipTextSize ?? (sizeClass == .compact ? 15 : 14), weight: .semibold))
-            .foregroundStyle(kind == value ? Color.black : Color.KinoPub.text)
+            // A TV keeps white for the focus: its picked capsule is translucent (`chipSelection`).
+            .foregroundStyle(kind == value && !metrics.focusPaintsChipsWhite ? Color.black : Color.KinoPub.text)
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, metrics.chipPadding ?? 14)
             .frame(height: metrics.chipHeight ?? (sizeClass == .compact ? 34 : 30))
-            .background(kind == value ? Color.white : Color(white: 0.165), in: Capsule())
+            // Translucent on a TV: the focus draws its white capsule under the label, and an opaque fill hid it (the
+            // focused chip was a dark capsule with dark text).
+            .background(kind == value ? Color.white.opacity(metrics.focusPaintsChipsWhite ? 0.24 : 1)
+                          : (metrics.focusPaintsChipsWhite ? Color.white.opacity(0.1) : Color(white: 0.165)),
+                        in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+            // The kind switch is part of its shelf: in focus, the shelf keeps its «Все ›».
+            .reportsShelfFocus()
+            // A TV: the kind the focus rests on is picked, as the system's top tabs (docs/specs/tvos-1.3-ux.md).
+            .selectsOnFocus(isSelected: kind == value) { kind = value }
         }
         .chipButtonStyle()
+        .focused($focusedKind, equals: value)
         .accessibilityAddTraits(kind == value ? .isSelected : [])
       }
     }
@@ -116,6 +133,10 @@ struct RecommendedForYouShelf: View {
 }
 
 /// «All ›» of the personal picks: every recommended title in a grid, with the same All / Movies / Series switch.
+/// The shared `WallPage`: a TV names it in big letters with the switch at the far end; elsewhere the navigation bar
+/// names it and the switch (the other «Все ›» lists' compact segment) is pinned under the bar, as Library's
+/// segments: the scroll edge effect then runs under the bar's title too (on an iPad the title sits a row below the
+/// tab bar, and without a bar under it it floated alone over the posters). docs/specs/reco-list-ipad.md.
 struct RecommendationsListView: View {
   @Environment(\.screenInset) private var screenInset
   private var store = RecommendationsStore.shared
@@ -123,40 +144,73 @@ struct RecommendationsListView: View {
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.chromeMetrics) private var metrics
 
+  private var isWall: Bool { metrics.wallTitleSize != nil }
+
   var body: some View {
-    ScrollView {
-      Picker("Reco_Main_Title", selection: $kind) {
-        Text("Reco_Kind_All").tag(ContentKind.all)
-        Text("Reco_Kind_Movies").tag(ContentKind.movies)
-        Text("Reco_Kind_Series").tag(ContentKind.series)
-      }
-      .pickerStyle(.segmented)
-      .padding(.horizontal, screenInset)
-      .padding(.top, 8)
-      .accessibilityIdentifier("recoList.kind")
-      let items = store.items(kind: kind)
-      if items.isEmpty {
-        Text("Reco_Nothing")
-          .font(.subheadline)
-          .foregroundStyle(Color.KinoPub.subtitle)
-          .padding(.vertical, 40)
-      } else {
-        LazyVGrid(columns: sizeClass == .compact ? PosterGrid.columns(sizeClass, metrics: metrics)
-                                                 : [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)],
-                  spacing: sizeClass == .compact ? PosterGrid.rowSpacing(sizeClass, metrics: metrics) : 18) {
-          ForEach(items) { item in
-            NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
-              .buttonStyle(.plain)
-              .accessibilityIdentifier("recoList.card")
-          }
-        }
-        .padding(16)
+    let items = store.items(kind: kind)
+    WallPage(title: Text("Reco_Main_Title"),
+             subtitle: items.isEmpty ? nil : Text("Bookmark_ItemsCount \(items.count)"),
+             controls: { kindSegment }) {
+      list(items)
+    }
+    // On the page, not over the bar: there it took the place of the segment's own identifier.
+    .accessibilityIdentifier("recoList")
+    .safeAreaBar(edge: .top, spacing: 0) {
+      if !isWall {
+        kindSegment
+          .padding(.horizontal, screenInset)
+          .padding(.vertical, 6)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          // Up under the bar's title and the tab bar: a dark backing for the title and the segment over the scrolled
+          // posters (the app's soft edge fade left them as bare text over bright art; a hard edge drew a light grey
+          // band on a phone).
+          .background(Color.KinoPub.background.opacity(0.92).ignoresSafeArea(edges: .top))
       }
     }
-    .background(Color.KinoPub.background)
     .navigationTitle("Reco_Main_Title")
+    // Small: a big title under the pinned segment's edge effect came out blurred on a phone.
     .inlineNavigationTitle()
-    .accessibilityIdentifier("recoList")
+  }
+
+  private var kindSegment: some View {
+    PillSegment(selected: $kind, options: [
+      .init(value: .all, title: "Reco_Kind_All", identifier: "all"),
+      .init(value: .movies, title: "Reco_Kind_Movies", identifier: "movies"),
+      .init(value: .series, title: "Reco_Kind_Series", identifier: "series"),
+    ], identifierPrefix: "recoList.kind.")
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("recoList.kind")
+  }
+
+  /// The grid of `PagedItemsGridView`: the same columns and spacing as the other «Все ›» lists.
+  @ViewBuilder
+  private func list(_ items: [MediaItem]) -> some View {
+    if items.isEmpty {
+      Text("Reco_Nothing")
+        .font(.subheadline)
+        .foregroundStyle(Color.KinoPub.subtitle)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+    } else if isWall {
+      // The screen's margins at the sides (the wall runs under the overscan margin) and room for the focus lift.
+      grid(items, spacing: PosterGrid.rowSpacing(sizeClass, metrics: metrics))
+        .padding(.horizontal, screenInset)
+        .padding(.top, metrics.cardFocusRoom)
+    } else {
+      grid(items, spacing: 22)
+        .padding(16)
+    }
+  }
+
+  private func grid(_ items: [MediaItem], spacing: CGFloat) -> some View {
+    LazyVGrid(columns: PosterGrid.columns(sizeClass, metrics: metrics), spacing: spacing) {
+      ForEach(items) { item in
+        NavigationLink(value: AppRoute.details(item)) { ContentItemView(mediaItem: item) }
+          .cardButtonStyle()
+          .opensTitle(item.id)
+          .accessibilityIdentifier("recoList.card")
+      }
+    }
   }
 }
 

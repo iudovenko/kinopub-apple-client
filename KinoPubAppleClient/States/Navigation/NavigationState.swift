@@ -58,6 +58,8 @@ class NavigationState {
   var historyRoutes: [AppRoute] = [] { didSet { divertPlayer(\.historyRoutes) } }
   /// «Библиотека»: bookmarks or downloads.
   var librarySegment: LibrarySegment = .bookmarks
+  /// A bookmark folder asked for from elsewhere (Home's library shelves): «Библиотека» shows it.
+  private(set) var requestedBookmarkFolder: Int?
   /// The player on screen.
   var player: PlayerPresentation?
   /// Bumped every time the full screen player closes: screens under it refresh watch marks / downloads
@@ -85,6 +87,21 @@ class NavigationState {
 #else
     selectedTab = .downloads
 #endif
+  }
+
+  /// «Библиотека» at the root, with this bookmark folder picked (remembered too, so a library not yet opened starts
+  /// on it).
+  func openBookmarkFolder(_ id: Int) {
+    UserDefaults.standard.set(id, forKey: BookmarksCatalog.lastFolderKey)
+    requestedBookmarkFolder = id
+    librarySegment = .bookmarks
+    bookmarksRoutes = []
+    selectedTab = .bookmarks
+  }
+
+  /// The library has shown the requested folder.
+  func didOpenBookmarkFolder() {
+    requestedBookmarkFolder = nil
   }
 
   func playerDidDismiss() {

@@ -58,11 +58,26 @@ public final class VideoContentServiceImpl: VideoContentService {
     return response
   }
   
+  /// Every title of the folder: the server pages it by 20, and a folder showed only its first 20 titles.
   public func fetchBookmarkItems(id: String) async throws -> ArrayData<MediaItem> {
-    let request = BookmarkItemsRequest(id: id)
-    let response = try await apiClient.performRequest(with: request,
-                                                      decodingType: ArrayData<MediaItem>.self)
-    return response
+    var items: [MediaItem] = []
+    var page = 1
+    while true {
+      let response = try await apiClient.performRequest(with: BookmarkItemsRequest(id: id, page: page),
+                                                        decodingType: ItemsPage.self)
+      let known = Set(items.map(\.id))
+      let fresh = response.items.filter { !known.contains($0.id) }
+      items += fresh
+      guard BookmarkPaging.hasMore(response.pagination, page: page, receivedNew: !fresh.isEmpty) else { break }
+      page += 1
+    }
+    return ArrayData(items: items)
+  }
+
+  public func fetchBookmarkItems(id: String, page: Int) async throws -> ArrayData<MediaItem> {
+    let response = try await apiClient.performRequest(with: BookmarkItemsRequest(id: id, page: page),
+                                                      decodingType: ItemsPage.self)
+    return ArrayData(items: response.items)
   }
 
   public func fetchBookmarkFolders(forItem itemId: Int) async throws -> [BookmarkFolderMembership] {

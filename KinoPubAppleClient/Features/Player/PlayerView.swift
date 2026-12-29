@@ -90,6 +90,8 @@ struct PlayerView: View {
     .animation(.spring(duration: 0.35), value: playerManager.resumedFrom)
     .animation(.spring(duration: 0.35), value: playerManager.resumeOffer)
     .overlay(alignment: .topLeading) { ResumeOfferMarker(offer: playerManager.resumeOffer) }
+    .overlay(alignment: .topTrailing) { PlayingEpisodeMarker(position: playerManager.currentEpisodePosition, ended: playerManager.playbackEnded) }
+    .overlay(alignment: .bottomLeading) { NextEpisodeOfferMarker(offer: playerManager.playbackEnded ? nil : playerManager.nextEpisodeOffer) }
     .onChange(of: voiceOverEnabled, initial: true) {
       playerManager.resumeOfferWindow = voiceOverEnabled ? ResumeOfferPolicy.voiceOverWindow : ResumeOfferPolicy.window
     }
@@ -498,7 +500,10 @@ struct PlayerView: View {
           Text(playerManager.selectedQuality ?? String(localized: "Quality_Auto"))
         }
       }
-      // Audio and subtitles are AVKit's own button (same tracks; a pick there is remembered too): not repeated here.
+      // The dubs by studio (the system's own button says «Русский» five times), then the subtitles (the same names as
+      // AVKit's button, but in our one menu). A pick here or in AVKit's button is remembered for the title.
+      if playerManager.audioOptions.count > 1 { audioMenu }
+      if !playerManager.subtitleOptions.isEmpty { subtitlesMenu }
       Menu {
         Picker(selection: Binding(get: { playerManager.playbackSpeed },
                                   set: { playerManager.setPlaybackSpeed($0) })) {
@@ -532,6 +537,79 @@ struct PlayerView: View {
     .foregroundStyle(.white)
     .accessibilityIdentifier("player.settings")
     .accessibilityLabel(Text("Player_Settings"))
+  }
+
+  /// «Озвучка»: the same group as the Apple TV transport bar, languages as sections, a check at the one playing.
+  var audioMenu: some View {
+    let input = PlayerMenuInput(audioTracks: playerManager.audioOptions, selectedAudio: playerManager.selectedAudio)
+    let items = PlayerTransportMenu.groups(for: input).first { $0.kind == .audio }?.items ?? []
+    let selection = Binding<Int?>(get: { playerManager.selectedAudio }, set: { if let index = $0 { playerManager.selectAudio(index) } })
+    return Menu {
+      // An inline picker per language: its title is the section's heading in the menu.
+      ForEach(Self.sections(of: items), id: \.title) { section in
+        Picker(selection: selection) {
+          ForEach(section.items) { item in
+            if case .audio(let index) = item.action {
+              Text(verbatim: Self.audioTitle(item)).tag(Int?.some(index))
+                .accessibilityIdentifier("player.settings.audio.\(index)")
+            }
+          }
+        } label: {
+          Text(verbatim: section.title)
+        }
+        .pickerStyle(.inline)
+      }
+    } label: {
+      Label("Player_Settings_Audio", systemImage: "waveform")
+      Text(verbatim: items.first(where: \.isChecked).map(Self.audioTitle) ?? "")
+    }
+    .accessibilityIdentifier("player.settings.audio")
+  }
+
+  /// «Субтитры»: the same group as the Apple TV transport bar, «Выкл» first, a check at the ones shown.
+  var subtitlesMenu: some View {
+    let input = PlayerMenuInput(subtitleTracks: playerManager.subtitleOptions, selectedSubtitle: playerManager.selectedSubtitle)
+    let items = PlayerTransportMenu.groups(for: input).first { $0.kind == .subtitles }?.items ?? []
+    let selection = Binding<Int?>(get: { playerManager.selectedSubtitle }, set: { playerManager.selectSubtitle($0) })
+    return Menu {
+      Picker(selection: selection) {
+        ForEach(items) { item in
+          if case .subtitle(let index) = item.action {
+            Text(verbatim: Self.subtitleTitle(item)).tag(index)
+              .accessibilityIdentifier(index.map { "player.settings.subtitles.\($0)" } ?? "player.settings.subtitles.off")
+          }
+        }
+      } label: { EmptyView() }
+      .pickerStyle(.inline)
+    } label: {
+      Label("Player_Settings_Subtitles", systemImage: "captions.bubble")
+      Text(verbatim: items.first(where: \.isChecked).map(Self.subtitleTitle) ?? Self.subtitlesOffTitle)
+    }
+    .accessibilityIdentifier("player.settings.subtitles")
+  }
+
+  private static var subtitlesOffTitle: String { String(localized: "Player_Settings_Off") }
+
+  private static func subtitleTitle(_ item: PlayerMenuItem) -> String {
+    if case .subtitleTrack(let title) = item.title { return title }
+    return subtitlesOffTitle
+  }
+
+  /// Items under their headings, in order; "" for items without one.
+  private static func sections(of items: [PlayerMenuItem]) -> [(title: String, items: [PlayerMenuItem])] {
+    var sections: [(title: String, items: [PlayerMenuItem])] = []
+    for item in items {
+      let title: String = if case .language(let name) = item.section { name } else { "" }
+      if let last = sections.indices.last, sections[last].title == title { sections[last].items.append(item) } else {
+        sections.append((title, [item]))
+      }
+    }
+    return sections
+  }
+
+  private static func audioTitle(_ item: PlayerMenuItem) -> String {
+    if case .audioTrack(let title) = item.title { return title }
+    return ""
   }
 
   /// Sleep timer: fixed durations, "until the end of the episode / movie" and off.

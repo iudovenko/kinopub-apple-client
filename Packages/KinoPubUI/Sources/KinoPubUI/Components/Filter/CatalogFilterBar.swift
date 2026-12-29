@@ -370,6 +370,8 @@ struct MultiSelectSheet: View {
   let field: WritableKeyPath<CatalogFilter, Set<Int>>
   @State private var text = ""
   @State private var draft: CatalogFilter
+  /// The list has been empty for a while: the server did not give it (it was loading for good before).
+  @State private var gaveUp = false
 
   init(title: LocalizedStringKey, searchPrompt: LocalizedStringKey, filter: Binding<CatalogFilter>,
        options: [Option], field: WritableKeyPath<CatalogFilter, Set<Int>>) {
@@ -393,11 +395,25 @@ struct MultiSelectSheet: View {
       Group {
         if options.isEmpty {
           VStack(spacing: 12) {
-            ProgressView()
-            Text("Filter_Loading")
-              .foregroundStyle(Color.KinoPub.subtitle)
+            if gaveUp {
+              Image(systemName: "exclamationmark.icloud").font(.title).foregroundStyle(Color.KinoPub.subtitle)
+              Text("Filter_LoadFailed")
+                .foregroundStyle(Color.KinoPub.subtitle)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("filter.options.failed")
+            } else {
+              ProgressView()
+              Text("Filter_Loading")
+                .foregroundStyle(Color.KinoPub.subtitle)
+            }
           }
+          .padding()
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+          // The lists come with the page (retried there); still nothing after a while means they will not come.
+          .task {
+            try? await Task.sleep(for: .seconds(8))
+            gaveUp = true
+          }
         } else {
           List(visible) { option in
             let selected = option.isSelected(draft)

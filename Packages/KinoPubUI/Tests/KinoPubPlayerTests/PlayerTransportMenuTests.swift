@@ -15,6 +15,57 @@ final class PlayerTransportMenuTests: XCTestCase {
     XCTAssertEqual(picked.items.filter(\.isChecked).map(\.action), [.quality("720p")])
   }
 
+  func testAudioNeedsTwoTracksAndComesFirst() {
+    XCTAssertNil(group(.audio, PlayerMenuInput(audioTracks: [PlayerAudioTrack(id: 0, title: "Дубляж", language: "Русский")])))
+    let input = PlayerMenuInput(qualities: ["1080p"], audioTracks: [PlayerAudioTrack(id: 0, title: "Невафильм · Дубляж", language: "Русский"),
+                                                                    PlayerAudioTrack(id: 1, title: "LostFilm · Многоголосый", language: "Русский")],
+                                selectedAudio: 1)
+    XCTAssertEqual(PlayerTransportMenu.groups(for: input).first?.kind, .audio)
+    let audio = group(.audio, input)!
+    XCTAssertEqual(audio.title, .audio)
+    XCTAssertEqual(audio.items.map(\.title), [.audioTrack("Невафильм · Дубляж"), .audioTrack("LostFilm · Многоголосый")])
+    XCTAssertEqual(audio.items.filter(\.isChecked).map(\.action), [.audio(1)])
+    XCTAssertEqual(audio.items.map(\.section), [nil, nil], "One language: no headings")
+  }
+
+  func testAudioLanguagesAreSectionsInTheStreamOrder() {
+    let tracks = [PlayerAudioTrack(id: 0, title: "Оригинал", language: "Английский"),
+                  PlayerAudioTrack(id: 1, title: "Невафильм · Дубляж", language: "Русский"),
+                  PlayerAudioTrack(id: 2, title: "Director's cut", language: "Английский"),
+                  PlayerAudioTrack(id: 3, title: "LostFilm · Многоголосый", language: "Русский")]
+    let audio = group(.audio, PlayerMenuInput(audioTracks: tracks, selectedAudio: 3))!
+    XCTAssertEqual(audio.items.map(\.action), [.audio(0), .audio(2), .audio(1), .audio(3)])
+    XCTAssertEqual(audio.items.map(\.section), [.language("Английский"), .language("Английский"), .language("Русский"), .language("Русский")])
+    XCTAssertEqual(audio.items.filter(\.isChecked).map(\.action), [.audio(3)])
+  }
+
+  func testSubtitlesNeedOneTrackAndOfferOffFirst() {
+    XCTAssertNil(group(.subtitles, PlayerMenuInput()))
+    let off = group(.subtitles, PlayerMenuInput(subtitleTracks: [PlayerSubtitleTrack(id: 2, title: "Русские")]))!
+    XCTAssertEqual(off.title, .subtitles)
+    XCTAssertEqual(off.items.map(\.title), [.subtitlesOff, .subtitleTrack("Русские")])
+    XCTAssertEqual(off.items.map(\.action), [.subtitle(nil), .subtitle(2)])
+    XCTAssertEqual(off.items.filter(\.isChecked).map(\.action), [.subtitle(nil)], "Nothing shown: off has the check")
+    XCTAssertFalse(off.isActive)
+  }
+
+  func testSubtitlesCheckTheShownTrack() {
+    let tracks = [PlayerSubtitleTrack(id: 0, title: "Русские"), PlayerSubtitleTrack(id: 2, title: "English")]
+    let shown = group(.subtitles, PlayerMenuInput(subtitleTracks: tracks, selectedSubtitle: 2))!
+    XCTAssertEqual(shown.items.filter(\.isChecked).map(\.action), [.subtitle(2)])
+    XCTAssertEqual(shown.items.map(\.section), [nil, nil, nil])
+  }
+
+  func testSubtitlesFollowAudio() {
+    let audio = [PlayerAudioTrack(id: 0, title: "Дубляж", language: "Русский"),
+                 PlayerAudioTrack(id: 1, title: "Оригинал", language: "Английский")]
+    let subtitles = [PlayerSubtitleTrack(id: 0, title: "Русские")]
+    let both = PlayerTransportMenu.groups(for: PlayerMenuInput(qualities: ["1080p"], audioTracks: audio, subtitleTracks: subtitles))
+    XCTAssertEqual(both.prefix(3).map(\.kind), [.audio, .subtitles, .quality])
+    let one = PlayerTransportMenu.groups(for: PlayerMenuInput(qualities: ["1080p"], subtitleTracks: subtitles))
+    XCTAssertEqual(one.prefix(2).map(\.kind), [.subtitles, .quality], "One dub: no «Озвучка», subtitles lead")
+  }
+
   func testSpeedOnlyWhenAskedFor() {
     XCTAssertNil(group(.speed, PlayerMenuInput(speeds: [1, 1.5])))
     let speed = group(.speed, PlayerMenuInput(speeds: [1, 1.5], speed: 1.5, includesSpeed: true))!
@@ -44,7 +95,8 @@ final class PlayerTransportMenuTests: XCTestCase {
   }
 
   func testEqualInputsGiveEqualMenus() {
-    let input = PlayerMenuInput(qualities: ["1080p"], sleepTimer: .endOfItem, isEpisode: true, hasEpisodes: true)
+    let input = PlayerMenuInput(qualities: ["1080p"], sleepTimer: .endOfItem, isEpisode: true, hasEpisodes: true,
+                                subtitleTracks: [PlayerSubtitleTrack(id: 0, title: "Русские")], selectedSubtitle: 0)
     XCTAssertEqual(PlayerTransportMenu.groups(for: input), PlayerTransportMenu.groups(for: input))
   }
 

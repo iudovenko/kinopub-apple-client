@@ -48,6 +48,8 @@ struct CollectionCard: View {
       .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5) }
       .contentShape(Rectangle())
+      // A TV lifts the whole card in focus (no platter around it); nothing elsewhere.
+      .artworkLift(cornerRadius: 14)
       .skeleton(enabled: isSkeleton)
   }
 
@@ -102,6 +104,46 @@ struct CollectionRowCard: View {
     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1) }
     .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+  }
+}
+
+/// A collection on a TV's Обзор (`ChromeMetrics.collectionCaptionBelow`): the 16:9 cover, which lifts in focus, with
+/// the name and «👁 12 тыс.» under it, as every card there.
+struct CollectionCaptionCard: View {
+
+  let collection: MediaCollection
+  /// A grid's narrower card (`ChromeMetrics.collectionGridCardWidth`): the cover keeps 16:9, the caption its size.
+  var width: CGFloat?
+  @Environment(\.chromeMetrics) private var metrics
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: metrics.posterCornerRadius, style: .continuous)
+    let cover = metrics.collectionCoverSize ?? CGSize(width: 430, height: 242)
+    let size = width.map { CGSize(width: $0, height: ($0 * cover.height / cover.width).rounded()) } ?? cover
+    // The gap of a poster's caption: the cover grows into it in focus.
+    VStack(alignment: .leading, spacing: metrics.posterStackSpacing) {
+      CollectionCover(collection: collection, size: size)
+        .clipShape(shape)
+        .contentShape(shape)
+        .artworkLift(cornerRadius: metrics.posterCornerRadius)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(collection.title)
+          .font(.system(size: 26, weight: .semibold))
+          .foregroundStyle(Color.KinoPub.text)
+          .lineLimit(1)
+        if let views = ViewCountText.text(collection.views) {
+          Label { Text(verbatim: views) } icon: { Image(systemName: "eye") }
+            .labelStyle(.titleAndIcon)
+            .font(.system(size: 20, weight: .medium))
+            .foregroundStyle(Color.KinoPub.subtitle)
+            .lineLimit(1)
+        }
+      }
+    }
+    .frame(width: width ?? metrics.collectionCardWidth,
+           height: metrics.collectionCardHeight.map { $0 - cover.height + size.height }, alignment: .topLeading)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("collection.card")
   }
 }
 
