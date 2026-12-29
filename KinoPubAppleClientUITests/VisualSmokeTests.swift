@@ -23,6 +23,7 @@ final class VisualSmokeTests: KinoPubUITestCase {
   private func checkEveryTabRendersContent(appearance: XCUIDevice.Appearance) throws {
     setAppearance(appearance)
     let app = launchApp()
+    try skipIfSignedOut(app)
     for tab in ["Главная", "Обзор", "Закладки", "Загрузки", "Профиль"] {
       openTab(tab, in: app)
       // A navigation bar title is the minimum a rendered tab has (Home on an iPad has no bar: its feed then);
@@ -43,6 +44,7 @@ final class VisualSmokeTests: KinoPubUITestCase {
 
   func testTitlePagePrimaryButtonsVisible() throws {
     let app = launchApp(["-searchSort", "relevance"])
+    try skipIfSignedOut(app)
     openTab("Поиск", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout))

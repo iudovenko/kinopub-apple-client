@@ -32,6 +32,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// TV is hidden by default (Profile has a switch); Discover has no search field: search is its own tab.
   func testTVTabHiddenAndDiscoverTabPresent() throws {
     let app = launchApp(["-searchSort", "relevance"]) // a clean filter: the tab remembers the last one
+    try skipIfSignedOut(app)
     openTab("Обзор", in: app)
     XCTAssertTrue(element("discover.type.all", in: app).waitForExistence(timeout: uiTimeout), "«Обзор» не открылся")
     XCTAssertFalse(app.searchFields.firstMatch.exists, "В «Обзоре» осталось поле поиска")
@@ -44,6 +45,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// Only an app setting changes, nothing in the account.
   func testNewEpisodesShelfCanBeSwitchedOffInProfile() throws {
     let app = launchApp()
+    try skipIfSignedOut(app)
     openTab("Профиль", in: app)
     let toggle = app.switches["profile.showNewEpisodes"]
     if !toggle.waitForExistence(timeout: uiTimeout) { scrollMainUntilExists(toggle, in: app) }
@@ -100,6 +102,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// Discover opens at «Всё»; a type segment opens that catalog and «Всё» brings the feed back.
   func testDiscoverCollectionsAndTypeTiles() throws {
     let app = launchApp(["-searchSort", "relevance"])
+    try skipIfSignedOut(app)
     openTab("Обзор", in: app)
     // The segments are the first thing on the screen and need no network.
     let all = element("discover.type.all", in: app)
@@ -154,6 +157,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   func testSearchTypingOpensTitlePage() throws {
     // `-searchSort relevance`: a default filter that is not persisted, so a remembered filter cannot narrow the results.
     let app = launchApp(["-searchSort", "relevance"])
+    try skipIfSignedOut(app)
     openTab("Поиск", in: app)
 
     let field = app.searchFields.firstMatch
@@ -185,6 +189,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
     // `-searchSort relevance` keeps the default filter but turns off its persistence,
     // so the genre picked here is not remembered for the owner or for the next test.
     let app = launchApp(["-searchSort", "relevance"])
+    try skipIfSignedOut(app)
     openTab("Обзор", in: app)
 
     // The criteria are in the «Фильтры» sheet; on «Всё» a criterion picked there opens Movies.
@@ -382,6 +387,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   func testSwipeRevealsDeleteActionOnly() throws {
     let app = launchApp()
+    try skipIfSignedOut(app)
     openTab("Загрузки", in: app)
 
     let rowButton = app.buttons.matching(NSPredicate(format: "identifier IN %@",
@@ -417,6 +423,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
 
   func testOfflineLaunchShowsBanner() throws {
     let app = launchApp(["-simulateOffline", "YES"])
+    try skipIfSignedOut(app)
     // Home says it in a banner under the title with a way to Downloads; the other tabs keep the floating one.
     XCTAssertTrue(element("main.offline", in: app).waitForExistence(timeout: uiTimeout), "На Главной нет баннера офлайна")
     XCTAssertTrue(element("main.offline.downloads", in: app).exists, "В баннере нет «К загрузкам»")
@@ -627,6 +634,7 @@ final class KinoPubAppleClientUITests: KinoPubUITestCase {
   /// A cast / director pill on the title page opens that person's titles.
   func testPersonPillOpensFilmography() throws {
     let app = launchApp(["-searchSort", "relevance"])
+    try skipIfSignedOut(app)
     openTab("Поиск", in: app)
     let field = app.searchFields.firstMatch
     XCTAssertTrue(field.waitForExistence(timeout: uiTimeout), "Нет поля поиска")

@@ -55,6 +55,7 @@ final class ShowcaseTests: KinoPubUITestCase {
   }
 
   private func openSeries(_ app: XCUIApplication, query: String) throws {
+    try skipIfSignedOut(app)
     goTo("Поиск", app)
     let field = app.searchFields.firstMatch
     if !field.waitForExistence(timeout: 3) {
@@ -137,6 +138,7 @@ final class ShowcaseTests: KinoPubUITestCase {
 
   func test08_PlayerFeatures() throws {
     let app = launchPortrait(["-simulateOffline", "YES", "-sleepTimerSecondsPerMinute", "1"])
+    try skipIfSignedOut(app)
     goTo("Загрузки", app)
     let row = app.buttons.matching(NSPredicate(format: "identifier IN %@ AND label CONTAINS %@", ["downloads.single", "downloads.episode"], "Парки и зоны отдыха")).firstMatch
     if !row.waitForExistence(timeout: uiTimeout) {

@@ -155,6 +155,7 @@ class KinoPubUITestCase: XCTestCase {
 
   /// Opens the downloaded "Парки и зоны отдыха" episode from Downloads and returns the player.
   func openDownloadedParksEpisode(in app: XCUIApplication) throws -> XCUIElement {
+    try skipIfSignedOut(app)
     openTab("Загрузки", in: app)
     let row = app.buttons.matching(NSPredicate(format: "identifier IN %@ AND label CONTAINS %@",
                                                ["downloads.single", "downloads.episode"], "Парки и зоны отдыха")).firstMatch
