@@ -116,7 +116,7 @@ struct ProfileView: View {
           // Room for the focused row, which grows past its edges; at the top as tall as the fade below, so a row
           // scrolled up to the edge stays clear of it.
           .padding(.horizontal, 24)
-          .padding(.top, 48)
+          .padding(.top, 64)
           .padding(.bottom, 30)
         }
         .scrollIndicators(.never)
@@ -125,7 +125,11 @@ struct ProfileView: View {
         .clipped()
         .mask {
           VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 48)
+            // Clear for the first 32 pt, so a line half under the history row is gone, not dimmed.
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: 0.5),
+                                   .init(color: .black, location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+              .frame(height: 64)
             Color.black
           }
         }
