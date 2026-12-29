@@ -30,28 +30,29 @@ not run for this release, so the Mac is not part of it.
 - **Apple TV Главная.** The hero turns through up to 8 titles being watched (dots say which page), and the first four
   bookmark folders follow as shelves under «Вам может понравиться».
 - **Apple TV Обзор** split into «Фильмы | Сериалы» with a full-screen banner, «Фильтры» and «Что посмотреть?»,
-  genres as coloured cards, «Подборки» as 16:9 covers and «Ещё разделы» (documentaries, concerts, TV shows, 3D).
+  genres as coloured cards, «Подборки» as wide cards and «Ещё разделы» (documentaries, concerts, TV shows, 3D).
 - **Subtitles** are back in the player's ⚙ menu next to «Озвучка» (iPhone, iPad, Mac) and on the Apple TV transport
   bar; the empty «Скрытые субтитры» (closed captions) the system adds to every stream are left out.
 - **Apple TV collections** show a fan of three of their posters over the collection's picture, the name and the views
   under the card; «Подборки › Все» is a wall of such cards.
 - **Apple TV search by kind.** «Всё · Сериалы · Фильмы · Другое» chips under the keyboard; «Всё» shows each kind in a
-  row, a kind its own grid.
+  row, a kind its own grid; when all results are of one kind, no chips.
 
 ### Changed
 - **Apple TV search** shows the system backdrop beside the keyboard instead of a black rectangle, and four posters a
   row (PR #1).
 - **Apple TV title page.** The title's art fills the screen behind the page; one column at the bottom left, the same
   for a movie and a series: the name (with the original title), the facts, KP / IMDb with the quality, three lines of
-  the plot, the buttons and the progress; «Видео пока нет» is a plain caption, not a dimmed button; «Серии» or
+  the plot (focusable to read in full only when cut), the buttons (the primary one white only in focus) and the
+  progress; «Видео пока нет» is a plain caption, not a dimmed button; «Серии» or
   «Похожее» shows under them without scrolling. Episode
   cards are 420 pt with ▶ or a green ✓, the progress and «осталось 19 мин» on the picture and a «Продолжить» / «Далее»
   capsule.
 - **Apple TV Главная** lies on the blurred art of the big card in focus (the banner, a «Продолжить» card); other pages
   stay calm. Posters, cards and list rows lift their artwork in focus like Home
-  Screen icons instead of sitting on a white platter; 4K and the watched ✓ are big enough to read from the sofa.
+  Screen icons instead of sitting on a white platter; a focused «Все ›» is a white capsule; 4K and the watched ✓ are big enough to read from the sofa.
 - **Apple TV «Все ›»** shows only on the shelf in focus, and Down lands on the next shelf's cards. «Все ›», a genre
-  and «История просмотров» open walls: the name in big letters with the count, the order and «Фильтр» in one row.
+  and «История просмотров» open walls: the name in big letters with the count, the order and «Фильтры» in one row.
   Collections, genres, a person and the filters name themselves the same way, with no grey title in the bar.
 - **Apple TV «Продолжить › Все» and «Новые серии › Все»** are lists at TV sizes: a press on a row plays it (resumes,
   or the next episode), «ⓘ О сериале» / «О фильме» beside it opens the page.
@@ -73,7 +74,7 @@ not run for this release, so the Mac is not part of it.
 - **Movies in the history** were taken for series (the server sends season 0 for them).
 - **Top Shelf** on a real Apple TV keeps its snapshot in the caches, the only place tvOS lets the app write.
 - **Lists left while loading** (collections, genres, «Все ›») load again on return instead of staying blank.
-- **Apple TV focus** stays on «Свежие» / «Фильтр» / the sort menu when the list changes.
+- **Apple TV focus** stays on «Свежие» / «Фильтры» / the sort menu when the list changes.
 - **kinopub:// links** could be dropped while their title loaded.
 - **Apple TV dialogs.** The focused «Отмена» showed as a blank white pill.
 - **Apple TV focus routes.** Back from a «Все ›» page returns to it; a short shelf under a long one is no longer

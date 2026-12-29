@@ -7,7 +7,7 @@
 An unofficial client for kino.pub, now also known as **kino.watch**. Dark theme, Liquid Glass, one codebase for every
 Apple screen.
 
-**Version 1.2**, December 22, 2026: [release notes](https://github.com/iudovenko/kinopub-apple-client/releases/tag/v1.2), [CHANGELOG](CHANGELOG.md). What is coming next: [ROADMAP](docs/ROADMAP.md) (next up — 1.3, a big Apple TV release).
+**Version 1.3**, December 29, 2026 — a big Apple TV release: [release notes](https://github.com/iudovenko/kinopub-apple-client/releases/tag/v1.3), [CHANGELOG](CHANGELOG.md). What is coming next: [ROADMAP](docs/ROADMAP.md).
 
 ## Platforms
 
@@ -17,7 +17,7 @@ Apple screen.
 | **iPhone** | Phone layouts of every screen; the player rotates freely, episodes in a sheet. |
 | **iPhone Duo** (foldable) | Layouts follow the screen in use; the player, its rotation lock and the episodes adapt to a phone-sized or a large screen. |
 | **Mac** | *In development, builds from source, not in a release yet.* A native window with a sidebar, the player in its own windows, keyboard shortcuts, Settings. |
-| **Apple TV** | 10-foot layouts driven by the Siri Remote, the system player, sign-in with a QR code, a «Continue» Top Shelf, search over the system backdrop, a profile in the style of the system Settings. |
+| **Apple TV** | 10-foot layouts driven by the Siri Remote: Home with a hero that pages through what you watch and a backdrop that follows the big card in focus, Discover split into Movies and Series, full-screen title pages, walls for every *All ›* list, collections as a fan of posters, switches that follow the focus, a press on a *Continue* row plays it. The system player with an info card and an *Episodes* tab, sign-in with a QR code, a Top Shelf with *Continue*, *New episodes* and a bookmark folder, search by kind over the system backdrop, a profile in the style of the system Settings. |
 
 Links `kinopub://item/{id}` and `kinopub://play/{id}?season=&episode=` open a title or start playback on every
 platform.
@@ -55,12 +55,14 @@ The app's interface is in Russian and English.
 - **Title page:**
   - facts, director and cast with filmographies;
   - seasons and episodes with watch marks, «Resume: season 2, episode 4», a random episode;
+  - air dates of new episodes from TVmaze («New episode: Wednesday, December 30»; can be switched off in Profile);
   - *Similar* titles with their names;
   - bookmark folders of any size, trailer, downloads.
 - **Kinopoisk and IMDb ratings** on posters, cards, rows and the title page. When one score is missing, the other is shown alone.
 - **Player:**
   - AVKit with AirPlay and Picture in Picture;
-  - one settings menu: quality, audio track, subtitles, speed, autoplay, sleep timer;
+  - one settings menu: quality, dubs by studio («LostFilm · Многоголосый»), subtitles, speed, autoplay, sleep timer;
+  - the dub is remembered per show by studio, so the next episode plays the same one;
   - gestures: double tap to seek ±10 s, hold for 2×;
   - an episodes panel and a next-episode card.
 - **Downloads:**
@@ -71,6 +73,7 @@ The app's interface is in Russian and English.
 - **Library:** bookmarks (folders as segments) and downloads on one screen.
 - **Profile:**
   - playback and download quality, shelf switches;
+  - *Device*: the model, codecs, 4K and HDR as the server sends them for this device;
   - watch history;
   - *Send logs*.
 - **Slow or unavailable server:**
@@ -113,7 +116,7 @@ Apple TV and Mac from the command line: `-scheme KinoPubTV -destination 'platfor
 | `Packages/KinoPubBackend` | The kino.pub API: networking and models, content and user-action services, retries and the request budget. |
 | `Packages/KinoPubKit` | Downloads (offline HLS through a local HLS server), the downloads database, player logic. |
 | `Packages/KinoPubUI` | Shared components: posters, ratings, the title menu, states, styles; `PlatformChrome` / `ChromeMetrics` with the sizes for phone, iPad, Mac and TV, and thin platform adapters. |
-| `KinoPubTopShelf` | The Apple TV Top Shelf extension: «Continue» from the snapshot the app saves. |
+| `KinoPubTopShelf` | The Apple TV Top Shelf extension: «Continue», «New episodes» and the first bookmark folder from the snapshot the app saves. |
 | `Packages/KinoPubLogging` | `OSLog` categories and the diagnostic journal behind *Send logs*. |
 | `KinoPubAppleClientUITests`, `KinoPubTVUITests`, `KinoPubMacUITests` | UI tests per platform, on fixtures. |
 | `KinoPubSnapshotTests`, `SnapshotSupport`, `SnapshotReferences` | Component and whole-screen snapshot tests and their reference images. |
@@ -177,7 +180,9 @@ requests **against `develop`** (the default branch; `main` holds releases only, 
 ## Credits
 
 - [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), the original client this fork grew from.
-- Vladimir Anisimov, for the Apple TV search and profile (PR #1) and the fixes taken from PR #2.
+- Vladimir Anisimov, for the Apple TV search and profile (PR #1), the fixes taken from PR #2 and the Apple TV details
+  taken from PR #3 (focus without a platter, the *All ›* focus capsule, captions under collection cards, the backdrop
+  following the card in focus).
 - The agent skills in `.claude/skills/` are MIT-licensed, with their licences kept: SwiftUI Pro and Swift Concurrency
   Pro by Paul Hudson, Swift FocusEngine Pro by Michael Haviv, SwiftUI Liquid Glass by FloWritesCode.
 
