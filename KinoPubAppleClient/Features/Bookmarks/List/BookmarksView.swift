@@ -104,7 +104,9 @@ struct BookmarksView: View {
           }
           .padding(.trailing, screenInset)
           // Up from any poster, even under the middle of a short row of chips, lands on the folders, not past them
-          // on the tab bar.
+          // on the tab bar; coming into the row (Down from the tab, Up from a poster) the picked folder takes the
+          // focus, not whatever is nearest (the order menu at the far end, under the tab).
+          .defaultFocus($focusedFolder, catalog.selectedFolderId, priority: .userInitiated)
           .focusGroup()
         } else {
           folderSegments
