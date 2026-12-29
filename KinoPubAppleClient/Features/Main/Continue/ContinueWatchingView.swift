@@ -57,6 +57,12 @@ final class ContinueDetailsCache {
   /// The details of a title: from memory, or from the request already running for it (a tap during the prefetch
   /// waits for that one instead of sending a second), or from a new request. nil when the request failed.
   func details(for id: Int, content: VideoContentService) async -> MediaItem? {
+    #if DEBUG
+    // `-fixtureResumePlays YES` (with `-seedFixtures`): the seeded title's details, so a «Продолжить» row or card
+    // reaches the player offline (UI tests of what a press plays). Without it the seeded runs open the page, as the
+    // touch screens' fixture tests expect.
+    if UserDefaults.standard.bool(forKey: "fixtureResumePlays"), let fixture = DesignFixtures.details(id: id) { return fixture }
+    #endif
     if let cached = item(for: id) { return cached }
     if let running = inFlight[id] { return await running.value }
     let task = Task<MediaItem?, Never> { try? await content.fetchDetails(for: "\(id)").item }

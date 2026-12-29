@@ -3,10 +3,12 @@
 //  KinoPubAppleClient
 //
 //  A row of a TV wall that is a list, not a grid («Продолжить › Все», «Новые серии › Все»): the 16:9 frame, the title,
-//  where you are with the date at the end of that line, and «▶ Смотреть» right after the text, sized by
-//  `ChromeMetrics.wallRow*`. Nothing behind the row, at rest or in focus: the frame lifts as every card of a TV, the
-//  row's text brightens while either of its buttons has the focus, and «Смотреть» turns white in its own focus
-//  (docs/specs/tvos-1.3-polish.md). Touch screens keep their own rows.
+//  where you are with the date at the end of that line, and «ⓘ О сериале» right after the text, sized by
+//  `ChromeMetrics.wallRow*`. These lists are for getting back to a show, so a press on the row plays (where you
+//  stopped, or the next episode; ▶ on the focused frame says so) and the title's page is the second button — the
+//  long press offers it too (docs/specs/tvos-1.3-ux.md). Nothing behind the row, at rest or in focus: the frame lifts
+//  as every card of a TV, the row's text brightens while either of its buttons has the focus, and «О сериале» turns
+//  white in its own focus (docs/specs/tvos-1.3-polish.md). Touch screens keep their own rows.
 //
 
 import SwiftUI
@@ -21,38 +23,43 @@ struct WallListRow: View {
   let lines: [WallListRowLine]
   /// «сегодня», «24 дек.»: closes the first line («… · осталось 24 мин · сегодня»).
   var detail: String?
+  /// «О сериале» or «О фильме» on the page's button.
+  let isSeries: Bool
   let isOpening: Bool
   let menu: TitleMenu
+  /// The row itself (it plays) and the page's button.
   let rowIdentifier: String
-  let playIdentifier: String
-  let onOpen: () -> Void
+  let pageIdentifier: String
   let onPlay: () -> Void
+  let onOpenPage: () -> Void
+  /// The list's own focus on the rows (which row has it, by `listID`), so the list can send the remote coming in
+  /// from above to its first row; nil: none.
+  var listFocus: FocusState<Int?>.Binding?
+  var listID = 0
 
   @Environment(\.chromeMetrics) private var metrics
   /// The row's two buttons share one focus look: the text lights up whichever of them has it.
   @FocusState private var focus: Part?
 
-  private enum Part: Hashable { case open, play }
+  private enum Part: Hashable { case play, page }
 
   var body: some View {
     HStack(spacing: metrics.wallRowGap) {
-      Button(action: onOpen) {
+      Button(action: onPlay) {
         WallListRowLabel(thumbnail: thumbnail, progress: progress, title: title, lines: displayLines,
-                         isActive: focus != nil)
+                         isActive: focus != nil, showsPlay: focus == .play, isOpening: isOpening)
       }
       .cardButtonStyle()
-      .focused($focus, equals: .open)
+      .focused($focus, equals: .play)
+      .modifier(ListRowFocus(binding: listFocus, id: listID))
       .accessibilityElement(children: .combine)
+      .accessibilityHint(Text("Continue_Watch"))
       .accessibilityIdentifier(rowIdentifier)
       .titleActions(menu)
-      Button(action: onPlay) {
+      Button(action: onOpenPage) {
         HStack(spacing: 10) {
-          if isOpening {
-            ProgressView()
-          } else {
-            Image(systemName: "play.fill")
-          }
-          Text("Continue_Watch")
+          Image(systemName: "info.circle")
+          Text(isSeries ? "Hero_AboutSeries" : "Hero_AboutMovie")
         }
         .font(.system(size: metrics.wallRowTextSize, weight: .semibold))
         .foregroundStyle(Color.KinoPub.text)
@@ -62,9 +69,9 @@ struct WallListRow: View {
         .chipGlass()
       }
       .chipButtonStyle()
-      .focused($focus, equals: .play)
-      .accessibilityLabel(Text("Continue_Watch"))
-      .accessibilityIdentifier(playIdentifier)
+      .focused($focus, equals: .page)
+      .accessibilityLabel(Text(isSeries ? "Hero_AboutSeries" : "Hero_AboutMovie"))
+      .accessibilityIdentifier(pageIdentifier)
       Spacer(minLength: 0)
     }
   }
@@ -75,6 +82,16 @@ struct WallListRow: View {
     first.text = first.text + Text(verbatim: " · \(detail)")
     first.spoken += ", \(detail)"
     return [first] + lines.dropFirst()
+  }
+}
+
+/// Binds a row's frame to its list's focus, when asked to.
+private struct ListRowFocus: ViewModifier {
+  let binding: FocusState<Int?>.Binding?
+  let id: Int
+
+  func body(content: Content) -> some View {
+    if let binding { content.focused(binding, equals: id) } else { content }
   }
 }
 
@@ -92,8 +109,12 @@ private struct WallListRowLabel: View {
   let progress: Double?
   let title: String
   let lines: [WallListRowLine]
-  /// The row has the focus (on the frame or on «Смотреть»).
+  /// The row has the focus (on the frame or on «О сериале»).
   let isActive: Bool
+  /// The frame itself has the focus: ▶ on it says that a press plays.
+  let showsPlay: Bool
+  /// The press is being carried out (the title's details are loading).
+  let isOpening: Bool
   @Environment(\.chromeMetrics) private var metrics
 
   var body: some View {
@@ -113,6 +134,22 @@ private struct WallListRowLabel: View {
               .clipShape(Capsule())
               .padding(.horizontal, 14)
               .padding(.bottom, 12)
+          }
+        }
+        .overlay {
+          // The circle is 0.4 of the frame's height (64 pt on a TV's 162).
+          let circle = size.height * 0.4
+          if isOpening {
+            ProgressView().tint(.white)
+              .frame(width: circle, height: circle)
+              .background(.black.opacity(0.5), in: Circle())
+          } else if showsPlay {
+            Image(systemName: "play.fill")
+              .font(.system(size: circle * 0.4, weight: .bold))
+              .foregroundStyle(.white)
+              .frame(width: circle, height: circle)
+              .background(.black.opacity(0.5), in: Circle())
+              .transition(.opacity)
           }
         }
         .clipShape(shape)
@@ -137,5 +174,6 @@ private struct WallListRowLabel: View {
     }
     .contentShape(Rectangle())
     .animation(.easeOut(duration: 0.15), value: isActive)
+    .animation(.easeOut(duration: 0.15), value: showsPlay)
   }
 }

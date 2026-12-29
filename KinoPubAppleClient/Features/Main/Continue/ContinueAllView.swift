@@ -19,6 +19,9 @@ struct ContinueAllView: View {
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
   @State private var kind: Kind = .all
+  @FocusState private var focusedKind: Kind?
+  /// The row whose frame has the focus (a TV's wall).
+  @FocusState private var focusedRow: Int?
   @Environment(\.horizontalSizeClass) private var sizeClass
   /// The narrowest caption column of the rows, measured: the list picks one caption form for every row.
   @State private var captionWidth: CGFloat = 0
@@ -66,7 +69,7 @@ struct ContinueAllView: View {
 
   /// A TV: «Продолжить» in big letters with «7 фильмов и сериалов · по дате просмотра» under it and the switch at the
   /// far end (Up from the first row reaches it), then the list's rows at a TV's sizes: the frame lifts in focus, the
-  /// row lights up a little, «Смотреть» plays (docs/specs/tvos-1.3.md §12a).
+  /// row lights up a little; a press plays, «О сериале» beside it opens the page (docs/specs/tvos-1.3-ux.md).
   private var wall: some View {
     WallPage(title: Text("Continue_Title"), subtitle: Text("Continue_All_Subtitle \(model?.allTitles.count ?? 0)")) {
       kindSwitch
@@ -76,14 +79,20 @@ struct ContinueAllView: View {
           WallListRow(thumbnail: Self.frame(item), progress: item.progress, title: item.displayTitle,
                       lines: [WallListRowLine(text: Text(verbatim: item.caption(spoken: true)),
                                               spoken: item.caption(spoken: true), ratings: item.displayRatings)],
-                      detail: ContinueAllRow.lastSeenText(item), isOpening: model?.openingId == item.id,
+                      detail: ContinueAllRow.lastSeenText(item), isSeries: item.entry.isSeries,
+                      isOpening: model?.openingId == item.id,
                       menu: item.titleMenu(hide: { model?.hide(item) }),
-                      rowIdentifier: "continue.row", playIdentifier: "continue.row.play",
-                      onOpen: { openPage(item) }, onPlay: { play(item) })
+                      rowIdentifier: "continue.row", pageIdentifier: "continue.row.page",
+                      onPlay: { play(item) }, onOpenPage: { openPage(item) },
+                      listFocus: $focusedRow, listID: item.id)
         }
       }
       .padding(.horizontal, screenInset)
       .padding(.top, metrics.cardFocusRoom)
+      // Down from the switch at the far right lands on the first row, not on whichever row's frame the system found
+      // nearest below it (it went to the fifth, scrolling the list).
+      .defaultFocus($focusedRow, rows.first?.id, priority: .userInitiated)
+      .focusGroup()
     }
   }
 
@@ -141,12 +150,14 @@ struct ContinueAllView: View {
       .lineLimit(1)
   }
 
-  /// Все / Сериалы / Фильмы: the app's capsule switch (the shown one is a white pill with black text).
+  /// Все / Сериалы / Фильмы: the app's capsule switch (the shown one is a white pill with black text). A TV picks the
+  /// one the focus rests on, as its top tabs (`selectsOnFocus`), and the remote coming in from the rows lands on the
+  /// shown one, so coming up switches nothing.
   private var kindSwitch: some View {
     HStack(spacing: 2) {
       ForEach(Kind.allCases, id: \.self) { value in
         let isSelected = value == kind
-        Button { withAnimation(.snappy) { kind = value } } label: {
+        Button { pick(value) } label: {
           // A TV takes the kind chips' sizes and their focus, as the other walls' segments.
           Text(value.title)
             .font(metrics.chipTextSize.map { .system(size: $0, weight: .semibold) } ?? .subheadline.weight(.semibold))
@@ -154,8 +165,10 @@ struct ContinueAllView: View {
             .frame(maxWidth: sizeClass == .compact ? .infinity : nil, minHeight: metrics.chipHeight ?? 32)
             .chipSelection(isSelected)
             .contentShape(Capsule())
+            .selectsOnFocus(isSelected: isSelected) { pick(value) }
         }
         .chipButtonStyle()
+        .focused($focusedKind, equals: value)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("continue.filter.\(value)")
       }
@@ -164,6 +177,13 @@ struct ContinueAllView: View {
     .background(Color(white: 118 / 255).opacity(0.24), in: Capsule())
     .sensoryFeedback(.selection, trigger: kind)
     .fixedSize(horizontal: sizeClass != .compact, vertical: true)
+    .onChange(of: focusedKind) { old, new in
+      if old == nil, let new, new != kind { focusedKind = kind }
+    }
+  }
+
+  private func pick(_ value: Kind) {
+    withAnimation(.snappy) { kind = value }
   }
 }
 

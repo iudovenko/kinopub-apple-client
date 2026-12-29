@@ -276,7 +276,8 @@ struct NewEpisodesListView: View {
   }
 
   /// A TV: «Новые серии» in big letters with the count, then the list's rows at a TV's sizes in «На этой неделе» and
-  /// «Раньше»: the frame lifts in focus, the row lights up a little, «Смотреть» plays the next episode.
+  /// «Раньше»: the frame lifts in focus, the row lights up a little; a press plays the next episode, «О сериале» beside
+  /// it opens the page.
   private var wall: some View {
     WallPage(title: Text("NewEpisodes_Title"),
              subtitle: model.entries.isEmpty ? nil : Text("Bookmark_ItemsCount \(model.entries.count)")) {
@@ -314,13 +315,13 @@ struct NewEpisodesListView: View {
                                                isProminent: entry.summary.isFresh),
                                WallListRowLine(text: Text(verbatim: nextLine), spoken: nextLine,
                                                ratings: TitleRatings(entry.item))],
-                       isOpening: opening == entry.id,
+                       isSeries: true, isOpening: opening == entry.id,
                        menu: entry.titleMenu(extras: [
                          .custom("hide", "NewEpisodes_Hide", "eye.slash", role: .destructive) { model.hide(entry) },
                        ]),
-                       rowIdentifier: "newEpisodesList.card", playIdentifier: "newEpisodesList.play",
-                       onOpen: { navigationState.mainRoutes.append(.details(entry.item)) },
-                       onPlay: { Task { await play(entry) } })
+                       rowIdentifier: "newEpisodesList.card", pageIdentifier: "newEpisodesList.page",
+                       onPlay: { Task { await play(entry) } },
+                       onOpenPage: { navigationState.mainRoutes.append(.details(entry.item)) })
   }
 
   private var emptyOrLoading: some View {
