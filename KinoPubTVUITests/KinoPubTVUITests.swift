@@ -1788,6 +1788,33 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "reco-wall-kind-focus")
   }
 
+  /// Home's «Вам может понравиться» (docs/specs/tvos-1.3-ux.md): Up from the first poster reaches the kind capsules and
+  /// lands on the picked one; resting on a neighbour picks it, no press, and the focus stays. Without `-mainRecoKind`
+  /// (an argument would pin the kind), so the run starts on whatever kind the last run left.
+  func testHomeRecoKindFollowsFocus() {
+    let app = launch()
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let remote = XCUIRemote.shared
+    let chips = ["Все", "Фильмы", "Сериалы"].map { name in
+      app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == ''", name)).firstMatch
+    }
+    let movies = chips[1]
+    for _ in 0..<14 where !(movies.exists && focused(app).frame.minY > movies.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(movies.exists, "Нет чипов «Вам может понравиться»")
+    for _ in 0..<8 { remote.press(.left); usleep(200_000) }
+    remote.press(.up)
+    sleep(1)
+    guard let picked = chips.firstIndex(where: { $0.isSelected }) else { return XCTFail("Ни один чип не выбран") }
+    XCTAssertTrue(waitForFocus(chips[picked]), "Вверх с первого постера не на выбранный чип (фокус: \(focusedLabel(app)))")
+    let next = picked + 1 < chips.count ? picked + 1 : picked - 1
+    remote.press(next > picked ? .right : .left)
+    XCTAssertTrue(waitForFocus(chips[next]), "Соседний чип не в фокусе")
+    let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: chips[next])
+    XCTAssertEqual(XCTWaiter().wait(for: [selected], timeout: 4), .completed, "Чип не выбран фокусом: \(chips[next].label)")
+    sleep(1)
+    XCTAssertTrue(chips[next].hasFocus, "После смены типа фокус ушёл (фокус: \(focusedLabel(app)))")
+  }
+
   private func walkFocus(_ app: XCUIApplication, to target: XCUIElement, presses: Int = 16) {
     for _ in 0..<presses where !target.hasFocus {
       let now = focused(app).frame, goal = target.frame

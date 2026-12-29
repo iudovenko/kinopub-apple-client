@@ -61,6 +61,11 @@ struct RecommendedForYouShelf: View {
           } else {
             ShelfHeader(title: "Reco_Main_Title", seeAll: .recommendations, seeAllIdentifier: "main.reco.all",
                         accessory: AnyView(kindCapsules))
+              // A TV: the header row is one focus area, so Up from any poster reaches it (from the left ones the
+              // nearest thing up was «Новые серии», over the capsules), and coming in lands on the picked kind, which
+              // then switches nothing.
+              .defaultFocus($focusedKind, kind, priority: .userInitiated)
+              .focusGroup()
           }
           if items.isEmpty {
             Text("Reco_Nothing")
@@ -115,10 +120,6 @@ struct RecommendedForYouShelf: View {
         .focused($focusedKind, equals: value)
         .accessibilityAddTraits(kind == value ? .isSelected : [])
       }
-    }
-    // Coming up from the posters the remote lands on the picked kind, so it switches nothing.
-    .onChange(of: focusedKind) { old, new in
-      if old == nil, let new, new != kind { focusedKind = kind }
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("main.reco.kind")
