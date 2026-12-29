@@ -1,0 +1,82 @@
+# Apple TV 1.3: UX pass (what the focus does, what a press leads to)
+
+Status: **design, 29.12.2026, branch ux13 (from rc13 @a4e8596); rounds and results at the end.**
+Sources: the owner's notes on the polish pass (below, verbatim), [tvos-1.3.md](tvos-1.3.md),
+[tvos-1.3-polish.md](tvos-1.3-polish.md). CLAUDE.md rules win. No Apple TV hardware: everything here is verified on
+tvOS simulators only.
+
+The owner's notes:
+
+1. «Главная: затемнение под панелью вкладок на яркой картинке - верни как было».
+2. «надо поработать над тем что в фокусе и что отображается».
+3. «на странице продолжить очевидно что при нажатии на сериал он должен включаться, а не страница его открываться. а
+   страница это доп действием, вместо кнопки смотреть например.»
+4. «в обзоре фильмы в шапке дублируются со строкой ниже».
+5. «всякие фильмы-сериалы табы требуют доп нажатия на кнопку - поработай над UX, чтобы было более очевидно и занимало
+   меньше нажатий».
+
+Principles taken from them for every TV screen:
+
+- **A press does the obvious thing for what is focused.** A title you are in the middle of plays; a poster of a title
+  you have not started opens its page; a switch's option is picked by looking at it.
+- **The secondary action sits beside the primary one**, never behind an extra screen: «О сериале» beside a row that
+  plays, as on Home's hero («Продолжить» + «О сериале»). The long press keeps the full list («Открыть страницу»,
+  «Выбрать серию», «Убрать»).
+- **A switch follows the focus** (kinds, folders, seasons, a list's order), as the system's top tabs: what you look at
+  is what you see. It waits 0.6 s of rest: longer than one deliberate step of the remote (0.3–0.5 s), so walking
+  through a switch to the control beside it (Обзор's «Фильмы» to «Фильтры», a folder to the order menu, the seasons
+  to «Случайная серия») picks nothing on the way, and a sweep loads nothing. A press still picks at once. The content changes in place; the focus stays on the switch. Coming into a switch from outside lands on the
+  picked option, so moving up to it never switches anything by accident.
+- **A switch does not follow the focus where picking would throw away what the page holds** (Обзор over a catalog
+  with filters: there a kind still takes a press).
+- Presses are counted with the Siri Remote from where the focus is when the screen opens (or from the tab bar for a
+  tab); «Select» is a press of the touch surface / centre.
+
+## Screen by screen
+
+Presses: today → proposed.
+
+| Screen | Today: focus → press → result (presses) | Proposed | Why |
+|---|---|---|---|
+| Home hero | at launch on «▶ Продолжить · С2 · Э4» → plays (1); Right «О сериале» → page (2) | unchanged; the shade under the tab bar removed (note 1) | already the model for the rest: play first, page second |
+| Home «Продолжить» cards | Down → first card → plays (2); long press → «Открыть страницу» | unchanged | a continue card already plays |
+| Home «Новые серии» / other poster shelves | poster → page | unchanged | posters stand for titles not started; their page is the right first step. The «Все ›» rows of «Новые серии» play (below) |
+| Home «Вам может понравиться» | Up from the posters to «Все / Фильмы / Сериалы» → Right → Select → the shelf filters (3) | Up → Right: the shelf filters after 0.6 s (2) | note 5 |
+| «Продолжить › Все» | first row in focus; Select → the title's page (1), then «Продолжить» on the page → plays (2, plus the page's load); or Right to «▶ Смотреть» → Select (2) | Select on the row → plays where you stopped / the next episode (1); ▶ on the focused frame says so; Right → «ⓘ О сериале / О фильме» → page (2); long press → «Открыть страницу», «Выбрать серию», «Убрать» | note 3: the list exists to get back to a show; the phone's row already plays |
+| «Продолжить › Все», switch | Up from the first row → «Все» → Right → «Сериалы» → Select (3) | Up → Right: the list filters after 0.6 s (2) | note 5 |
+| «Новые серии › Все» | Select → page (1); Right → «▶ Смотреть» → Select → the next episode (2) | Select → the next episode (1); Right → «ⓘ О сериале» → page (2) | the same row and the same promise as «Продолжить › Все»: these rows are «what to watch next» |
+| «Вам может понравиться › Все», «Сейчас смотрят › Все» (sort), genre walls | Up to the switch → Right → Select (3) | Up → Right (2) | note 5; the order and filter menus stay menus (a menu needs a press to open) |
+| Обзор, banner + «Новинки» | the banners show the first 5–8 of «Новинки», the shelf right under them starts with the same titles | the shelf leaves out the titles on the banners; a short list keeps at least 4 in the shelf (`BannerPicks`) | note 4 |
+| Обзор, kinds | from the tab bar Down → «Фильмы» → Right → «Сериалы» → Select → the series feed (3) | Down → Right: the feed switches after 0.6 s (2). Over a catalog (a kind page from «Ещё разделы», or filters) a kind still takes a press | note 5; a catalog with filters must not vanish because the focus passed over a chip |
+| Поиск, kinds of the results | Down to the chips → Right → Select (k + 2) | Down → Right (k + 1) | note 5 |
+| Библиотека, folders | Down from the tab bar → «Смотрю» → Right → Select → the folder (3) | Down → Right (2) | note 5 |
+| Title page, seasons | Up from the episodes → «Сезон 2» (picked) → Left → Select → season 1 (3) | Up → Left (2); coming up from the episodes always lands on the shown season | note 5; without the landing rule Up from the episodes could switch the season by itself |
+| Title page, the rest | «Продолжить» in focus at open → plays (1) | unchanged | |
+| Профиль, История, persons, collections | | unchanged (checked in the rounds) | |
+
+Not taken:
+
+- A press on a focused switch option moving the focus down into the content: the system's top tabs do not, and Down
+  does it with one press anyway.
+- Home's «Новые серии» posters playing the next episode: a poster shelf that plays while every other poster shelf
+  opens the page would be the odd one out; its «Все ›» rows play.
+- The banners of Обзор fed from another list («Популярное», «Сейчас смотрят»): they would duplicate «Популярное» two
+  shelves down, or Home's «Сейчас смотрят». «Новинки» on the banners and the rest of «Новинки» under them keeps one
+  list in one place.
+- Обзор's banners and the title page without the shade under the tab bar: the owner named Home only. On Обзор the
+  kinds and «Фильтры» lie on the art right under the bar and need the shade to stay readable; on the title page round
+  2 of the polish pass showed «AMAZON ORIGINAL» letters beside the bar without it. Both stay.
+
+## Reuse
+
+| What | Shared piece | TV | Touch screens / Mac |
+|---|---|---|---|
+| Switch follows the focus | `selectsOnFocus(isSelected:isEnabled:perform:)` (PlatformAdapters, KinoPubUI) inside an option's label; `ChromeMetrics.segmentFocusSettle` | 0.6 s | nil: nothing changes |
+| Switches using it | `PillSegment` (reco shelf and wall, list orders), `ContinueAllView.kindSwitch`, `BookmarkFolderSegments`, season tabs, `SearchKindChips`, `DiscoverTypeBar` | on | off |
+| Row that plays | `WallListRow` (TV walls only) | «О сериале» chip replaces «Смотреть» | phone / iPad rows unchanged |
+| Banner and shelf without repeats | `BannerPicks` (KinoPubUI, pure, `swift test`), `ItemsShelfView.shownAbove` | Обзор's kind feeds | not used (no banners) |
+| Home without the shade | `HeroArtFades.shadesUnderTabs`, `HeroPager.shadesUnderTabs` | Home off, Обзор on | no shade (`artTopShadeHeight` 0) |
+
+Identifiers: `continue.row` and `newEpisodesList.card` stay (now they play). The removed «Смотреть» buttons took
+`continue.row.play` / `newEpisodesList.play` with them; the new «О сериале» buttons are `continue.row.page` /
+`newEpisodesList.page`.
