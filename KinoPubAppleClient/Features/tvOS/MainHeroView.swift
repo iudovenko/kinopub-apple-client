@@ -55,7 +55,7 @@ struct MainHeroView: View {
     VStack(spacing: 0) {
       if !pages.isEmpty {
         HeroPager(pages: pages, height: metrics.homeHeroHeight, rise: Self.riseUnderTabs, takesFocus: true,
-                  artURL: artURL) { banner($0, focus: $1) }
+                  shadesUnderTabs: false, artURL: artURL) { banner($0, focus: $1) }
           .accessibilityElement(children: .contain)
           .accessibilityIdentifier("main.hero")
       } else if isPending {
@@ -89,7 +89,7 @@ struct MainHeroView: View {
       Color.KinoPub.skeleton
         .frame(height: metrics.homeHeroHeight + Self.riseUnderTabs)
         .frame(maxWidth: .infinity)
-        .modifier(HeroArtFades(rise: Self.riseUnderTabs))
+        .modifier(HeroArtFades(rise: Self.riseUnderTabs, shadesUnderTabs: false))
       VStack(alignment: .leading, spacing: 12) {
         SkeletonBar(width: 200, height: 24)
         SkeletonBar(width: 560, height: metrics.homeHeroTitleSize * 0.8)

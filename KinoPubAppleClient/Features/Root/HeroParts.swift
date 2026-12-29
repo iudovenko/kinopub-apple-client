@@ -14,10 +14,13 @@ import KinoPubUI
 struct HeroArtFades: ViewModifier {
   /// How far the art reaches up under the tab bar (`HeroPager`'s `rise`).
   var rise: CGFloat = 0
+  /// The shade under the tab bar (`UnderTabsShade`): Обзор's banners, whose kinds lie on the art there. Home's hero
+  /// goes without it, as before 1.3's polish pass (the owner's call: the dark band under the bar looked wrong).
+  var shadesUnderTabs = true
 
   func body(content: Content) -> some View {
     content
-      .modifier(UnderTabsShade(rise: rise))
+      .modifier(UnderTabsShade(rise: rise, isOn: shadesUnderTabs))
       .overlay {
         LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.55), location: 0.35),
                                .init(color: .clear, location: 0.7)],
@@ -37,11 +40,12 @@ struct UnderTabsShade: ViewModifier {
   static let tabBarBand: CGFloat = 120
   /// The art's top is this far above the page's (a banner reaching up under the tab bar): the shade is full over it.
   var rise: CGFloat = 0
+  var isOn = true
   @Environment(\.chromeMetrics) private var metrics
 
   func body(content: Content) -> some View {
     content.overlay(alignment: .top) {
-      if metrics.artTopShadeHeight > 0 {
+      if isOn, metrics.artTopShadeHeight > 0 {
         let height = rise + metrics.artTopShadeHeight
         let full = rise / height
         LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.92), location: full),
@@ -96,6 +100,8 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
   var controlsRoom: CGFloat = 0
   /// Asks for the focus once, when the screen opens (Home; Обзор leaves it to the tab bar).
   var takesFocus = false
+  /// The shade under the tab bar along the art's top (`HeroArtFades.shadesUnderTabs`).
+  var shadesUnderTabs = true
   let artURL: (Page) -> URL?
   @ViewBuilder let banner: (Page, FocusState<HeroTarget<Page.ID>?>.Binding) -> Banner
 
@@ -180,7 +186,7 @@ struct HeroPager<Page: Identifiable, Banner: View>: View {
         }
       }
       .clipped()
-      .modifier(HeroArtFades(rise: rise))
+      .modifier(HeroArtFades(rise: rise, shadesUnderTabs: shadesUnderTabs))
       .accessibilityHidden(true)
   }
 }
