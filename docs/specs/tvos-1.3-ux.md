@@ -41,7 +41,7 @@ Presses: today → proposed.
 | Home hero | at launch on «▶ Продолжить · С2 · Э4» → plays (1); Right «О сериале» → page (2) | unchanged; the shade under the tab bar removed (note 1) | already the model for the rest: play first, page second |
 | Home «Продолжить» cards | Down → first card → plays (2); long press → «Открыть страницу» | unchanged | a continue card already plays |
 | Home «Новые серии» / other poster shelves | poster → page | unchanged | posters stand for titles not started; their page is the right first step. The «Все ›» rows of «Новые серии» play (below) |
-| Home «Вам может понравиться» | Up from the posters to «Все / Фильмы / Сериалы» → Right → Select → the shelf filters (3) | Up → Right: the shelf filters after 0.6 s (2) | note 5 |
+| Home «Вам может понравиться» | Up from the left posters skips the capsules (to «Новые серии»); from «Все ›» Left → Left → Select → the shelf filters (5 from a poster) | Up lands on the picked kind → Right: the shelf filters after 0.6 s (2) | note 5 |
 | «Продолжить › Все» | first row in focus; Select → the title's page (1), then «Продолжить» on the page → plays (2, plus the page's load); or Right to «▶ Смотреть» → Select (2) | Select on the row → plays where you stopped / the next episode (1); ▶ on the focused frame says so; Right → «ⓘ О сериале / О фильме» → page (2); long press → «Открыть страницу», «Выбрать серию», «Убрать» | note 3: the list exists to get back to a show; the phone's row already plays |
 | «Продолжить › Все», switch | Up from the first row → «Все» → Right → «Сериалы» → Select (3) | Up → Right: the list filters after 0.6 s (2) | note 5 |
 | «Новые серии › Все» | Select → page (1); Right → «▶ Смотреть» → Select → the next episode (2) | Select → the next episode (1); Right → «ⓘ О сериале» → page (2) | the same row and the same promise as «Продолжить › Все»: these rows are «what to watch next» |
@@ -99,7 +99,12 @@ before and after each round, 88 frames a round.
   one list; Библиотека remembers its folder, so walking over the folders now leaves another one open for the next
   launch (a fixture run started on «Пусто»). Fixed: no chips for one kind; a fixture run starts on the first folder
   again, and coming into the row is also steered to the open folder if the system lands on another chip.
-- Satisfied after round 2: no screen where a press leads somewhere unexpected, the focus never lost after an
+- Round 3 (re-shot Home's «Вам может понравиться», Обзор's kinds and search kinds: the round-2 frames of those three
+  came from a driver that never reached the switch, or from a query with one kind). Found: Up from the left posters
+  of «Вам может понравиться» skipped its capsules and went on to «Новые серии» (also before this pass: the capsules
+  were reachable only Left from «Все ›»). Fixed: that header row is one focus area that lands on the picked kind; Up
+  from a poster on the right lands there too now, «Все ›» is one Right further. A UI test covers it.
+- Satisfied after round 3: no screen where a press leads somewhere unexpected, the focus never lost after an
   automatic pick (checked with `hasFocus` after every switch in the UI tests).
 
 ## Cost of following the focus
