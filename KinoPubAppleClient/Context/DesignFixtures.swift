@@ -31,6 +31,8 @@ enum DesignFixtures {
     UserDefaults.standard.set(true, forKey: seededKey)
     // Every fixture run starts on «Фильмы» (a TV's Обзор and the lists behind «Все ›» remember the last kind).
     UserDefaults.standard.removeObject(forKey: "shelfList.type")
+    // …and Библиотека on its first folder (the folders follow a TV's focus, so a run may leave another one open).
+    UserDefaults.standard.removeObject(forKey: BookmarksCatalog.lastFolderKey)
     let account = RecoAccountEpoch.current()
     let items = makeItems()
     let week: TimeInterval = 7 * 24 * 3600

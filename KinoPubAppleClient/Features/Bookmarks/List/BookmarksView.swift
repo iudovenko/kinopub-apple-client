@@ -108,6 +108,11 @@ struct BookmarksView: View {
           // focus, not whatever is nearest (the order menu at the far end, under the tab).
           .defaultFocus($focusedFolder, catalog.selectedFolderId, priority: .userInitiated)
           .focusGroup()
+          // And when the system still lands elsewhere in the row (the nearest chip under the tab), on to the open
+          // folder: the folders follow the focus, and landing on another one would open it.
+          .onChange(of: focusedFolder) { old, new in
+            if old == nil, let new, new != catalog.selectedFolderId, let open = catalog.selectedFolderId { focusedFolder = open }
+          }
         } else {
           folderSegments
         }
@@ -243,6 +248,8 @@ private struct BookmarkFolderSegments: View {
               .frame(minHeight: metrics.chipHeight ?? 34)
               .chipSelection(isSelected)
               .contentShape(Capsule())
+              // A TV: the folder the focus rests on opens, as the system's top tabs.
+              .selectsOnFocus(isSelected: isSelected) { onSelect(folder.id) }
             }
             .chipButtonStyle()
             .focused(focused, equals: folder.id)

@@ -19,6 +19,8 @@ struct DiscoverTypeBar: View {
   let onSelect: (MediaType) -> Void
   /// Only «Фильмы» and «Сериалы», no «Всё».
   var mainKindsOnly = false
+  /// A TV's kind feeds: the kind the focus rests on is picked (`selectsOnFocus`).
+  var followsFocus = false
   /// Where the focus is in the kinds row (a TV: the page sends the focus that comes into the row to the picked kind).
   var focus: FocusState<DiscoverBarTarget?>.Binding?
   @Environment(\.horizontalSizeClass) private var sizeClass
@@ -80,6 +82,7 @@ struct DiscoverTypeBar: View {
         .chipSelection(isSelected)
         .contentShape(Capsule())
         .leavesShelves()
+        .selectsOnFocus(isSelected: isSelected, isEnabled: followsFocus, perform: action)
     }
     .chipButtonStyle()
     .modifier(BarTargetFocus(binding: focus, target: isSelected ? .selectedKind : .otherKind))

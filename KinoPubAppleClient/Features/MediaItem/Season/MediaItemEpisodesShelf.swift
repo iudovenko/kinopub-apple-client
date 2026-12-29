@@ -44,6 +44,8 @@ struct MediaItemEpisodesShelf: View {
   @State private var cardFocused = false
   /// The card in focus in the card row; coming down into the row it is the episode to continue.
   @FocusState private var focusedCard: Episode.ID?
+  /// The season tab in focus.
+  @FocusState private var focusedSeason: Int?
   private static let headerAnchor = "mediaItem.episodes.headerAnchor"
 
   var body: some View {
@@ -133,7 +135,7 @@ struct MediaItemEpisodesShelf: View {
           ForEach(model.sortedSeasons) { season in
             let selected = season.number == model.selectedSeason
             Button {
-              withAnimation(.snappy) { model.selectedSeason = season.number }
+              pickSeason(season.number)
             } label: {
               HStack(spacing: 4) {
                 Text("MediaItem_Season \(season.number)")
@@ -147,8 +149,11 @@ struct MediaItemEpisodesShelf: View {
               .frame(minHeight: metrics.chipHeight ?? 32)
               .chipSelection(selected)
               .contentShape(Capsule())
+              // A TV: the season the focus rests on shows, as the system's top tabs.
+              .selectsOnFocus(isSelected: selected) { pickSeason(season.number) }
             }
             .chipButtonStyle()
+            .focused($focusedSeason, equals: season.number)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("mediaItem.seasonTab")
             .id(season.number)
@@ -162,7 +167,15 @@ struct MediaItemEpisodesShelf: View {
       .fixedSize(horizontal: model.sortedSeasons.count <= 4, vertical: false)
       .sensoryFeedback(.selection, trigger: model.selectedSeason)
       .onAppear { proxy.scrollTo(model.selectedSeason, anchor: .center) }
+      // Coming in from the episodes (or the header) the remote lands on the shown season, so it switches nothing.
+      .onChange(of: focusedSeason) { old, new in
+        if old == nil, let new, new != model.selectedSeason { focusedSeason = model.selectedSeason }
+      }
     }
+  }
+
+  private func pickSeason(_ number: Int) {
+    withAnimation(.snappy) { model.selectedSeason = number }
   }
 
   // MARK: - Header

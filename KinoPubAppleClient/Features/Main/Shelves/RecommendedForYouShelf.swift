@@ -21,6 +21,7 @@ struct RecommendedForYouShelf: View {
 
   private var isAuthorized: Bool { authState.userState == .authorized }
   private var items: [MediaItem] { store.items(kind: kind) }
+  @FocusState private var focusedKind: ContentKind?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -107,10 +108,17 @@ struct RecommendedForYouShelf: View {
             .contentShape(Rectangle())
             // The kind switch is part of its shelf: in focus, the shelf keeps its «Все ›».
             .reportsShelfFocus()
+            // A TV: the kind the focus rests on is picked, as the system's top tabs (docs/specs/tvos-1.3-ux.md).
+            .selectsOnFocus(isSelected: kind == value) { kind = value }
         }
         .chipButtonStyle()
+        .focused($focusedKind, equals: value)
         .accessibilityAddTraits(kind == value ? .isSelected : [])
       }
+    }
+    // Coming up from the posters the remote lands on the picked kind, so it switches nothing.
+    .onChange(of: focusedKind) { old, new in
+      if old == nil, let new, new != kind { focusedKind = kind }
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("main.reco.kind")

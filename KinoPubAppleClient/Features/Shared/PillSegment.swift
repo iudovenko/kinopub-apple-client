@@ -30,7 +30,7 @@ struct PillSegment<Value: Hashable>: View {
     HStack(spacing: 2) {
       ForEach(options, id: \.value) { option in
         let isSelected = option.value == selected
-        Button { withAnimation(.snappy) { selected = option.value } } label: {
+        Button { pick(option.value) } label: {
           Text(option.title)
             .font(.system(size: metrics.chipTextSize ?? 14, weight: .semibold))
             .lineLimit(1)
@@ -39,6 +39,8 @@ struct PillSegment<Value: Hashable>: View {
             .frame(height: metrics.chipHeight ?? 30)
             .chipSelection(isSelected)
             .contentShape(Capsule())
+            // A TV: the option the focus rests on is picked, as the system's top tabs.
+            .selectsOnFocus(isSelected: isSelected) { pick(option.value) }
         }
         .chipButtonStyle()
         .focused($focused, equals: option.value)
@@ -55,5 +57,9 @@ struct PillSegment<Value: Hashable>: View {
     .onChange(of: focused) { old, new in
       if old == nil, let new, new != selected { focused = selected }
     }
+  }
+
+  private func pick(_ value: Value) {
+    withAnimation(.snappy) { selected = value }
   }
 }

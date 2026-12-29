@@ -211,9 +211,12 @@ struct SearchView: View {
   private var discoverBar: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 8) {
+        // A TV's kind feeds follow the focus; over a catalog a kind is picked with a press, since picking one there
+        // drops the catalog and its filters.
         DiscoverTypeBar(selected: splitsKinds && model.mode == .feed ? kind : model.selectedSegment,
                         onSelectAll: { model.selectAll() },
                         onSelect: { select(type: $0) }, mainKindsOnly: splitsKinds,
+                        followsFocus: splitsKinds && model.mode == .feed,
                         focus: splitsKinds ? $barFocus : nil)
           .mask(LinearGradient(stops: [.init(color: .black, location: metrics.fadesTypeBarEdge ? 0.92 : 1),
                                        .init(color: metrics.fadesTypeBarEdge ? .clear : .black, location: 1)],
@@ -243,8 +246,11 @@ struct SearchView: View {
     }
     .onChange(of: barFocus) { old, new in
       guard let new else { return }
-      // Coming into the row anew (from the tab bar above or the banner below), the focus goes to the picked kind.
-      if old == nil, new == .filters || new == .random, new != lastBarTarget, model.mode == .feed {
+      // Coming into the row anew (from the tab bar above or the banner below), the focus goes to the picked kind
+      // (landing on the other kind would switch the feed, now that the kinds follow the focus).
+      if old == nil, new == .otherKind, model.mode == .feed {
+        barFocus = .selectedKind
+      } else if old == nil, new == .filters || new == .random, new != lastBarTarget, model.mode == .feed {
         barFocus = .selectedKind
       } else {
         lastBarTarget = new
@@ -618,7 +624,11 @@ struct SearchView: View {
   private var resultsGrid: some View {
     ScrollView {
       if groupsKinds {
-        if let groups = model.kindGroups { SearchKindChips(model: model, groups: groups) }
+        // One kind only: «Всё» and that kind would show the same, and the chips would be one more stop on the way down
+        // from the keyboard; its section's name says the kind (docs/specs/tvos-1.3-ux.md).
+        if let groups = model.kindGroups, groups.groups.count > 1 || model.shownKind != nil {
+          SearchKindChips(model: model, groups: groups)
+        }
       } else {
         catalogTop
       }
@@ -892,6 +902,13 @@ private struct SearchKindChips: View {
     }
   }
 
+  /// The chip in focus: «Всё» stands for nil, so the focus has a value of its own for it.
+  @FocusState private var focused: Chip?
+
+  private enum Chip: Hashable { case all, kind(SearchKindGroups.Kind) }
+
+  private static func chip(_ kind: SearchKindGroups.Kind?) -> Chip { kind.map(Chip.kind) ?? .all }
+
   var body: some View {
     ScrollView(.horizontal) {
       HStack(spacing: 16) {
@@ -904,6 +921,11 @@ private struct SearchKindChips: View {
     .scrollIndicators(.never)
     .shelfScrollClip()
     .focusGroup()
+    // Coming in from the keyboard or the results the remote lands on the shown kind, so it switches nothing.
+    .onChange(of: focused) { old, new in
+      let shown = Self.chip(model.shownKind)
+      if old == nil, let new, new != shown { focused = shown }
+    }
   }
 
   private func chip(_ kind: SearchKindGroups.Kind?, count: Int?) -> some View {
@@ -916,9 +938,12 @@ private struct SearchKindChips: View {
       .font(.system(size: metrics.chipTextSize ?? 14, weight: isSelected ? .bold : .medium))
       .lineLimit(1)
       .fixedSize()
+      // A TV: the kind the focus rests on shows, as the system's top tabs.
+      .selectsOnFocus(isSelected: isSelected) { model.show(kind: kind) }
     }
     .buttonStyle(KindChipStyle(isSelected: isSelected, height: metrics.chipHeight ?? 36,
                                padding: metrics.chipPadding ?? 14))
+    .focused($focused, equals: Self.chip(kind))
     .accessibilityAddTraits(isSelected ? .isSelected : [])
     .accessibilityIdentifier("search.kind.\(kind?.rawValue ?? "all")")
   }

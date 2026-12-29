@@ -632,18 +632,16 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertTrue(waitForFocus(result, timeout: 8), "Фокус не вернулся на результат")
   }
 
-  /// Search by kind (docs/specs/tvos-1.3.md §11): «пац» finds one series and no movie, so the chips are «Всё ·
-  /// Сериалы 1» and «Всё» shows a «Сериалы» section.
+  /// Search by kind (docs/specs/tvos-1.3.md §11): «пац» finds one series and no movie, so there are no chips (they
+  /// would say the same twice, docs/specs/tvos-1.3-ux.md) and the results stand in a «Сериалы» section.
   func testSearchGroupsKinds() {
     let app = launch(["-searchQuery", "пац"])
     openSearch(app)
-    let serial = app.buttons["search.kind.serial"].firstMatch
-    XCTAssertTrue(serial.waitForExistence(timeout: 8), "Нет чипа «Сериалы»")
-    XCTAssertTrue(serial.label.contains("1"), "Чип «Сериалы» без числа 1: \(serial.label)")
-    XCTAssertTrue(app.buttons["search.kind.all"].firstMatch.exists, "Нет чипа «Всё»")
-    XCTAssertFalse(app.buttons["search.kind.movie"].firstMatch.exists, "Пустой тип «Фильмы» показан")
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "search.section.serial").firstMatch.exists,
-                  "Нет секции «Сериалы» в «Всё»")
+    // One kind only («пац»: a series): no chips (docs/specs/tvos-1.3-ux.md), the section names the kind.
+    let section = app.descendants(matching: .any).matching(identifier: "search.section.serial").firstMatch
+    XCTAssertTrue(section.waitForExistence(timeout: 8), "Нет секции «Сериалы»")
+    XCTAssertFalse(app.buttons["search.kind.serial"].firstMatch.exists, "Чип одного типа показан")
+    XCTAssertFalse(app.buttons["search.kind.all"].firstMatch.exists, "Чип «Всё» при одном типе показан")
   }
 
   /// Both kinds («де»: two series, a movie), the series first as the best match; a kind chip lists that kind alone.
@@ -665,9 +663,11 @@ final class KinoPubTVUITests: XCTestCase {
     attach(app, "search-kinds-all")
     XCUIRemote.shared.press(.right)
     XCTAssertTrue(waitForFocus(serial), "Фокус не на «Сериалы»")
-    XCUIRemote.shared.press(.select)
+    // docs/specs/tvos-1.3-ux.md: resting on a kind shows it, no press.
+    let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: serial)
+    XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 4), .completed, "«Сериалы» не выбран фокусом")
     sleep(2)
-    XCTAssertTrue(serial.isSelected, "«Сериалы» не выбран")
+    XCTAssertTrue(serial.hasFocus, "После смены типа фокус ушёл с «Сериалы»")
     XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'search.section.'")).count, 0,
                    "Чип типа оставил секции")
     XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "search.result").count, 2, "Не два сериала")
@@ -739,13 +739,95 @@ final class KinoPubTVUITests: XCTestCase {
     let series = app.buttons["discover.type.serial"].firstMatch
     walkFocus(app, to: series)
     XCTAssertTrue(series.hasFocus, "«Сериалы» не в фокусе (фокус: \(focusedLabel(app)))")
-    XCUIRemote.shared.press(.select)
+    // docs/specs/tvos-1.3-ux.md: resting on a kind switches the feed, no press; the focus stays on the kind.
     let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", movies), object: banner)
     XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 8), .completed, "Баннер не сменился: \(banner.label)")
     XCTAssertTrue(series.isSelected, "«Сериалы» не выбран")
     XCTAssertTrue(banner.label.contains("О сериале"), "На баннере не сериал: \(banner.label)")
     sleep(1)
+    XCTAssertTrue(series.hasFocus, "После смены ленты фокус ушёл с «Сериалы» (фокус: \(focusedLabel(app)))")
     attach(app, "discover-series")
+  }
+
+  /// Обзор (docs/specs/tvos-1.3-ux.md): a title on the banners is not repeated in «Новинки» right under them.
+  func testDiscoverBannersNotRepeatedBelow() {
+    let app = launch(["-fixtureCatalog", "YES"])
+    openDiscover(app)
+    let banners = app.descendants(matching: .any).matching(identifier: "discover.hero.banner")
+    XCTAssertTrue(banners.firstMatch.waitForExistence(timeout: 8), "Нет баннера")
+    let fresh = app.descendants(matching: .any).matching(identifier: "discover.shelf.fresh").firstMatch
+    for _ in 0..<3 where !fresh.exists { XCUIRemote.shared.press(.down); usleep(500_000) }
+    XCTAssertTrue(fresh.waitForExistence(timeout: 5), "Нет «Новинок»")
+    let shelf = fresh.descendants(matching: .button).allElementsBoundByIndex.map(\.label)
+    XCTAssertFalse(shelf.isEmpty, "«Новинки» пусты")
+    for banner in banners.allElementsBoundByIndex {
+      // The banner reads «Новинки, <name>, …»; a poster starts with the name.
+      let repeated = shelf.filter { poster in
+        let name = poster.components(separatedBy: ",").first ?? poster
+        return !name.isEmpty && banner.label.contains(name)
+      }
+      XCTAssertTrue(repeated.isEmpty, "Баннер «\(banner.label)» повторён в «Новинках»: \(repeated)")
+    }
+    attach(app, "discover-banners-and-fresh")
+  }
+
+  /// Библиотека (docs/specs/tvos-1.3-ux.md): resting on a folder opens it, no press; the focus stays on the folder.
+  func testLibraryFolderFollowsFocus() {
+    let app = launch()
+    let home = app.buttons["Главная"].firstMatch
+    XCTAssertTrue(home.waitForExistence(timeout: 15), "Нет вкладки «Главная»")
+    for _ in 0..<6 where !home.hasFocus { XCUIRemote.shared.press(.up); usleep(400_000) }
+    XCUIRemote.shared.press(.right); XCUIRemote.shared.press(.right)
+    XCTAssertTrue(waitForFocus(app.buttons["Библиотека"].firstMatch), "«Библиотека» не в фокусе")
+    sleep(2)
+    let folders = app.buttons.matching(identifier: "bookmarks.folder")
+    XCTAssertTrue(folders.firstMatch.waitForExistence(timeout: 8), "Нет папок")
+    let shownIndex = folders.allElementsBoundByIndex.firstIndex { $0.isSelected } ?? 0
+    let shown = folders.element(boundBy: shownIndex)
+    // Coming down from the tab lands on the open folder, whichever is nearest under the tab.
+    XCUIRemote.shared.press(.down)
+    XCTAssertTrue(waitForFocus(shown), "Вниз с вкладки не на открытую папку «\(shown.label)» (фокус: \(focusedLabel(app)))")
+    let goesRight = shownIndex + 1 < folders.count
+    XCUIRemote.shared.press(goesRight ? .right : .left)
+    let next = folders.element(boundBy: goesRight ? shownIndex + 1 : shownIndex - 1)
+    XCTAssertTrue(waitForFocus(next), "Соседняя папка не в фокусе")
+    let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: next)
+    XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 4), .completed, "Папка не открылась фокусом: \(next.label)")
+    sleep(1)
+    XCTAssertTrue(next.hasFocus, "После смены папки фокус ушёл (фокус: \(focusedLabel(app)))")
+    XCTAssertFalse(shown.isSelected, "Прежняя папка осталась выбранной")
+    attach(app, "library-folder-follows-focus")
+  }
+
+  /// The title page's seasons (docs/specs/tvos-1.3-ux.md): Up from the episodes lands on the shown season; resting on
+  /// another one shows it, no press, and the focus stays on the tab.
+  func testSeasonTabFollowsFocus() {
+    let app = openTitleFromHero()
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.title").firstMatch.waitForExistence(timeout: 10))
+    for _ in 0..<8 where focused(app).identifier != "episode.card" { XCUIRemote.shared.press(.down); sleep(1) }
+    XCTAssertEqual(focused(app).identifier, "episode.card", "Серии не в фокусе")
+    // The row opens on the episode to continue, at the right under «Случайная серия»: to the first card, under the
+    // seasons.
+    for _ in 0..<6 { XCUIRemote.shared.press(.left); usleep(400_000) }
+    let tabs = app.buttons.matching(identifier: "mediaItem.seasonTab")
+    XCTAssertGreaterThan(tabs.count, 1, "Один сезон")
+    let shown = tabs.matching(NSPredicate(format: "selected == true")).firstMatch
+    let shownLabel = shown.label
+    XCUIRemote.shared.press(.up)
+    sleep(1)
+    XCTAssertEqual(focused(app).identifier, "mediaItem.seasonTab", "Вверх с серий не на сезоны (фокус: \(focusedLabel(app)))")
+    XCTAssertEqual(focused(app).label, shownLabel, "Вверх с серий попал не на показанный сезон")
+    XCTAssertTrue(shown.isSelected, "Сезон сменился без выбора")
+    let other = tabs.allElementsBoundByIndex.first { $0.label != shownLabel }!
+    let otherLabel = other.label
+    XCUIRemote.shared.press(other.frame.midX < shown.frame.midX ? .left : .right)
+    let target = tabs.matching(NSPredicate(format: "label == %@", otherLabel)).firstMatch
+    XCTAssertTrue(waitForFocus(target), "Другой сезон не в фокусе")
+    let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: target)
+    XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 4), .completed, "Сезон не сменился фокусом")
+    sleep(1)
+    XCTAssertTrue(target.hasFocus, "После смены сезона фокус ушёл (фокус: \(focusedLabel(app)))")
+    attach(app, "season-follows-focus")
   }
 
   /// «Подборки» on Обзор (docs/specs/tvos-1.3.md §8): 16:9 covers 430 pt wide with the name and the views under them.
@@ -1184,8 +1266,8 @@ final class KinoPubTVUITests: XCTestCase {
   }
 
   /// «Продолжить › Все» on a TV (docs/specs/tvos-1.3.md §12a): the list's rows at a TV's sizes under a wall's big name
-  /// and count, the switch at the far end. A focused row has no platter (it stays as wide as one at rest), «Смотреть»
-  /// beside it is a button of its own, Up from the first row reaches the switch and «Сериалы» filters.
+  /// and count, the switch at the far end. A focused row has no platter (it stays as wide as one at rest), «О сериале»
+  /// beside it is a button of its own, Up from the first row reaches the switch and resting on «Сериалы» filters.
   func testContinueAllIsTVList() {
     let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES"])
     let remote = XCUIRemote.shared
@@ -1217,34 +1299,112 @@ final class KinoPubTVUITests: XCTestCase {
     XCTAssertEqual(focusedRow.frame.width, resting.frame.width, accuracy: 2,
                    "Строка в фокусе \(focusedRow.frame) шире строки в покое \(resting.frame) (платтер?)")
     XCTAssertEqual(focusedRow.frame.minX, 80, accuracy: 4, "Строка не на поле 80: \(focusedRow.frame)")
-    let play = app.buttons.matching(identifier: "continue.row.play").firstMatch
-    XCTAssertGreaterThan(play.frame.minX, focusedRow.frame.maxX, "«Смотреть» не справа от строки")
-    // One unit (docs/specs/tvos-1.3-polish.md): «Смотреть» right after the text, not at the screen's far end, and the
-    // date in the row's line, not a word of its own at the end.
-    XCTAssertLessThan(play.frame.minX - focusedRow.frame.maxX, 80, "«Смотреть» оторван от строки: \(play.frame) / \(focusedRow.frame)")
-    XCTAssertLessThan(play.frame.maxX, 1600, "«Смотреть» у края экрана: \(play.frame)")
+    let page = app.buttons.matching(identifier: "continue.row.page").firstMatch
+    XCTAssertGreaterThan(page.frame.minX, focusedRow.frame.maxX, "«О сериале» не справа от строки")
+    XCTAssertTrue(page.label == "О сериале" || page.label == "О фильме", "Подпись второй кнопки: \(page.label)")
+    XCTAssertFalse(app.buttons["continue.row.play"].exists, "Отдельная «Смотреть» осталась: строка сама играет")
+    // One unit (docs/specs/tvos-1.3-polish.md): the page's button right after the text, not at the screen's far end,
+    // and the date in the row's line, not a word of its own at the end.
+    XCTAssertLessThan(page.frame.minX - focusedRow.frame.maxX, 80, "«О сериале» оторван от строки: \(page.frame) / \(focusedRow.frame)")
+    XCTAssertLessThan(page.frame.maxX, 1600, "«О сериале» у края экрана: \(page.frame)")
     XCTAssertTrue(focusedRow.label.contains("сегодня") || focusedRow.label.contains("вчера") || focusedRow.label.contains("дек"),
                   "В строке нет даты просмотра: \(focusedRow.label)")
     remote.press(.right)
-    XCTAssertTrue(waitForFocus(play), "«Смотреть» не берёт фокус (фокус: \(focused(app).identifier))")
-    attach(app, "continue-all-play")
+    XCTAssertTrue(waitForFocus(page), "«О сериале» не берёт фокус (фокус: \(focused(app).identifier))")
+    attach(app, "continue-all-page")
     remote.press(.left)
     remote.press(.up)
     let switches = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'continue.filter.'"))
     XCTAssertEqual(switches.count, 3, "Нет переключателя Все / Сериалы / Фильмы")
-    let onSwitch = switches.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-    XCTAssertTrue(onSwitch.waitForExistence(timeout: 5), "Вверх с первой строки не попал на переключатель: \(focused(app).identifier)")
-    XCTAssertGreaterThan(onSwitch.frame.minX, title.frame.maxX, "Переключатель не справа от названия")
+    let allChip = app.buttons["continue.filter.all"].firstMatch
+    // Coming up from the rows lands on the shown kind, so it switches nothing.
+    XCTAssertTrue(waitForFocus(allChip), "Вверх с первой строки не попал на выбранное «Все»: \(focused(app).identifier)")
+    XCTAssertGreaterThan(allChip.frame.minX, title.frame.maxX, "Переключатель не справа от названия")
+    let movieRows = rows.matching(NSPredicate(format: "NOT (label CONTAINS 'Сезон')"))
+    XCTAssertGreaterThan(movieRows.count, 0, "Во «Все» нет фильмов")
+    // docs/specs/tvos-1.3-ux.md: the kind the focus rests on is picked, without a press, and the focus stays on it.
     remote.press(.right)
     let seriesChip = app.buttons["continue.filter.series"].firstMatch
     XCTAssertTrue(waitForFocus(seriesChip), "«Сериалы» не в фокусе")
-    let movieRows = rows.matching(NSPredicate(format: "NOT (label CONTAINS 'Сезон')"))
-    XCTAssertGreaterThan(movieRows.count, 0, "Во «Все» нет фильмов")
-    remote.press(.select)
+    let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: seriesChip)
+    XCTAssertEqual(XCTWaiter().wait(for: [picked], timeout: 4), .completed, "«Сериалы» не выбрался фокусом")
     sleep(1)
+    XCTAssertTrue(seriesChip.hasFocus, "После смены фокус ушёл с «Сериалы» (фокус: \(focused(app).identifier))")
     XCTAssertGreaterThan(rows.count, 0, "«Сериалы» пусто")
     XCTAssertEqual(movieRows.count, 0, "«Сериалы» не отфильтровали фильмы")
     attach(app, "continue-all-series")
+  }
+
+  /// «Продолжить › Все» (docs/specs/tvos-1.3-ux.md): a press on a row plays the title where it was left, at once, not
+  /// its page; Back returns to the same row; «О сериале» beside the row opens the page.
+  func testContinueRowPlaysAndPageIsBeside() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES", "-fixtureResumePlays", "YES"])
+    let remote = XCUIRemote.shared
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    remote.press(.down)
+    let all = app.buttons["main.continue.all"].firstMatch
+    XCTAssertTrue(all.waitForExistence(timeout: 5), "Нет «Все ›» у «Продолжить»")
+    for _ in 0..<12 where !all.hasFocus {
+      remote.press(focused(app).frame.maxX < all.frame.midX ? .right : .up)
+      usleep(500_000)
+    }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» у «Продолжить» не в фокусе")
+    remote.press(.select)
+    let row = app.buttons.matching(identifier: "continue.row").matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 8), "Строка не в фокусе: \(focused(app).identifier)")
+    let label = row.label
+    remote.press(.select)
+    let container = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    XCTAssertTrue(container.waitForExistence(timeout: 20), "Строка не включила плеер")
+    XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch.exists,
+                   "Открылась страница тайтла, а не плеер")
+    attach(app, "continue-row-player")
+    for _ in 0..<3 where container.exists {
+      remote.press(.menu)
+      _ = container.waitForNonExistence(timeout: 3)
+    }
+    XCTAssertFalse(container.exists, "«Назад» не закрыл плеер")
+    let back = app.buttons.matching(identifier: "continue.row").matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(back.waitForExistence(timeout: 8), "После плеера фокус не на строке: \(focused(app).identifier)")
+    XCTAssertEqual(back.label, label, "После плеера фокус на другой строке")
+    remote.press(.right)
+    let page = app.buttons["continue.row.page"].firstMatch
+    XCTAssertTrue(waitForFocus(page), "«О сериале» не в фокусе")
+    remote.press(.select)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "mediaItem.primary").firstMatch
+      .waitForExistence(timeout: 10), "«О сериале» не открыл страницу")
+  }
+
+  /// «Новые серии › Все» (docs/specs/tvos-1.3-ux.md): a press on a row plays the next episode, «О сериале» beside it
+  /// opens the page.
+  func testNewEpisodesRowPlays() {
+    let app = launch(["-mainRecoKind", "all", "-fixtureCatalog", "YES", "-fixtureResumePlays", "YES"])
+    let remote = XCUIRemote.shared
+    XCTAssertTrue(waitForFocus(app.buttons["main.hero.continue"].firstMatch, timeout: 15), "Фокус не в герое")
+    let all = app.descendants(matching: .any).matching(identifier: "main.newEpisodes.all").firstMatch
+    for _ in 0..<10 where !(all.exists && focused(app).frame.minY > all.frame.maxY) { remote.press(.down); usleep(500_000) }
+    XCTAssertTrue(all.exists, "Нет «Все ›» у «Новые серии»")
+    for _ in 0..<20 where all.exists && focused(app).frame.maxX < all.frame.minX { remote.press(.right); usleep(400_000) }
+    for _ in 0..<3 where !all.hasFocus { remote.press(.up); usleep(500_000) }
+    XCTAssertTrue(waitForFocus(all), "«Все ›» не в фокусе (фокус: \(focusedLabel(app)))")
+    remote.press(.select)
+    let row = app.buttons.matching(identifier: "newEpisodesList.card").matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 8), "Строка не в фокусе: \(focused(app).identifier)")
+    // The seeded title pages have two seasons of six episodes: the show whose next episode is С2 · Э2 can play.
+    for _ in 0..<4 where !row.label.contains("Сезон 2, серия 2") { remote.press(.down); usleep(600_000) }
+    XCTAssertTrue(row.label.contains("Сезон 2, серия 2"), "Нет строки со следующей С2 · Э2: \(row.label)")
+    let page = app.buttons["newEpisodesList.page"].firstMatch
+    XCTAssertEqual(page.label, "О сериале")
+    XCTAssertFalse(app.buttons["newEpisodesList.play"].exists, "Отдельная «Смотреть» осталась")
+    remote.press(.select)
+    let container = app.descendants(matching: .any).matching(identifier: "player.container").firstMatch
+    XCTAssertTrue(container.waitForExistence(timeout: 20), "Строка не включила следующую серию")
+    attach(app, "new-episodes-row-player")
+    for _ in 0..<3 where container.exists {
+      remote.press(.menu)
+      _ = container.waitForNonExistence(timeout: 3)
+    }
+    XCTAssertFalse(container.exists, "«Назад» не закрыл плеер")
   }
 
   /// Pages pushed on a TV name themselves in big letters at the screen's margin, never in the system's grey centred bar
