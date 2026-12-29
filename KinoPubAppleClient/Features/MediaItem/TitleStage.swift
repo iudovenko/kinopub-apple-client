@@ -70,7 +70,9 @@ struct TitleStage: View {
 private struct TitleArtShade: ViewModifier {
   func body(content: Content) -> some View {
     content
-      .modifier(UnderTabsShade())
+      // The art starts at the screen's top, behind the tab bar: the shade is full down to the bar's bottom edge (a
+      // ramp from the very top left bright letters showing at the bar's sides).
+      .modifier(UnderTabsShade(rise: UnderTabsShade.tabBarBand))
       .overlay {
         LinearGradient(stops: [.init(color: .black.opacity(0.9), location: 0), .init(color: .black.opacity(0.72), location: 0.3),
                                .init(color: .black.opacity(0.3), location: 0.58), .init(color: .clear, location: 0.82)],

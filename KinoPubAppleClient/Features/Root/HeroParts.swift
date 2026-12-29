@@ -33,6 +33,8 @@ struct HeroArtFades: ViewModifier {
 /// A shade along the top of full-screen art, under the tab bar (`ChromeMetrics.artTopShadeHeight`): bright art (big
 /// letters of a poster) stuck out around the bar's glass. Nothing where the height is 0.
 struct UnderTabsShade: ViewModifier {
+  /// The TV tab bar's bottom edge from the screen's top, for art that starts at the screen's top (the title page).
+  static let tabBarBand: CGFloat = 120
   /// The art's top is this far above the page's (a banner reaching up under the tab bar): the shade is full over it.
   var rise: CGFloat = 0
   @Environment(\.chromeMetrics) private var metrics
@@ -42,8 +44,8 @@ struct UnderTabsShade: ViewModifier {
       if metrics.artTopShadeHeight > 0 {
         let height = rise + metrics.artTopShadeHeight
         let full = rise / height
-        LinearGradient(stops: [.init(color: .black.opacity(0.8), location: 0), .init(color: .black.opacity(0.8), location: full),
-                               .init(color: .black.opacity(0.35), location: full + (1 - full) * 0.5),
+        LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.92), location: full),
+                               .init(color: .black.opacity(0.4), location: full + (1 - full) * 0.5),
                                .init(color: .clear, location: 1)],
                        startPoint: .top, endPoint: .bottom)
           .frame(height: height)
