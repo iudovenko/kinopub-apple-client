@@ -48,20 +48,36 @@ Better = which version of the screen is kept after comparing with its earlier sh
 | 3 | «Новые серии › Все» | a lone «Раньше» over the whole list when every show falls in one group | a group's name only when there are two | current | fixed |
 | 4 | Title page (series, movie) | «▶ Продолжить» white at rest: with the focus on a season, an episode or «Случайная серия» two white things on screen | white only in focus, the same clear glass as the buttons beside it at rest (`primaryWhiteOnlyInFocus`, TV header only) | current; 13b4 / 13fx had the same white-at-rest button | fixed |
 | 5 | Title page | ↺ and trailer a 70 pt system circle beside the 91 × 68 bookmarks capsule | one glass capsule for all three | current | fixed |
-| 6 | Home hero, Обзор banners, title page | bright art (the «AMAZON ORIGINAL» letters) sticking out around the tab bar's glass | a shade along the top of the art under the tab bar (`artTopShadeHeight` 240, `UnderTabsShade`), anchored to the screen's top in the banners that reach up under the tabs | current | fixed |
+| 6 | Home hero, Обзор banners, title page | bright art (the «AMAZON ORIGINAL» letters) sticking out around the tab bar's glass | a shade along the top of the art under the tab bar (`artTopShadeHeight` 240, `UnderTabsShade`), anchored to the screen's top in the banners that reach up under the tabs; on the title page, whose art starts at the screen's top, full down to the bar's bottom edge (`UnderTabsShade.tabBarBand` 120) — round 2 still showed «A … L» beside the bar, so the band is black 0.92 (0.8 left black letters readable on a white wall) | current | fixed |
 | 7 | Фильтры (Обзор) | the focused value pill («Любой») white on white; three row heights; rows at 160 pt, not on the 80 grid | rows as the TV's Settings (`settingsRowButtonStyle`): one platter each, white with dark text in focus, value + ⌃⌄ opening a menu; the page on the 80 margin; «Сбросить фильтр» grey while there is nothing to reset | current; 13tf-16-before was an iOS form in a sheet | fixed |
 | 8 | Home «Вам может понравиться» | the focused kind chip a dark capsule with dark text (its opaque fill hid the focus's white) | translucent fills, as every other TV chip | current | fixed |
 | 9 | Home «Вам может понравиться» | «Все Фильмы Сериалы» right against «Все ›»: two «Все» side by side | on a TV the shelf's switch stands beside its name; «Все ›» stays at the far end | current | fixed |
 | 10 | «Подборки › Все» | 430 pt cards in three columns with 170 pt between them | four 410 pt cards from margin to margin, the shelf's 40 pt gap (`collectionGridColumns` / `collectionGridCardWidth`) | current | fixed |
 | 11 | «Подборки» covers | single picture vs fan | the fan (owner's pick, merged from cover13) | fan | merged |
 | 12 | «Жанры › Все» | 60 pt between tiles across, 40 down | fixed-size cells, 40 both ways | current | fixed |
-| 13 | Профиль | the rows cut with a hard edge right under the fixed «История просмотров» (half a line of the TVmaze note hanging there) | the list dissolves over 48 pt under it (and starts 48 pt lower, so a focused row never sits in the fade) | current | fixed |
+| 13 | Профиль | the rows cut with a hard edge right under the fixed «История просмотров» (half a line of the TVmaze note hanging there) | the list dissolves over 64 pt under it, clear for the first 32 pt (round 2 still showed the note's line dimmed) (and starts 64 pt lower, so a focused row never sits in the fade) | current | fixed |
 | 13a | Библиотека | a first-row poster's lift grew right into the folders' bar (17 pt between them) | `cardFocusRoom` above the grid, as on every shelf | current | fixed |
 | 14 | Каталог типа (ТВ-шоу) | the name 56 pt with the sort under it, unlike the walls (64 pt, controls at the far end) | — | — | open: the catalog's header is shared with Обзор's kinds bar and filters; a redo is bigger than a polish |
 | 15 | Серии on a title page | Right to the end of a long row scrolls the first card to 40 pt, off the 80 column | — | — | open: the system's focus scrolling; a scroll target layout would change every episode row |
 | 16 | Библиотека | Down from column 4 into a shorter last row does nothing | — | — | open: the grid is one `LazyVGrid`; no clean focus section shape for «the last item» without splitting the grid |
 | 17 | Описание (sheet) | on very bright art (Офис) the system sheet's glass is light under white text | — | — | open: the system sheet; acceptable contrast on real art |
+| 19 | Home (perf) | the backdrop's memory: +133 MB on the «Продолжить» shelf, +36 MB on the hero (simulator) | — | — | open: not explained by a 192 × 108 image; check the decode size and the `CIContext`'s lifetime on a device |
+| 20 | Профиль › «Выйти из аккаунта» (system dialog) | the focused «Отмена» is a blank white pill: its label takes the app's white accent, white on the white focus | — | — | open, older than this pass: the colour comes from the app-wide accent (`AccentColor`) inside a system dialog; a fix changes the accent on TV or every TV dialog and wants its own pass and the owner's look |
 | 18 | Home, Обзор, walls, Поиск, История, persons, collections | checked: focus, 80 grid, type scale, truncation, Russian copy | — | current | OK |
+
+## Rounds
+
+Each round is a full capture of every TV screen and focus state (89 shots from a throwaway XCUITest driver, tvOS
+simulator) and a review of all of them, not only the screens just changed.
+
+| Round | Found | Fixed |
+|---|---|---|
+| 1 (before, rc13 + cover13) | #1–#17: list-row plates and the date in its own column, the filter page as a phone form, the title page's white primary button at rest, art letters around the tab bar, the reco chip's opaque fill, the lone «Новые серии» section header, the grids' gaps (Подборки, Жанры), Профиль's hard edge, Библиотека's lift into the folders' bar | everything marked fixed in the table (commits 0529ef2 … 5e3a4e0) |
+| 2 | #6 still showed «A … L» beside the tab bar on the title page (0.8 black leaves black letters readable on a white wall); #13 still showed the TVmaze note's last line, dimmed, under «История просмотров»; the backdrop's measuring switch shipped in release builds | the title page's shade is full down to the bar, the band is 0.92; the Профиль fade is clear for its first 32 pt of 64; `-noFocusedBackdrop` is DEBUG only (c551887, f57731c, fe0c30e) |
+| 3 (final) | nothing new from this pass: every screen as in round 2 or better. Older than this pass and left open: #20 (logout dialog's «Отмена»). Also left: #14–#17 and #19 | — |
+
+The driver's two «Вам может понравиться» chip shots land on the first card, not the chip. The chip's focus was
+checked in round 1's shots, and `testRecommendationsListIsWallAndUpReachesKind` covers the way up to it.
 
 ## Performance (simulator, indicative only)
 
@@ -69,7 +85,7 @@ There is no Apple TV hardware, so these are tvOS simulator numbers on a Mac and 
 throwaway XCUITest: `measure` with `XCTClockMetric`, `XCTCPUMetric` and `XCTMemoryMetric`, 5 iterations each, with
 the remote moving the focus 10 steps per iteration. The "off" variants:
 
-- Home: `-noFocusedBackdrop YES` (a launch argument committed with this pass).
+- Home: `-noFocusedBackdrop YES` (a DEBUG-only launch argument committed with this pass).
 - Fan covers: a local build with the blur radius set to 0 (not committed).
 
 Instruments' Animation Hitches refuses the simulator («Hitches is not supported on this platform»).
@@ -89,8 +105,9 @@ Reading:
 - **The focused-art backdrop** costs about 7–8 % more instructions and 10–16 % more CPU time while the focus moves.
   - The backdrop is blurred once per title, on a 192 × 108 copy off the main thread.
   - During a cross-fade it is two plain images, with no live blur per frame.
-  - Memory is 36 MB higher on the hero. The 133 MB on the shelf is mostly the images it decodes plus Core Image's
-    context, all inside the image cache's 120 MB limit; the simulator's memory figures are noisy.
+  - Memory is 36 MB higher on the hero and 133 MB higher on the «Продолжить» shelf. That is measured but not
+    explained: a 192 × 108 backdrop should cost far less. Open item #19 is to check the decode size and the
+    `CIContext`'s lifetime on a device.
   - It stays as the owner decided in §1: only Home, only big cards.
   - If a real Apple TV stutters, the first thing to cut is `-noFocusedBackdrop`'s path (one line in `MainView`).
 - **The fan's blurred picture** shows no measurable cost: the instructions and memory are the same within noise, and
