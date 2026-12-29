@@ -438,13 +438,15 @@ struct ProfileView: View {
     .onChange(of: logExport.file?.id) { logsSummary = LogExport.summary() }
   }
 
-  /// "62 days left · until 15 February 2027" (whole days, rounded down).
+  /// "62 days left · until 15 February 2027" (whole days, rounded down). Counted on the dates' clock, so a fixture run
+  /// (`-fixtureFixedDates YES`, the snapshots) shows the same «до …» every day.
   private var subscriptionText: String {
     let subscription = model.userData.subscription
-    guard let period = SubscriptionPeriod(days: subscription.days, isActive: subscription.active) else {
+    guard let period = SubscriptionPeriod(days: subscription.days, isActive: subscription.active,
+                                          now: ScheduleClock.now) else {
       return String(localized: "Profile_SubscriptionInactive")
     }
-    let until = String(localized: "Profile_SubscriptionUntil \(period.formattedEndDate())")
+    let until = String(localized: "Profile_SubscriptionUntil \(period.formattedEndDate(calendar: ScheduleClock.calendar))")
     guard period.daysLeft > 0 else { return until }
     return "\(String(localized: "Profile_SubscriptionDaysLeft \(period.daysLeft)")) · \(until)"
   }
