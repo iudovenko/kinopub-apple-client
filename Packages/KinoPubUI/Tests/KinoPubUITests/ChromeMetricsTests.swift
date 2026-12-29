@@ -46,6 +46,8 @@ final class ChromeMetricsTests: XCTestCase {
       XCTAssertNil(m.playerEpisodesTabHeight); XCTAssertNil(m.playerEpisodeCardWidth)
       // tvfix13: the TV's lists, states and chip focus change nothing here.
       XCTAssertNil(m.wallRowThumbSize); XCTAssertFalse(m.focusPaintsChipsWhite); XCTAssertNil(m.wallRowTextWidth); XCTAssertEqual(m.artTopShadeHeight, 0)
+      // ux13: only a press picks a segment here.
+      XCTAssertNil(m.segmentFocusSettle)
       XCTAssertNil(m.stateSymbolSize); XCTAssertNil(m.stateTextSize)
       XCTAssertEqual(m.stateCircleSize, 64); XCTAssertEqual(m.stateTitleSize, 22); XCTAssertEqual(m.stateTextWidth, 440)
     }
@@ -63,6 +65,9 @@ final class ChromeMetricsTests: XCTestCase {
                    1920 - 2 * m.screenInset)
     XCTAssertLessThan(m.wallRowThumbSize!.width + 2 * m.wallRowGap + (m.wallRowTextWidth ?? 0) + 200, 1760)
     XCTAssertEqual(m.stateTitleSize, 38); XCTAssertEqual(m.stateTextSize, 28)
+    // A switch follows the focus after a rest longer than one deliberate step of the remote (0.3–0.5 s), so walking
+    // through a switch to the control beside it (Обзор's kinds to «Фильтры») picks nothing on the way.
+    XCTAssertEqual(m.segmentFocusSettle ?? 0, 0.6, accuracy: 0.001)
     // A two-line name on a genre card stays clear of its symbol: 16 + symbol < card - 20 - two lines.
     XCTAssertLessThan(16 + m.tileSymbolSize, (m.tileHeight ?? 0) - 20 - 2 * m.tileTitleSize * 1.2)
     XCTAssertEqual(m.screenInset, 80); XCTAssertEqual(m.posterWidth, 248); XCTAssertEqual(m.continueCardWidth, 430)

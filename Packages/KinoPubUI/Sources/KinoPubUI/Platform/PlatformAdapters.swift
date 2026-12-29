@@ -213,6 +213,14 @@ public extension View {
     modifier(ButtonFocusChangeObserver(action: action))
   }
 
+  /// Inside the label of a switch's option (kinds, folders, seasons, a list's order): picks it once the focus has
+  /// rested on it for `ChromeMetrics.segmentFocusSettle`, as a TV's top tabs, so switching takes no press and sweeping
+  /// across loads nothing on the way. A press still picks at once. Not while `isEnabled` is false (a switch that would
+  /// throw away what the page holds, such as filters). Nothing where the settle is nil (touch screens, the Mac).
+  func selectsOnFocus(isSelected: Bool, isEnabled: Bool = true, perform action: @escaping () -> Void) -> some View {
+    modifier(SelectsOnFocus(isSelected: isSelected, isEnabled: isEnabled, action: action))
+  }
+
   /// A card that opens something (a poster). A TV puts no platter around it: what is marked with `artworkLift` rises,
   /// tilts and shines under the focus, as an icon of the Home Screen, and the caption stays below. Not the system
   /// `.borderless`: it lifts the picture inside the card as well, which then stretches in its frame. Only for labels
@@ -696,6 +704,25 @@ private struct ButtonFocusChangeObserver: ViewModifier {
 
   func body(content: Content) -> some View {
     content.onChange(of: isFocused) { _, focused in action(focused) }
+  }
+}
+
+private struct SelectsOnFocus: ViewModifier {
+  let isSelected: Bool
+  let isEnabled: Bool
+  let action: () -> Void
+  @Environment(\.isFocused) private var isFocused
+  @Environment(\.chromeMetrics) private var metrics
+
+  func body(content: Content) -> some View {
+    let settle = metrics.segmentFocusSettle
+    // A new id cancels the wait: the focus moved on before it settled.
+    content.task(id: settle != nil && isEnabled && isFocused && !isSelected) {
+      guard let settle, isEnabled, isFocused, !isSelected else { return }
+      try? await Task.sleep(for: .seconds(settle))
+      guard !Task.isCancelled else { return }
+      action()
+    }
   }
 }
 

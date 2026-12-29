@@ -218,6 +218,10 @@ public struct ChromeMetrics: Sendable, Equatable {
   public let wallRowTextWidth: CGFloat?
   /// The shade along the top of full-screen art (banners, a title's page) under the tab bar; 0: none.
   public let artTopShadeHeight: CGFloat
+  /// A page's switch (kinds, folders, seasons, the order of a list) picks the option the focus has rested on this many
+  /// seconds, as a TV's top tabs do: no press to switch, and sweeping across does not load each option on the way
+  /// (`selectsOnFocus`); nil: only a press picks.
+  public let segmentFocusSettle: Double?
   /// «Подборки › Все» on a TV: this many cards across, each this wide (4 · 410 + 3 · 40 fills 1760; nil: a shelf's).
   public let collectionGridColumns: Int
   public let collectionGridCardWidth: CGFloat?
@@ -268,7 +272,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       screenInset = 80; screenVerticalInset = 60; fullBleedFeed = true; showsHomeHaze = false; showsHomeHero = true
       focusedBackdropMaxLuminance = 0.04; wallTitleSize = 64
       wallRowThumbSize = CGSize(width: 288, height: 162); wallRowTitleSize = 30; wallRowTextSize = 23; wallRowSpacing = 36
-      wallRowGap = 32; wallRowTextWidth = 800; artTopShadeHeight = 240
+      wallRowGap = 32; wallRowTextWidth = 800; artTopShadeHeight = 240; segmentFocusSettle = 0.6
       collectionGridColumns = 4; collectionGridCardWidth = 410
       stateSymbolSize = 40; stateCircleSize = 112; stateTitleSize = 38; stateTextSize = 28; stateTextWidth = 900
       homeHeroHeight = 462; homeHeroTitleSize = 76; homeShowsLibraryShelves = true
@@ -301,7 +305,7 @@ public struct ChromeMetrics: Sendable, Equatable {
       screenInset = chrome == .phone ? 16 : 20; screenVerticalInset = 8; fullBleedFeed = false; showsHomeHaze = true
       focusedBackdropMaxLuminance = nil; wallTitleSize = nil
       wallRowThumbSize = nil; wallRowTitleSize = 17; wallRowTextSize = 14; wallRowSpacing = 10
-      wallRowGap = 12; wallRowTextWidth = nil; artTopShadeHeight = 0
+      wallRowGap = 12; wallRowTextWidth = nil; artTopShadeHeight = 0; segmentFocusSettle = nil
       collectionGridColumns = 1; collectionGridCardWidth = nil
       stateSymbolSize = nil; stateCircleSize = 64; stateTitleSize = 22; stateTextSize = nil; stateTextWidth = 440
       showsHomeHero = false; homeHeroHeight = 0; homeHeroTitleSize = 0; homeShowsLibraryShelves = false
