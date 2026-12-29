@@ -20,6 +20,9 @@ struct BookmarksView: View {
   @Environment(\.appContext) var appContext
   @State private var catalogHolder: LazyModel<BookmarksCatalog>
   private var catalog: BookmarksCatalog { catalogHolder.value }
+  /// A TV: the folder chip that takes the focus when Home's library shelf opens a folder (the system leaves it on the
+  /// tab bar after a tab switch made in code).
+  @FocusState private var focusedFolder: Int?
   
   /// Inside «Библиотека», which owns the navigation stack, the title and the switch.
   private let embedded: Bool
@@ -69,6 +72,15 @@ struct BookmarksView: View {
         guard let folder else { return }
         navigationState.didOpenBookmarkFolder()
         if catalog.isLoaded, folder != catalog.selectedFolderId { Task { await catalog.select(folderId: folder) } }
+        guard metrics.wallTitleSize != nil else { return }
+        // The tab bar may still be settling and refuse the first request (as on Home's banner): asks a few times.
+        Task {
+          for _ in 0..<8 {
+            try? await Task.sleep(for: .milliseconds(250))
+            if focusedFolder == folder { break }
+            focusedFolder = folder
+          }
+        }
       }
       .handleError(state: $errorHandler.state)
   }
@@ -106,7 +118,7 @@ struct BookmarksView: View {
   }
 
   private var folderSegments: some View {
-    BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId) { id in
+    BookmarkFolderSegments(folders: catalog.items, selected: catalog.selectedFolderId, focused: $focusedFolder) { id in
       Task { await catalog.select(folderId: id) }
     }
     .skeleton(enabled: !catalog.isLoaded)
@@ -203,6 +215,7 @@ private struct BookmarkFolderSegments: View {
   @Environment(\.chromeMetrics) private var metrics
   let folders: [Bookmark]
   let selected: Int?
+  var focused: FocusState<Int?>.Binding
   let onSelect: (Int) -> Void
 
   var body: some View {
@@ -230,6 +243,7 @@ private struct BookmarkFolderSegments: View {
               .contentShape(Capsule())
             }
             .chipButtonStyle()
+            .focused(focused, equals: folder.id)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("bookmarks.folder")
             .id(folder.id)
