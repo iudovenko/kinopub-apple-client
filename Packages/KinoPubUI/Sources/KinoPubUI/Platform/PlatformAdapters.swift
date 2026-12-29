@@ -111,6 +111,18 @@ public extension View {
     self
 #endif
   }
+
+  /// Put after a `.confirmationDialog` / `.alert` whose screen keeps the app's white tint below it
+  /// (`.tint(Color.KinoPub.text)` before the dialog). A TV draws the focused dialog button white and its label in the
+  /// tint, so the white tint left a blank pill («Отмена»); the system tint gives it dark text. Touch screens and the Mac
+  /// keep the white tint.
+  func systemDialogTint() -> some View {
+#if os(tvOS)
+    tint(nil)
+#else
+    self
+#endif
+  }
 }
 
 public extension View {

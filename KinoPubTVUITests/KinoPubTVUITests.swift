@@ -1425,6 +1425,17 @@ final class KinoPubTVUITests: XCTestCase {
     for _ in 0..<10 where !rowHasFocus(logout, timeout: 0.5) { remote.press(.down); usleep(400_000) }
     XCTAssertTrue(rowHasFocus(logout), "Строки не доходят до «Выйти из аккаунта» (фокус: \(focused(app).identifier))")
     attach(app, "profile-logout-row")
+    // The dialog opens with «Отмена» focused and named (the app's white tint drew it as a blank white pill); «Назад»
+    // closes it and nothing is logged out.
+    remote.press(.select)
+    let cancel = app.buttons["Отмена"].firstMatch
+    XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Диалог выхода не открылся")
+    XCTAssertTrue(waitForFocus(cancel), "В диалоге выхода фокус не на «Отмена» (фокус: \(focusedLabel(app)))")
+    attach(app, "profile-logout-dialog")
+    remote.press(.menu)
+    XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "«Назад» не закрыл диалог выхода")
+    XCTAssertTrue(app.staticTexts["kinofan"].firstMatch.exists, "После закрытия диалога профиль пропал")
+    XCTAssertTrue(rowHasFocus(logout), "После диалога фокус не вернулся на «Выйти из аккаунта»")
     // Up from the bottom comes back to «История просмотров» (fixed over the rows), not past it to the tab bar.
     for _ in 0..<16 where !rowHasFocus(history, timeout: 0.5) { remote.press(.up); usleep(300_000) }
     XCTAssertTrue(rowHasFocus(history), "Вверх не вернулся на «История просмотров» (фокус: \(focused(app).identifier))")

@@ -62,7 +62,7 @@ Better = which version of the screen is kept after comparing with its earlier sh
 | 16 | Библиотека | Down from column 4 into a shorter last row does nothing | — | — | open: the grid is one `LazyVGrid`; no clean focus section shape for «the last item» without splitting the grid |
 | 17 | Описание (sheet) | on very bright art (Офис) the system sheet's glass is light under white text | — | — | open: the system sheet; acceptable contrast on real art |
 | 19 | Home (perf) | the backdrop's memory: +133 MB on the «Продолжить» shelf, +36 MB on the hero (simulator) | — | — | open: not explained by a 192 × 108 image; check the decode size and the `CIContext`'s lifetime on a device |
-| 20 | Профиль › «Выйти из аккаунта» (system dialog) | the focused «Отмена» is a blank white pill: its label takes the app's white accent, white on the white focus | — | — | open, older than this pass: the colour comes from the app-wide accent (`AccentColor`) inside a system dialog; a fix changes the accent on TV or every TV dialog and wants its own pass and the owner's look |
+| 20 | Профиль › «Выйти из аккаунта» (system dialog) | the focused «Отмена» is a blank white pill: its label takes the screen's white tint (`.tint(Color.KinoPub.text)` from the tab view), white on the white focus | the dialog takes the system tint on TV (`systemDialogTint()` in PlatformAdapters), the screen keeps its white tint; the same for «Очистить журнал» and Search's «Ничего не нашлось». `testProfileRowsWalkDownAndQualityMenuOpens` opens the dialog, checks «Отмена» is focused and closes it with «Назад» | fixed after round 3 |
 | 18 | Home, Обзор, walls, Поиск, История, persons, collections | checked: focus, 80 grid, type scale, truncation, Russian copy | — | current | OK |
 
 ## Rounds
@@ -74,7 +74,7 @@ simulator) and a review of all of them, not only the screens just changed.
 |---|---|---|
 | 1 (before, rc13 + cover13) | #1–#17: list-row plates and the date in its own column, the filter page as a phone form, the title page's white primary button at rest, art letters around the tab bar, the reco chip's opaque fill, the lone «Новые серии» section header, the grids' gaps (Подборки, Жанры), Профиль's hard edge, Библиотека's lift into the folders' bar | everything marked fixed in the table (commits 0529ef2 … 5e3a4e0) |
 | 2 | #6 still showed «A … L» beside the tab bar on the title page (0.8 black leaves black letters readable on a white wall); #13 still showed the TVmaze note's last line, dimmed, under «История просмотров»; the backdrop's measuring switch shipped in release builds | the title page's shade is full down to the bar, the band is 0.92; the Профиль fade is clear for its first 32 pt of 64; `-noFocusedBackdrop` is DEBUG only (c551887, f57731c, fe0c30e) |
-| 3 (final) | nothing new from this pass: every screen as in round 2 or better. Older than this pass and left open: #20 (logout dialog's «Отмена»). Also left: #14–#17 and #19 | — |
+| 3 (final) | nothing new from this pass: every screen as in round 2 or better. Older than this pass: #20 (logout dialog's «Отмена»), fixed afterwards. Also left: #14–#17 and #19 | — |
 
 The driver's two «Вам может понравиться» chip shots land on the first card, not the chip. The chip's focus was
 checked in round 1's shots, and `testRecommendationsListIsWallAndUpReachesKind` covers the way up to it.

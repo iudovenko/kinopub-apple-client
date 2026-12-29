@@ -46,12 +46,14 @@ struct ProfileView: View {
       .navigationBarTitleDisplayMode(sizeClass == .compact ? .large : .inline)
 #endif
       // A popover at the button on an iPad, a sheet on a phone. Logging out keeps the downloads (only the token goes).
+      .tint(Color.KinoPub.text)
       .confirmationDialog("Profile_Logout_Title", isPresented: $showLogoutAlert, titleVisibility: .visible) {
         Button("Profile_Logout_Confirm", role: .destructive) { model.logout() }
         Button("Cancel", role: .cancel) { }
       } message: {
         Text("Profile_Logout_Message")
       }
+      .systemDialogTint()
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       .handleError(state: $errorHandler.state)
       .task { await model.loadIfNeeded() }
@@ -421,6 +423,7 @@ struct ProfileView: View {
       .disabled(Journal.size() == 0)
     }
     .logExportPresentation(logExport)
+    .tint(Color.KinoPub.text)
     .confirmationDialog("Profile_Logs_ClearTitle", isPresented: $showClearLogs, titleVisibility: .visible) {
       Button("Profile_Logs_ClearConfirm", role: .destructive) {
         Journal.clear()
@@ -430,6 +433,7 @@ struct ProfileView: View {
     } message: {
       Text("Profile_Logs_ClearMessage")
     }
+    .systemDialogTint()
     .onAppear { logsSummary = LogExport.summary() }
     .onChange(of: logExport.file?.id) { logsSummary = LogExport.summary() }
   }

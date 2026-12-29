@@ -139,9 +139,11 @@ struct SearchView: View {
       .toolbar { if role == .discover, !metrics.randomInFilterBar { toolbar } }
       .sensoryFeedback(.selection, trigger: model.filter)
       .task { await model.loadFacets() }
+      .tint(Color.KinoPub.text)
       .alert("Search_Random_Nothing", isPresented: $pickFailed) {
         Button("Filter_Done", role: .cancel) {}
       }
+      .systemDialogTint()
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler)
       // Remember the query once a result is actually opened (keeps the link's own tap highlight intact).
       .onChange(of: routes.wrappedValue) { _, routes in
