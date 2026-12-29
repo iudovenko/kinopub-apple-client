@@ -9,6 +9,16 @@ import KinoPubUI
 import KinoPubBackend
 
 struct MainView: View {
+  /// DEBUG `-noFocusedBackdrop YES`: the plain page, to measure what the art behind it costs
+  /// (docs/specs/tvos-1.3-polish.md).
+  private static var showsFocusedBackdrop: Bool {
+    #if DEBUG
+    !UserDefaults.standard.bool(forKey: "noFocusedBackdrop")
+    #else
+    true
+    #endif
+  }
+
   @Environment(\.screenInset) private var screenInset
   @Environment(\.chromeMetrics) private var metrics
   @Environment(NavigationState.self) var navigationState: NavigationState
@@ -163,8 +173,7 @@ struct MainView: View {
       .navigationTitle("Main")
       // iPad: no bar over the feed, «Продолжить» is the first line (as in the mockup); the phone keeps its big title.
       .hidesNavigationBar(sizeClass == .regular)
-      // `-noFocusedBackdrop YES`: the plain page, to measure what the art behind it costs (docs/specs/tvos-1.3-polish.md).
-      .focusedArtBackdrop(focusedArt, isEnabled: !UserDefaults.standard.bool(forKey: "noFocusedBackdrop"))
+      .focusedArtBackdrop(focusedArt, isEnabled: Self.showsFocusedBackdrop)
       .appRouteDestinations(appContext: appContext, errorHandler: errorHandler,
                             home: HomeDestinationModels(continueModel: continueModel, newEpisodesModel: newEpisodesModel))
       .handleError(state: $errorHandler.state)
