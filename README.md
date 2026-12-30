@@ -1,34 +1,42 @@
-# KinoPub (kino.watch) for iPhone, iPad, Mac and Apple TV — the up-to-date client
+# KinoPub for iPhone, iPad, Mac and Apple TV
 
 [![Release](https://img.shields.io/github/v/release/iudovenko/kinopub-apple-client?label=release&color=brightgreen)](https://github.com/iudovenko/kinopub-apple-client/releases/latest) ![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-26-blue) ![macOS](https://img.shields.io/badge/macOS-26-blue) ![tvOS](https://img.shields.io/badge/tvOS-26-blue) ![Swift](https://img.shields.io/badge/Swift-6.4-orange) ![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-lightgrey)
 
-> **Actively developed fork** of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client), rebuilt for iOS 26. Watch offline: download episodes and movies and play them without internet.
+An unofficial client for kino.pub, now also known as **kino.watch**: one SwiftUI codebase for every Apple screen, a dark
+theme with Liquid Glass, and offline downloads, so you can watch episodes and movies without internet.
 
-An unofficial client for kino.pub, now also known as **kino.watch**. Dark theme, Liquid Glass, one codebase for every
-Apple screen.
+It is an actively developed fork of [leoru/kinopub-apple-client](https://github.com/leoru/kinopub-apple-client),
+rebuilt for iOS 26.
 
-**Version 1.3**, December 29, 2026 — a big Apple TV release: [release notes](https://github.com/iudovenko/kinopub-apple-client/releases/tag/v1.3), [CHANGELOG](CHANGELOG.md). What is coming next: [ROADMAP](docs/ROADMAP.md).
+**Latest version: 1.3** (December 29, 2026), a big Apple TV release.
+[Release notes](https://github.com/iudovenko/kinopub-apple-client/releases/tag/v1.3) · [CHANGELOG](CHANGELOG.md)
 
 ## Platforms
 
 | Platform | What you get |
 |---|---|
 | **iPad** | The main target: sidebar or top tabs, large cards, a facts card beside the description. |
-| **iPhone** | Phone layouts of every screen; the player rotates freely, episodes in a sheet. |
-| **iPhone Duo** (foldable) | Layouts follow the screen in use; the player, its rotation lock and the episodes adapt to a phone-sized or a large screen. |
-| **Mac** | *In development, builds from source, not in a release yet.* A native window with a sidebar, the player in its own windows, keyboard shortcuts, Settings. |
-| **Apple TV** | 10-foot layouts driven by the Siri Remote: Home with a hero that pages through what you watch and a backdrop that follows the big card in focus, Discover split into Movies and Series, full-screen title pages, walls for every *All ›* list, collections as a fan of posters, switches that follow the focus, a press on a *Continue* row plays it. The system player with an info card and an *Episodes* tab, sign-in with a QR code, a Top Shelf with *Continue*, *New episodes* and a bookmark folder, search by kind over the system backdrop, a profile in the style of the system Settings. |
+| **iPhone** | Phone layouts of every screen; the player rotates freely, episodes open in a sheet. |
+| **iPhone Duo** (foldable) | Layouts follow the screen in use, and so do the player, its rotation lock and the episodes. |
+| **Apple TV** | 10-foot layouts for the Siri Remote: a Home hero with a backdrop that follows the focus, full-screen title pages, collections as a fan of posters, a press on *Continue* plays. The system player, sign-in with a QR code, a Top Shelf with *Continue*, *New episodes* and a bookmark folder. |
+| **Mac** | *Builds from source, not in a release yet.* A native window with a sidebar, the player in its own windows, keyboard shortcuts, Settings. |
 
 Links `kinopub://item/{id}` and `kinopub://play/{id}?season=&episode=` open a title or start playback on every
 platform.
+
+## Screenshots
 
 | iPad | |
 |---|---|
 | ![Home on iPad](docs/screenshots/home.jpg) | ![Title page on iPad](docs/screenshots/title.jpg) |
 
-| iPhone | | Apple TV |
-|---|---|---|
-| ![Home on iPhone](docs/screenshots/iphone-home.jpg) | ![Title page on iPhone](docs/screenshots/iphone-title.jpg) | ![Home on Apple TV](docs/screenshots/tv-home.jpg) ![Title page on Apple TV](docs/screenshots/tv-title.jpg) |
+| iPhone | |
+|---|---|
+| ![Home on iPhone](docs/screenshots/iphone-home.jpg) | ![Title page on iPhone](docs/screenshots/iphone-title.jpg) |
+
+| Apple TV | |
+|---|---|
+| ![Home on Apple TV](docs/screenshots/tv-home.jpg) | ![Title page on Apple TV](docs/screenshots/tv-title.jpg) |
 
 | Mac | |
 |---|---|
@@ -36,65 +44,50 @@ platform.
 
 ## Features
 
-The app's interface is in Russian and English.
+The interface is in Russian and English.
 
-- **Home:**
-  - *Continue watching*: a large card plus a 2×2 grid, and *All* with every title you started;
-  - you can hide a card;
-  - skeletons in the real layout while Home loads for the first time;
-  - finished titles leave *Continue* (the credits count: 90 % of a movie, 95 % of an episode);
-  - *Watching now*, *New episodes* of the shows you actually watch, *Recommended for you* with an All / Movies / Series switch.
-- **Discover:**
-  - content types and *New* / *Popular* shelves;
-  - collections and genres, filters;
-  - full lists behind *All ›*.
-- **Search:**
-  - grid or list;
-  - filters by type, year, genre, country and rating;
-  - recent searches; «е» finds «ё».
+- **Home:** *Continue watching* (a large card plus a 2×2 grid, and *All* with every title you started; cards can be
+  hidden, finished titles leave on their own), *Watching now*, *New episodes* of the shows you watch, *Recommended for
+  you* with an All / Movies / Series switch.
+- **Discover:** content types, *New* and *Popular* shelves, collections, genres and filters, full lists behind *All ›*.
+- **Search:** grid or list, filters by type, year, genre, country and rating, recent searches; «е» finds «ё».
 - **Title page:**
-  - facts, director and cast with filmographies;
+  - facts, director and cast with filmographies, *Similar* titles;
   - seasons and episodes with watch marks, «Resume: season 2, episode 4», a random episode;
-  - air dates of new episodes from TVmaze («New episode: Wednesday, December 30»; can be switched off in Profile);
-  - *Similar* titles with their names;
-  - bookmark folders of any size, trailer, downloads.
-- **Kinopoisk and IMDb ratings** on posters, cards, rows and the title page. When one score is missing, the other is shown alone.
+  - air dates of new episodes from TVmaze («New episode: Wednesday, December 30»), can be switched off;
+  - bookmark folders, trailer, downloads.
+- **Ratings:** Kinopoisk and IMDb on posters, cards, rows and the title page.
 - **Player:**
   - AVKit with AirPlay and Picture in Picture;
   - one settings menu: quality, dubs by studio («LostFilm · Многоголосый»), subtitles, speed, autoplay, sleep timer;
-  - the dub is remembered per show by studio, so the next episode plays the same one;
-  - gestures: double tap to seek ±10 s, hold for 2×;
-  - an episodes panel and a next-episode card.
-- **Downloads:**
-  - offline HLS with a choice of quality and audio track, optionally Wi‑Fi only;
-  - shows are grouped by season;
-  - the next episode plays offline too;
-  - on iPhone and iPad downloads keep going in the background, with the system progress item showing what is left.
-- **Library:** bookmarks (folders as segments) and downloads on one screen.
-- **Profile:**
-  - playback and download quality, shelf switches;
-  - *Device*: the model, codecs, 4K and HDR as the server sends them for this device;
-  - watch history;
-  - *Send logs*.
-- **Slow or unavailable server:**
-  - retries with backoff;
-  - shelves kept on disk;
-  - clear errors with *Retry*;
-  - an offline banner.
-- **Accessibility:**
-  - VoiceOver and Dynamic Type; Reduce Motion turns slides and zooms into fades;
-  - the long-press menu, the «⋯» menu and VoiceOver offer the same actions.
+  - the dub is remembered per show, so the next episode plays the same one;
+  - double tap to seek ±10 s, hold for 2×, an episodes panel and a next-episode card.
+- **Downloads:** offline HLS with a choice of quality and audio track (optionally Wi‑Fi only), shows grouped by season,
+  the next episode plays offline too; on iPhone and iPad downloads continue in the background.
+- **Library:** bookmarks and downloads on one screen.
+- **Profile:** playback and download quality, shelf switches, *Device* (model, codecs, 4K and HDR as the server sees
+  them), watch history, *Send logs*.
+- **Slow or unavailable server:** retries with backoff, shelves kept on disk, clear errors with *Retry*, an offline
+  banner.
+- **Accessibility:** VoiceOver and Dynamic Type; Reduce Motion turns slides and zooms into fades; the long-press menu,
+  the «⋯» menu and VoiceOver offer the same actions.
 
-## Requirements
+### Logs and diagnostics
 
-- Xcode 27 (Swift 6.4 toolchain); the modules are built in Swift 5 language mode.
-- iOS / iPadOS 26, macOS 26 or tvOS 26.
-- A kino.pub / kino.watch account. To sign in, enter the code shown in the app at [kino.pub/device](https://kino.pub/device).
+*Profile › App › Send logs* builds one `.txt` file and opens the share sheet. It holds the device, app and OS versions,
+the diagnostic journal of the last days (up to 2 MB: the player, background and lock, network changes, errors shown on
+screen) and this run's system log. Tokens are masked and stream URLs are cut down to the host. Nothing is sent anywhere
+automatically. To clear the journal, long-press the row.
 
 ## Building
 
-1. Open `KinoPubAppleClient.xcodeproj` and choose a scheme: **KinoPubAppleClient** (iPhone / iPad), **KinoPubMac** or **KinoPubTV** (with the Top Shelf extension).
-2. To install on your own device, set your Team and Bundle Identifier under **Signing & Capabilities**. The current identifier is `com.iudovenko.kinopub`.
+You need Xcode 27 (the modules build in Swift 5 language mode), a device or simulator on iOS / iPadOS, macOS or tvOS 26,
+and a kino.pub / kino.watch account. To sign in, enter the code the app shows at
+[kino.pub/device](https://kino.pub/device).
+
+1. Open `KinoPubAppleClient.xcodeproj` and choose a scheme: **KinoPubAppleClient** (iPhone and iPad), **KinoPubTV**
+   (with the Top Shelf extension) or **KinoPubMac**.
+2. To install on a device of your own, sign with your own team and bundle identifier.
 3. Press ⌘R.
 
 From the command line:
@@ -104,78 +97,56 @@ xcodebuild build -project KinoPubAppleClient.xcodeproj -scheme KinoPubAppleClien
   -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)'
 ```
 
-There are no third-party dependencies: the app uses Apple frameworks only.
-
-Apple TV and Mac from the command line: `-scheme KinoPubTV -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation) (at 1080p)'`, `-scheme KinoPubMac -destination 'platform=macOS'`.
+For Apple TV use `-scheme KinoPubTV -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation) (at 1080p)'`,
+for the Mac `-scheme KinoPubMac -destination 'platform=macOS'`. There are no third-party runtime dependencies.
 
 ## Project layout
 
 | Module | Contents |
 |---|---|
-| `KinoPubAppleClient` | The app. `Features/` has one folder per screen. `States/` holds navigation, auth and errors. Also `Context/` and `Custom/`. `Resources/` holds `Localizable.xcstrings`, with Russian and English strings. |
-| `Packages/KinoPubBackend` | The kino.pub API: networking and models, content and user-action services, retries and the request budget. |
+| `KinoPubAppleClient` | The app: `Features/` has one folder per screen, `States/` holds navigation, auth and errors, `Resources/Localizable.xcstrings` the Russian and English strings. |
+| `Packages/KinoPubBackend` | The kino.pub API: networking, models, services, retries and the request budget. |
 | `Packages/KinoPubKit` | Downloads (offline HLS through a local HLS server), the downloads database, player logic. |
-| `Packages/KinoPubUI` | Shared components: posters, ratings, the title menu, states, styles; `PlatformChrome` / `ChromeMetrics` with the sizes for phone, iPad, Mac and TV, and thin platform adapters. |
-| `KinoPubTopShelf` | The Apple TV Top Shelf extension: «Continue», «New episodes» and the first bookmark folder from the snapshot the app saves. |
+| `Packages/KinoPubUI` | Shared components and `PlatformChrome` / `ChromeMetrics` with the sizes for phone, iPad, Mac and TV, plus thin platform adapters. |
 | `Packages/KinoPubLogging` | `OSLog` categories and the diagnostic journal behind *Send logs*. |
-| `KinoPubAppleClientUITests`, `KinoPubTVUITests`, `KinoPubMacUITests` | UI tests per platform, on fixtures. |
-| `KinoPubSnapshotTests`, `SnapshotSupport`, `SnapshotReferences` | Component and whole-screen snapshot tests and their reference images. |
-| `scripts/` | Performance runs and traces, Mac snapshot pulling, tvOS brand assets. |
-| `docs/` | [ROADMAP](docs/ROADMAP.md) and the design specs in `docs/specs/` (the record of decisions code comments refer to). |
-
-Models are `@Observable`. One `AppRoute` serves every tab.
+| `KinoPubTopShelf` | The Apple TV Top Shelf extension, fed by a snapshot the app saves. |
+| `*UITests`, `KinoPubSnapshotTests` | UI tests per platform and snapshot tests, on fixtures. |
+| `docs/specs/` | Design specs: the record of decisions code comments refer to. |
 
 ## Tests
 
-- **Unit tests:** run `swift test` in each package (`Packages/KinoPubUI`, `KinoPubBackend`, `KinoPubKit`, `KinoPubLogging`).
-- **UI tests:** the `KinoPubAppleClientUITests` target.
-  - `DesignFixtureTests` run on fixture data, with no network and no account.
-  - `FlakyServerTests` check how the app behaves when the server fails.
-  - `ShowcaseTests` and `ReviewShotsTests` take screenshots of every screen.
-- **Apple TV:** `KinoPubTVUITests` (scheme `KinoPubTV`), driven by the Siri Remote on fixtures.
-- **Mac:** `KinoPubMacUITests` (scheme `KinoPubMac`); they move the mouse, so they need an unlocked Mac and the Accessibility and Screen Recording permissions.
-- **Snapshots** ([plan](docs/specs/snapshot-testing.md)): `ScreenSnapshotTests` (iPad, iPhone, foldable), `TVScreenSnapshotTests`, `MacScreenSnapshotTests` compare whole screens with `SnapshotReferences/`; components are in the `KinoPubSnapshots` scheme. Re-record with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all`. [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing) is the only dependency, and it is test-only.
+- **Unit:** `swift test` in each package under `Packages/`.
+- **UI:** `KinoPubAppleClientUITests` (iPhone, iPad, foldable), `KinoPubTVUITests` (scheme `KinoPubTV`, driven by the
+  Siri Remote) and `KinoPubMacUITests` (scheme `KinoPubMac`; it moves the mouse, so it needs an unlocked Mac with the
+  Accessibility and Screen Recording permissions). Most run on fixtures, with no network and no account.
+- **Snapshots** ([plan](docs/specs/snapshot-testing.md)): whole screens and components compared with
+  `SnapshotReferences/`; re-record with `TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all`.
+  [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing) is the only dependency, test-only.
 
 ```sh
 xcodebuild test -project KinoPubAppleClient.xcodeproj -scheme KinoPubAppleClient \
   -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' \
-  -only-testing:KinoPubAppleClientUITests/DesignFixtureTests \
-  -only-testing:KinoPubAppleClientUITests/FlakyServerTests
+  -only-testing:KinoPubAppleClientUITests/DesignFixtureTests
 ```
 
-Debug launch arguments (Debug builds only):
+Launch arguments for Debug builds:
 
 | Argument | Effect |
 |---|---|
-| `-seedFixtures YES` | Uses fixture data instead of an account: shelves, bookmarks, downloads. |
+| `-seedFixtures YES` | Fixture data instead of an account: shelves, bookmarks, downloads. |
 | `-simulateHTTPStatus 500` | Every server request answers with this status. |
 | `-readOnlyAccount YES` | Never sends watch marks or bookmark changes. |
-
-## Logs and diagnostics
-
-*Profile › App › Send logs* builds one `.txt` file and opens the share sheet. The file contains:
-- the device and the app and OS versions;
-- the diagnostic journal of the last days, up to 2 MB;
-- this run's system log.
-
-The journal records:
-- the player: rate changes with the system's reason, buffering, stream errors, AirPlay, audio interruptions;
-- the app going to the background and the device locking;
-- network changes and the errors shown on screen.
-
-Tokens are masked, and stream URLs are cut down to the host. Nothing is sent anywhere automatically. To clear the journal, long-press the row.
 
 ## Contributing
 
 Ideas and bugs go to [Issues](https://github.com/iudovenko/kinopub-apple-client/issues), fixes and features to pull
-requests **against `develop`** (the default branch; `main` holds releases only, each with a tag).
+requests **against `develop`** (the default branch; `main` holds tagged releases only).
 
-- Read [CLAUDE.md](CLAUDE.md) for the project rules: one screen for all platforms with thin adapters (`ChromeMetrics`,
-  `PlatformAdapters`), no third-party runtime dependencies, Swift 5 language mode, deployment target 26.
-- Run `swift test` in the packages you changed and the UI tests of the platforms you touched, and check that tests
-  actually ran.
+- [CLAUDE.md](CLAUDE.md) has the project rules: one screen for every platform with thin adapters, no third-party
+  runtime dependencies, Swift 5 language mode, deployment target 26.
+- Run `swift test` in the packages you changed and the UI tests of the platforms you touched.
 - For anything visible, attach before/after screenshots and re-record the snapshot references.
-- Tests must stay read-only on a real account (`-readOnlyAccount YES`); never paste tokens or codes in issues or logs.
+- Tests stay read-only on a real account (`-readOnlyAccount YES`); never paste tokens or codes in issues or logs.
 
 ## Credits
 
